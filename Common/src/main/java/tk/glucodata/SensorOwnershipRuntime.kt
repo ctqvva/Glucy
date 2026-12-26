@@ -647,7 +647,9 @@ object SensorOwnershipRuntime {
      * READY/grant is pending or expired. Auto's existing autonomous lease
      * remains available when the peer is actually gone; no new Auto wire. */
     private fun cooperativeAcquisitionBlocked(serial: String): Boolean = if (Applic.isWearable) {
-        WearDirectSet.watchSetupBlocksAcquisition(serial) { autoSwitchEnabled() && peerGone(true) } || WearDirectSet.watchRevocationDeadline(serial) != null ||
+        WearDirectSet.watchAutomaticReturnFence(serial) ||
+            WearDirectSet.watchSetupBlocksAcquisition(serial) { autoSwitchEnabled() && peerGone(true) } ||
+            WearDirectSet.watchRevocationDeadline(serial) != null ||
             WearDirectSet.watchBlocksAcquisition(serial) && !(autoSwitchEnabled() && (peerGone(true) || WearDirectSet.watchPrepareExpired(serial)))
     } else WearDirectSet.phoneAcquisitionFenceUntil(serial) > 0L
 
@@ -1374,6 +1376,27 @@ object SensorOwnershipRuntime {
         leaseChecks.retain(candidates.mapTo(HashSet(), ::key))
         candidates.forEach { serial ->
             val id = key(serial)
+            // The automatic global Return is gated on actual quiescence. It
+            // also has to release a previously paused callback without
+            // adopting/undoing the user's pause on subsequent resume.
+            if (Applic.isWearable && WearDirectSet.watchAutomaticReturnFence(serial)) {
+                val retained = sourceLaneReleases[id]
+                if (!releaseState.isReleasedKey(id) || retained == null) {
+                    if (matchingPhysicalCallbacks(serial)?.isNotEmpty() == true) release(serial)
+                } else {
+                    val added = matchingPhysicalCallbacks(serial).orEmpty().filter { cb ->
+                        retained.callbacks.none { it === cb }
+                    }
+                    if (added.isNotEmpty()) {
+                        // Cold/rebuilt callback roster: close new app clients
+                        // without discarding still-unconfirmed old releases.
+                        added.forEach { cb -> runCatching { cb.beginApplicationRelease() }
+                            .onFailure { Log.stack(LOG_ID, "release($serial)", it) } }
+                        sourceLaneReleases[id] = SourceLaneRelease(retained.callbacks + added)
+                    }
+                }
+                return@forEach
+            }
             if (!Applic.isWearable) {
                 val holdUntil = WearDirectSet.phoneGrantHoldUntil(serial)
                 if (holdUntil > 0L) {

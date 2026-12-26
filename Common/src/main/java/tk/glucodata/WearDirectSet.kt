@@ -1163,8 +1163,16 @@ internal object WearDirectSet {
         return ready + budget
     }
 
+    private fun autoReturnRequested(route: Snapshot) =
+        prefs()?.getLong("watch.autoReturnRequested", 0L) == route.generation
+    private fun autoReturnFenced(route: Snapshot) =
+        prefs()?.getLong("watch.autoReturnFence", 0L) == route.generation
+    internal fun watchAutomaticReturnFence(serial: String): Boolean =
+        watchSnapshot()?.let { route -> autoReturnFenced(route) &&
+            route.lanes.keys.any { SensorIdentity.matches(it, serial) } } == true
+
     private fun watchLaneAuthorized(snapshot: Snapshot, lane: String): Boolean {
-        if (!watchActivated(snapshot)) return false
+        if (!watchActivated(snapshot) || autoReturnFenced(snapshot)) return false
         if (!snapshot.releaseRequired) return true
         if (prefs()?.getStringSet("watch.localProved", emptySet()).orEmpty().contains(lane)) return true
         val grant = watchStoredGrant(snapshot) ?: return false
@@ -1451,7 +1459,8 @@ internal object WearDirectSet {
                 if (!shared.edit().putString("watch.node", node).putString("watch.snapshot", frame(incoming).toString())
                         .putLong(seenKey(node), incoming.generation).putStringSet(pendingKey(node), pending)
                         .remove("watch.active").remove("watch.grant").remove("watch.localProved").remove("watch.localProofSamples").remove("watch.existingOwners")
-                        .remove("watch.readyToken").remove("watch.readyElapsed").remove("watch.readyBoot").apply {
+                        .remove("watch.readyToken").remove("watch.readyElapsed").remove("watch.readyBoot")
+                        .remove("watch.autoReturnRequested").remove("watch.autoReturnFence").apply {
                             if (revocation != null) putString("watch.revocation", revocation) else remove("watch.revocation")
                             if (incoming.releaseRequired) putString("watch.readyToken", UUID.randomUUID().toString())
                                 .putLong("watch.readyElapsed", SystemClock.elapsedRealtime()).putString("watch.readyBoot", bootMarker())
@@ -1519,28 +1528,61 @@ internal object WearDirectSet {
     }
     /** A transport success on the initial proof is not the final source commit.
      * If that echo misses the hard grant deadline, the watch must NOT reopen
-     * it. Persist the existing generation-bound global Return instead. This
-     * also terminates a source that already believes its acquisition complete.
-     * Revisiting the same route on reconnect cannot strand an enabled request.
+     * it. Queue cleanup for that exact generation, but send an automatic
+     * global Return only if every old lane is already quiescent. Otherwise a
+     * healthy lane retains its ordinary policy until actual release or an
+     * explicit user Return. Do not turn a partial failure into a total outage.
      */
     internal fun retryExpiredWatchAcquisition() {
         val node = synchronized(this) {
             val currentNode = watchNode() ?: return
             val route = watchSnapshot()?.takeIf { it.releaseRequired && watchActivated(it) } ?: return
             if (watchStoredGrant(route) == null) return
-            val expired = route.lanes.keys.firstOrNull { !watchLaneAuthorized(route, it) } ?: return
-            if (!queueWatchReturn(currentNode, route, expired)) return
+            if (!autoReturnRequested(route)) {
+                val expired = route.lanes.keys.firstOrNull { !watchLaneAuthorized(route, it) } ?: return
+                // An existing deliberate Return is already the user's choice;
+                // do not silently convert its exact-generation retry to auto.
+                val alreadyReturning = prefs()?.getStringSet(pendingKey(currentNode), emptySet()).orEmpty().any {
+                    val token = it.substringAfterLast('|').toLongOrNull() ?: return@any false
+                    route.lanes[it.substringBeforeLast('|')] == token
+                }
+                if (!alreadyReturning && !queueWatchReturn(currentNode, route, expired, automatic = true)) return
+            }
             currentNode
         }
         retryReturns(node)
     }
 
-    private fun queueWatchReturn(node: String, snapshot: Snapshot, id: String): Boolean {
+    private fun queueWatchReturn(node: String, snapshot: Snapshot, id: String, automatic: Boolean = false): Boolean {
         val token = snapshot.lanes[id] ?: return false
         val shared = prefs() ?: return false
         val pending = shared.getStringSet(pendingKey(node), emptySet()).orEmpty()
         val entry = "$id|$token"
-        return entry in pending || shared.edit().putStringSet(pendingKey(node), pending + entry).commit()
+        // A deliberate user Return may override an automatic request that
+        // has NOT been fenced/sent. Never reopen a possibly transmitted one.
+        val replaceUnarmed = !automatic && autoReturnRequested(snapshot) && !autoReturnFenced(snapshot)
+        if (entry in pending && !automatic && !replaceUnarmed) return true
+        return shared.edit().putStringSet(pendingKey(node), pending + entry).apply {
+            if (automatic) putLong("watch.autoReturnRequested", snapshot.generation)
+            else if (replaceUnarmed) remove("watch.autoReturnRequested")
+        }.commit()
+    }
+
+    /** Automatic cleanup must not cause a total outage merely to turn a
+     * partial Direct route OFF. Arm only when ordinary arbitration has
+     * already certified every lane quiescent. In particular a missing or
+     * replaced callback is not a release receipt. Once a Return may have
+     * reached the source the exact generation stays fenced until replaced. */
+    private fun armAutomaticReturn(node: String, route: Snapshot, witness: SensorOwnershipRuntime.SourceQuiescenceWitness): Boolean {
+        synchronized(this) {
+            if (watchNode() != node || watchSnapshot() != route || !autoReturnRequested(route) ||
+                !witness.stillCurrent()) return false
+            if (autoReturnFenced(route)) return true
+            if (prefs()?.edit()?.putLong("watch.autoReturnFence", route.generation)?.commit() != true) return false
+        }
+        SensorOwnershipRuntime.onDirectRouteChangedSet()
+        UiRefreshBus.requestStatusRefresh()
+        return true
     }
 
     fun returnWatch(serial: String): Boolean {
@@ -1557,24 +1599,53 @@ internal object WearDirectSet {
     private fun retryReturns(node: String) {
         if (!returnRetries.add(node)) return
         MessageSender.scope.launch(Dispatchers.IO) {
+            var waitingForRelease: Snapshot? = null
             try {
                 while (watchNode() == node && MessageSender.getMessageSender()?.nodes?.any { it.id == node } == true) {
                     val pending = prefs()?.getStringSet(pendingKey(node), emptySet()).orEmpty()
                     if (pending.isEmpty()) break
+                    val automatic = watchSnapshot()?.takeIf(::autoReturnRequested)
+                    val witness = if (automatic != null) {
+                        val observed = SensorOwnershipRuntime.captureQuiescedSourceSet(automatic.lanes.keys)
+                        if (observed == null || !armAutomaticReturn(node, automatic, observed)) {
+                            waitingForRelease = automatic
+                            break
+                        }
+                        observed
+                    } else null
                     pending.forEach { value ->
                         val token = value.substringAfterLast('|').toLongOrNull() ?: return@forEach
                         val id = value.substringBeforeLast('|')
+                        if (automatic != null && !synchronized(this@WearDirectSet) {
+                                watchNode() == node && watchSnapshot() == automatic && autoReturnFenced(automatic) &&
+                                    automatic.lanes[id] == token && witness?.stillCurrent() == true
+                            }) { waitingForRelease = automatic; return@forEach }
                         MessageSender.getMessageSender()?.sendDirectSetReply(node, returnWire(Return(id, token)))
                     }
+                    if (waitingForRelease != null) break
                     delay(RETRY_MS)
                 }
-            } finally { returnRetries.remove(node) }
+            } finally {
+                returnRetries.remove(node)
+                // Physical release completion normally wakes reconciliation.
+                // Cover completion while the previous send worker was exiting.
+                val waiting = waitingForRelease
+                if (waiting != null && watchNode() == node && watchSnapshot() == waiting &&
+                    MessageSender.getMessageSender()?.nodes?.any { it.id == node } == true) {
+                    val manualOverride = !autoReturnRequested(waiting) &&
+                        prefs()?.getStringSet(pendingKey(node), emptySet()).orEmpty().isNotEmpty()
+                    if (manualOverride || (autoReturnRequested(waiting) &&
+                            SensorOwnershipRuntime.captureQuiescedSourceSet(waiting.lanes.keys)?.stillCurrent() == true))
+                        retryReturns(node)
+                }
+            }
         }
     }
     fun clearWatchForLegacy(node: String) {
         if (watchNode() != node || WearProtocol.directSetCapability(node) != false) return
         val removed = watchSnapshot()?.lanes?.keys.orEmpty()
-        prefs()?.edit()?.remove("watch.snapshot")?.remove("watch.node")?.remove("watch.active")?.remove(pendingKey(node))?.commit()
+        prefs()?.edit()?.remove("watch.snapshot")?.remove("watch.node")?.remove("watch.active")?.remove(pendingKey(node))
+            ?.remove("watch.autoReturnRequested")?.remove("watch.autoReturnFence")?.commit()
         SensorOwnershipRuntime.onDirectRouteChangedSet(removed)
     }
 }
