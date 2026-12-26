@@ -1400,6 +1400,22 @@ public class SensorBluetooth {
         }
     }
 
+    /** Materialize a just-imported native lane on an armed holder without
+     * rebuilding or waking unrelated saved drivers. Normal radio startup will
+     * build the roster if Bluetooth has not been initialized yet. */
+    static void ensurePersistedNativeCallback(String sensor) {
+        Natives.updateUsedSensors();
+        final SensorBluetooth one = blueone;
+        if (one == null || !one.bluetoothStarted || !Natives.getusebluetooth()) return;
+        synchronized (gattcallbacks) {
+            if (one != blueone || !one.bluetoothStarted || one.findGattCallbackIndex(sensor) >= 0) return;
+            final String[] active = Natives.activeSensors();
+            if (active == null || !Arrays.stream(active).anyMatch(id -> SensorIdentity.matches(id, sensor))) return;
+            final long dataptr = Natives.getdataptr(sensor);
+            if (dataptr != 0L) one.addDevice(sensor, dataptr, false);
+        }
+    }
+
     synchronized void addPersistedManagedCallbacks() { addPersistedManagedCallbacks(null); }
 
     private synchronized void addPersistedManagedCallbacks(String onlySensor) {
@@ -2137,6 +2153,10 @@ public class SensorBluetooth {
     }
 
     private boolean addDevice(String str, long dataptr) {
+        return addDevice(str, dataptr, true);
+    }
+
+    private boolean addDevice(String str, long dataptr, boolean initializeRadio) {
         {
             if (doLog) {
                 Log.d(LOG_ID, "addDevice " + str);
@@ -2164,7 +2184,7 @@ public class SensorBluetooth {
             Natives.setmaxsensors(gattcallbacks.size());
             increasedwait = startincreasedwait;
             if (!bluetoothStarted) {
-                return initializeBluetooth();
+                return initializeRadio && initializeBluetooth();
             } else {
                 addPairingRequestReceiver();
                 return checkandconnect(cb, 0);

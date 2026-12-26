@@ -312,7 +312,7 @@ object ManagedSensorHandoff {
                 // Both scoped and legacy receivers already run on nativeOps.
                 // Keep the real record write with its guards instead of queuing
                 // it behind a later PREPARE; legacy retains best-effort import.
-                val applied = runCatching { DexcomWatchSetup.applyOnWatch(root) }
+                val applied = runCatching { DexcomWatchSetup.applyOnWatch(root, scoped = directTarget != null || guardLegacy) }
                     .onFailure { Log.stack(LOG_ID, "Dexcom setup", it) }.getOrDefault(false)
                 if (directTarget != null && !applied) return@runCatching false
             }
@@ -322,7 +322,7 @@ object ManagedSensorHandoff {
             // start. Without this the receiving device holds the sensor on paper and never
             // opens a connection — no GATT attempt, no broadcast fallback — until the app is
             // restarted, and the claim times out back to the sender.
-            SensorBluetooth.ensurePersistedManagedCallbacks(directTarget ?: managedSensor.takeIf { guardLegacy })
+            SensorBluetooth.ensurePersistedManagedCallbacks(directTarget ?: (managedSensor ?: dexcomSerial).takeIf { guardLegacy })
             directTarget == null || (directSetupReady(ctx, directTarget) &&
                 (managedSensor == null || sibionicsCheckpointReady(ctx, managedSensor, entries)))
         }.getOrElse { th ->
