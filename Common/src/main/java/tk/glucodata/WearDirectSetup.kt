@@ -192,7 +192,8 @@ internal object WearDirectSetup {
             if (!shared.edit().putLong(prefix + "generation", ticket.generation)
                     .putString(prefix + "sensor", ticket.sensor).putString(prefix + "digest", digest)
                     .remove(prefix + "applied").commit()) return null
-            val held = epoch == null || WearDirectSet.holdWatchSetup(nodeId, epoch, ticket.sensor, alreadyLocal)
+            val held = epoch == null || ManagedSensorHandoff.directSetupRepresents(data, ticket.sensor) &&
+                WearDirectSet.holdWatchSetup(nodeId, epoch, ticket.sensor, alreadyLocal)
             val applied = held && runCatching(apply).getOrDefault(false)
             if (!shared.edit().putBoolean(prefix + "applied", applied).commit()) return null
             return Receipt(ticket, applied)

@@ -136,6 +136,19 @@ object ManagedSensorHandoff {
     internal fun applyIncomingForDirect(context: Context, data: ByteArray?, target: String): Boolean =
         applyIncomingInternal(context, data, directTarget = target)
 
+    /** Establish the exact target before staging any physical fence. A
+     * malformed or cross-lane scoped import must not affect a real sensor. */
+    internal fun directSetupRepresents(data: ByteArray, target: String): Boolean = runCatching {
+        val root = JSONObject(String(data, StandardCharsets.UTF_8))
+        if (root.optInt("version") != VERSION || !root.optBoolean("takeover")) return false
+        val managed = root.optString("managedSensorId").trim().takeIf { it.isNotEmpty() && it != "null" }
+        val represented = listOfNotNull(managed, DexcomWatchSetup.incomingSerial(root))
+        validDirectScope(root, target, represented) && (represented.isNotEmpty() || nativeOnlyReceiverReady(root, target))
+    }.getOrDefault(false)
+
+    private fun validDirectScope(root: JSONObject, target: String, represented: List<String>): Boolean =
+        represented.all { SensorIdentity.matches(it, target) } && validateDirectEntries(root, target, represented)
+
     private fun applyIncomingInternal(context: Context?, data: ByteArray?, directTarget: String?): Boolean {
         val requireCompatibleCheckpoint = directTarget != null
         val ctx = context ?: Applic.app ?: return false
@@ -159,9 +172,7 @@ object ManagedSensorHandoff {
             val dexcomSerial = if (standby) null else DexcomWatchSetup.incomingSerial(root)
             if (directTarget != null) {
                 val represented = listOfNotNull(managedSensor, dexcomSerial)
-                if (standby || represented.any { !SensorIdentity.matches(it, directTarget) } ||
-                    !validateDirectEntries(root, directTarget, represented)
-                ) return@runCatching false
+                if (standby || !validDirectScope(root, directTarget, represented)) return@runCatching false
                 if (represented.isEmpty()) return@runCatching nativeOnlyReceiverReady(root, directTarget)
                 // A proven local stream already has its setup. A connected
                 // GATT without a fresh receipt isn't enough for that shortcut.
@@ -312,7 +323,7 @@ object ManagedSensorHandoff {
             // start. Without this the receiving device holds the sensor on paper and never
             // opens a connection — no GATT attempt, no broadcast fallback — until the app is
             // restarted, and the claim times out back to the sender.
-            SensorBluetooth.ensurePersistedManagedCallbacks()
+            SensorBluetooth.ensurePersistedManagedCallbacks(directTarget)
             directTarget == null || (directSetupReady(ctx, directTarget) &&
                 (managedSensor == null || sibionicsCheckpointReady(ctx, managedSensor, entries)))
         }.getOrElse { th ->
