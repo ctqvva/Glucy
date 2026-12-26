@@ -282,6 +282,52 @@ class AiDexAlgorithmRuntimeTests {
 
     private fun choose(mode: Int) { assertTrue(runtime.select(mode)); executor.runNext() }
 
+    @Test fun broadcastOnlyCollectionRestartsAfterRealOwnershipReleaseAndHandback() {
+        val adapter = BluetoothAdapter.getDefaultAdapter()
+        Shadows.shadowOf(adapter).setEnabled(true)
+        val scanner = Shadows.shadowOf(adapter.bluetoothLeScanner)
+        val handler = AiDexBleManager::class.java.getDeclaredField("handler").apply { isAccessible = true }
+            .get(driver) as Handler
+        val ownership = SensorOwnershipRuntime::class.java
+        val release = ownership.getDeclaredMethod("release", String::class.java).apply { isAccessible = true }
+        val resume = ownership.getDeclaredMethod("resume", String::class.java, String::class.java).apply { isAccessible = true }
+        val nativePrefs = Applic.app.getSharedPreferences("AiDexNativePrefs", Context.MODE_PRIVATE)
+        nativePrefs.edit().putInt("historyBriefNextIndex_$serial", 123).commit()
+        try {
+            driver.setBroadcastOnlyConnection(true)
+            Shadows.shadowOf(handler.looper).idle()
+            assertTrue(driver.broadcastOnlyConnection)
+            assertEquals("private scan is active before the handoff", 1, scanner.scanCallbacks.size)
+            release.invoke(SensorOwnershipRuntime, serial)
+            assertTrue(SensorOwnershipRuntime.sourceLaneQuiescedForHandoff(serial))
+            assertTrue("release stops only the private scan", scanner.scanCallbacks.isEmpty())
+            driver.connectDevice(0)
+            Shadows.shadowOf(handler.looper).idle()
+            assertTrue("the released lane remains silent", scanner.scanCallbacks.isEmpty())
+            resume.invoke(SensorOwnershipRuntime, serial, "test ownership return")
+            Shadows.shadowOf(handler.looper).idle()
+            assertFalse(driver.pauseRequested())
+            assertTrue("handoff must not reset broadcast-only mode", driver.broadcastOnlyConnection)
+            assertEquals("resume must restart actual private scan", 1, scanner.scanCallbacks.size)
+            assertEquals("preserve the existing history session", 123, nativePrefs.getInt("historyBriefNextIndex_$serial", 0))
+            // A second return while Bluetooth is disabled must not consume
+            // the pending private receiver restart.
+            release.invoke(SensorOwnershipRuntime, serial)
+            Shadows.shadowOf(adapter).setEnabled(false)
+            resume.invoke(SensorOwnershipRuntime, serial, "test ownership return with disabled adapter")
+            Shadows.shadowOf(handler.looper).idle()
+            assertTrue(scanner.scanCallbacks.isEmpty())
+            Shadows.shadowOf(adapter).setEnabled(true)
+            driver.connectDevice(0)
+            Shadows.shadowOf(handler.looper).idle()
+            assertEquals("adapter recovery re-arms private scan", 1, scanner.scanCallbacks.size)
+        } finally {
+            if (SensorOwnershipRuntime.hasStoodDown(serial)) resume.invoke(SensorOwnershipRuntime, serial, "fixture cleanup")
+            driver.softDisconnect()
+            Shadows.shadowOf(handler.looper).idle()
+        }
+    }
+
     private fun historyField(name: String) = AiDexBleManager::class.java.getDeclaredField(name).apply { isAccessible = true }
     /** The real response path: a CRC-validated frame, its trailer included. */
     private fun historyResponse(frame: ByteArray) {

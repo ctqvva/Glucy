@@ -324,6 +324,21 @@ class AiDexBleManager(
     private val handlerThread = HandlerThread("AiDex-$serial").also { it.start() }
     private val handler = Handler(handlerThread.looper)
 
+    // Auxiliary acquisition has its own transport, distinct from GATT.
+    // The ordinary connection entrypoint after ownership return must re-arm
+    // this specific scan without a manual reconnect or a new sensor session.
+    @Volatile private var ownershipBroadcastResumePending = false
+    private val ownershipBroadcastResume = Runnable {
+        synchronized(this) {
+            if (ownershipBroadcastResumePending && reconnect.isBroadcastOnlyMode && !stop &&
+                !isUnpaired && !isRetired() && !SensorOwnershipRuntime.blocksLocalConnection(SerialNumber)) {
+                startBroadcastScan("ownership-return")
+                if (broadcastScanActive) ownershipBroadcastResumePending = false
+            }
+        }
+    }
+
+
     // -- GATT Queue --
     private sealed class GattOp {
         var retryCount: Int = 0
@@ -2021,6 +2036,13 @@ class AiDexBleManager(
      *   - mBluetoothGatt != null: GATT handle exists
      */
     override fun connectDevice(delayMillis: Long): Boolean {
+        // Ownership returns through this same driver entrypoint for every
+        // family. Broadcast-only AiDex must restore its private receiver even
+        // though its GATT guard below intentionally refuses a connection.
+        if (ownershipBroadcastResumePending && reconnect.isBroadcastOnlyMode && !stop && !isUnpaired) {
+            handler.removeCallbacks(ownershipBroadcastResume)
+            handler.post(ownershipBroadcastResume)
+        }
         if (BluetoothAdapter.getDefaultAdapter()?.isEnabled != true) {
             Log.i(TAG, "connectDevice: skip — Bluetooth is disabled")
             connectAttemptInFlight = false
@@ -6472,6 +6494,8 @@ class AiDexBleManager(
      * do not perform a full soft disconnect or discard its sensor session. */
     override fun quiesceAuxiliaryAcquisition() {
         handler.removeCallbacks(broadcastAssistRunnable)
+        handler.removeCallbacks(ownershipBroadcastResume)
+        ownershipBroadcastResumePending = reconnect.isBroadcastOnlyMode
         check(cancelBroadcastScan()) { "Could not retire the private acquisition scan" }
     }
 
@@ -7024,6 +7048,7 @@ class AiDexBleManager(
             acquireBroadcastWakeLock(currentBroadcastScanWindowMs(continuous) + 2_000L)
             scanner.startScan(filters, settings, broadcastScanCallback)
             broadcastScanActive = true
+            ownershipBroadcastResumePending = false
             broadcastScanContinuousMode = continuous
             broadcastScanStartedAtElapsed = SystemClock.elapsedRealtime()
             handler.removeCallbacks(broadcastScanStopRunnable)
