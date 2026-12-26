@@ -292,7 +292,8 @@ class CooperativeReleaseGrantTests {
         android.provider.Settings.Global.putInt(settings, android.provider.Settings.Global.BOOT_COUNT, 11)
         val token = beginWatch()
         assertTrue(WearDirectSet.watchApply(source, grantFrame(token)))
-        driver().also { it.connected() }
+        val cb = driver()
+        val gatt = cb.connected()
         SensorOwnershipRuntime.onLocalBluetoothStateChanged(true)
         val now = System.currentTimeMillis()
         assertTrue(SensorOwnershipRuntime.noteLocalReading(serial, now))
@@ -318,6 +319,12 @@ class CooperativeReleaseGrantTests {
             override fun getDisplayName() = "synthetic peer"
             override fun isNearby() = true
         })
+        park {
+            reconcile()
+            assertTrue(cb.pauseRequested())
+            cb.onConnectionStateChange(gatt, 0, BluetoothProfile.STATE_DISCONNECTED)
+            reconcile()
+        }
         WearDirectSet.onPeerAvailable(source)
         val expired = waitForFrame(WearMessagePath.SENSOR_CLAIM_STATUS) { it.optString("kind") == "return" }
         assertEquals(generation, expired.getLong("token"))
@@ -325,6 +332,190 @@ class CooperativeReleaseGrantTests {
         android.provider.Settings.Global.putInt(settings, android.provider.Settings.Global.BOOT_COUNT, 12)
         assertFalse(WearDirectSet.watchPrefers(serial) == true)
         assertTrue(SensorOwnershipRuntime.blocksLocalConnection(serial))
+    }
+
+    private fun discoverSource() {
+        MessageSender.getMessageSender()!!.nodes = setOf(object : com.google.android.gms.wearable.Node {
+            override fun getId() = source
+            override fun getDisplayName() = "synthetic peer"
+            override fun isNearby() = true
+        })
+    }
+
+    @Test fun automaticGlobalReturnQuiescesConfirmedSiblingBeforeSendAndStaysClosedIfOffLost() {
+        if (!Applic.isWearable) return
+        negotiate()
+        val sibling = "ICAN:RETURN$suffix"
+        val pair = WearDirectSet.Snapshot(generation, true, linkedMapOf(serial to generation, sibling to generation), true)
+        val token = beginWatch(pair)
+        assertTrue(WearDirectSet.watchApply(source, grantFrame(token, snapshot = pair)))
+        val failed = driver()
+        val steady = Driver(sibling).also { SensorBluetooth.gattcallbacks.add(it) }
+        val failedGatt = failed.connected()
+        val steadyGatt = steady.connected()
+        val sample = System.currentTimeMillis()
+        SensorOwnershipRuntime.onLocalBluetoothStateChanged(true)
+        failed.accepted(sample); steady.accepted(sample)
+        assertTrue(WearDirectSet.watchApply(source, grantFrame(token, snapshot = pair, committed = mapOf(sibling to sample))))
+        advance(400)
+        assertFalse(WearDirectSet.watchPrefers(serial) == true)
+        assertTrue(WearDirectSet.watchPrefers(sibling) == true)
+        // The peer is unavailable: queue the failure, but keep the functioning
+        // sibling collecting until there is actually a Return to process.
+        WearDirectSet.onPeerAvailable(source)
+        assertTrue(WearDirectSet.watchPrefers(sibling) == true)
+        park {
+            discoverSource()
+            WearDirectSet.onPeerAvailable(source)
+            fun returned() = Wire.sent.any { (node, path, data) ->
+                node == source && path == WearMessagePath.SENSOR_CLAIM_STATUS && data.size >= 3 &&
+                    data[1] == '{'.code.toByte() && JSONObject(data.copyOfRange(1, data.size).toString(Charsets.UTF_8)).optString("kind") == "return"
+            }
+            reconcile()
+            assertTrue(failed.pauseRequested())
+            assertFalse("a working sibling must not be stopped just to clean up Direct", steady.pauseRequested())
+            assertFalse(SensorOwnershipRuntime.blocksLocalConnection(sibling))
+            failed.onConnectionStateChange(failedGatt, 0, BluetoothProfile.STATE_DISCONNECTED)
+            reconcile()
+            assertTrue(SensorOwnershipRuntime.sourceLaneQuiescedForHandoff(serial))
+            assertFalse(SensorOwnershipRuntime.sourceLaneQuiescedForHandoff(sibling))
+            Thread.sleep(250)
+            assertFalse("one exact release is not a global release", returned())
+
+            // If ordinary application arbitration has already stood down the
+            // other current callback, a genuine full-set Return is possible.
+            // Use the real release transition and actual terminal callback,
+            // not a fabricated ownership word or a bare disconnect request.
+            val release = SensorOwnershipRuntime::class.java.getDeclaredMethod("release", String::class.java).apply { isAccessible = true }
+            release.invoke(SensorOwnershipRuntime, sibling)
+            steady.onConnectionStateChange(steadyGatt, 0, BluetoothProfile.STATE_DISCONNECTED)
+            assertTrue(SensorOwnershipRuntime.sourceLaneQuiescedForHandoff(sibling))
+            WearDirectSet.retryExpiredWatchAcquisition()
+            val ret = waitForFrame(WearMessagePath.SENSOR_CLAIM_STATUS) { it.optString("kind") == "return" }
+            assertEquals(generation, ret.getLong("token"))
+            assertEquals(serial, ret.getString("sensor"))
+            assertTrue(SensorOwnershipRuntime.blocksLocalConnection(serial))
+            assertTrue(SensorOwnershipRuntime.blocksLocalConnection(sibling))
+            // The phone consumes the Return, but the OFF reply and discovery
+            // both disappear. Even Auto peer-loss may not reopen this old set.
+            MessageSender.getMessageSender()!!.nodes = emptySet()
+            Applic.app.getSharedPreferences("tk.glucodata_preferences", Context.MODE_PRIVATE).edit()
+                .putBoolean(AutoSensorSwitch.PREF_KEY, true).commit()
+            val missing = SensorOwnershipRuntime::class.java.getDeclaredField("peerUndiscoverableSince").apply { isAccessible = true }
+            val oldMissing = missing.getLong(SensorOwnershipRuntime)
+            try {
+                missing.setLong(SensorOwnershipRuntime, System.currentTimeMillis() - 31_000L)
+                advance(400)
+                reconcile()
+                assertTrue(SensorOwnershipRuntime.blocksLocalConnection(serial))
+                assertTrue(SensorOwnershipRuntime.blocksLocalConnection(sibling))
+                assertFalse(WearDirectSet.watchPrefers(sibling) == true)
+                assertTrue(WearDirectSet.watchApply(source, grantFrame(token, snapshot = pair, committed = mapOf(serial to sample, sibling to sample))))
+                assertFalse("late old commit cannot reopen a stopped generation", WearDirectSet.watchPrefers(sibling) == true)
+                // A replacement may materialize while an old callback's
+                // terminal evidence is invalidated. Keep both in the exact
+                // cohort, rather than laundering the old transport by removal.
+                steady.onConnectionStateChange(steadyGatt, 0, BluetoothProfile.STATE_CONNECTED)
+                val rebuilt = Driver(sibling).also { SensorBluetooth.gattcallbacks.add(it) }
+                val rebuiltGatt = rebuilt.connected()
+                reconcile()
+                assertTrue(rebuilt.pauseRequested())
+                rebuilt.onConnectionStateChange(rebuiltGatt, 0, BluetoothProfile.STATE_DISCONNECTED)
+                assertFalse(SensorOwnershipRuntime.sourceLaneQuiescedForHandoff(sibling))
+                steady.onConnectionStateChange(steadyGatt, 0, BluetoothProfile.STATE_DISCONNECTED)
+                assertTrue(SensorOwnershipRuntime.sourceLaneQuiescedForHandoff(sibling))
+
+                // A cold runtime must still read the durable fence before
+                // rebuilding its in-memory release cohort.
+                val releases = SensorOwnershipRuntime::class.java.getDeclaredField("releaseState").apply { isAccessible = true }
+                    .get(SensorOwnershipRuntime) as SensorOwnershipReleaseState
+                releases.resume(serial); releases.resume(sibling)
+                assertTrue(SensorOwnershipRuntime.blocksLocalConnection(serial))
+                assertTrue(SensorOwnershipRuntime.blocksLocalConnection(sibling))
+                reconcile()
+            } finally { missing.setLong(SensorOwnershipRuntime, oldMissing) }
+
+            // A strictly newer authenticated route is a new transaction, not
+            // a revival of the old grant. Its ACK/grant can authorize again.
+            val next = WearDirectSet.Snapshot(generation + 2, true, pair.lanes.keys.associateWith { generation + 2 }, true)
+            val nextToken = beginWatch(next)
+            assertTrue(WearDirectSet.watchApply(source, grantFrame(nextToken, snapshot = next)))
+            assertTrue(WearDirectSet.watchPrefers(sibling) == true)
+            reconcile()
+            assertFalse("a genuinely newer grant clears the old fence", SensorOwnershipRuntime.blocksLocalConnection(serial))
+            assertFalse(SensorOwnershipRuntime.blocksLocalConnection(sibling))
+            assertTrue(Applic.app.getSharedPreferences("wear_direct_set", Context.MODE_PRIVATE)
+                .getStringSet("returns.$source", emptySet()).orEmpty().isEmpty())
+        }
+    }
+
+    @Test fun missingOrReplacedExpiredCallbackDoesNotStopWorkingSiblingForAutomaticReturn() {
+        if (!Applic.isWearable) return
+        negotiate()
+        val sibling = "ICAN:MISSING$suffix"
+        val pair = WearDirectSet.Snapshot(generation, true, linkedMapOf(serial to generation, sibling to generation), true)
+        val token = beginWatch(pair)
+        assertTrue(WearDirectSet.watchApply(source, grantFrame(token, snapshot = pair)))
+        val failed = driver()
+        failed.connected()
+        val steady = Driver(sibling).also { SensorBluetooth.gattcallbacks.add(it); it.connected() }
+        val sample = System.currentTimeMillis()
+        SensorOwnershipRuntime.onLocalBluetoothStateChanged(true)
+        failed.accepted(sample); steady.accepted(sample)
+        // The source could already have accepted both proofs.
+        val proofs = mutableSetOf<String>()
+        repeat(2) {
+            proofs += waitForFrame(WearMessagePath.SENSOR_CLAIM_STATUS) {
+                it.optString("kind") == "proof" && it.optString("sensor") !in proofs
+            }.getString("sensor")
+        }
+        assertEquals(pair.lanes.keys, proofs)
+        assertTrue(WearDirectSet.watchApply(source, grantFrame(token, snapshot = pair, committed = mapOf(sibling to sample))))
+        // Roster loss without any exact terminal callback is not proof.
+        SensorBluetooth.gattcallbacks.remove(failed)
+        advance(400)
+        discoverSource()
+        WearDirectSet.onPeerAvailable(source)
+        park {
+            fun assertWorking() {
+                Thread.sleep(200)
+                assertTrue(WearDirectSet.watchPrefers(sibling) == true)
+                assertFalse(SensorOwnershipRuntime.blocksLocalConnection(sibling))
+                assertTrue(steady.hasLocallyConnectedGatt())
+                assertFalse(Wire.sent.any { (node, path, data) ->
+                    node == source && path == WearMessagePath.SENSOR_CLAIM_STATUS && data.size >= 3 &&
+                        data[1] == '{'.code.toByte() && JSONObject(data.copyOfRange(1, data.size).toString(Charsets.UTF_8)).optString("kind") == "return"
+                })
+            }
+            reconcile()
+            assertWorking()
+            val rebuilt = driver().also { it.connected() }
+            reconcile()
+            assertNull(SensorOwnershipRuntime.captureQuiescedSourceSet(pair.lanes.keys))
+            assertWorking()
+            // The person's explicit Return still uses its existing path; do
+            // not turn a queued automatic failure into a hidden manual gate.
+            assertTrue(WearDirectSet.returnWatch(sibling))
+            WearDirectSet.retryExpiredWatchAcquisition()
+            val ret = waitForFrame(WearMessagePath.SENSOR_CLAIM_STATUS) { it.optString("kind") == "return" }
+            assertEquals(generation, ret.getLong("token"))
+            assertTrue(WearDirectSet.watchPrefers(sibling) == true)
+            assertTrue(rebuilt.SerialNumber == serial)
+        }
+    }
+
+    @Test fun explicitUserReturnRetainsExistingWirePath() {
+        if (!Applic.isWearable) return
+        negotiate()
+        val token = beginWatch()
+        assertTrue(WearDirectSet.watchApply(source, grantFrame(token)))
+        val cb = driver().also { it.connected() }
+        discoverSource()
+        assertTrue(WearDirectSet.returnWatch(serial))
+        val ret = waitForFrame(WearMessagePath.SENSOR_CLAIM_STATUS) { it.optString("kind") == "return" }
+        assertEquals(generation, ret.getLong("token"))
+        assertTrue(WearDirectSet.watchPrefers(serial) == true)
+        assertTrue(cb.hasLocallyConnectedGatt())
     }
 
     @Test fun exactSourceCommitEchoMakesOnlyThatLocalProofSteady() {
