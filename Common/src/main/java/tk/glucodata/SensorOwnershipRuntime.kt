@@ -1696,6 +1696,62 @@ object SensorOwnershipRuntime {
             sourceLaneReleases[id] === release && releaseState.isReleasedKey(id)
     }
 
+    /** A disposable observation, NOT a continuing reservation or a peer's
+     * authorization. Recheck at use; never persist/serialize this witness or
+     * infer old-target quiescence from an acquisition deadline. */
+    internal class SourceQuiescenceWitness(private val validate: () -> Boolean) {
+        private val retired = java.util.concurrent.atomic.AtomicBoolean(false)
+        fun stillCurrent(): Boolean {
+            if (retired.get()) return false
+            if (!validate()) retired.set(true)
+            return !retired.get()
+        }
+    }
+
+    /** Snapshot one exact roster and completed release cohort for every lane.
+     * Adapter identity lookups happen only at capture. Validation uses the
+     * lock-free roster snapshot, release references and opaque driver
+     * evidence; it never enters a driver monitor or starts transport. */
+    internal fun captureQuiescedSourceSet(serials: Set<String>): SourceQuiescenceWitness? {
+        if (serials.isEmpty()) return null
+        val resolverRevision = SensorIdentity.stableResolverRevision() ?: return null
+        data class Cohort(val id: String, val release: SourceLaneRelease,
+                          val evidence: List<Pair<SuperGattCallback, Any>>)
+        val roster = runCatching { SensorBluetooth.mygatts() }.getOrNull() ?: return null
+        val identities = roster.map { it.SerialNumber }
+        val cohorts = serials.map { serial ->
+            val id = key(serial)
+            if (!releaseState.isReleasedKey(id)) return null
+            val release = sourceLaneReleases[id] ?: return null
+            if (release.callbacks.isEmpty()) return null
+            val matching = runCatching {
+                roster.filter { it.usesBluetoothDiscovery() && SensorIdentity.matches(it.SerialNumber, serial) }
+            }.getOrNull() ?: return null
+            if (matching.any { current -> release.callbacks.none { it === current } }) return null
+            val evidence = release.callbacks.map { cb ->
+                cb to (cb.currentApplicationReleaseEvidence() ?: return null)
+            }
+            Cohort(id, release, evidence)
+        }
+        if (cohorts.map { it.id }.toSet().size != cohorts.size) return null
+        fun sameRoster(): Boolean {
+            val current = runCatching { SensorBluetooth.mygatts() }.getOrNull() ?: return false
+            return current.size == roster.size && current.indices.all {
+                current[it] === roster[it] && current[it].SerialNumber == identities[it]
+            }
+        }
+        fun sameRelease(cohort: Cohort) = releaseState.isReleasedKey(cohort.id) &&
+            sourceLaneReleases[cohort.id] === cohort.release
+        val witness = SourceQuiescenceWitness {
+            SensorIdentity.stableResolverRevision() == resolverRevision && sameRoster() && cohorts.all { cohort ->
+                sameRelease(cohort) && cohort.evidence.all { (cb, observed) ->
+                    cb.currentApplicationReleaseEvidence() === observed
+                } && sameRelease(cohort)
+            } && sameRoster() && SensorIdentity.stableResolverRevision() == resolverRevision
+        }
+        return witness.takeIf { it.stillCurrent() }
+    }
+
     /** Called under a driver monitor; never acquire a route/registry lock here. */
     @JvmStatic
     fun onSourceTransportQuiescenceChanged(serial: String) {

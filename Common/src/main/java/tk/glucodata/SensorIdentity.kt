@@ -9,6 +9,15 @@ import tk.glucodata.drivers.ManagedSensorRuntime
 object SensorIdentity {
     private const val NULL_SENTINEL = "\u0000"
     private const val UNKNOWN_SENSOR_SENTINEL = "?"
+    // A caller can cheaply invalidate a point-in-time proof without repeating
+    // registry/JNI alias resolution under a route monitor. Null during any
+    // overlapping invalidation: neither a half-cleared cache nor the prior
+    // mapping is an admissible proof.
+    private data class ResolverRevision(val version: Long = 0L, val invalidations: Int = 0)
+    private val resolverRevision = java.util.concurrent.atomic.AtomicReference(ResolverRevision())
+    internal fun stableResolverRevision(): Long? =
+        resolverRevision.get().takeIf { it.invalidations == 0 }?.version
+
     private val nativeCanonicalCache = ConcurrentHashMap<String, String>()
     // raw id -> resolved app (canonical) sensor id. resolveAppSensorId iterates every driver's
     // identity adapter (each hitting SharedPreferences + regex), so it is far too costly to run
@@ -86,11 +95,16 @@ object SensorIdentity {
 
     @JvmStatic
     fun invalidateCaches() {
-        nativeCanonicalCache.clear()
-        appSensorIdCache.clear()
-        calibrationOwnerCache.clear()
-        matchCache.clear()
-        ManagedSensorRuntime.clearCaches()
+        resolverRevision.updateAndGet { ResolverRevision(it.version + 1L, it.invalidations + 1) }
+        try {
+            nativeCanonicalCache.clear()
+            appSensorIdCache.clear()
+            calibrationOwnerCache.clear()
+            matchCache.clear()
+            ManagedSensorRuntime.clearCaches()
+        } finally {
+            resolverRevision.updateAndGet { ResolverRevision(it.version + 1L, it.invalidations - 1) }
+        }
     }
 
     @JvmStatic
