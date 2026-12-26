@@ -219,6 +219,92 @@ class CooperativeReleaseGrantTests {
         assertTrue("a genuinely newer versioned legacy command remains eligible", WearSensorClaim.isDirectRequested())
     }
 
+    @Test fun managedImportOnArmedWatchCannotAcquireBeforeReleaseGrantEvenWithoutAnyPhoneProof() {
+        if (!Applic.isWearable) return
+        val context = Applic.app
+        WearProtocol.onPeerVersionReport(WearProtocol.handshake(), source)
+        val prefs = context.getSharedPreferences("tk.glucodata_preferences", Context.MODE_PRIVATE)
+        val epoch = generation - 1
+        val ticket = WearDirectSetup.Ticket(111, serial)
+        prefs.edit().putStringSet("sibionics_managed_sensors", setOf("$serial||Demo|eu|TEST||")).commit()
+        val payload = ManagedSensorHandoff.forSelectedSensor(context, serial)
+        prefs.edit().remove("sibionics_managed_sensors").commit()
+        val request = JSONObject(WearDirectSetup.requestPayload(payload, ticket).toString(Charsets.UTF_8))
+        request.getJSONObject("directSetupRequest").put("prepareEpoch", epoch)
+        val wire = request.toString().toByteArray()
+        var blockedBeforeMaterializing = false
+        val result = WearDirectSetup.applyReceived(context, source, wire, ticket) {
+            blockedBeforeMaterializing = SensorOwnershipRuntime.blocksLocalConnection(serial)
+            ManagedSensorHandoff.applyIncomingForDirect(context, wire, serial)
+        }
+        assertEquals(true, result?.applied)
+        assertTrue("the receiver holds a real callback, not just a history row",
+            SensorBluetooth.mygatts().any { SensorIdentity.matches(it.SerialNumber, serial) })
+        assertTrue("the physical connect gate must already be closed inside apply, before callbacks are created", blockedBeforeMaterializing)
+        val cold = ColdDriver(serial)
+        assertFalse(cold.schedule()); assertFalse(cold.pending())
+        assertFalse(SensorOwnershipRuntime.blocksLocalConnection("SIBI:UNRELATED"))
+        val token = beginWatch()
+        assertTrue(SensorOwnershipRuntime.blocksLocalConnection(serial))
+        assertTrue(WearDirectSet.watchApply(source, grantFrame(token)))
+        idle() // allow the real queued grant reconciliation to resume this staged callback
+        assertTrue("the granted lane is now selected", WearDirectSet.watchPrefers(serial) == true)
+        assertFalse("the pre-import fence must be superseded", WearDirectSet.watchSetupBlocksAcquisition(serial))
+        assertFalse("the physical acquisition gate must reopen after arbitration", SensorOwnershipRuntime.blocksLocalConnection(serial))
+    }
+
+    @Test fun obsoleteOrForeignPreparationDoesNotRunImportsOrFenceUnrelatedLanes() {
+        if (!Applic.isWearable) return
+        val context = Applic.app
+        WearProtocol.onPeerVersionReport(WearProtocol.handshake(), source)
+        fun apply(node: String, gen: Long, epoch: Long?, id: String, callback: () -> Boolean): Boolean {
+            val ticket = WearDirectSetup.Ticket(gen, id)
+            val payload = WearDirectSetup.requestPayload(JSONObject().toString().toByteArray(), ticket, epoch)
+            return WearDirectSetup.applyReceived(context, node, payload, ticket, apply = callback)?.applied == true
+        }
+        val sibling = "SIBI:OTHERFENCETEST"
+        assertTrue(apply(source, 1, generation - 1, serial) { SensorOwnershipRuntime.blocksLocalConnection(serial) })
+        assertFalse(apply("another-source", 2, generation, serial) { fail("foreign import replaced pending fence"); true })
+        assertTrue(apply(source, 2, null, sibling) { !SensorOwnershipRuntime.blocksLocalConnection(sibling) })
+        advance(211)
+        assertTrue("expiry by itself must never authorize the staged collector", WearDirectSet.watchSetupBlocksAcquisition(serial))
+        assertFalse("a genuinely absent Auto source can recover normally after abandonment",
+            WearDirectSet.watchSetupBlocksAcquisition(serial) { true })
+        val off = WearDirectSet.Snapshot(generation, false, emptyMap())
+        assertTrue(WearDirectSet.watchApply(source, WearDirectSet.encode(off)))
+        assertFalse(WearDirectSet.watchSetupBlocksAcquisition(serial))
+        assertFalse(apply(source, 3, generation - 1, serial) { fail("stale epoch imported after OFF"); true })
+        assertFalse(WearDirectSet.watchSetupBlocksAcquisition(sibling))
+    }
+
+    @Test fun actualPhoneSetupMarksOnlyCooperativeDirectAndDoesNotImportIntoUnfencedDraftPeer() {
+        if (Applic.isWearable) return
+        val sender = MessageSender.getMessageSender()!!
+        Wire.acceptScopedSetup = true
+        val payload = JSONObject().put("version", 1).put("takeover", true).toString().toByteArray()
+        fun run(epoch: Long?): Pair<Boolean, JSONObject?> {
+            val req = WearDirectSetup.begin(source, serial, epoch)!!
+            Wire.sent.clear()
+            return try {
+                val ok = WearDirectSetup.awaitApplication(sender, req, payload, allowNativeLegacy = false)
+                val entry = Wire.sent.firstOrNull { it.second == WearMessagePath.SENSOR_HANDOFF }?.third
+                    ?.let { JSONObject(it.toString(Charsets.UTF_8)).getJSONObject("directSetupRequest") }
+                ok to entry
+            } finally { WearDirectSetup.finish(req) }
+        }
+        WearProtocol.onPeerVersionReport(WearProtocol.handshake(), source)
+        val modern = run(generation)
+        assertTrue(modern.first)
+        assertEquals(generation, modern.second!!.getLong("prepareEpoch"))
+        assertFalse(run(null).second!!.has("prepareEpoch"))
+        WearProtocol.onPeerVersionReport(("v:1\n" + WearDirectSetup.CAPABILITY + "\ncooperative-release-1").toByteArray(), source)
+        val draft = run(generation)
+        assertFalse(draft.first); assertNull("receiver cannot fence materialization", draft.second)
+        WearProtocol.onPeerVersionReport(("v:1\n" + WearDirectSetup.CAPABILITY).toByteArray(), source)
+        val legacy = run(generation)
+        assertTrue(legacy.first); assertFalse(legacy.second!!.has("prepareEpoch"))
+    }
+
     @Test fun deliveredReadyTransportCannotActivateTargetBeforeSourceApplicationGrant() {
         if (!Applic.isWearable) return
         // The sender receives a successful transport result, but the phone

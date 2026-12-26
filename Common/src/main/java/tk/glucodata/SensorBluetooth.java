@@ -1432,7 +1432,7 @@ public class SensorBluetooth {
             // after registering the adapter receiver; on a records-only holder
             // only non-Bluetooth followers can start.
             if (canRunWithoutNativeData && (!cb.usesBluetoothDiscovery() ||
-                    (bluetoothStarted && bluetoothIsEnabled()))) {
+                    (bluetoothStarted && bluetoothIsEnabled() && !SensorOwnershipRuntime.blocksLocalConnection(cb.SerialNumber)))) {
                 cb.connectDevice(0);
             }
         }

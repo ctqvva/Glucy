@@ -643,7 +643,7 @@ object SensorOwnershipRuntime {
      * READY/grant is pending or expired. Auto's existing autonomous lease
      * remains available when the peer is actually gone; no new Auto wire. */
     private fun cooperativeAcquisitionBlocked(serial: String): Boolean = if (Applic.isWearable) {
-        WearDirectSet.watchRevocationDeadline(serial) != null ||
+        WearDirectSet.watchSetupBlocksAcquisition(serial) { autoSwitchEnabled() && peerGone(true) } || WearDirectSet.watchRevocationDeadline(serial) != null ||
             WearDirectSet.watchBlocksAcquisition(serial) && !(autoSwitchEnabled() && (peerGone(true) || WearDirectSet.watchPrepareExpired(serial)))
     } else WearDirectSet.phoneAcquisitionFenceUntil(serial) > 0L
 

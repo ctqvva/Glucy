@@ -478,7 +478,9 @@ internal object WearDirectSet {
             prepared.any { it.nodeId != node || it.routeEpoch != epoch || it.result.get() != true } ||
             required.any { WearRoutingRequest.assignedElsewhere(node, it) || phoneGrantHoldUntil(it) > 0L }) return null
         val generation = next(node, state.snapshot)
-        val snapshot = Snapshot(generation, true, required.associateWith { generation }, WearProtocol.supportsCooperativeRelease(node))
+        val cooperative = WearProtocol.supportsCooperativeRelease(node)
+        if (prepared.any { it.cooperativeSetup?.let { mode -> mode != cooperative } == true }) return null
+        val snapshot = Snapshot(generation, true, required.associateWith { generation }, cooperative)
         // Preserve the pre-activation proof boundary across process death.
         // This is local comparison metadata only, never part of the wire route.
         val budgets = required.associateWith { id -> DirectAcquisitionBudget.laneMs(runCatching {
@@ -1168,6 +1170,56 @@ internal object WearDirectSet {
             route.lanes.keys.any { SensorIdentity.matches(it, serial) }
     } == true
 
+    // Scoped cooperative setup is received before the all-lane route.
+    // Store the fencing epoch before any driver can be materialized. An
+    // unrelated lane is never blocked. A newer route/OFF from the same
+    // source invalidates the staging record; an abandoned batch is bounded.
+    private fun importKey(serial: String): String? =
+        canonical(serial)?.let { "watch.import.${it.lowercase()}" }
+    private fun setupFence(lane: String) = runCatching {
+        JSONObject(prefs()?.getString(importKey(lane) ?: return null, null) ?: return null)
+    }.getOrNull()
+    private fun setupFenceLive(fence: JSONObject): Boolean {
+        val epoch = fence.optLong("epoch")
+        val node = fence.optString("node")
+        if (epoch <= 0 || node.isEmpty() || watchModernSeen(node) >= epoch) return false
+        val now = SystemClock.elapsedRealtime()
+        val start = fence.optLong("elapsed", -1)
+        return if (fence.optString("boot") == bootMarker()) DirectAcquisitionBudget.validElapsed(start, now, DirectAcquisitionBudget.ACK_MS)
+            else now < DirectAcquisitionBudget.ACK_MS
+    }
+    internal fun watchSetupStillHeld(node: String, epoch: Long, lane: String, alreadyLocal: Boolean): Boolean {
+        if (watchModernSeen(node) >= epoch) return false
+        val saved = setupFence(lane) ?: return false
+        return saved.optString("node") == node && saved.optLong("epoch") == epoch && setupFenceLive(saved) &&
+            (!saved.optBoolean("existing") || alreadyLocal)
+    }
+
+    /** Called on the serialized native dispatcher; never take the route lock
+     * while holding a setup/driver monitor. No GATT operation is performed. */
+    internal fun holdWatchSetup(node: String, epoch: Long, lane: String, alreadyLocal: Boolean): Boolean {
+        val key = importKey(lane) ?: return false
+        if (!Applic.isWearable || node.isBlank() || epoch <= watchModernSeen(node)) return false
+        val saved = setupFence(lane)
+        if (saved != null && setupFenceLive(saved)) {
+            if (saved.optString("node") != node || saved.optLong("epoch") > epoch) return false
+            if (saved.optLong("epoch") == epoch) return watchSetupStillHeld(node, epoch, lane, alreadyLocal)
+        }
+        val value = JSONObject().put("node", node).put("epoch", epoch).put("elapsed", SystemClock.elapsedRealtime())
+            .put("boot", bootMarker()).put("existing", alreadyLocal)
+        return prefs()?.edit()?.putString(key, value.toString())?.commit() == true
+    }
+
+    internal fun watchSetupBlocksAcquisition(lane: String, autonomousTakeover: () -> Boolean = { false }): Boolean {
+        val fence = setupFence(lane) ?: return false
+        if (watchModernSeen(fence.optString("node")) >= fence.optLong("epoch")) return false
+        if (fence.optBoolean("existing") && SensorOwnershipRuntime.hasFreshLocalReadingProof(lane)) return false
+        // Timeout alone is not a release grant. A genuinely disconnected
+        // Auto peer may use its normal takeover policy; receiving the newer
+        // route/OFF restores the ordinary gate immediately.
+        return setupFenceLive(fence) || !autonomousTakeover()
+    }
+
     internal fun watchBlocksAcquisition(serial: String): Boolean {
         val route = watchSnapshot()?.takeIf { it.releaseRequired && it.enabled } ?: return false
         val lane = route.lanes.keys.firstOrNull { SensorIdentity.matches(it, serial) } ?: return false
@@ -1435,7 +1487,12 @@ internal object WearDirectSet {
         }
     }
     fun clearWatchForLegacy(node: String) {
-        if (watchNode() != node || WearProtocol.directSetCapability(node) != false) return
+        if (WearProtocol.directSetCapability(node) != false) return
+        val shared = prefs() ?: return
+        val legacy = shared.all.filter { (k, v) -> k.startsWith("watch.import.") && v is String &&
+            runCatching { JSONObject(v).optString("node") == node }.getOrDefault(false) }.keys
+        if (legacy.isNotEmpty()) shared.edit().apply { legacy.forEach { remove(it) } }.commit()
+        if (watchNode() != node) return
         val removed = watchSnapshot()?.lanes?.keys.orEmpty()
         prefs()?.edit()?.remove("watch.snapshot")?.remove("watch.node")?.remove("watch.active")?.remove(pendingKey(node))?.commit()
         SensorOwnershipRuntime.onDirectRouteChangedSet(removed)
