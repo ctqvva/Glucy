@@ -115,6 +115,8 @@ class CooperativeReleaseGrantTests {
     }
 
     @After fun finish() {
+        NativeHistoryNames.fullNames.remove(serial)
+        SensorIdentity.invalidateCaches()
         idle()
         park {
             val releases = SensorOwnershipRuntime::class.java.getDeclaredField("releaseState").apply { isAccessible = true }
@@ -236,6 +238,11 @@ class CooperativeReleaseGrantTests {
         var blockedBeforeMaterializing = false
         val result = WearDirectSetup.applyReceived(context, source, wire, ticket) {
             blockedBeforeMaterializing = SensorOwnershipRuntime.blocksLocalConnection(serial)
+            // Applying native setup may teach the watch the full alias as its
+            // caches are rebuilt. The materialized driver's spelling must not
+            // create a gap between preflight and its first physical gate.
+            NativeHistoryNames.fullNames[serial] = "FULLIMPORT$suffix"
+            SensorIdentity.invalidateCaches()
             ManagedSensorHandoff.applyIncomingForDirect(context, wire, serial)
         }
         assertEquals(true, result?.applied)
@@ -244,8 +251,10 @@ class CooperativeReleaseGrantTests {
         assertFalse("a scoped import may not materialize an unrelated parked driver",
             SensorBluetooth.mygatts().any { SensorIdentity.matches(it.SerialNumber, other) })
         assertTrue("the physical connect gate must already be closed inside apply, before callbacks are created", blockedBeforeMaterializing)
-        val cold = ColdDriver(serial)
+        val cold = ColdDriver("FULLIMPORT$suffix")
         assertFalse(cold.schedule()); assertFalse(cold.pending())
+        NativeHistoryNames.fullNames.remove(serial)
+        SensorIdentity.invalidateCaches()
         assertFalse(SensorOwnershipRuntime.blocksLocalConnection("SIBI:UNRELATED"))
         val token = beginWatch()
         assertTrue(SensorOwnershipRuntime.blocksLocalConnection(serial))
@@ -272,7 +281,14 @@ class CooperativeReleaseGrantTests {
         assertFalse(WearDirectSet.watchSetupBlocksAcquisition(sibling))
         assertTrue(apply(source, 1, generation - 1, serial) { SensorOwnershipRuntime.blocksLocalConnection(serial) })
         assertFalse(apply("another-source", 2, generation, serial) { fail("foreign import replaced pending fence"); true })
+        WearProtocol.onPeerVersionReport(WearProtocol.handshake(), "another-source")
+        assertFalse(apply("another-source", 3, null, serial) { fail("foreign epochless import mutated staged setup"); true })
+        assertFalse(apply(source, 2, null, serial) { fail("delayed same-phone Auto mutated staged setup"); true })
         assertTrue(apply(source, 2, null, sibling) { !SensorOwnershipRuntime.blocksLocalConnection(sibling) })
+        assertFalse("legacy raw import of the staged lane must also be refused",
+            ManagedSensorHandoff.applyIncoming(context, ManagedSensorHandoff.forSelectedSensor(context, serial)))
+        assertTrue("a separately scoped raw sibling is not blanket-blocked",
+            ManagedSensorHandoff.applyIncoming(context, ManagedSensorHandoff.forSelectedSensor(context, sibling)))
         advance(211)
         assertTrue("expiry by itself must never authorize the staged collector", WearDirectSet.watchSetupBlocksAcquisition(serial))
         assertFalse("a genuinely absent Auto source can recover normally after abandonment",
@@ -331,6 +347,29 @@ class CooperativeReleaseGrantTests {
             assertTrue(WearDirectSet.watchApply(source, WearDirectSet.encode(off)))
             assertFalse(WearDirectSet.watchSetupBlocksAcquisition(full))
         } finally { NativeHistoryNames.fullNames.remove(short); SensorIdentity.invalidateCaches() }
+    }
+
+    @Test fun epochlessImportMustReestablishAsymmetricNegotiationAndRespectPreparedRoute() {
+        if (!Applic.isWearable) return
+        val ticket = WearDirectSetup.Ticket(108L, serial)
+        val wire = WearDirectSetup.requestPayload(JSONObject().toString().toByteArray(), ticket)
+        var applied = 0
+        fun receive() = WearDirectSetup.applyReceived(Applic.app, source, wire, ticket) { applied++; true }
+        WearProtocol.onPeerVersionReport(WearProtocol.handshake(), source)
+        WearProtocol.invalidateCooperativeReleaseCapability(source) // only receiver lost its discovery state
+        assertNull(receive())
+        assertEquals(0, applied)
+        WearProtocol.onPeerVersionReport(("v:1\n" + WearDirectSetup.CAPABILITY + "\ncooperative-release-1").toByteArray(), source)
+        assertEquals(false, receive()?.applied); assertEquals(0, applied)
+        WearProtocol.onPeerVersionReport(WearProtocol.handshake(), source)
+        // The preliminary stamp is retired after PREPARE, but the awaiting
+        // route must continue protecting its exact lane until OFF.
+        beginWatch()
+        assertEquals(false, receive()?.applied); assertEquals(0, applied)
+        val off = WearDirectSet.Snapshot(generation + 1, false, emptyMap())
+        assertTrue(WearDirectSet.watchApply(source, WearDirectSet.encode(off)))
+        // None of these negative/unknown observations consumed the ticket.
+        assertEquals(true, receive()?.applied); assertEquals(1, applied)
     }
 
     @Test fun deliveredReadyTransportCannotActivateTargetBeforeSourceApplicationGrant() {

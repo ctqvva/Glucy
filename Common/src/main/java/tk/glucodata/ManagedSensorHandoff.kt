@@ -170,6 +170,15 @@ object ManagedSensorHandoff {
                 .takeIf { it.isNotEmpty() && it != "null" }
             if (standby && managedSensor == null) return@runCatching false
             val dexcomSerial = if (standby) null else DexcomWatchSetup.incomingSerial(root)
+            // Old handoff/Auto packets can arrive without a setup ticket at
+            // all. Never let them mutate an enrolled lane under a staged or
+            // granted Direct route. Independently scoped sibling imports still work.
+            val guardLegacy = directTarget == null && Applic.isWearable && WearDirectSet.hasWatchSetupReservation()
+            if (guardLegacy) {
+                val represented = listOfNotNull(managedSensor, dexcomSerial)
+                if (represented.isEmpty() || represented.any(WearDirectSet::watchSetupReserved) ||
+                    !validateDirectEntries(root, managedSensor ?: dexcomSerial!!, represented)) return@runCatching false
+            }
             if (directTarget != null) {
                 val represented = listOfNotNull(managedSensor, dexcomSerial)
                 if (standby || !validDirectScope(root, directTarget, represented)) return@runCatching false
@@ -195,7 +204,7 @@ object ManagedSensorHandoff {
                 localMedtrumId = localMedtrumId,
                 incomingMedtrumId = incomingMedtrumId,
                 standby = standby || directTarget != null,
-                readsHere = { SensorOwnershipRuntime.readsLocally(it) },
+                readsHere = { SensorOwnershipRuntime.readsLocally(it) || guardLegacy && WearDirectSet.watchSetupReserved(it) },
             )
             if (directTarget != null && incomingMedtrumId != null && !applyMedtrum) return@runCatching false
             if (incomingMedtrumId != null && !applyMedtrum) {
@@ -323,7 +332,7 @@ object ManagedSensorHandoff {
             // start. Without this the receiving device holds the sensor on paper and never
             // opens a connection — no GATT attempt, no broadcast fallback — until the app is
             // restarted, and the claim times out back to the sender.
-            SensorBluetooth.ensurePersistedManagedCallbacks(directTarget)
+            SensorBluetooth.ensurePersistedManagedCallbacks(directTarget ?: managedSensor.takeIf { guardLegacy })
             directTarget == null || (directSetupReady(ctx, directTarget) &&
                 (managedSensor == null || sibionicsCheckpointReady(ctx, managedSensor, entries)))
         }.getOrElse { th ->

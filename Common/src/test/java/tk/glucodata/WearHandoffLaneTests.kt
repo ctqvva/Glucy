@@ -22,6 +22,7 @@ class WearHandoffLaneTests {
 
     @Before fun init() {
         Applic.app = RuntimeEnvironment.getApplication() as NativeHistoryTestApplication
+        WearProtocol.onPeerVersionReport(WearProtocol.handshake(), "phone")
         prefs.edit().clear().commit()
         Applic.app.getSharedPreferences("wear_routing_request", Context.MODE_PRIVATE).edit().clear().commit()
         Applic.app.getSharedPreferences("wear_direct_setup", Context.MODE_PRIVATE).edit().clear().commit()

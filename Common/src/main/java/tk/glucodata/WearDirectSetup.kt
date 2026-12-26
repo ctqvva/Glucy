@@ -171,10 +171,19 @@ internal object WearDirectSetup {
             (value as Number).toLong().takeIf { it > 0L && parseTicket(frame) == ticket } ?: return null
         } else null
         // Inspect the established owner before entering the setup monitor.
-        if (epoch == null && WearProtocol.supportsCooperativeRelease(nodeId) && !WearProtocol.supportsScopedPrepare(nodeId)) {
-            // The unreleased v1 cooperative sender cannot distinguish Direct
-            // from Auto on this frame. Do not run an ambiguous import.
-            return Receipt(ticket, false)
+        if (epoch == null) {
+            // A cold receiver cannot infer the sender's release protocol from
+            // absence of a marker. Request its capability and leave the exact
+            // ticket retryable; never apply (or durably reject) while unknown.
+            when (WearProtocol.cooperativeReleaseCapability(nodeId)) {
+                null -> { MessageSender.requestProtocol(nodeId); return null }
+                true -> if (!WearProtocol.supportsScopedPrepare(nodeId)) return Receipt(ticket, false)
+                false -> Unit // known noncooperative peer
+            }
+            // Auto and single-lane setup are imports, not authority to replace
+            // the enrollment of a pending/active Direct acquisition (including
+            // imports from this same phone displaced by the newer global request).
+            if (WearDirectSet.watchSetupReserved(ticket.sensor)) return Receipt(ticket, false)
         }
         val alreadyLocal = epoch != null && SensorOwnershipRuntime.hasFreshLocalReadingProof(ticket.sensor)
         synchronized(this) {

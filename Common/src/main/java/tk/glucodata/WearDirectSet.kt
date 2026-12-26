@@ -1188,7 +1188,7 @@ internal object WearDirectSet {
         if (ids.isEmpty()) return emptyList()
         val current = canonical(lane)
         return ids.filter { it.equals(lane, true) ||
-            current != null && canonical(it)?.equals(current, true) == true }.mapNotNull(::storedSetup)
+            current != null && canonical(it)?.equals(current, true) == true || SensorIdentity.matches(it, lane) }.mapNotNull(::storedSetup)
     }
 
     private fun retireWatchSetups(node: String, through: Long) {
@@ -1226,6 +1226,7 @@ internal object WearDirectSet {
      * while holding a setup/driver monitor. No GATT operation is performed. */
     internal fun holdWatchSetup(node: String, epoch: Long, lane: String, alreadyLocal: Boolean): Boolean {
         if (!Applic.isWearable || !valid(lane) || node.isBlank() || epoch <= watchModernSeen(node) || epoch < watchCommandFloor(node)) return false
+        if (cooperativeRouteWithLane(lane) != null && watchNode() != node) return false
         val saved = setupFences(lane).filter(::setupFenceLive)
         if (saved.any { it.optString("node") != node || it.optLong("epoch") > epoch }) return false
         if (saved.any { it.optLong("epoch") == epoch }) return watchSetupStillHeld(node, epoch, lane, alreadyLocal)
@@ -1236,6 +1237,17 @@ internal object WearDirectSet {
         return prefs()?.edit()?.putString(importKey(lane), value.toString())?.putStringSet(IMPORT_LANES, ids + lane)
             ?.putLong("watch.importFloor.$node", epoch)?.commit() == true
     }
+
+    private fun cooperativeRouteWithLane(lane: String) = watchSnapshot()?.takeIf { route ->
+        route.releaseRequired && route.enabled && route.lanes.keys.any { SensorIdentity.matches(it, lane) }
+    }
+    internal fun hasWatchSetupReservation(): Boolean =
+        stagedLanes().any { storedSetup(it)?.let { f -> watchModernSeen(f.optString("node")) < f.optLong("epoch") } == true } ||
+            watchSnapshot()?.let { it.enabled && it.releaseRequired } == true
+
+    internal fun watchSetupReserved(lane: String): Boolean =
+        setupFences(lane).any { watchModernSeen(it.optString("node")) < it.optLong("epoch") } ||
+            cooperativeRouteWithLane(lane) != null
 
     internal fun watchSetupBlocksAcquisition(lane: String, autonomousTakeover: () -> Boolean = { false }): Boolean {
         return setupFences(lane).any { fence ->
