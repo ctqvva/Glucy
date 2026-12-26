@@ -308,26 +308,16 @@ object ManagedSensorHandoff {
                 Log.i(LOG_ID, "handoff applied: ${entries.length()} entries $perPrefs")
             }
             val dexcomSetup = parts.dexcom && DexcomWatchSetup.carriesSetup(root)
-            if (dexcomSetup && directTarget != null) {
-                // We are already on nativeOps: application must finish before
-                // the receipt, not be queued behind it.
-                if (!DexcomWatchSetup.applyOnWatch(root)) return@runCatching false
-                SensorIdentity.invalidateCaches()
-                requestBacklog(root, mirrorDiscarded = true)
-            } else if (dexcomSetup) {
-                // Builds a native record and the driver roster, like the netinfo
-                // and start handlers, which run one at a time on this slot; run
-                // beside them it could overlap a netinfo rebuild. The backlog is
-                // asked for after it, so it lands in the record this makes.
-                MessageReceiver.runNativeOp("Dexcom setup") {
-                    runCatching { DexcomWatchSetup.applyOnWatch(root) }
-                        .onFailure { Log.stack(LOG_ID, "Dexcom setup", it) }
-                    SensorIdentity.invalidateCaches()
-                    requestBacklog(root, mirrorDiscarded = true)
-                }
+            if (dexcomSetup) {
+                // Both scoped and legacy receivers already run on nativeOps.
+                // Keep the real record write with its guards instead of queuing
+                // it behind a later PREPARE; legacy retains best-effort import.
+                val applied = runCatching { DexcomWatchSetup.applyOnWatch(root) }
+                    .onFailure { Log.stack(LOG_ID, "Dexcom setup", it) }.getOrDefault(false)
+                if (directTarget != null && !applied) return@runCatching false
             }
             SensorIdentity.invalidateCaches()
-            if (!dexcomSetup) requestBacklog(root, mirrorDiscarded = false)
+            requestBacklog(root, mirrorDiscarded = dexcomSetup)
             // The record is now stored, but drivers are only built from storage at Bluetooth
             // start. Without this the receiving device holds the sensor on paper and never
             // opens a connection — no GATT attempt, no broadcast fallback — until the app is

@@ -216,14 +216,14 @@ internal object WearDirectSetup {
         if (!root.has(REQUEST)) return false
         val ticket = parseTicket(root.optJSONObject(REQUEST)) ?: return true
         if (nodeId.isBlank()) return true
-        MessageReceiver.runNativeOp("direct setup receipt") {
-            val receipt = applyReceived(context, nodeId, data!!, ticket,
-                ready = { ManagedSensorHandoff.directReceiptReady(context, data, ticket.sensor) }) {
-                ManagedSensorHandoff.applyIncomingForDirect(context, data, ticket.sensor)
-            } ?: return@runNativeOp
-            MessageSender.scope.launch {
-                MessageSender.getMessageSender()?.sendSensorHandoff(nodeId, receiptPayload(receipt), SEND_TIMEOUT_SECONDS)
-            }
+        // Already on the shared native queue. Do not redispatch and let a later
+        // legacy packet overtake the reservation before it has been persisted.
+        val receipt = applyReceived(context, nodeId, data!!, ticket,
+            ready = { ManagedSensorHandoff.directReceiptReady(context, data, ticket.sensor) }) {
+            ManagedSensorHandoff.applyIncomingForDirect(context, data, ticket.sensor)
+        } ?: return true
+        MessageSender.scope.launch {
+            MessageSender.getMessageSender()?.sendSensorHandoff(nodeId, receiptPayload(receipt), SEND_TIMEOUT_SECONDS)
         }
         return true
     }

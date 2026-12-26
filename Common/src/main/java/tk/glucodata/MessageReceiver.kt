@@ -220,17 +220,17 @@ class MessageReceiver: WearableListenerService() {
             }
             WearMessagePath.SENSOR_HANDOFF -> {
                 if (isWearable) {
-                    // Persist the identity only. Do NOT flip the watch into
-                    // "I own the sensor" here: the watch advertises that in
-                    // netinfo, and the phone answers by dropping its own BLE
-                    // and stopping the stream (netinfo.cpp) — so claiming it
-                    // before a real local connection exists kills data on both
-                    // devices. The watch starts owning the sensor only once it
-                    // actually connects.
-                    val context = if (MainActivity.thisone == null) Applic.app else MainActivity.thisone
-                    if (context != null && WearDirectSetup.onWatchRequest(context, messageEvent.sourceNodeId, data)) return
-                    val ok = ManagedSensorHandoff.applyIncoming(context, data)
-                    Log.i(LOG_ID, "sensor handoff stored=$ok")
+                    // Setup validation and all writes (including legacy Dexcom) share
+                    // the route/prepare slot. A check on the service thread is stale
+                    // as soon as an earlier scoped message begins materializing.
+                    val node = messageEvent.sourceNodeId
+                    runNativeOp("sensor handoff") {
+                        val context = Applic.app ?: return@runNativeOp
+                        if (!WearDirectSetup.onWatchRequest(context, node, data)) {
+                            val stored = ManagedSensorHandoff.applyIncoming(context, data)
+                            Log.i(LOG_ID, "sensor handoff stored=$stored")
+                        }
+                    }
                 } else WearDirectSetup.onPhoneReceipt(messageEvent.sourceNodeId, data)
             }
             WearMessagePath.SENSOR_CLAIM_STATUS -> {

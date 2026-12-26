@@ -349,6 +349,41 @@ class CooperativeReleaseGrantTests {
         } finally { NativeHistoryNames.fullNames.remove(short); SensorIdentity.invalidateCaches() }
     }
 
+    @Test fun legacyReceiverPacketCannotOvertakeEarlierQueuedReservation() {
+        if (!Applic.isWearable) return
+        val prefs = Applic.app.getSharedPreferences("tk.glucodata_preferences", Context.MODE_PRIVATE)
+        val roster = "sibionics_managed_sensors"
+        prefs.edit().putStringSet(roster, setOf("$serial||Demo|eu|TEST||")).commit()
+        val payload = ManagedSensorHandoff.forSelectedSensor(Applic.app, serial)
+        prefs.edit().remove(roster).commit()
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val drained = CountDownLatch(1)
+        val held = java.util.concurrent.atomic.AtomicBoolean(false)
+        MessageReceiver.runNativeOp("queued prepare") {
+            entered.countDown()
+            if (release.await(10, TimeUnit.SECONDS))
+                held.set(WearDirectSet.holdWatchSetup(source, generation, serial, alreadyLocal = false))
+        }
+        try {
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            val event = object : com.google.android.gms.wearable.MessageEvent {
+                override fun getRequestId() = 1
+                override fun getSourceNodeId() = source
+                override fun getPath() = WearMessagePath.SENSOR_HANDOFF.wire
+                override fun getData() = payload
+            }
+            MessageReceiver().onMessageReceived(event)
+            assertFalse("legacy receiver must not apply ahead of an earlier queued prepare", prefs.contains(roster))
+        } finally {
+            release.countDown()
+            MessageReceiver.runNativeOp("drain legacy receive") { drained.countDown() }
+            assertTrue(drained.await(5, TimeUnit.SECONDS))
+        }
+        assertTrue(held.get())
+        assertFalse("after serialization the matching reservation rejects the old packet", prefs.contains(roster))
+    }
+
     @Test fun epochlessImportMustReestablishAsymmetricNegotiationAndRespectPreparedRoute() {
         if (!Applic.isWearable) return
         val ticket = WearDirectSetup.Ticket(108L, serial)
