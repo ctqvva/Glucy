@@ -41,6 +41,50 @@ class NativeHistoryOwnershipTests {
         SensorIdentity.invalidateCaches()
     }
 
+    @Test fun delayedNativeIdentityLookupCannotRepopulateInvalidatedCache() =
+        verifyDelayedIdentityLookup { alias, _ -> SensorIdentity.canonicalSensorId(alias) }
+
+    @Test fun delayedMatchCannotRepopulateInvalidatedAliasRelationship() =
+        verifyDelayedIdentityLookup { alias, old -> SensorIdentity.matches(alias, old) }
+
+    private fun verifyDelayedIdentityLookup(lookup: (String, String) -> Any?) {
+        val alias = "QALIAS098"
+        val old = "QOLD098"
+        val replacement = "QNEW098"
+        NativeHistoryNames.fullNames[alias] = old
+        NativeHistoryNames.fullNames[old] = old
+        NativeHistoryNames.fullNames[replacement] = replacement
+        SensorIdentity.invalidateCaches()
+        val entered = java.util.concurrent.CountDownLatch(1)
+        val unblock = java.util.concurrent.CountDownLatch(1)
+        val oldLookup = java.util.concurrent.FutureTask<Any?> { lookup(alias, old) }
+        val worker = Thread(oldLookup)
+        NativeHistoryNames.beforeNameReturn = { id, result ->
+            if (id == alias && Thread.currentThread() === worker && entered.count != 0L) {
+                assertEquals(old, result)
+                entered.countDown()
+                unblock.await(5, java.util.concurrent.TimeUnit.SECONDS)
+            }
+        }
+        try {
+            worker.start()
+            assertTrue("native getter must have captured the obsolete alias before retirement",
+                entered.await(3, java.util.concurrent.TimeUnit.SECONDS))
+            NativeHistoryNames.fullNames[alias] = replacement
+            SensorIdentity.invalidateCaches()
+            unblock.countDown()
+            oldLookup.get(5, java.util.concurrent.TimeUnit.SECONDS)
+            assertEquals("a completed pre-invalidation query cannot poison a new revision",
+                replacement, SensorIdentity.canonicalSensorId(alias))
+            org.junit.Assert.assertFalse(SensorIdentity.matches(alias, old))
+            assertTrue(SensorIdentity.matches(alias, replacement))
+        } finally {
+            unblock.countDown()
+            worker.join(3_000)
+            NativeHistoryNames.beforeNameReturn = null
+        }
+    }
+
     @Test
     fun localApiAndNightscoutMirrorsKeepRoomOwnershipThroughNativeShortNames() {
         for (fullName in listOf("API-123456789ABC", "NSF-23456789ABCD")) {
@@ -181,9 +225,12 @@ class NativeHistoryNames {
         val fullNames = mutableMapOf<String, String>()
         val histories = mutableMapOf<String, LongArray>()
         val historyReads = mutableListOf<String>()
+        @Volatile var beforeNameReturn: ((String, String?) -> Unit)? = null
 
         @JvmStatic @Implementation fun __staticInitializer__() {}
-        @JvmStatic @Implementation fun resolveFullSensorName(id: String): String? = fullNames[id]
+        @JvmStatic @Implementation fun resolveFullSensorName(id: String): String? = fullNames[id].also {
+            beforeNameReturn?.invoke(id, it)
+        }
         @JvmStatic @Implementation fun getGlucoseHistoryForSensor(id: String, start: Long): LongArray? {
             historyReads += id
             return histories[id]
