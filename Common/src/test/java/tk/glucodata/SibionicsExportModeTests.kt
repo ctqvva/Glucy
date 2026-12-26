@@ -24,11 +24,15 @@ class SibionicsExportModeTests {
     private val sensor = "SIBI:0683013AQT9"
     private val drivers = mutableListOf<SibionicsBleManager>()
     private var previousApp: Applic? = null
+    private var previousHolder: SensorBluetooth? = null
+    private var previousAutoconnect = false
     private var previousUnit = 0
 
     @Before
     fun setUp() {
         previousApp = Applic.app
+        previousHolder = SensorBluetooth.blueone
+        previousAutoconnect = SuperGattCallback.autoconnect
         previousUnit = Applic.unit
         Applic.app = RuntimeEnvironment.getApplication() as Applic
         Applic.unit = 0
@@ -45,6 +49,8 @@ class SibionicsExportModeTests {
         CalibrationAccess.unregisterForTests()
         SensorIdentity.invalidateCaches()
         Applic.app = previousApp
+        SensorBluetooth.blueone = previousHolder
+        SuperGattCallback.autoconnect = previousAutoconnect
         Applic.unit = previousUnit
     }
 
@@ -247,9 +253,15 @@ class SibionicsExportModeTests {
         fun field(name: String) = SibionicsBleManager::class.java.getDeclaredField(name).apply { isAccessible = true }
         // The normal standby provisioning frame materializes the warm-up callback
         // before any later acknowledged Direct route attempts to acquire it.
+        // Force the records-only holder that can legitimately already exist
+        // on a companion before standby import.
+        SensorBluetooth.blueone = SensorBluetooth().apply { bluetoothStarted = false }
         val standby = org.json.JSONObject(payload(0L, 0).toString(Charsets.UTF_8)).put("version", 2)
         assertTrue(ManagedSensorHandoff.applyIncoming(context, standby.toString().toByteArray()))
-        val callback = restored()
+        // Mutate the one callback the import really installed, not a second
+        // synthetic callback that the receiver would correctly ignore.
+        val callback = SensorBluetooth.mygatts().filterIsInstance<SibionicsBleManager>()
+            .single { SensorIdentity.matches(it.SerialNumber, sensor) }.also { drivers += it }
         assertEquals(0L, field("startTimeMs").getLong(callback))
         assertEquals(0, field("lastIndex").getInt(callback))
         val setup = registry.localHandoffSetup(context, sensor)
