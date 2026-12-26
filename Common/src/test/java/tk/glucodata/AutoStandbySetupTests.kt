@@ -118,6 +118,52 @@ class AutoStandbySetupTests {
         assertEquals("do not rewind either history lane or decouple its fallback", listOf(150, 140, 140, 123), read())
     }
 
+    @Test fun connectedButPastCadenceAiDexCannotExportItsOldDownloadCheckpoint() {
+        val aidex = "X-TESTCADENCE01"
+        prefs.edit().putStringSet("aidex_sensors", setOf("$aidex|AA:BB:CC:DD:EE:FF")).commit()
+        val native = Applic.app.getSharedPreferences("AiDexNativePrefs", Context.MODE_PRIVATE)
+        val fields = listOf("historyRawNextIndex", "historyBriefNextIndex", "historyFallbackIndex", "historyFallbackGlucose")
+            .map { "${it}_$aidex" }
+        native.edit().apply { fields.forEach { putInt(it, 42) } }.commit()
+        class Driver : SuperGattCallback(aidex, 0L, 0) {
+            override fun getReadingIntervalMinutes() = 1
+            fun connectLocally() {
+                val gatt = org.robolectric.shadow.api.Shadow.newInstanceOf(android.bluetooth.BluetoothGatt::class.java)
+                mBluetoothGatt = gatt
+                onConnectionStateChange(gatt, 0, android.bluetooth.BluetoothProfile.STATE_CONNECTED)
+            }
+            fun accept(sample: Long) = markLocalReadingAccepted(sample)
+        }
+        val driver = Driver()
+        SensorBluetooth.gattcallbacks.add(driver)
+        SensorIdentity.invalidateCaches()
+        try {
+            SensorOwnershipRuntime.onLocalBluetoothStateChanged(true)
+            driver.connectLocally()
+            driver.accept(System.currentTimeMillis())
+            assertTrue(SensorOwnershipRuntime.readsLocally(aidex))
+            assertTrue(SensorOwnershipRuntime.freshLocalReadingSample(aidex, strict = true) != null)
+            fun lanes() = AutoSensorSwitch.eligibleProvisionLanes(Applic.app)
+            assertTrue(lanes().single { SensorIdentity.matches(it.sensor, aidex) }.phoneReads)
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(121))
+            assertTrue("the previous loose connected-owner window still regards this source as fresh",
+                SensorOwnershipRuntime.hasFreshLocalReadingProof(aidex))
+            assertNull("an accepted sample outside its declared cadence is not a setup checkpoint source",
+                SensorOwnershipRuntime.freshLocalReadingSample(aidex, strict = true))
+            val t = Transport(deliversReceipt = false)
+            AutoSensorSwitch.provisionNow(Applic.app, node, source, ::lanes, t, now)
+            val sent = t.sent.first().getJSONArray("entries")
+            val keys = (0 until sent.length()).map { sent.getJSONObject(it).getString("key") }
+            assertTrue("credential/setup roster is still sent", "aidex_sensors" in keys)
+            assertTrue("an expired source receipt cannot overwrite any coupled cursor field", fields.none { it in keys })
+        } finally {
+            SensorBluetooth.gattcallbacks.remove(driver)
+            SensorOwnershipRuntime.onLocalBluetoothStateChanged(false)
+            SensorOwnershipRuntime.onLocalBluetoothStateChanged(true)
+            SensorIdentity.invalidateCaches()
+        }
+    }
+
     @Test fun missingApplicationReceiptRemainsDueInsteadOfSuppressingSetupForAnHour() {
         val t = Transport(deliversReceipt = false)
         AutoSensorSwitch.provisionNow(Applic.app, node, source, { listOf(lane) }, t, now)

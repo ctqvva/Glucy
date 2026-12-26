@@ -212,7 +212,8 @@ object AutoSensorSwitch {
         val persisted = ManagedSensorIdentityRegistry.persistedSensorIds(context)
         return ids.map { id -> ProvisionLane(id,
             persisted.any { SensorIdentity.matches(it, id) }, DexcomWatchSetup.canSendToWatch(id),
-            SensorOwnershipRuntime.hasFreshLocalReadingProof(id), SensorOwnershipRuntime.peerReportsOwning(id),
+            SensorOwnershipRuntime.freshLocalReadingSample(id, strict = true) != null,
+            SensorOwnershipRuntime.peerReportsOwning(id),
             SensorOwnershipRuntime.hasStoodDown(id)) }
     }
 
