@@ -478,7 +478,9 @@ internal object WearDirectSet {
             prepared.any { it.nodeId != node || it.routeEpoch != epoch || it.result.get() != true } ||
             required.any { WearRoutingRequest.assignedElsewhere(node, it) || phoneGrantHoldUntil(it) > 0L }) return null
         val generation = next(node, state.snapshot)
-        val snapshot = Snapshot(generation, true, required.associateWith { generation }, WearProtocol.supportsCooperativeRelease(node))
+        val cooperative = WearProtocol.supportsCooperativeRelease(node)
+        if (prepared.any { it.cooperativeSetup?.let { mode -> mode != cooperative } == true }) return null
+        val snapshot = Snapshot(generation, true, required.associateWith { generation }, cooperative)
         // Preserve the pre-activation proof boundary across process death.
         // This is local comparison metadata only, never part of the wire route.
         val budgets = required.associateWith { id -> DirectAcquisitionBudget.laneMs(runCatching {
@@ -1168,6 +1170,96 @@ internal object WearDirectSet {
             route.lanes.keys.any { SensorIdentity.matches(it, serial) }
     } == true
 
+    // Scoped cooperative setup is received before the all-lane route.
+    // Store the fencing epoch before any driver can be materialized. An
+    // unrelated lane is never blocked. A newer route/OFF from the same
+    // source invalidates the staging record; an abandoned batch is bounded.
+    private const val IMPORT_LANES = "watch.importLanes"
+    private fun importKey(wireLane: String) = "watch.import.$wireLane"
+    private fun stagedLanes() = prefs()?.getStringSet(IMPORT_LANES, emptySet()).orEmpty()
+    private fun storedSetup(wireLane: String) = runCatching {
+        JSONObject(prefs()?.getString(importKey(wireLane), null) ?: return null)
+    }.getOrNull()
+    // Import can teach the registry a full sensor name. Look up both stored
+    // and current spellings against the same current registry, not a key
+    // canonicalized once before creation. Only live staging lanes are indexed.
+    private fun setupFences(lane: String): List<JSONObject> {
+        val ids = stagedLanes()
+        if (ids.isEmpty()) return emptyList()
+        val current = canonical(lane)
+        return ids.filter { it.equals(lane, true) ||
+            current != null && canonical(it)?.equals(current, true) == true || SensorIdentity.matches(it, lane) }.mapNotNull(::storedSetup)
+    }
+
+    private fun retireWatchSetups(node: String, through: Long) {
+        val shared = prefs() ?: return
+        val ids = stagedLanes()
+        val done = ids.filter { storedSetup(it)?.let { f -> f.optString("node") == node && f.optLong("epoch") <= through } == true }.toSet()
+        if (done.isNotEmpty()) shared.edit().apply {
+            done.forEach { remove(importKey(it)) }
+            putStringSet(IMPORT_LANES, ids - done)
+        }.commit()
+    }
+    internal fun watchCommandFloor(node: String): Long = maxOf(watchModernSeen(node),
+        prefs()?.getLong("watch.importFloor.$node", 0L) ?: 0L)
+
+    internal fun acceptedLegacyAfterSetup(node: String, generation: Long) { retireWatchSetups(node, generation) }
+
+    private fun setupFenceLive(fence: JSONObject): Boolean {
+        val epoch = fence.optLong("epoch")
+        val node = fence.optString("node")
+        if (epoch <= 0 || node.isEmpty() || watchModernSeen(node) >= epoch) return false
+        val now = SystemClock.elapsedRealtime()
+        val start = fence.optLong("elapsed", -1)
+        return if (fence.optString("boot") == bootMarker()) DirectAcquisitionBudget.validElapsed(start, now, DirectAcquisitionBudget.ACK_MS)
+            else now < DirectAcquisitionBudget.ACK_MS
+    }
+    internal fun watchSetupStillHeld(node: String, epoch: Long, lane: String, alreadyLocal: Boolean): Boolean {
+        if (watchModernSeen(node) >= epoch) return false
+        return setupFences(lane).any { saved ->
+            saved.optString("node") == node && saved.optLong("epoch") == epoch && setupFenceLive(saved) &&
+                (!saved.optBoolean("existing") || alreadyLocal)
+        }
+    }
+
+    /** Called on the serialized native dispatcher; never take the route lock
+     * while holding a setup/driver monitor. No GATT operation is performed. */
+    internal fun holdWatchSetup(node: String, epoch: Long, lane: String, alreadyLocal: Boolean): Boolean {
+        if (!Applic.isWearable || !valid(lane) || node.isBlank() || epoch <= watchModernSeen(node) || epoch < watchCommandFloor(node)) return false
+        if (cooperativeRouteWithLane(lane) != null && watchNode() != node) return false
+        val saved = setupFences(lane).filter(::setupFenceLive)
+        if (saved.any { it.optString("node") != node || it.optLong("epoch") > epoch }) return false
+        if (saved.any { it.optLong("epoch") == epoch }) return watchSetupStillHeld(node, epoch, lane, alreadyLocal)
+        val ids = stagedLanes()
+        if (lane !in ids && ids.count { storedSetup(it)?.let { f -> f.optString("node") == node && f.optLong("epoch") == epoch } == true } >= MAX_LANES) return false
+        val value = JSONObject().put("node", node).put("epoch", epoch).put("elapsed", SystemClock.elapsedRealtime())
+            .put("boot", bootMarker()).put("existing", alreadyLocal)
+        return prefs()?.edit()?.putString(importKey(lane), value.toString())?.putStringSet(IMPORT_LANES, ids + lane)
+            ?.putLong("watch.importFloor.$node", epoch)?.commit() == true
+    }
+
+    private fun cooperativeRouteWithLane(lane: String) = watchSnapshot()?.takeIf { route ->
+        route.releaseRequired && route.enabled && route.lanes.keys.any { SensorIdentity.matches(it, lane) }
+    }
+    internal fun hasWatchSetupReservation(): Boolean =
+        stagedLanes().any { storedSetup(it)?.let { f -> watchModernSeen(f.optString("node")) < f.optLong("epoch") } == true } ||
+            watchSnapshot()?.let { it.enabled && it.releaseRequired } == true
+
+    internal fun watchSetupReserved(lane: String): Boolean =
+        setupFences(lane).any { watchModernSeen(it.optString("node")) < it.optLong("epoch") } ||
+            cooperativeRouteWithLane(lane) != null
+
+    internal fun watchSetupBlocksAcquisition(lane: String, autonomousTakeover: () -> Boolean = { false }): Boolean {
+        return setupFences(lane).any { fence ->
+            if (watchModernSeen(fence.optString("node")) >= fence.optLong("epoch")) return@any false
+            if (fence.optBoolean("existing") && SensorOwnershipRuntime.hasFreshLocalReadingProof(lane)) return@any false
+        // Timeout alone is not a release grant. A genuinely disconnected
+        // Auto peer may use its normal takeover policy; receiving the newer
+        // route/OFF restores the ordinary gate immediately.
+            setupFenceLive(fence) || !autonomousTakeover()
+        }
+    }
+
     internal fun watchBlocksAcquisition(serial: String): Boolean {
         val route = watchSnapshot()?.takeIf { it.releaseRequired && it.enabled } ?: return false
         val lane = route.lanes.keys.firstOrNull { SensorIdentity.matches(it, serial) } ?: return false
@@ -1330,7 +1422,7 @@ internal object WearDirectSet {
         synchronized(this) {
             val shared = prefs() ?: return false
             previous = watchSnapshot()?.takeIf { watchNode() == node }
-            val seen = shared.getLong(seenKey(node), 0)
+            val seen = watchCommandFloor(node)
             if (!newer(previous, incoming, seen)) return false
             if (previous != incoming) {
                 if (grant != null) return false // no matching PREPARE/READY on this target
@@ -1353,6 +1445,7 @@ internal object WearDirectSet {
         val changed = previous != incoming
         val removed = if (changed) (previous?.lanes?.keys ?: setOfNotNull(WearSensorClaim.legacyTargetIfDirect())) - incoming.lanes.keys else emptySet()
         if (changed) {
+            retireWatchSetups(node, incoming.generation)
             progressSent.clear()
             revocationSent.clear()
             WearSensorClaim.stopLegacyMonitorForSet()

@@ -136,6 +136,19 @@ object ManagedSensorHandoff {
     internal fun applyIncomingForDirect(context: Context, data: ByteArray?, target: String): Boolean =
         applyIncomingInternal(context, data, directTarget = target)
 
+    /** Establish the exact target before staging any physical fence. A
+     * malformed or cross-lane scoped import must not affect a real sensor. */
+    internal fun directSetupRepresents(data: ByteArray, target: String): Boolean = runCatching {
+        val root = JSONObject(String(data, StandardCharsets.UTF_8))
+        if (root.optInt("version") != VERSION || !root.optBoolean("takeover")) return false
+        val managed = root.optString("managedSensorId").trim().takeIf { it.isNotEmpty() && it != "null" }
+        val represented = listOfNotNull(managed, DexcomWatchSetup.incomingSerial(root))
+        validDirectScope(root, target, represented) && (represented.isNotEmpty() || nativeOnlyReceiverReady(root, target))
+    }.getOrDefault(false)
+
+    private fun validDirectScope(root: JSONObject, target: String, represented: List<String>): Boolean =
+        represented.all { SensorIdentity.matches(it, target) } && validateDirectEntries(root, target, represented)
+
     private fun applyIncomingInternal(context: Context?, data: ByteArray?, directTarget: String?): Boolean {
         val requireCompatibleCheckpoint = directTarget != null
         val ctx = context ?: Applic.app ?: return false
@@ -157,11 +170,18 @@ object ManagedSensorHandoff {
                 .takeIf { it.isNotEmpty() && it != "null" }
             if (standby && managedSensor == null) return@runCatching false
             val dexcomSerial = if (standby) null else DexcomWatchSetup.incomingSerial(root)
+            // Old handoff/Auto packets can arrive without a setup ticket at
+            // all. Never let them mutate an enrolled lane under a staged or
+            // granted Direct route. Independently scoped sibling imports still work.
+            val guardLegacy = directTarget == null && Applic.isWearable && WearDirectSet.hasWatchSetupReservation()
+            if (guardLegacy) {
+                val represented = listOfNotNull(managedSensor, dexcomSerial)
+                if (represented.isEmpty() || represented.any(WearDirectSet::watchSetupReserved) ||
+                    !validateDirectEntries(root, managedSensor ?: dexcomSerial!!, represented)) return@runCatching false
+            }
             if (directTarget != null) {
                 val represented = listOfNotNull(managedSensor, dexcomSerial)
-                if (standby || represented.any { !SensorIdentity.matches(it, directTarget) } ||
-                    !validateDirectEntries(root, directTarget, represented)
-                ) return@runCatching false
+                if (standby || !validDirectScope(root, directTarget, represented)) return@runCatching false
                 if (represented.isEmpty()) return@runCatching nativeOnlyReceiverReady(root, directTarget)
                 // A proven local stream already has its setup. A connected
                 // GATT without a fresh receipt isn't enough for that shortcut.
@@ -184,7 +204,7 @@ object ManagedSensorHandoff {
                 localMedtrumId = localMedtrumId,
                 incomingMedtrumId = incomingMedtrumId,
                 standby = standby || directTarget != null,
-                readsHere = { SensorOwnershipRuntime.readsLocally(it) },
+                readsHere = { SensorOwnershipRuntime.readsLocally(it) || guardLegacy && WearDirectSet.watchSetupReserved(it) },
             )
             if (directTarget != null && incomingMedtrumId != null && !applyMedtrum) return@runCatching false
             if (incomingMedtrumId != null && !applyMedtrum) {
@@ -288,31 +308,21 @@ object ManagedSensorHandoff {
                 Log.i(LOG_ID, "handoff applied: ${entries.length()} entries $perPrefs")
             }
             val dexcomSetup = parts.dexcom && DexcomWatchSetup.carriesSetup(root)
-            if (dexcomSetup && directTarget != null) {
-                // We are already on nativeOps: application must finish before
-                // the receipt, not be queued behind it.
-                if (!DexcomWatchSetup.applyOnWatch(root)) return@runCatching false
-                SensorIdentity.invalidateCaches()
-                requestBacklog(root, mirrorDiscarded = true)
-            } else if (dexcomSetup) {
-                // Builds a native record and the driver roster, like the netinfo
-                // and start handlers, which run one at a time on this slot; run
-                // beside them it could overlap a netinfo rebuild. The backlog is
-                // asked for after it, so it lands in the record this makes.
-                MessageReceiver.runNativeOp("Dexcom setup") {
-                    runCatching { DexcomWatchSetup.applyOnWatch(root) }
-                        .onFailure { Log.stack(LOG_ID, "Dexcom setup", it) }
-                    SensorIdentity.invalidateCaches()
-                    requestBacklog(root, mirrorDiscarded = true)
-                }
+            if (dexcomSetup) {
+                // Both scoped and legacy receivers already run on nativeOps.
+                // Keep the real record write with its guards instead of queuing
+                // it behind a later PREPARE; legacy retains best-effort import.
+                val applied = runCatching { DexcomWatchSetup.applyOnWatch(root, scoped = directTarget != null || guardLegacy) }
+                    .onFailure { Log.stack(LOG_ID, "Dexcom setup", it) }.getOrDefault(false)
+                if (directTarget != null && !applied) return@runCatching false
             }
             SensorIdentity.invalidateCaches()
-            if (!dexcomSetup) requestBacklog(root, mirrorDiscarded = false)
+            requestBacklog(root, mirrorDiscarded = dexcomSetup)
             // The record is now stored, but drivers are only built from storage at Bluetooth
             // start. Without this the receiving device holds the sensor on paper and never
             // opens a connection — no GATT attempt, no broadcast fallback — until the app is
             // restarted, and the claim times out back to the sender.
-            SensorBluetooth.ensurePersistedManagedCallbacks()
+            SensorBluetooth.ensurePersistedManagedCallbacks(directTarget ?: (managedSensor ?: dexcomSerial).takeIf { guardLegacy })
             directTarget == null || (directSetupReady(ctx, directTarget) &&
                 (managedSensor == null || sibionicsCheckpointReady(ctx, managedSensor, entries)))
         }.getOrElse { th ->

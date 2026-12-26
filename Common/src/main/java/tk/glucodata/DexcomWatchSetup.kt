@@ -76,7 +76,7 @@ object DexcomWatchSetup {
      * can change is the phone's slot, so a driver that has ended up on it is
      * moved to the slot the phone left.
      */
-    internal fun applyOnWatch(root: JSONObject): Boolean {
+    internal fun applyOnWatch(root: JSONObject, scoped: Boolean = false): Boolean {
         if (!Applic.isWearable) return false
         val part = root.optJSONObject(KEY) ?: return false
         val scan = part.optString(KEY_SCAN, "").takeIf { it.isNotEmpty() } ?: return false
@@ -102,10 +102,16 @@ object DexcomWatchSetup {
             Log.w(LOG_ID, "could not set up Dexcom $serial on this watch")
             return false
         }
+        if (scoped) {
+            SensorIdentity.invalidateCaches()
+            if (!SensorIdentity.matches(name, serial)) return false
+        }
         // Before the driver exists: its constructor reads the slot.
         DexcomBluetoothSlot.pin(name, slot)
         if (serial.isNotEmpty() && serial != name) DexcomBluetoothSlot.pin(serial, slot)
-        if (runCatching { Natives.getusebluetooth() }.getOrDefault(false)) {
+        if (scoped) {
+            SensorBluetooth.ensurePersistedNativeCallback(name)
+        } else if (runCatching { Natives.getusebluetooth() }.getOrDefault(false)) {
             Applic.updateDevices()
         } else {
             runCatching { Natives.updateUsedSensors() }
