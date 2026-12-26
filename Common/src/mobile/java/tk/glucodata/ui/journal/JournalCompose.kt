@@ -783,6 +783,15 @@ fun JournalEntrySheet(
                 }
 
                 JournalEntryType.CARBS -> {
+                    if (existingEntry == null && draft.foodItems.isEmpty() && !draft.pairWithDose &&
+                        (draft.amountText.isBlank() || draft.amountSuggested)
+                    ) {
+                        journalSheetItem(formFocus, key = "meal_photo") {
+                            MealPhotoAction { confirmedGrams ->
+                                draft = draft.copy(amountText = confirmedGrams, amountSuggested = false)
+                            }
+                        }
+                    }
                     if (foodLibraryEnabled) {
                         journalFoodRows(
                             row = { key, content -> journalSheetItem(formFocus, key, content) },
