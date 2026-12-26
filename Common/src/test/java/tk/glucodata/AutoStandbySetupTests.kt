@@ -57,6 +57,7 @@ class AutoStandbySetupTests {
                                   val modern: Boolean = true) : AutoSensorSwitch.ProvisionTransport {
         val sent = mutableListOf<JSONObject>()
         val receipts = mutableListOf<Boolean>()
+        var beforeApply: () -> Unit = {}
         override fun capability() = modern
         override fun send(payload: ByteArray): Boolean {
             sent += JSONObject(payload.toString(Charsets.UTF_8))
@@ -66,6 +67,7 @@ class AutoStandbySetupTests {
             WearDirectSetup.awaitKnownCapability(request, payload, true, { true }, send = { wire ->
                 send(wire)
                 if (deliversReceipt) {
+                    beforeApply()
                     val receipt = WearDirectSetup.applyReceived(Applic.app, "phone", wire, request.ticket,
                         ready = { ManagedSensorHandoff.directReceiptReady(Applic.app, wire, request.ticket.sensor) }) {
                         ManagedSensorHandoff.applyIncomingForDirect(Applic.app, wire, request.ticket.sensor)
@@ -77,6 +79,43 @@ class AutoStandbySetupTests {
                 }
                 true
             }, wait = {}, allowNativeLegacy = false)
+    }
+
+    @Test fun staleNonReadingPhoneRechecksAiDexStandbyWithoutOverwritingWatchCursorAndFallback() {
+        val aidex = "X-222227QA01"
+        prefs.edit().putStringSet("aidex_sensors", setOf("$aidex|AA:BB:CC:DD:EE:FF")).commit()
+        SensorIdentity.invalidateCaches()
+        val native = Applic.app.getSharedPreferences("AiDexNativePrefs", Context.MODE_PRIVATE)
+        native.edit().clear().commit()
+        fun cursor(raw: Int, brief: Int, fallback: Int) {
+            native.edit().putInt("historyRawNextIndex_$aidex", raw)
+                .putInt("historyBriefNextIndex_$aidex", brief)
+                .putInt("historyFallbackIndex_$aidex", brief)
+                .putInt("historyFallbackGlucose_$aidex", fallback).commit()
+        }
+        fun read() = listOf("historyRawNextIndex", "historyBriefNextIndex", "historyFallbackIndex", "historyFallbackGlucose")
+            .map { native.getInt("${it}_$aidex", -1) }
+        val collecting = AutoSensorSwitch.ProvisionLane(aidex, managed = true, dexcom = false, phoneReads = true, peerReads = false)
+        val t = Transport(deliversReceipt = true)
+        cursor(50, 40, 100)
+        AutoSensorSwitch.provisionNow(Applic.app, node, source, { listOf(collecting) }, t, now)
+        assertTrue("the original authoritative setup is acknowledged", t.receipts.last())
+        val initial = t.sent.size
+        if (Applic.isWearable) {
+            // Exercise the same strict receiver in the Wear flavor; only the
+            // phone side actually owns the reunion invalidation callback.
+            Applic.app.getSharedPreferences("wear_auto_switch_provisioned", Context.MODE_PRIVATE).edit().clear().commit()
+        } else AutoSensorSwitch.onPeerReachable(node)
+        // The sender's old persisted checkpoint is captured first; reuse this
+        // Robolectric context as the receiver after the send to model the watch
+        // advancing independently while the phone had no accepted reading.
+        cursor(50, 40, 100)
+        t.beforeApply = { cursor(150, 140, 123) }
+        AutoSensorSwitch.provisionNow(Applic.app, node, source, { listOf(collecting.copy(phoneReads = false)) },
+            t, now + 60_000L)
+        assertTrue("reunion rechecks application readiness", t.sent.size > initial)
+        assertTrue(t.receipts.last())
+        assertEquals("do not rewind either history lane or decouple its fallback", listOf(150, 140, 140, 123), read())
     }
 
     @Test fun missingApplicationReceiptRemainsDueInsteadOfSuppressingSetupForAnHour() {
