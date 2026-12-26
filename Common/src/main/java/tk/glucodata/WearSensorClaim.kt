@@ -189,7 +189,7 @@ object WearSensorClaim {
         // The global route's seen generation survives transport retirement.
         // Reject stale legacy ON *before* clearing the modern snapshot; an old
         // identical legacy command could otherwise restore its old ON intent.
-        val modernSeen = WearDirectSet.watchModernSeen(nodeId)
+        val modernSeen = WearDirectSet.watchCommandFloor(nodeId)
         if (route != null && route.generation <= modernSeen || legacy == true && modernSeen > 0L) return null
         if (WearDirectSet.watchSnapshot() != null) {
             if (WearDirectSet.watchNode() != nodeId || WearProtocol.directSetCapability(nodeId) != false) return null
@@ -234,6 +234,7 @@ object WearSensorClaim {
                 .putBoolean(KEY_ROUTE_DIRECT, route.direct).putString(KEY_ROUTE_SENSOR, route.serial)
                 .putLong(KEY_SEEN + nodeId, route.generation).remove(KEY_PENDING_RETURN)
         }) return null
+        WearDirectSet.acceptedLegacyAfterSetup(nodeId, route.generation)
         returnRetry?.cancel(false)
         returnRetry = null
         acknowledgeRoute(nodeId, route)

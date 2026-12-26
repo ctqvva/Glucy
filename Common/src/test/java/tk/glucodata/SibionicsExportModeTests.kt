@@ -145,6 +145,7 @@ class SibionicsExportModeTests {
         val ticket = WearDirectSetup.Ticket(1L, sensor)
         val wire = WearDirectSetup.requestPayload(payload(15), ticket)
         var applications = 0
+        WearProtocol.onPeerVersionReport(WearProtocol.handshake(), "phone-gs1")
         fun receive() = WearDirectSetup.applyReceived(context, "phone-gs1", wire, ticket,
             ready = { ManagedSensorHandoff.directReceiptReady(context, wire, sensor) }) {
             applications++
@@ -282,6 +283,7 @@ class SibionicsExportModeTests {
         val ticket = WearDirectSetup.Ticket(1L, sensor)
         val wire = WearDirectSetup.requestPayload(continuation, ticket)
         var applications = 0
+        WearProtocol.onPeerVersionReport(WearProtocol.handshake(), "phone-gs1-warmup")
         fun receive() = WearDirectSetup.applyReceived(context, "phone-gs1-warmup", wire, ticket,
             ready = { ManagedSensorHandoff.directReceiptReady(context, wire, sensor) }) {
             applications++

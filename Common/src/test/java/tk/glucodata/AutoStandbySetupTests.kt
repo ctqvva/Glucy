@@ -34,6 +34,8 @@ class AutoStandbySetupTests {
 
     @Before fun init() {
         Applic.app = RuntimeEnvironment.getApplication() as NativeHistoryTestApplication
+        WearProtocol.onPeerVersionReport(WearProtocol.handshake(), "phone")
+        WearProtocol.onPeerVersionReport(WearProtocol.handshake(), "phone-to-other-watch")
         prefs.edit().clear().putBoolean(AutoSensorSwitch.PREF_KEY, true)
             .putStringSet("sibionics_managed_sensors", setOf(record(source), record(second), record(independentlySelected)))
             .putLong("sibionics_test_cursor_$source", 17L).putLong("sibionics_test_cursor_$second", 27L)

@@ -17,6 +17,7 @@ internal object WearDirectSetup {
     private const val REQUEST = "directSetupRequest"
     private const val ACK = "directSetupAck"
     private const val PREFS = "wear_direct_setup"
+    private const val PREPARE_EPOCH = "prepareEpoch"
     private const val NEGOTIATE_MS = 3_000L
     private const val SEND_TIMEOUT_SECONDS = 5L
     private const val ACK_WAIT_MS = 4_000L
@@ -28,6 +29,9 @@ internal object WearDirectSetup {
                            val standby: Boolean = false) {
         val result = AtomicReference<Boolean>()
         val signal = CountDownLatch(1)
+        @Volatile var cooperativeSetup: Boolean? = null
+            private set
+        fun bindSetupMode(cooperative: Boolean) { cooperativeSetup = cooperative }
     }
     private val pending = ConcurrentHashMap<String, Pending>()
     private fun prefs() = Applic.app?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -75,8 +79,10 @@ internal object WearDirectSetup {
         val sensor = value.optString("sensor", "")
         return Ticket(generation, sensor).takeIf { generation > 0 && SensorIdentity.isUsableSensorId(sensor) }
     }
-    internal fun requestPayload(payload: ByteArray, ticket: Ticket): ByteArray =
-        JSONObject(payload.toString(Charsets.UTF_8)).put(REQUEST, encodeTicket(ticket)).toString().toByteArray()
+    internal fun requestPayload(payload: ByteArray, ticket: Ticket, prepareEpoch: Long? = null): ByteArray =
+        JSONObject(payload.toString(Charsets.UTF_8)).put(REQUEST, encodeTicket(ticket).apply {
+            if (prepareEpoch != null) put(PREPARE_EPOCH, prepareEpoch)
+        }).toString().toByteArray()
     internal fun receiptPayload(receipt: Receipt): ByteArray =
         JSONObject().put(ACK, encodeTicket(receipt.ticket).put("applied", receipt.applied)).toString().toByteArray()
     internal fun decodeReceipt(data: ByteArray?): Receipt? = runCatching {
@@ -113,21 +119,32 @@ internal object WearDirectSetup {
                 capable = WearProtocol.directSetupCapability(node)
             }
         }
+        // A cooperative receiver must block physical acquisition during
+        // import, not only after the later all-lane PREPARE. Older cooperative
+        // test builds cannot do so: never send them an importing payload.
+        val prepareEpoch = if (request.routeEpoch != null && !request.standby && !allowNativeLegacy) {
+            when (WearProtocol.cooperativeReleaseCapability(node)) {
+                true -> if (WearProtocol.supportsScopedPrepare(node)) request.routeEpoch else return false
+                false -> null // original noncooperative peer contract
+                null -> return false
+            }
+        } else null
+        if (request.routeEpoch != null && !request.standby && !allowNativeLegacy) request.bindSetupMode(prepareEpoch != null)
         return awaitKnownCapability(request, payload, capable,
             allowed = { MessageSender.outgoingAllowed() && canContinue() },
             send = { sender.sendSensorHandoff(node, it, SEND_TIMEOUT_SECONDS) },
-            wait = { request.signal.await(ACK_WAIT_MS, TimeUnit.MILLISECONDS) }, allowNativeLegacy = allowNativeLegacy)
+            wait = { request.signal.await(ACK_WAIT_MS, TimeUnit.MILLISECONDS) }, allowNativeLegacy = allowNativeLegacy, prepareEpoch = prepareEpoch)
     }
 
     /** The actual bounded retry logic, separated from transport/wait for deterministic tests. */
     internal fun awaitKnownCapability(request: Pending, payload: ByteArray, capable: Boolean?,
                                       allowed: () -> Boolean, send: (ByteArray) -> Boolean,
-                                      wait: () -> Unit, allowNativeLegacy: Boolean = true): Boolean {
+                                      wait: () -> Unit, allowNativeLegacy: Boolean = true, prepareEpoch: Long? = null): Boolean {
         if (!current(request) || !allowed() || capable == null) return false
         if (!capable) return allowNativeLegacy && send(payload) && current(request)
         if (allowNativeLegacy && ManagedSensorHandoff.nativeOnlyLegacyRoute(payload, request.ticket.sensor))
             return send(payload) && current(request)
-        val wire = requestPayload(payload, request.ticket)
+        val wire = requestPayload(payload, request.ticket, prepareEpoch)
         repeat(ATTEMPTS) {
             if (!current(request) || !allowed()) return false
             request.result.get()?.let { return it && current(request) }
@@ -147,6 +164,28 @@ internal object WearDirectSetup {
         val prefix = "received.$nodeId."
         val digest = java.security.MessageDigest.getInstance("SHA-256").digest(data)
             .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        val frame = runCatching { JSONObject(data.toString(Charsets.UTF_8)).optJSONObject(REQUEST) }.getOrNull()
+        val epoch = if (frame?.has(PREPARE_EPOCH) == true) {
+            val value = frame.opt(PREPARE_EPOCH)
+            if (value !is Long && value !is Int) return null
+            (value as Number).toLong().takeIf { it > 0L && parseTicket(frame) == ticket } ?: return null
+        } else null
+        // Inspect the established owner before entering the setup monitor.
+        if (epoch == null) {
+            // A cold receiver cannot infer the sender's release protocol from
+            // absence of a marker. Request its capability and leave the exact
+            // ticket retryable; never apply (or durably reject) while unknown.
+            when (WearProtocol.cooperativeReleaseCapability(nodeId)) {
+                null -> { MessageSender.requestProtocol(nodeId); return null }
+                true -> if (!WearProtocol.supportsScopedPrepare(nodeId)) return Receipt(ticket, false)
+                false -> Unit // known noncooperative peer
+            }
+            // Auto and single-lane setup are imports, not authority to replace
+            // the enrollment of a pending/active Direct acquisition (including
+            // imports from this same phone displaced by the newer global request).
+            if (WearDirectSet.watchSetupReserved(ticket.sensor)) return Receipt(ticket, false)
+        }
+        val alreadyLocal = epoch != null && SensorOwnershipRuntime.hasFreshLocalReadingProof(ticket.sensor)
         synchronized(this) {
             val highest = shared.getLong(prefix + "generation", 0L)
             if (ticket.generation < highest) return null
@@ -154,14 +193,17 @@ internal object WearDirectSetup {
                 if (ticket.sensor != shared.getString(prefix + "sensor", null) ||
                     digest != shared.getString(prefix + "digest", null)) return null
                 if (shared.contains(prefix + "applied"))
-                    return Receipt(ticket, shared.getBoolean(prefix + "applied", false) && ready())
+                    return Receipt(ticket, shared.getBoolean(prefix + "applied", false) &&
+                        (epoch == null || WearDirectSet.watchSetupStillHeld(nodeId, epoch, ticket.sensor, alreadyLocal)) && ready())
             }
             // Persist identity before application; if killed before the outcome,
             // a retried identical request can safely continue.
             if (!shared.edit().putLong(prefix + "generation", ticket.generation)
                     .putString(prefix + "sensor", ticket.sensor).putString(prefix + "digest", digest)
                     .remove(prefix + "applied").commit()) return null
-            val applied = runCatching(apply).getOrDefault(false)
+            val held = epoch == null || ManagedSensorHandoff.directSetupRepresents(data, ticket.sensor) &&
+                WearDirectSet.holdWatchSetup(nodeId, epoch, ticket.sensor, alreadyLocal)
+            val applied = held && runCatching(apply).getOrDefault(false)
             if (!shared.edit().putBoolean(prefix + "applied", applied).commit()) return null
             return Receipt(ticket, applied)
         }
@@ -174,14 +216,14 @@ internal object WearDirectSetup {
         if (!root.has(REQUEST)) return false
         val ticket = parseTicket(root.optJSONObject(REQUEST)) ?: return true
         if (nodeId.isBlank()) return true
-        MessageReceiver.runNativeOp("direct setup receipt") {
-            val receipt = applyReceived(context, nodeId, data!!, ticket,
-                ready = { ManagedSensorHandoff.directReceiptReady(context, data, ticket.sensor) }) {
-                ManagedSensorHandoff.applyIncomingForDirect(context, data, ticket.sensor)
-            } ?: return@runNativeOp
-            MessageSender.scope.launch {
-                MessageSender.getMessageSender()?.sendSensorHandoff(nodeId, receiptPayload(receipt), SEND_TIMEOUT_SECONDS)
-            }
+        // Already on the shared native queue. Do not redispatch and let a later
+        // legacy packet overtake the reservation before it has been persisted.
+        val receipt = applyReceived(context, nodeId, data!!, ticket,
+            ready = { ManagedSensorHandoff.directReceiptReady(context, data, ticket.sensor) }) {
+            ManagedSensorHandoff.applyIncomingForDirect(context, data, ticket.sensor)
+        } ?: return true
+        MessageSender.scope.launch {
+            MessageSender.getMessageSender()?.sendSensorHandoff(nodeId, receiptPayload(receipt), SEND_TIMEOUT_SECONDS)
         }
         return true
     }

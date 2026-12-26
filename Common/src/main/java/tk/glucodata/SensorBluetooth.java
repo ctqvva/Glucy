@@ -1386,24 +1386,29 @@ public class SensorBluetooth {
      * stored record and no driver: nothing connects, nothing falls back to broadcast, and the
      * claim just times out.
      */
-    public static void ensurePersistedManagedCallbacks() {
+    public static void ensurePersistedManagedCallbacks() { ensurePersistedManagedCallbacks(null); }
+
+    public static void ensurePersistedManagedCallbacks(String onlySensor) {
         final SensorBluetooth one = blueone;
         if (one == null) {
             return;
         }
         try {
-            one.addPersistedManagedCallbacks();
+            one.addPersistedManagedCallbacks(onlySensor);
         } catch (Throwable th) {
             Log.stack(LOG_ID, "ensurePersistedManagedCallbacks", th);
         }
     }
 
-    synchronized void addPersistedManagedCallbacks() {
+    synchronized void addPersistedManagedCallbacks() { addPersistedManagedCallbacks(null); }
+
+    private synchronized void addPersistedManagedCallbacks(String onlySensor) {
         final Context context = Applic.app;
         if (context == null) {
             return;
         }
         for (String sensorId : ManagedSensorIdentityRegistry.INSTANCE.persistedSensorIds(context)) {
+            if (onlySensor != null && !SensorIdentity.matches(sensorId, onlySensor)) continue;
             if (findGattCallbackIndex(sensorId) >= 0) {
                 continue;
             }
@@ -1432,7 +1437,7 @@ public class SensorBluetooth {
             // after registering the adapter receiver; on a records-only holder
             // only non-Bluetooth followers can start.
             if (canRunWithoutNativeData && (!cb.usesBluetoothDiscovery() ||
-                    (bluetoothStarted && bluetoothIsEnabled()))) {
+                    (bluetoothStarted && bluetoothIsEnabled() && !SensorOwnershipRuntime.blocksLocalConnection(cb.SerialNumber)))) {
                 cb.connectDevice(0);
             }
         }
