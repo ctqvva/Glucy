@@ -212,7 +212,8 @@ object AutoSensorSwitch {
         val persisted = ManagedSensorIdentityRegistry.persistedSensorIds(context)
         return ids.map { id -> ProvisionLane(id,
             persisted.any { SensorIdentity.matches(it, id) }, DexcomWatchSetup.canSendToWatch(id),
-            SensorOwnershipRuntime.readsLocally(id), SensorOwnershipRuntime.peerReportsOwning(id),
+            SensorOwnershipRuntime.freshLocalReadingSample(id, strict = true) != null,
+            SensorOwnershipRuntime.peerReportsOwning(id),
             SensorOwnershipRuntime.hasStoodDown(id)) }
     }
 
@@ -274,9 +275,18 @@ object AutoSensorSwitch {
             try {
                 if (!stillEligible(sensor)) continue
                 val success = runCatching {
+                    // A receiver may be checking setup again after reunion,
+                    // while its own cursor is ahead of this phone's. Only
+                    // a fresh accepted reading certifies source progression;
+                    // connection/warmup alone is not that evidence.
+                    val includeAcquisitionCheckpoint = lanes().any {
+                        SensorIdentity.matches(it.sensor, sensor) && canSource(it) && it.phoneReads
+                    }
                     val payload = if (capability || isMain)
-                        ManagedSensorHandoff.forSelectedSensor(context, sensor, refresh = lastAt > 0L)
-                    else ManagedSensorHandoff.createStandbyPayload(context, sensor)
+                        ManagedSensorHandoff.forSelectedSensor(context, sensor, refresh = lastAt > 0L,
+                            includeAcquisitionCheckpoint = includeAcquisitionCheckpoint)
+                    else ManagedSensorHandoff.createStandbyPayload(context, sensor,
+                        includeAcquisitionCheckpoint = includeAcquisitionCheckpoint)
                     if (capability) transport.prepare(request, payload) else transport.send(payload)
                 }.onFailure { Log.stack(LOG_ID, "standby setup", it) }.getOrDefault(false)
                 // After a receipt, recheck cancellation and current roster.

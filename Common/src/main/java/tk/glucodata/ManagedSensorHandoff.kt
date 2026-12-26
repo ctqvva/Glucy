@@ -19,6 +19,11 @@ object ManagedSensorHandoff {
     private const val STANDBY_VERSION = 2
     private const val MAIN_PREFS = "tk.glucodata_preferences"
     private const val AIDEX_NATIVE_PREFS = "AiDexNativePrefs"
+    // The two history cursors and the fallback associated with the brief
+    // cursor form one progress checkpoint. Never transfer only part of it.
+    private val aidexDownloadCheckpointPrefixes = listOf(
+        "historyRawNextIndex_", "historyBriefNextIndex_", "historyFallbackIndex_", "historyFallbackGlucose_",
+    )
     // Redundant AiDex PAIR-key vault. Carrying it lets the receiving device (e.g. the watch)
     // stream from the sensor unbonded on the saved key, instead of pairing from scratch.
     private const val AIDEX_PAIR_KEY_PRIMARY_PREFS = "AiDexPairKeysPrimary"
@@ -74,15 +79,20 @@ object ManagedSensorHandoff {
     }
 
     /** Capture the selected lane once before asynchronous transfer/route delivery. */
-    fun forSelectedSensor(context: Context, target: String, refresh: Boolean = false): ByteArray =
-        createScopedPayload(context, target, refresh, standby = false)
+    fun forSelectedSensor(
+        context: Context, target: String, refresh: Boolean = false, includeAcquisitionCheckpoint: Boolean = true,
+    ): ByteArray = createScopedPayload(context, target, refresh, standby = false,
+        includeAcquisitionCheckpoint = includeAcquisitionCheckpoint)
 
     /** Standby setup must not replace the watch's selected sensor. Version 1
      * readers reject this envelope instead of silently selecting its lane. */
-    fun createStandbyPayload(context: Context, sensorId: String): ByteArray =
-        createScopedPayload(context, sensorId, refresh = true, standby = true)
+    fun createStandbyPayload(context: Context, sensorId: String, includeAcquisitionCheckpoint: Boolean = true): ByteArray =
+        createScopedPayload(context, sensorId, refresh = true, standby = true,
+            includeAcquisitionCheckpoint = includeAcquisitionCheckpoint)
 
-    private fun createScopedPayload(context: Context?, target: String?, refresh: Boolean, standby: Boolean): ByteArray {
+    private fun createScopedPayload(
+        context: Context?, target: String?, refresh: Boolean, standby: Boolean, includeAcquisitionCheckpoint: Boolean = true,
+    ): ByteArray {
         val ctx = context ?: Applic.app
         val candidates = collectManagedCandidates(target)
         val currentManaged = if (ctx != null && target != null) {
@@ -98,7 +108,7 @@ object ManagedSensorHandoff {
         val entries = JSONArray()
         if (ctx != null && candidates.isNotEmpty()) {
             prefsToExport.forEach { prefsName ->
-                exportPrefs(ctx, prefsName, candidates, entries, standby)
+                exportPrefs(ctx, prefsName, candidates, entries, standby, includeAcquisitionCheckpoint)
             }
             exportMedtrumPrefs(ctx, candidates, entries)
         }
@@ -518,10 +528,16 @@ object ManagedSensorHandoff {
         candidates: Set<String>,
         entries: JSONArray,
         standby: Boolean,
+        includeAcquisitionCheckpoint: Boolean,
     ) {
         val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
         prefs.all.forEach { (key, value) ->
             if (standby && key == KEY_MANAGED_CURRENT) return@forEach
+            // A setup readiness recheck from a non-reader still needs the
+            // sensor record and pairing keys. Its stale download progression
+            // is not authoritative, even if the watch's GATT just dropped.
+            if (!includeAcquisitionCheckpoint && prefsName == AIDEX_NATIVE_PREFS &&
+                aidexDownloadCheckpointPrefixes.any { key.startsWith(it) }) return@forEach
             if (shouldExportKey(key, value, candidates, prefsName)) {
                 // A roster key may contain several sessions. Only send the
                 // records for the lane guarded by the receiver's ownership proof.
