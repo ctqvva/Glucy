@@ -18,24 +18,43 @@ object SensorIdentity {
     internal fun stableResolverRevision(): Long? =
         resolverRevision.get().takeIf { it.invalidations == 0 }?.version
 
-    private val nativeCanonicalCache = ConcurrentHashMap<String, String>()
+    private data class Resolved<out T>(val revision: Long, val value: T)
+    private val nativeCanonicalCache = ConcurrentHashMap<String, Resolved<String>>()
     // raw id -> resolved app (canonical) sensor id. resolveAppSensorId iterates every driver's
     // identity adapter (each hitting SharedPreferences + regex), so it is far too costly to run
     // per glucose point per frame — which the calibrated-chart draw path does. The mapping only
     // changes when the sensor set / auth material changes, so memoize it and clear on those events.
-    private val appSensorIdCache = ConcurrentHashMap<String, String>()
+    private val appSensorIdCache = ConcurrentHashMap<String, Resolved<String>>()
     // Same reason: asked per calibration row per chart point.
-    private val calibrationOwnerCache = ConcurrentHashMap<String, String>()
+    private val calibrationOwnerCache = ConcurrentHashMap<String, Resolved<String>>()
     // normalized "candidate\u0000expected" -> matches() result. The same reasoning as
     // appSensorIdCache above, for the one path it did not cover: managedMatches asks
     // every driver adapter to match live, and those adapters run regexes and registry
     // lookups. matches() is called per reading per sensor, from resolveAvailableMainSensor,
     // from dowithglucose, from resolveUiSnapshot and from the notification build, so the
     // matcher itself has to be memoized, not just the canonical-id lookup underneath it.
-    private val matchCache = ConcurrentHashMap<String, Boolean>()
+    private val matchCache = ConcurrentHashMap<String, Resolved<Boolean>>()
     // Ids arrive from many sources (native short names, MACs, advertised names, aliases),
     // so bound the key space rather than assume it stays as small as the sensor count.
     private const val MATCH_CACHE_MAX_ENTRIES = 4096
+
+    /** A slow registry/JNI lookup may finish after invalidateCaches cleared
+     * the maps. A value's stamp is the stable revision at lookup start, not
+     * at insertion. Even invalidation between the final check and put cannot
+     * turn its obsolete answer into a hit in the next stable revision. */
+    private inline fun <T> cached(cache: ConcurrentHashMap<String, Resolved<T>>, key: String,
+                                  maxEntries: Int = Int.MAX_VALUE, resolve: () -> T): T {
+        val revision = stableResolverRevision()
+        val previous = cache[key]
+        if (revision != null && previous != null && previous.revision == revision &&
+            stableResolverRevision() == revision) return previous.value
+        val resolved = resolve()
+        if (revision != null && stableResolverRevision() == revision) {
+            if (cache.size >= maxEntries) cache.clear()
+            cache[key] = Resolved(revision, resolved)
+        }
+        return resolved
+    }
 
     private fun normalized(sensorId: String?): String? {
         return sensorId
@@ -76,7 +95,7 @@ object SensorIdentity {
 
     private fun resolveNativeBackedCanonicalSensorId(sensorId: String?): String? {
         val raw = normalized(sensorId) ?: return null
-        return nativeCanonicalCache.getOrPut(raw) {
+        return cached(nativeCanonicalCache, raw) {
             runCatching { Natives.resolveFullSensorName(raw) }
                 .getOrNull()
                 ?.trim()
@@ -110,17 +129,16 @@ object SensorIdentity {
     @JvmStatic
     fun resolveAppSensorId(sensorId: String?): String? {
         val raw = normalized(sensorId) ?: return null
-        appSensorIdCache[raw]?.let { return it }
-        val resolved = ManagedSensorIdentityRegistry.all
-            .asSequence()
-            .mapNotNull { it.resolveCanonicalSensorId(raw) }
-            .firstOrNull { it.isNotBlank() }
-            ?: raw
-        appSensorIdCache[raw] = resolved
-        return resolved
+        return cached(appSensorIdCache, raw) {
+            ManagedSensorIdentityRegistry.all
+                .asSequence()
+                .mapNotNull { it.resolveCanonicalSensorId(raw) }
+                .firstOrNull { it.isNotBlank() }
+                ?: raw
+        }
     }
 
-    private fun calibrationOwnerId(sensorId: String): String = calibrationOwnerCache.getOrPut(sensorId) {
+    private fun calibrationOwnerId(sensorId: String): String = cached(calibrationOwnerCache, sensorId) {
         ManagedSensorIdentityRegistry.all
             .firstNotNullOfOrNull { it.resolveCalibrationOwnerId(sensorId)?.takeIf(String::isNotBlank) }
             ?: sensorId
@@ -514,11 +532,9 @@ object SensorIdentity {
             return true
         }
         val cacheKey = normalizedCandidate + NULL_SENTINEL + normalizedExpected
-        matchCache[cacheKey]?.let { return it }
-        val result = matchesUncached(normalizedCandidate, normalizedExpected)
-        if (matchCache.size >= MATCH_CACHE_MAX_ENTRIES) matchCache.clear()
-        matchCache[cacheKey] = result
-        return result
+        return cached(matchCache, cacheKey, MATCH_CACHE_MAX_ENTRIES) {
+            matchesUncached(normalizedCandidate, normalizedExpected)
+        }
     }
 
     /**
