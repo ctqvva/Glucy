@@ -751,14 +751,15 @@ internal object WearDirectSet {
     internal fun tryReleaseGrant(node: String): Boolean {
         val observed = phoneIntent(node)?.takeIf { it.snapshot.releaseRequired && it.snapshot.enabled &&
             it.ackElapsed >= 0L && it.releasedElapsed < 0L } ?: return false
-        if (!observed.snapshot.lanes.keys.all(SensorOwnershipRuntime::sourceLaneQuiescedForHandoff)) return false
+        val releaseWitness = SensorOwnershipRuntime.captureQuiescedSourceSet(observed.snapshot.lanes.keys) ?: return false
         val released = synchronized(this) {
             val state = phoneIntent(node)?.takeIf { it.snapshot == observed.snapshot && it.readyToken == observed.readyToken &&
                 it.releasedElapsed < 0L && it.boot == bootMarker() } ?: return false
             val now = SystemClock.elapsedRealtime()
             if (!MessageSender.outgoingAllowed() || WearProtocol.cooperativeReleaseCapability(node) != true ||
                 !state.snapshot.lanes.keys.all { SensorOwnershipRuntime.hasStoodDown(it) && phoneGrantHoldUntil(it) == 0L } ||
-                !DirectAcquisitionBudget.validElapsed(state.ackElapsed, now, DirectAcquisitionBudget.RELEASE_MS)) return false
+                !DirectAcquisitionBudget.validElapsed(state.ackElapsed, now, DirectAcquisitionBudget.RELEASE_MS) ||
+                !releaseWitness.stillCurrent()) return false
             state.copy(releasedElapsed = now).takeIf { prefs()?.edit()?.putString(phoneKey(node), phoneFrame(it))?.commit() == true }
         } ?: return false
         if (phoneIntent(node)?.snapshot == released.snapshot) sendCurrent(node)
@@ -772,11 +773,26 @@ internal object WearDirectSet {
      * an initial grant. A previously acquired route can use its existing restore
      * probe; duplicate grant frames cannot activate a new token. */
     private fun outgoingFrame(node: String, state: Intent, refresh: String? = null): ByteArray {
-        val grant = releaseGrant(state)?.takeIf {
-            state.boot == bootMarker() && (acquisitionCompleted(node, state.snapshot) ||
-                state.snapshot.lanes.keys.filterNot { lane -> lane in state.provedSamples }.all(SensorOwnershipRuntime::sourceLaneQuiescedForHandoff))
+        fun withoutGrant() = encode(state.snapshot, refresh)
+        val grant = releaseGrant(state)?.takeIf { state.boot == bootMarker() } ?: return withoutGrant()
+        // Once an exact lane is proved the source may have fallen back to
+        // reading it. Only currently unproved lanes need source release.
+        val unproved = if (acquisitionCompleted(node, state.snapshot)) emptySet()
+            else state.snapshot.lanes.keys - state.provedSamples.keys
+        val witness = if (unproved.isEmpty()) null
+            else SensorOwnershipRuntime.captureQuiescedSourceSet(unproved) ?: return withoutGrant()
+        val withGrant = encode(state.snapshot, refresh, grant)
+        // Resend/extension and initial serialization use the same exact
+        // witness contract, including invalidation during a sibling scan or
+        // frame construction. A changed route can send a harmless PREPARE,
+        // never the obsolete release authority.
+        val allowGrant = synchronized(this) {
+            val current = phoneIntent(node)
+            current != null && current.snapshot == state.snapshot && current.readyToken == grant.token &&
+                current.releasedElapsed == state.releasedElapsed && current.boot == state.boot &&
+                state.boot == bootMarker() && (witness == null || witness.stillCurrent())
         }
-        return encode(state.snapshot, refresh, grant)
+        return if (allowGrant) withGrant else withoutGrant()
     }
 
     private fun acceptProgress(node: String, id: String, generation: Long, token: String): Boolean {

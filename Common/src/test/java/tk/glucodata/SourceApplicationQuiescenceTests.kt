@@ -152,8 +152,8 @@ class SourceApplicationQuiescenceTests {
     private fun add(serial: String = id, periodic: Boolean = false) = Driver(serial, periodic).also {
         SensorBluetooth.gattcallbacks.add(it)
     }
-    private fun peerReading() {
-        val bytes = id.toByteArray()
+    private fun peerReading(serial: String = id) {
+        val bytes = serial.toByteArray()
         val wire = ByteBuffer.allocate(12 + bytes.size).put(1).put(1).put(bytes.size.toByte())
             .put(bytes).putLong(System.currentTimeMillis()).put(0x43.toByte()).array()
         SensorOwnershipRuntime.onPeerReport(wire, source)
@@ -277,6 +277,67 @@ class SourceApplicationQuiescenceTests {
         assertFalse("a cleared reference after close failure is not release evidence", sourceReady())
         cb.onConnectionStateChange(current, 0, BluetoothProfile.STATE_DISCONNECTED)
         assertTrue("terminal callback for the exact retired release transport can still prove quiescence", sourceReady())
+    }
+
+    @Test fun allLaneWitnessRequiresExactCurrentTransportEvidenceForEveryLane() = park {
+        val a = add()
+        val b = add(sibling)
+        val first = a.transport(connected = true)
+        val second = b.transport(connected = true)
+        peerReading(id); peerReading(sibling)
+        val lanes = setOf(id, sibling)
+        a.onConnectionStateChange(first, 0, BluetoothProfile.STATE_DISCONNECTED)
+        assertNull(SensorOwnershipRuntime.captureQuiescedSourceSet(lanes))
+        b.onConnectionStateChange(second, 0, BluetoothProfile.STATE_DISCONNECTED)
+        val witness = SensorOwnershipRuntime.captureQuiescedSourceSet(lanes)!!
+        assertTrue(witness.stillCurrent())
+        b.onConnectionStateChange(second, 0, BluetoothProfile.STATE_CONNECTED)
+        assertFalse(witness.stillCurrent())
+        b.onConnectionStateChange(second, 0, BluetoothProfile.STATE_DISCONNECTED)
+        assertFalse("a retired observation cannot revive", witness.stillCurrent())
+        val beforeIdentityChange = SensorOwnershipRuntime.captureQuiescedSourceSet(lanes)!!
+        b.SerialNumber = "$sibling-onboarding"
+        assertFalse("a callback identity change also retires the captured roster", beforeIdentityChange.stillCurrent())
+        b.SerialNumber = sibling
+        val fresh = SensorOwnershipRuntime.captureQuiescedSourceSet(lanes)!!
+        val additional = add(id)
+        assertFalse("a different callback roster invalidates an old full-set witness", fresh.stillCurrent())
+        assertNull(SensorOwnershipRuntime.captureQuiescedSourceSet(lanes))
+        SensorBluetooth.gattcallbacks.remove(additional)
+        assertFalse(fresh.stillCurrent())
+        // A truly unrelated lane does not have to release for a new witness.
+        val outside = add("SIBI:UNRELATED")
+        assertTrue(SensorOwnershipRuntime.captureQuiescedSourceSet(lanes)!!.stillCurrent())
+        SensorBluetooth.gattcallbacks.remove(outside)
+    }
+
+    @Test fun unchangedCallbackRosterCannotReviveWitnessAcrossNewAliasMapping() = park {
+        val a = add()
+        val gatt = a.transport(connected = true)
+        val alias = "QALIAS" + testName.methodName.hashCode().toUInt().toString(16)
+        val other = add(alias)
+        other.transport(connected = true)
+        assertFalse(SensorIdentity.matches(alias, id))
+        peerReading(id)
+        a.onConnectionStateChange(gatt, 0, BluetoothProfile.STATE_DISCONNECTED)
+        val witness = SensorOwnershipRuntime.captureQuiescedSourceSet(setOf(id))!!
+        assertTrue(witness.stillCurrent())
+        assertTrue(other.hasLocallyConnectedGatt())
+        try {
+            // The same native callback acquires a newly resolved alias, without
+            // any callback insertion, removal, or raw SerialNumber mutation.
+            NativeHistoryNames.fullNames[id] = id
+            NativeHistoryNames.fullNames[alias] = id
+            SensorIdentity.invalidateCaches()
+            assertTrue("fixture must really resolve the new alias", SensorIdentity.matches(alias, id))
+            assertFalse("a connected newly resolved alias invalidates the old witness", witness.stillCurrent())
+            assertNull(SensorOwnershipRuntime.captureQuiescedSourceSet(setOf(id)))
+        } finally {
+            NativeHistoryNames.fullNames.remove(id)
+            NativeHistoryNames.fullNames.remove(alias)
+            SensorIdentity.invalidateCaches()
+        }
+        assertFalse(witness.stillCurrent())
     }
 
     @Test fun releaseQuiescesAllMatchingPhysicalCallbacksAndNotSibling() = park {

@@ -101,7 +101,7 @@ public abstract class SuperGattCallback extends BluetoothGattCallback {
     // UUID.fromString("0000180a-0000-1000-8000-00805f9b34fb");
     public final long starttime = System.currentTimeMillis();
     public long connectTime = 0L;
-    public String SerialNumber;
+    public volatile String SerialNumber;
     public String mActiveDeviceAddress;
     public long dataptr = 0L;
     public BluetoothDevice mActiveBluetoothDevice;
@@ -252,11 +252,17 @@ public abstract class SuperGattCallback extends BluetoothGattCallback {
     }
 
     public final boolean applicationReleaseComplete() {
+        return currentApplicationReleaseEvidence() != null;
+    }
+
+    /** Opaque identity for one actual application-release observation. No
+     * callback monitor, transport operation or new proof on repeated reads. */
+    final Object currentApplicationReleaseEvidence() {
         final ApplicationReleaseSnapshot evidence = applicationReleaseSnapshot;
         final BluetoothGatt current = mBluetoothGatt;
         return evidence != null && stop && !connectPending
                 && (current == null || current == evidence.current)
-                && evidence == applicationReleaseSnapshot;
+                && evidence == applicationReleaseSnapshot ? evidence : null;
     }
 
     /** Clear this release's evidence and restore only a pause it introduced. */
