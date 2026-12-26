@@ -330,8 +330,11 @@ class AiDexBleManager(
     @Volatile private var ownershipBroadcastResumePending = false
     private val ownershipBroadcastResume = Runnable {
         synchronized(this) {
+            // DELETE_BOND acknowledgement intentionally leaves an unpaired
+            // sensor in broadcast-only collection. isUnpaired fences GATT,
+            // not this receiver. The private scan retains its own fences.
             if (ownershipBroadcastResumePending && reconnect.isBroadcastOnlyMode && !stop &&
-                !isUnpaired && !isRetired() && !SensorOwnershipRuntime.blocksLocalConnection(SerialNumber)) {
+                !isRetired() && !SensorOwnershipRuntime.blocksLocalConnection(SerialNumber)) {
                 startBroadcastScan("ownership-return")
                 if (broadcastScanActive) ownershipBroadcastResumePending = false
             }
@@ -2039,7 +2042,7 @@ class AiDexBleManager(
         // Ownership returns through this same driver entrypoint for every
         // family. Broadcast-only AiDex must restore its private receiver even
         // though its GATT guard below intentionally refuses a connection.
-        if (ownershipBroadcastResumePending && reconnect.isBroadcastOnlyMode && !stop && !isUnpaired) {
+        if (ownershipBroadcastResumePending && reconnect.isBroadcastOnlyMode && !stop) {
             handler.removeCallbacks(ownershipBroadcastResume)
             handler.post(ownershipBroadcastResume)
         }
