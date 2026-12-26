@@ -52,10 +52,11 @@ class WearSkewedTailSendTests {
         Applic.app = app
         NativeHistory.rows = longArrayOf(oldSec, 1000L, 900L, liveSec, 1200L, 1100L, futureSec, 1400L, 1300L)
         AutoOwnershipTransportTests.Transport.chunks.clear()
+        AutoOwnershipTransportTests.Transport.chunkDelivery = { true }
         try {
             SensorOwnershipRuntime.noteLocalReading(serial, liveSec * 1000L)
             val serve = WearSync2::class.java.declaredMethods.single { it.name == "serveSensorSince" }.apply { isAccessible = true }
-            assertEquals(true, serve.invoke(WearSync2, serial, oldSec - 1L, false, null, true))
+            assertEquals(true, serve.invoke(WearSync2, serial, oldSec - 1L, false, null, true, setOf(liveSec)))
             val buf = ByteBuffer.wrap(AutoOwnershipTransportTests.Transport.chunks.single())
             assertEquals(1, buf.get().toInt())
             assertEquals("Final exact accepted reading is live", 1 or 16 or (if (Applic.isWearable) 0 else 8), buf.get().toInt())

@@ -38,6 +38,9 @@ class AutoOwnershipTransportTests {
             val payloads = ConcurrentHashMap<Pair<String, String>, ByteArray>()
             internal val checks = java.util.concurrent.LinkedBlockingQueue<Pair<String, OwnershipLeaseCheck.Frame>>()
             val chunks = java.util.Collections.synchronizedList(mutableListOf<ByteArray>())
+            // Use one Companion shadow throughout the test suite: Robolectric
+            // can reuse that real companion and its cached shadow instance.
+            @Volatile var chunkDelivery: (ByteArray) -> Boolean = { true }
             @Volatile var ready = CountDownLatch(4)
             @Volatile var peers = setOf("test-watch")
             @Volatile var failures = true
@@ -52,9 +55,13 @@ class AutoOwnershipTransportTests {
         }
         // Both actual legacy entrypoints: the unfixed implementation sends only once.
         @Implementation fun sendSyncMessageAwait(path: WearMessagePath, data: ByteArray, timeoutSeconds: Long): Boolean =
-            if (path == WearMessagePath.SYNC2_OWN) capture("test-watch", data) else {
-                if (path == WearMessagePath.SYNC2_CHUNK) chunks.add(data)
-                true
+            when (path) {
+                WearMessagePath.SYNC2_OWN -> capture("test-watch", data)
+                WearMessagePath.SYNC2_CHUNK -> {
+                    chunks.add(data)
+                    chunkDelivery(data)
+                }
+                else -> true
             }
         @Implementation fun sendSyncMessage(path: WearMessagePath, data: ByteArray): Boolean =
             if (path == WearMessagePath.SYNC2_OWN) capture("test-watch", data) else true
@@ -77,6 +84,8 @@ class AutoOwnershipTransportTests {
         SensorBluetooth.blueone = SensorBluetooth().apply { bluetoothStarted = true }
         SensorIdentity.invalidateCaches()
         Transport.attempts.clear()
+        Transport.chunkDelivery = { true }
+        Transport.chunks.clear()
         Transport.reports.clear()
         Transport.payloads.clear()
         Transport.checks.clear()
