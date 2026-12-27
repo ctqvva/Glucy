@@ -249,10 +249,9 @@ internal object WearDirectSet {
             val baselines = required.associateWith { SensorOwnershipRuntime.peerReadingProofSample(it, node) }
             val snapshot = commitPreparedAll(node, epoch, prepared, baselines, migrating) ?: return fail()
             attemptEpoch = epoch
-            if (!sender.sendDirectSetRoute(node, encode(snapshot))) { abortGlobal(node, epoch); return false }
+            val committed = sendPreparedRoute(node, snapshot) { sender.sendDirectSetRoute(node, it) } ?: return false
             scheduleRetry(node)
             SensorOwnershipRuntime.onDirectRouteChangedSet()
-            val committed = phoneIntent(node)?.takeIf { it.snapshot == snapshot } ?: return false
             monitorStarted = true
             monitorGlobal(node, committed)
             return true
@@ -261,6 +260,15 @@ internal object WearDirectSet {
             Log.stack("WearDirectSet", "global Direct preparation", th)
             return false
         } finally { if (!monitorStarted) worker.remove(node) }
+    }
+
+    /** A Data Layer send timeout is not proof that the route was undelivered.
+     * Keep the prepared generation and its original ACK deadline. Only its exact
+     * application ACK permits the phone to release collection; retries reuse it. */
+    internal fun sendPreparedRoute(node: String, snapshot: Snapshot, send: (ByteArray) -> Boolean): Intent? {
+        if (phoneIntent(node)?.snapshot != snapshot) return null
+        if (!send(encode(snapshot))) Log.w("WearDirectSet", "route transport uncertain; awaiting application ACK")
+        return phoneIntent(node)?.takeIf { it.snapshot == snapshot }
     }
 
     private fun migrationIntent(node: String, command: WearRouteProtocol.Command): Intent? =
