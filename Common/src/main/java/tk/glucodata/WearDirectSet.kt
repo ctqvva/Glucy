@@ -815,13 +815,31 @@ internal object WearDirectSet {
             }
         }
     }
+    /** A route may have been prepared for a different roster than the one
+     * present when its first ACK arrives. Never expose that stale assignment
+     * to ownership reconciliation, even between monitor ticks. */
+    private fun acknowledgeCurrentRoster(node: String, snapshot: Snapshot): Boolean {
+        val mismatchedEpoch = synchronized(this) {
+            val state = phoneIntent(node)?.takeIf { it.snapshot == snapshot } ?: return false
+            if (!snapshot.enabled || state.ackElapsed >= 0L || snapshot.lanes.keys == eligibleLanes().toSet())
+                return acknowledge(node, snapshot)
+            state.epoch
+        }
+        // Same lock order as normal abort. Do not revoke a replacement route
+        // or infer a new failure if the roster became complete in the meantime.
+        abortGlobal(node, mismatchedEpoch) { state ->
+            state.snapshot == snapshot && state.ackElapsed < 0L && snapshot.lanes.keys != eligibleLanes().toSet()
+        }
+        return false
+    }
+
     fun onPhoneReply(node: String, data: ByteArray?): Boolean {
         val root = parse(data) ?: return false
         if (Applic.isWearable || !MessageSender.outgoingAllowed()) return true
         when (root.optString("kind")) {
             "ack" -> {
                 val report = root.optJSONObject("route")?.let(::decodeFrame)
-                if (report != null && acknowledge(node, report)) {
+                if (report != null && acknowledgeCurrentRoster(node, report)) {
                     acceptRestored(node, report, root)
                     SensorOwnershipRuntime.onDirectRouteChangedSet(acceptedOnPhone = report.lanes.keys)
                 }

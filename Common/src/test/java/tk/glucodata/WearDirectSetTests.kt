@@ -1300,6 +1300,25 @@ class WearDirectSetTests {
         assertFalse(WearDirectSet.enabled(node)!!)
     }
 
+    @Test fun receivedFirstAckCannotAuthorizeAChangedRoster() {
+        if (Applic.isWearable) return
+        MessageSender.onCompanionEnabledChanged(true)
+        val node = "cadence-watch"
+        val prepared = cadenceRoute()
+        SensorBluetooth.gattcallbacks.removeIf { it.SerialNumber == second }
+        assertEquals(setOf(first), WearDirectSet.eligibleLanes().toSet())
+        assertTrue(WearDirectSet.onPhoneReply(node, WearDirectSet.ack(prepared)))
+        assertFalse(WearDirectSet.enabled(node)!!)
+        assertEquals(emptySet<String>(), WearDirectSet.effectiveAssigned(node))
+        val off = WearDirectSet.phoneIntent(node)!!.snapshot
+        assertTrue(WearDirectSet.onPhoneReply(node, WearDirectSet.ack(prepared)))
+        assertEquals(off, WearDirectSet.phoneIntent(node)!!.snapshot)
+        SensorBluetooth.gattcallbacks.clear()
+        val replacement = cadenceRoute()
+        assertTrue(WearDirectSet.onPhoneReply(node, WearDirectSet.ack(replacement)))
+        assertEquals(pair, WearDirectSet.effectiveAssigned(node))
+    }
+
     @Test fun lateAckAndRebootCannotRestartTheAcquisitionClock() {
         val node = "cadence-watch"
         android.provider.Settings.Global.putInt(Applic.app.contentResolver, android.provider.Settings.Global.BOOT_COUNT, 7)
