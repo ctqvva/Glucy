@@ -46,6 +46,11 @@ object WearProtocol {
     internal val peerReports = reports.asStateFlow()
     // 1.3.3 sent exactly "v:1"; 1.3.4 already advertised repair + app even
     // though its numeric protocol version was unchanged. Silence is not a version.
+    // An initialized 1.3.3 watch may never send this report again: its version
+    // report is tied to fresh setup, not discovery or a phone's version request.
+    // Do not persist the old report across a lost session: a Wear node ID survives
+    // APK updates, and an upgraded watch can send indistinguishable unmarked
+    // history before its handshake. Unknown version stays history-only.
     internal fun sentBareV1(nodeId: String?): Boolean = nodeId != null && reports.value[nodeId]?.bareV1 == true
 
     internal fun forgetBareV1(removed: Set<String>) {
