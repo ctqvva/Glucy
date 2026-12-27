@@ -1,6 +1,10 @@
 package tk.glucodata.ui.journal
 
+import android.content.ServiceConnection
 import android.content.Context
+import android.os.Handler
+import android.os.Message
+import android.os.Messenger
 import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Looper
@@ -51,7 +55,29 @@ import tk.glucodata.ui.ThemeMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [33], application = MealPhotoDialogTests.TestApplication::class, qualifiers = "en-w360dp-h760dp-xhdpi")
 class MealPhotoDialogTests {
-    class TestApplication : Applic() { override fun onCreate() = Unit }
+    class TestApplication : Applic() {
+        override fun onCreate() = Unit
+        var remote: Messenger? = null
+        var binds = 0
+        var unbinds = 0
+        private var connection: ServiceConnection? = null
+
+        override fun bindService(intent: Intent, conn: ServiceConnection, flags: Int): Boolean {
+            if (intent.component?.className != MealInferenceService::class.java.name)
+                return super.bindService(intent, conn, flags)
+            val service = remote ?: return false
+            binds++
+            connection = conn
+            Handler(Looper.getMainLooper()).post { conn.onServiceConnected(intent.component!!, service.binder) }
+            return true
+        }
+
+        override fun unbindService(conn: ServiceConnection) {
+            if (conn !== connection) return super.unbindService(conn)
+            unbinds++
+            connection = null
+        }
+    }
     @get:Rule val compose = createComposeRule()
 
     private fun capture(name: String) {
@@ -195,6 +221,7 @@ class MealPhotoDialogTests {
         RuntimeEnvironment.setFontScale(1.3f)
         val ready = mutableStateOf(false)
         var captures = 0
+        val stage = mutableStateOf<GemmaStage?>(null)
         val torch = mutableStateOf(false)
         var cancelled = false
         lateinit var view: PreviewView
@@ -206,6 +233,7 @@ class MealPhotoDialogTests {
                     sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
                     dragHandle = { tk.glucodata.ui.components.CompactSheetDragHandle() }) {
                     MealPhotoViewfinder(view, ready.value, { cancelled = true }, torch = torch.value,
+                        processing = stage.value != null, stage = stage.value,
                         onTorch = { torch.value = it }) { captures++ }
                 }
             }
@@ -222,11 +250,68 @@ class MealPhotoDialogTests {
         compose.onNodeWithContentDescription("Flash").performClick()
         assertTrue(torch.value)
         capture("camera")
+        compose.runOnIdle { stage.value = GemmaStage(tk.glucodata.R.string.meal_starting_model) }
+        compose.onNodeWithText("Starting model", substring = true).assertIsDisplayed()
+        capture("camera-starting")
         shutter.performClick()
         assertEquals(1, captures)
         compose.onNodeWithText("Cancel").assertIsDisplayed().performClick()
         assertTrue(cancelled)
         assertEquals(1, captures)
+    }
+
+    @Test fun gemmaWarmsBeforePhotoAndReusesOneBindingForCorrection() {
+        val app = RuntimeEnvironment.getApplication() as TestApplication
+        app.mealModel().writeText("fixture")
+        val replies = mutableListOf<Messenger>()
+        val frames = mutableListOf<Boolean>()
+        app.remote = Messenger(Handler(Looper.getMainLooper()) {
+            replies.add(it.replyTo)
+            frames.add(it.data.containsKey("frame0"))
+            true
+        })
+        fun awaitMessage(count: Int) {
+            compose.waitUntil(5000) {
+                shadowOf(Looper.getMainLooper()).idle()
+                replies.size == count
+            }
+        }
+        fun reply(index: Int, grams: Int) {
+            val plate = MealPlate("plate", listOf(MealIngredient("Banana", "raw", grams)))
+            replies[index].send(Message.obtain().apply { data.putString("result", plate.json()) })
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+        compose.setContent { JugglucoTheme(ThemeMode.LIGHT) { FoodEntry() } }
+        compose.onNodeWithContentDescription("Estimate carbs from a photo").performClick()
+        compose.onNodeWithText("Gemma").performClick()
+        awaitMessage(1)
+        compose.onNodeWithText("Starting model", substring = true).assertIsDisplayed()
+        compose.runOnIdle {
+            requireNotNull(photos.draft).photo = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888)
+                .apply { eraseColor(android.graphics.Color.GRAY) }
+        }
+        compose.onNodeWithText("Analyze photo").performClick()
+        replies.first().send(Message.obtain().apply { data.putBoolean("ready", true) })
+        awaitMessage(2)
+        compose.onNodeWithText("Analyzing photo", substring = true).assertIsDisplayed()
+        capture("gemma-analysis")
+        reply(1, 150)
+        compose.waitUntil(5000) { photos.draft?.initial != null }
+        compose.onNodeWithText("Add a detail").performScrollTo().performClick()
+        compose.onNode(hasSetTextAction()).performTextReplacement("Banana weighs 90 grams")
+        compose.onNodeWithText("Apply").performScrollTo().performClick()
+        awaitMessage(3)
+        compose.onNodeWithText("Updating ingredients", substring = true).performScrollTo().assertIsDisplayed()
+        capture("gemma-correction")
+        reply(2, 90)
+        compose.waitUntil(5000) { photos.draft?.edited != null }
+        assertEquals(90, photos.draft!!.edited!!.lines.single().item.grams)
+        assertEquals(listOf(false, true, false), frames)
+        assertEquals(1, app.binds)
+        assertEquals(0, app.unbinds)
+        compose.runOnIdle { photos.draft!!.dismiss() }
+        compose.waitForIdle()
+        assertEquals(1, app.unbinds)
     }
 
     @Test fun removingLocalWeightsRequiresConfirmationAndRestoresTheDownloadOption() {
@@ -299,7 +384,8 @@ class MealPhotoDialogTests {
     @Test
     @Config(qualifiers = "ru-w360dp-h760dp-xhdpi")
     fun installedModelIsAnExplicitChoiceAndNeverOpensLogin() {
-        val app = RuntimeEnvironment.getApplication()
+        val app = RuntimeEnvironment.getApplication() as TestApplication
+        app.remote = Messenger(Handler(Looper.getMainLooper()))
         app.mealModel().writeText("fixture")
         compose.setContent {
             JugglucoTheme(ThemeMode.DARK) { FoodEntry() }
@@ -308,8 +394,11 @@ class MealPhotoDialogTests {
         compose.onNodeWithText("Gemma").performClick()
         compose.onNodeWithText("Фото еды").assertIsDisplayed()
         compose.onNodeWithText("Nano").assertIsDisplayed()
+        compose.onNodeWithText("Запуск модели", substring = true).assertIsDisplayed()
         capture("picker-ru")
         compose.onNodeWithText("ChatGPT").performClick()
+        compose.waitForIdle()
+        assertEquals(1, app.unbinds)
         compose.onNodeWithText("Продолжить с ChatGPT").performScrollTo().assertIsDisplayed()
         assertNull(shadowOf(app).peekNextStartedActivity())
     }

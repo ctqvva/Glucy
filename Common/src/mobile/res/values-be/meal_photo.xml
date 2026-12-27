@@ -31,4 +31,7 @@
     <string name="meal_revoke_failed">Выхад на гэтай прыладзе выкананы. Праверце доступ у наладах ChatGPT.</string>
     <string name="meal_gpu_timeout">Час чакання Gemma скончыўся. Паспрабуйце іншую мадэль.</string>
     <string name="meal_ingredients">Інгрэдыенты</string>
+    <string name="meal_starting_model">Запуск мадэлі</string>
+    <string name="meal_analyzing_photo">Аналіз фота</string>
+    <string name="meal_updating_items">Абнаўленне інгрэдыентаў</string>
 </resources>

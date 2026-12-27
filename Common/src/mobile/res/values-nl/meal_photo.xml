@@ -31,4 +31,7 @@
     <string name="meal_revoke_failed">Lokaal afgemeld. Controleer de toegang in de ChatGPT-instellingen.</string>
     <string name="meal_gpu_timeout">Gemma reageerde te laat. Probeer een ander model.</string>
     <string name="meal_ingredients">Ingrediënten</string>
+    <string name="meal_starting_model">Model starten</string>
+    <string name="meal_analyzing_photo">Foto analyseren</string>
+    <string name="meal_updating_items">Ingrediënten bijwerken</string>
 </resources>

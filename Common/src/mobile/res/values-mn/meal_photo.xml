@@ -31,4 +31,7 @@
     <string name="meal_revoke_failed">Энэ төхөөрөмжөөс гарлаа. ChatGPT тохиргооноос хандалтыг шалгана уу.</string>
     <string name="meal_gpu_timeout">Gemma хүлээх хугацаа дууслаа. Өөр загвар туршина уу.</string>
     <string name="meal_ingredients">Орц</string>
+    <string name="meal_starting_model">Загварыг эхлүүлж байна</string>
+    <string name="meal_analyzing_photo">Зургийг шинжилж байна</string>
+    <string name="meal_updating_items">Орцыг шинэчилж байна</string>
 </resources>

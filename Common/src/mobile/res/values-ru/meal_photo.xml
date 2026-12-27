@@ -31,4 +31,7 @@
     <string name="meal_revoke_failed">Выполнен выход на этом устройстве. Проверьте доступ в настройках ChatGPT.</string>
     <string name="meal_gpu_timeout">Gemma не ответила вовремя. Попробуйте другую модель.</string>
     <string name="meal_ingredients">Ингредиенты</string>
+    <string name="meal_starting_model">Запуск модели</string>
+    <string name="meal_analyzing_photo">Анализ фото</string>
+    <string name="meal_updating_items">Обновление ингредиентов</string>
 </resources>

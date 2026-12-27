@@ -3,6 +3,12 @@
 package tk.glucodata.ui.journal
 
 import android.Manifest
+import android.os.SystemClock
+import android.text.format.DateUtils
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.produceState
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.ui.Alignment
@@ -99,6 +105,19 @@ internal fun MealPhotoContent(draft: MealPhotoDraft, confirm: (String) -> Unit) 
     val gemma = provider == Provider.GEMMA
     val cloud = provider == Provider.CHATGPT
     var modelReady by remember { mutableStateOf(context.mealModel().exists()) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val session = remember(draft, gemma, modelReady) {
+        if (gemma && modelReady) GemmaSession(context.applicationContext) else null
+    }
+    DisposableEffect(lifecycle, session) {
+        if (session != null) lifecycle.addObserver(session)
+        onDispose {
+            if (session != null) {
+                lifecycle.removeObserver(session)
+                session.close()
+            }
+        }
+    }
     var removeModel by remember { mutableStateOf(false) }
     var offerDownload by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf<Float?>(null) }
@@ -155,11 +174,12 @@ internal fun MealPhotoContent(draft: MealPhotoDraft, confirm: (String) -> Unit) 
         if (allowed) cameraOpen = true else error = R.string.meal_photo_read_error
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        session?.pickingPhoto = false
         if (uri != null) runTask(R.string.meal_photo_read_error) { photo = readMealPhoto(context, uri) }
     }
     if (cameraOpen) {
         MealPhotoCamera(
-            gemma = gemma, manual = cloud,
+            session = session, manual = cloud,
             onReview = { image, answer ->
                 cameraOpen = false
                 photo = image
@@ -180,7 +200,7 @@ internal fun MealPhotoContent(draft: MealPhotoDraft, confirm: (String) -> Unit) 
         return
     }
     if (draft.initial != null) {
-        MealPhotoReview(requireNotNull(photo), draft, confirm)
+        MealPhotoReview(requireNotNull(photo), draft, session, confirm)
         return
     }
     if (removeModel) AlertDialog(
@@ -190,6 +210,7 @@ internal fun MealPhotoContent(draft: MealPhotoDraft, confirm: (String) -> Unit) 
         confirmButton = {
             TextButton(onClick = {
                 removeModel = false
+                session?.releaseEngine()
                 runTask {
                     withContext(Dispatchers.IO) {
                         val removed = context.mealModel().delete()
@@ -265,14 +286,17 @@ internal fun MealPhotoContent(draft: MealPhotoDraft, confirm: (String) -> Unit) 
                 if (bitmap != null) MealPreview(bitmap, showEntirePhoto = true)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(model, style = MaterialTheme.typography.titleMedium)
-                    val status = when {
-                        busy || cloud && checking -> stringResource(R.string.debug_loading)
-                        cloud -> stringResource(if (signedIn) R.string.mq_account_status_signed_in else R.string.clarity_not_signed_in)
-                        gemma && !modelReady -> "$GEMMA_SIZE · $LOCAL_GPU"
-                        gemma -> stringResource(R.string.meal_local) + " · $LOCAL_GPU · $GEMMA_SIZE"
-                        else -> stringResource(R.string.meal_local)
+                    val stage = session?.stage
+                    if (stage != null) GemmaStatus(stage) else {
+                        val status = when {
+                            busy || cloud && checking -> stringResource(R.string.debug_loading)
+                            cloud -> stringResource(if (signedIn) R.string.mq_account_status_signed_in else R.string.clarity_not_signed_in)
+                            gemma && !modelReady -> "$GEMMA_SIZE · $LOCAL_GPU"
+                            gemma -> stringResource(R.string.meal_local) + " · $LOCAL_GPU · $GEMMA_SIZE"
+                            else -> stringResource(R.string.meal_local)
+                        }
+                        Text(status, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Text(status, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (cloud && !busy && !checking) {
                     MealIconButton(Symbols.InfoFilled, R.string.mq_account_section_credentials) { account = true }
@@ -305,8 +329,10 @@ internal fun MealPhotoContent(draft: MealPhotoDraft, confirm: (String) -> Unit) 
                             FilledTonalIconButton(modifier = Modifier.size(56.dp), shapes = IconButtonDefaults.shapes(),
                                 onClick = {
                                     try {
+                                        session?.pickingPhoto = true
                                         picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                                     } catch (_: Exception) {
+                                        session?.pickingPhoto = false
                                         error = R.string.meal_photo_read_error
                                     }
                                 }) { Icon(Symbols.ImageFilled, gallery) }
@@ -324,8 +350,7 @@ internal fun MealPhotoContent(draft: MealPhotoDraft, confirm: (String) -> Unit) 
                         primary = true) {
                         runTask {
                             val frame = withContext(Dispatchers.Default) { bitmap.modelSize() }
-                            val session = if (gemma) MealEngine(context.applicationContext) else null
-                            val answer = session.use { analyzeLocal(context, listOf(frame), it, download = download) }
+                            val answer = analyzeLocal(context, listOf(frame), session, download = download)
                             download = answer == null
                             draft.initial = answer
                         }
@@ -392,6 +417,18 @@ internal fun MealPhotoContent(draft: MealPhotoDraft, confirm: (String) -> Unit) 
             }
         }
     }
+}
+
+@Composable
+internal fun GemmaStatus(stage: GemmaStage, modifier: Modifier = Modifier) {
+    val elapsed by produceState(0L, stage) {
+        while (true) {
+            value = (SystemClock.elapsedRealtime() - stage.since) / 1000
+            delay(1000)
+        }
+    }
+    Text(stringResource(stage.label) + " · " + DateUtils.formatElapsedTime(elapsed),
+        modifier = modifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable

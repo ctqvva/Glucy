@@ -31,4 +31,7 @@
     <string name="meal_revoke_failed">Halkan waad ka baxday. Ka hubi gelitaanka dejimaha ChatGPT.</string>
     <string name="meal_gpu_timeout">Waqtigii Gemma wuu dhammaaday. Isku day moodeel kale.</string>
     <string name="meal_ingredients">Waxyaabaha cuntada ku jira</string>
+    <string name="meal_starting_model">Qaabka ayaa bilaabmaya</string>
+    <string name="meal_analyzing_photo">Sawirka ayaa la falanqaynayaa</string>
+    <string name="meal_updating_items">Maaddooyinka ayaa la cusboonaysiinayaa</string>
 </resources>

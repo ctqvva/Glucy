@@ -18,7 +18,7 @@ internal data class MealResult(
 }
 
 internal suspend fun analyzeLocal(
-    context: Context, frames: List<Bitmap>, session: MealEngine?,
+    context: Context, frames: List<Bitmap>, session: GemmaSession?,
     prior: MealPlate? = null, hint: String? = null, download: Boolean = false,
     views: List<MealView> = emptyList()
 ): MealResult? {
@@ -52,7 +52,9 @@ internal fun MealResult.applyPatch(patch: MealResult): MealResult {
     return revised(rows).copy(vessel = nextVessel)
 }
 
-internal suspend fun reviseMeal(context: Context, result: MealResult, hint: String): MealResult {
+internal suspend fun reviseMeal(
+    context: Context, result: MealResult, hint: String, gemma: GemmaSession? = null
+): MealResult {
     var meal = result
     val details = mutableListOf<String>()
     for (part in hint.split(',')) {
@@ -70,9 +72,8 @@ internal suspend fun reviseMeal(context: Context, result: MealResult, hint: Stri
         meal = meal.revised(rows)
     }
     if (details.isEmpty()) return meal
-    val session = if (meal.gemma) MealEngine(context.applicationContext) else null
-    val patch = session.use {
-        analyzeLocal(context, emptyList(), it, meal.plate, details.joinToString(", ")) ?: throw NanoUnavailable()
-    }
+    val session = if (meal.gemma) requireNotNull(gemma) else null
+    val patch = analyzeLocal(context, emptyList(), session, meal.plate, details.joinToString(", "))
+        ?: throw NanoUnavailable()
     return meal.applyPatch(patch)
 }

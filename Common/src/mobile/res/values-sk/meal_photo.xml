@@ -31,4 +31,7 @@
     <string name="meal_revoke_failed">Odhlásenie na tomto zariadení. Skontrolujte prístup v nastaveniach ChatGPT.</string>
     <string name="meal_gpu_timeout">Čas pre Gemmu vypršal. Skúste iný model.</string>
     <string name="meal_ingredients">Zložky</string>
+    <string name="meal_starting_model">Spúšťa sa model</string>
+    <string name="meal_analyzing_photo">Analyzuje sa fotka</string>
+    <string name="meal_updating_items">Aktualizujú sa prísady</string>
 </resources>

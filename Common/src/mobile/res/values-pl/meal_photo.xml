@@ -31,4 +31,7 @@
     <string name="meal_revoke_failed">Wylogowano lokalnie. Sprawdź dostęp w ustawieniach ChatGPT.</string>
     <string name="meal_gpu_timeout">Przekroczono czas oczekiwania na Gemma. Wypróbuj inny model.</string>
     <string name="meal_ingredients">Składniki</string>
+    <string name="meal_starting_model">Uruchamianie modelu</string>
+    <string name="meal_analyzing_photo">Analizowanie zdjęcia</string>
+    <string name="meal_updating_items">Aktualizowanie składników</string>
 </resources>

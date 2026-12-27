@@ -208,7 +208,7 @@ private fun IngredientEditor(line: MealLine, onDone: () -> Unit, onChange: (Meal
 }
 
 @Composable
-internal fun MealPhotoReview(bitmap: Bitmap, draft: MealPhotoDraft, confirm: (String) -> Unit) {
+internal fun MealPhotoReview(bitmap: Bitmap, draft: MealPhotoDraft, session: GemmaSession?, confirm: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val result = draft.edited ?: requireNotNull(draft.initial)
@@ -262,7 +262,10 @@ internal fun MealPhotoReview(bitmap: Bitmap, draft: MealPhotoDraft, confirm: (St
                     }
                 }
             }
-            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth()) else {
+            if (busy) {
+                session?.stage?.let { GemmaStatus(it) }
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+            } else {
                 if (adding) {
                     IngredientSearch(null) { option ->
                         val item = MealIngredient(option.name.take(64), "unknown", 100)
@@ -303,7 +306,7 @@ internal fun MealPhotoReview(bitmap: Bitmap, draft: MealPhotoDraft, confirm: (St
                             expanded = -1
                             scope.launch {
                                 try {
-                                    update(reviseMeal(context, result, hint))
+                                    update(reviseMeal(context, result, hint, session))
                                     hint = ""
                                     showHint = false
                                 } catch (_: Exception) {

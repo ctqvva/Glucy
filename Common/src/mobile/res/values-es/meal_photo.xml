@@ -31,4 +31,7 @@
     <string name="meal_revoke_failed">Sesión cerrada aquí. Revisa el acceso en los ajustes de ChatGPT.</string>
     <string name="meal_gpu_timeout">Gemma tardó demasiado. Prueba otro modelo.</string>
     <string name="meal_ingredients">Ingredientes</string>
+    <string name="meal_starting_model">Iniciando el modelo</string>
+    <string name="meal_analyzing_photo">Analizando la foto</string>
+    <string name="meal_updating_items">Actualizando los ingredientes</string>
 </resources>

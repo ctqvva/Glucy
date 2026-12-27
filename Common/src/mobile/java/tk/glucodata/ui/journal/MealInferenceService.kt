@@ -16,6 +16,12 @@ import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import android.os.Process
+import android.os.SystemClock
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Content
 import com.google.ai.edge.litertlm.Contents
@@ -38,6 +44,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import tk.glucodata.Log
+import tk.glucodata.R
 
 private const val MODEL = "gemma-4-E2B-it.litertlm"
 private const val REVISION = "c6a1202a829ddd234650c1adaebfa7215c935c8b"
@@ -190,14 +197,61 @@ class MealInferenceService : Service() {
     }
 }
 
+internal data class GemmaStage(val label: Int, val since: Long = SystemClock.elapsedRealtime())
+
+// One binding per open meal, shared across the camera, gallery and text corrections.
+// Lifecycle callbacks and requests all run on the main thread.
+internal class GemmaSession(private val context: Context) : DefaultLifecycleObserver, AutoCloseable {
+    private var engine by mutableStateOf<MealEngine?>(null)
+    private var started = false
+    var pickingPhoto = false
+    private val main = Handler(Looper.getMainLooper())
+    private val release = Runnable { close() }
+    val stage get() = engine?.stage
+
+    override fun onStart(owner: LifecycleOwner) {
+        main.removeCallbacks(release)
+        started = true
+        acquire()
+    }
+
+    override fun onStop(owner: LifecycleOwner) {
+        started = false
+        // A full-screen system picker stops the activity too. Bound the exception
+        // so leaving the picker open cannot pin the GPU indefinitely.
+        if (pickingPhoto) main.postDelayed(release, 120_000L) else close()
+    }
+
+    private fun acquire(): MealEngine {
+        check(started)
+        return engine?.takeIf { it.bound } ?: MealEngine(context).also { engine = it }
+    }
+
+    suspend fun run(frames: List<Bitmap>, prompt: String) = acquire().run(frames, prompt)
+
+    override fun close() {
+        main.removeCallbacks(release)
+        started = false
+        releaseEngine()
+    }
+
+    fun releaseEngine() {
+        engine?.close()
+        engine = null
+    }
+}
+
 internal class MealEngine(private val context: Context, private val gemma: Boolean = true) : ServiceConnection, AutoCloseable {
     private val service = CompletableDeferred<Messenger>()
     private var active: CompletableDeferred<android.os.Bundle>? = null
-    private var bound = supportsMealModel() && try {
+    var bound = supportsMealModel() && try {
         context.bindService(Intent(context, MealInferenceService::class.java), this, Context.BIND_AUTO_CREATE)
     } catch (_: RuntimeException) {
         false
     }
+        private set
+    var stage by mutableStateOf(if (gemma && bound) GemmaStage(R.string.meal_starting_model) else null)
+        private set
 
     override fun onServiceConnected(name: ComponentName, binder: IBinder) {
         if (!bound) return
@@ -207,16 +261,19 @@ internal class MealEngine(private val context: Context, private val gemma: Boole
                 service.complete(remote)
                 return
             }
-            val start = android.os.SystemClock.elapsedRealtime()
+            val start = SystemClock.elapsedRealtime()
             Log.i("MealPhoto", "Gemma GPU initialization started")
             val warm = Message.obtain(null, WARM_GPU)
             warm.replyTo = Messenger(Handler(Looper.getMainLooper()) { response ->
-                if (bound && response.data.getBoolean("ready")) {
-                    Log.i("MealPhoto", "Gemma GPU ready in ${android.os.SystemClock.elapsedRealtime() - start} ms")
+                if (!bound) return@Handler true
+                stage = null
+                if (response.data.getBoolean("ready")) {
+                    Log.i("MealPhoto", "Gemma GPU ready in ${SystemClock.elapsedRealtime() - start} ms")
                     service.complete(remote)
                 } else {
                     Log.w("MealPhoto", "Gemma GPU initialization failed: ${response.data.getString("failure")}")
                     service.completeExceptionally(IllegalStateException())
+                    close()
                 }
                 true
             })
@@ -250,6 +307,8 @@ internal class MealEngine(private val context: Context, private val gemma: Boole
         check(bound && frames.size <= 2 && active == null)
         val reply = CompletableDeferred<android.os.Bundle>()
         active = reply
+        val start = SystemClock.elapsedRealtime()
+        var generation: GemmaStage? = null
         try {
             val request = Message.obtain(null, if (gemma) GEMMA_REQUEST else NANO_REQUEST)
             request.data.putBoolean("download", download)
@@ -263,6 +322,12 @@ internal class MealEngine(private val context: Context, private val gemma: Boole
             })
             val data = if (gemma) {
                 val remote = gpuStage("startup", 120_000L) { service.await() }
+                // The session may have stopped while JPEG encoding was off-thread.
+                reply.ensureActive()
+                generation = GemmaStage(
+                    if (frames.isEmpty()) R.string.meal_updating_items else R.string.meal_analyzing_photo
+                )
+                stage = generation
                 Log.i("MealPhoto", "Gemma GPU generation started")
                 remote.send(request)
                 gpuStage("generation", 90_000L) { reply.await() }
@@ -276,10 +341,22 @@ internal class MealEngine(private val context: Context, private val gemma: Boole
             return readPlate(requireNotNull(data.getString("result")))
         } finally {
             active = null
+            if (gemma) {
+                val end = SystemClock.elapsedRealtime()
+                val duration = generation?.let { "${end - it.since} ms" } ?: "not started"
+                Log.i("MealPhoto", "Gemma GPU generation: $duration, request total: ${end - start} ms")
+                // Cancelling a coroutine cannot interrupt a native generation. Drop
+                // the binding so a later request never queues behind abandoned work.
+                if (generation != null) {
+                    stage = null
+                    if (!reply.isCompleted) close()
+                }
+            }
         }
     }
 
     override fun close() {
+        stage = null
         service.cancel()
         active?.cancel()
         if (bound) {

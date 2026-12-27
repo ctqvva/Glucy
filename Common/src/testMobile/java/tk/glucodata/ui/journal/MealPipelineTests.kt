@@ -9,6 +9,9 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Message
 import android.os.Messenger
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import java.time.Duration
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
 import org.robolectric.Shadows.shadowOf
@@ -62,6 +65,42 @@ class MealPipelineTests {
             assertEquals(80, call.await()!!.items.single().grams)
             assertEquals(1, generations)
         }
+    }
+
+    @Test fun gemmaSurvivesOnlyABoundedPickerStopAndReleasesOnNormalStop() {
+        var binds = 0
+        var unbinds = 0
+        val context = object : ContextWrapper(RuntimeEnvironment.getApplication()) {
+            override fun bindService(intent: Intent, conn: ServiceConnection, flags: Int): Boolean {
+                binds++
+                return true
+            }
+            override fun unbindService(conn: ServiceConnection) { unbinds++ }
+        }
+        val owner = object : LifecycleOwner { override val lifecycle = LifecycleRegistry(this) }
+        val main = shadowOf(Looper.getMainLooper())
+        GemmaSession(context).use { session ->
+            session.onStart(owner)
+            session.pickingPhoto = true
+            session.onStop(owner)
+            main.idleFor(Duration.ofSeconds(30))
+            session.onStart(owner)
+            session.pickingPhoto = false
+            main.idleFor(Duration.ofMinutes(2))
+            assertEquals(1, binds)
+            assertEquals(0, unbinds)
+
+            session.onStop(owner)
+            assertEquals(1, unbinds)
+            session.onStart(owner)
+            session.pickingPhoto = true
+            session.onStop(owner)
+            main.idleFor(Duration.ofMinutes(2))
+            assertEquals(2, unbinds)
+            session.onStart(owner)
+            assertEquals(3, binds)
+        }
+        assertEquals(3, unbinds)
     }
 
     @Test fun nanoDisconnectFailsPendingRequestWithoutRebinding() = runBlocking {

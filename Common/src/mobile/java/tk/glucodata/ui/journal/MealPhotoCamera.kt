@@ -50,7 +50,7 @@ import tk.glucodata.R
 @androidx.annotation.OptIn(ExperimentalCamera2Interop::class)
 @Composable
 internal fun MealPhotoCamera(
-    gemma: Boolean, manual: Boolean, onReview: (Bitmap, MealResult) -> Unit,
+    session: GemmaSession?, manual: Boolean, onReview: (Bitmap, MealResult) -> Unit,
     onDismiss: () -> Unit, onFailure: () -> Unit, onCaptured: (ByteArray) -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
@@ -88,16 +88,15 @@ internal fun MealPhotoCamera(
     var processing by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var timedOut by remember { mutableStateOf(false) }
-    DisposableEffect(view, owner, gemma, manual) {
+    DisposableEffect(view, owner, session, manual) {
         var disposed = false
-        var session: MealEngine? = null
         var analysisJob: kotlinx.coroutines.Job? = null
         val executor = Executors.newSingleThreadExecutor()
         lateinit var frames: MealFrames
         frames = MealFrames(context.getSystemService(SensorManager::class.java),
             context.getSystemService(CameraManager::class.java)) { bitmap, angle ->
             main.execute {
-                if (disposed || capturing || processing || (gemma && session == null) ||
+                if (disposed || capturing || processing ||
                     !owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
                 ) {
                     frames.rollback()
@@ -140,14 +139,7 @@ internal fun MealPhotoCamera(
         analysis.setAnalyzer(executor, frames)
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_START -> {
-                    if (gemma) session = MealEngine(context.applicationContext)
-                }
-                Lifecycle.Event.ON_STOP -> {
-                    analysisJob?.cancel()
-                    session?.close()
-                    session = null
-                }
+                Lifecycle.Event.ON_STOP -> analysisJob?.cancel()
                 Lifecycle.Event.ON_RESUME -> {
                     frames.paused = failed
                     frames.start()
@@ -197,7 +189,6 @@ internal fun MealPhotoCamera(
         onDispose {
             disposed = true
             analysisJob?.cancel()
-            session?.close()
             camera = null
             owner.lifecycle.removeObserver(observer)
             frames.stop()
@@ -209,7 +200,8 @@ internal fun MealPhotoCamera(
 
     MealPhotoViewfinder(view, camera != null && !capturing, onDismiss,
         live, processing, failed || manual, { live?.let { onReview(requireNotNull(currentFrame), it) } },
-        timedOut = timedOut, torch = torch, onTorch = boundCamera?.takeIf { it.cameraInfo.hasFlashUnit() }?.let { lens ->
+        stage = session?.stage, timedOut = timedOut, torch = torch,
+        onTorch = boundCamera?.takeIf { it.cameraInfo.hasFlashUnit() }?.let { lens ->
             { enabled -> lens.cameraControl.enableTorch(enabled) }
         }
     ) {
@@ -239,7 +231,8 @@ internal fun MealPhotoCamera(
 internal fun MealPhotoViewfinder(
     view: PreviewView, ready: Boolean, onDismiss: () -> Unit,
     result: MealResult? = null, processing: Boolean = false, failed: Boolean = false,
-    onReview: () -> Unit = {}, timedOut: Boolean = false, torch: Boolean = false, onTorch: ((Boolean) -> Unit)? = null,
+    onReview: () -> Unit = {}, stage: GemmaStage? = null, timedOut: Boolean = false,
+    torch: Boolean = false, onTorch: ((Boolean) -> Unit)? = null,
     onCapture: () -> Unit
 ) {
     Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
@@ -261,7 +254,12 @@ internal fun MealPhotoViewfinder(
                 }
             }
             Column(Modifier.align(Alignment.BottomCenter).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (processing) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (processing) {
+                    if (stage != null) Surface(shape = MaterialTheme.shapes.extraLarge) {
+                        GemmaStatus(stage, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                    }
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
                 if (result != null) {
                     MacroSummary(result.lines, onReview)
                 } else if (timedOut || (!failed && !processing)) {

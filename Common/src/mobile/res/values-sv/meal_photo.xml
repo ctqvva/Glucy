@@ -31,4 +31,7 @@
     <string name="meal_revoke_failed">Utloggad här. Kontrollera åtkomsten i inställningarna för ChatGPT.</string>
     <string name="meal_gpu_timeout">Tidsgränsen för Gemma överskreds. Prova en annan modell.</string>
     <string name="meal_ingredients">Ingredienser</string>
+    <string name="meal_starting_model">Startar modellen</string>
+    <string name="meal_analyzing_photo">Analyserar fotot</string>
+    <string name="meal_updating_items">Uppdaterar ingredienserna</string>
 </resources>

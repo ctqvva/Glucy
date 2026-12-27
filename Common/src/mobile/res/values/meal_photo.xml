@@ -31,4 +31,7 @@
     <string name="meal_revoke_failed">Signed out here. Check access in ChatGPT settings.</string>
     <string name="meal_gpu_timeout">Gemma timed out. Try another model.</string>
     <string name="meal_ingredients">Ingredients</string>
+    <string name="meal_starting_model">Starting model</string>
+    <string name="meal_analyzing_photo">Analyzing photo</string>
+    <string name="meal_updating_items">Updating ingredients</string>
 </resources>

@@ -31,4 +31,7 @@
     <string name="meal_revoke_failed">Déconnexion locale. Vérifiez les accès dans les paramètres de ChatGPT.</string>
     <string name="meal_gpu_timeout">Gemma a mis trop de temps. Essayez un autre modèle.</string>
     <string name="meal_ingredients">Ingrédients</string>
+    <string name="meal_starting_model">Démarrage du modèle</string>
+    <string name="meal_analyzing_photo">Analyse de la photo</string>
+    <string name="meal_updating_items">Mise à jour des ingrédients</string>
 </resources>

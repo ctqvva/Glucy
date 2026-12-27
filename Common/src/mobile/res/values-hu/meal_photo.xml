@@ -31,4 +31,7 @@
     <string name="meal_revoke_failed">Helyileg kijelentkezett. Ellenőrizze a hozzáférést a ChatGPT beállításaiban.</string>
     <string name="meal_gpu_timeout">A Gemma időtúllépés miatt leállt. Próbáljon másik modellt.</string>
     <string name="meal_ingredients">Összetevők</string>
+    <string name="meal_starting_model">Modell indítása</string>
+    <string name="meal_analyzing_photo">Fénykép elemzése</string>
+    <string name="meal_updating_items">Összetevők frissítése</string>
 </resources>
