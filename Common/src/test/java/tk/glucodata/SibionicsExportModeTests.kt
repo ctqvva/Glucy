@@ -672,6 +672,85 @@ class SibionicsExportModeTests {
     }
 
     @Test
+    fun manualDirectRouteRequiresAppliedSettingsReceiptBeforeAcquiringKnownGs1() {
+        val registry = SibionicsRegistry
+        val context = Applic.app
+        val start = 1_760_000_000_000L
+        val old = registry.localHandoffSetup(context, sensor)
+        val target = old.copy(selection = old.selection.withCalibration(!old.selection.calibrationEnabled), sensitivity = 1.44f)
+        val record = "$sensor||test|${old.variant.id}|${old.shortCode}||"
+        registry.prefs(context).edit().putStringSet(registry.HANDOFF_RECORDS_KEY, setOf(record)).commit()
+        registry.saveStartTimeMs(context, sensor, start)
+        registry.saveLastIndex(context, sensor, 12)
+        registry.saveAlgorithmSelection(context, sensor, target.selection)
+        registry.saveAlgorithmSensitivityOverride(context, sensor, target.sensitivity)
+        // Same encoder that the manual settings toggle uses through WearDirectSet.
+        val payload = ManagedSensorHandoff.forSelectedSensor(context, sensor)
+        assertEquals(false, org.json.JSONObject(payload.toString(Charsets.UTF_8)).getBoolean("refresh"))
+        registry.saveAlgorithmSelection(context, sensor, old.selection)
+        registry.saveAlgorithmSensitivityOverride(context, sensor, old.sensitivity)
+        registry.saveLastIndex(context, sensor, 15)
+
+        // The pre-receipt legacy message is also used for Auto provisioning; it
+        // cannot be treated as an authoritative manual request on arrival alone.
+        assertTrue(ManagedSensorHandoff.applyIncoming(context, payload))
+        assertEquals(null, registry.loadPendingHandoffCheckpoint(context, sensor))
+        assertEquals(old, registry.localHandoffSetup(context, sensor))
+
+        val watch = "watch-manual-gs1"
+        val phone = "phone-manual-gs1"
+        val callback = driver().also { it.restoreFromPersistence(context) }
+        SensorBluetooth.gattcallbacks.add(callback)
+        val phase = SibionicsBleManager::class.java.getDeclaredField("phase").apply { isAccessible = true }
+        val idle = phase.get(callback)
+        fun prepare(intent: WearDirectSet.Intent): WearDirectSetup.Pending {
+            val request = WearDirectSetup.begin(watch, sensor, intent.epoch)!!
+            val applied = WearDirectSetup.awaitKnownCapability(request, payload, true, { true }, { wire ->
+                val receipt = WearDirectSetup.applyReceived(context, phone, wire, request.ticket,
+                    ready = { ManagedSensorHandoff.directReceiptReady(context, wire, sensor) }) {
+                    ManagedSensorHandoff.applyIncomingForDirect(context, wire, sensor)
+                }!!
+                assertTrue(WearDirectSetup.acceptReceipt(watch, receipt))
+                true
+            }, {}, allowNativeLegacy = false)
+            assertEquals(request.result.get(), applied)
+            WearDirectSetup.finish(request)
+            return request
+        }
+        try {
+            // Reject settings changes while the watch is starting a live collector.
+            phase.set(callback, phase.type.enumConstants!!.first { (it as Enum<*>).name == "CONNECTING" })
+            val intent = WearDirectSet.begin(watch, true)!!
+            val rejected = prepare(intent)
+            assertEquals(false, rejected.result.get())
+            assertEquals(null, WearDirectSet.commitPreparedAll(watch, intent.epoch, listOf(rejected)) { setOf(sensor) })
+            assertEquals(emptySet<String>(), WearDirectSet.assigned(watch))
+            assertEquals(old, registry.localHandoffSetup(context, sensor))
+            assertEquals(null, registry.loadPendingHandoffCheckpoint(context, sensor))
+
+            phase.set(callback, idle)
+            SensorBluetooth.gattcallbacks.remove(callback)
+            // No callback on the stopped watch: acknowledge only after staging
+            // to durable storage, then allow route publication and later adoption.
+            val accepted = prepare(intent)
+            assertEquals(true, accepted.result.get())
+            assertEquals(target, registry.loadPendingHandoffCheckpoint(context, sensor)?.setup)
+            assertEquals(old, registry.localHandoffSetup(context, sensor))
+            val route = WearDirectSet.commitPreparedAll(watch, intent.epoch, listOf(accepted)) { setOf(sensor) }!!
+            assertEquals(setOf(sensor), route.lanes.keys)
+            assertEquals(emptySet<String>(), WearDirectSet.effectiveAssigned(watch))
+            val acquiring = driver().also { it.restoreFromPersistence(context) }
+            SibionicsBleManager::class.java.getDeclaredMethod("consumeHandoffCheckpoint").apply { isAccessible = true }
+                .invoke(acquiring)
+            assertEquals(target, registry.localHandoffSetup(context, sensor))
+            assertEquals(15, registry.loadLastIndex(context, sensor))
+        } finally {
+            phase.set(callback, idle)
+            WearDirectSetup.cancel(watch)
+        }
+    }
+
+    @Test
     fun newerAutoSetupRefreshCanReplaceOrCancelAnUnconsumedAutoEdit() {
         val registry = SibionicsRegistry
         val context = Applic.app
