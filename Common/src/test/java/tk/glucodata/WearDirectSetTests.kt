@@ -491,6 +491,24 @@ class WearDirectSetTests {
     private fun advanceSeconds(seconds: Long) = org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(seconds))
 
     /** Real native five-minute callback + one-minute roster, without a radio or native sensor. */
+    @Test fun directUsesTheDeclaredLiveIntervalOfEachCollector() {
+        val aiDex = tk.glucodata.drivers.aidex.native.ble.AiDexBleManager("X-AUTO-CADENCE", 0L, 4)
+        val medtrum = tk.glucodata.drivers.medtrum.MedtrumBleManager("2329895446", 0L)
+        try {
+            val lanes = listOf<SuperGattCallback>(aiDex, medtrum, SiGattCallback("SIBI:CADENCE", 0L))
+            assertEquals(listOf(1, 2, 1), lanes.map { it.readingIntervalMinutes })
+            SensorBluetooth.gattcallbacks.addAll(lanes)
+            val ids = lanes.map { it.SerialNumber }.toSet()
+            val node = "driver-watch"
+            val intent = WearDirectSet.begin(node, true)!!
+            assertNotNull(WearDirectSet.commitPreparedAll(node, intent.epoch, ids.map { prepare(node, it, intent.epoch) }) { ids })
+            assertEquals(ids.associateWith { 180_000L }, WearDirectSet.phoneIntent(node)!!.budgets)
+        } finally {
+            medtrum.close()
+            aiDex.destroy()
+        }
+    }
+
     private fun cadenceRoute(): WearDirectSet.Snapshot {
         val fast = object : SuperGattCallback(first, 0L, 0) {
             override fun getReadingIntervalMinutes() = 1
