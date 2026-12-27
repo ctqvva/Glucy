@@ -538,9 +538,16 @@ internal object WearDirectSet {
             if (id !in state.provedSamples && !acquisitionCompleted(node, snapshot)) continue
             if (SensorOwnershipRuntime.hasCurrentDirectReport(node, id, snapshot.generation)) continue
             val sample = samples.optLong(id)
-            if (sample <= 0L || sample < (state.provedSamples[id] ?: 0L)) continue
-            SensorOwnershipRuntime.onDirectReadingProof(node, id, sample, snapshot.generation)
-            restored = restored.copy(provedSamples = restored.provedSamples + (id to sample))
+            if (sample <= 0L) continue
+            // A fresh challenge-bound response reports the current local owner,
+            // not a new acquisition. Its measurement clock can move backward.
+            SensorOwnershipRuntime.onDirectReadingProof(node, id, sample, snapshot.generation,
+                restoreProbeStartedElapsed = probe.startedElapsed)
+            if (!SensorOwnershipRuntime.hasCurrentDirectReport(node, id, snapshot.generation)) continue
+            // Keep the historical acquisition watermark for activation dedup;
+            // current ownership above is independent of that measurement time.
+            restored = restored.copy(provedSamples = restored.provedSamples +
+                (id to maxOf(state.provedSamples[id] ?: 0L, sample)))
         }
         clearRestoreIfConfirmed(node, restored)
 

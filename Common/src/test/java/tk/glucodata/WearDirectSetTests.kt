@@ -1052,7 +1052,7 @@ class WearDirectSetTests {
             val ack = WearDirectSet.phoneIntent(node)!!.ackElapsed
             val request = WearDirectSet.restoreFrame(node, route)!!
             val nonce = org.json.JSONObject(request.copyOfRange(1, request.size).toString(Charsets.UTF_8)).getString("refresh")
-            val current = pair.associateWith { 101L }
+            val current = pair.associateWith { 99L } // watch corrected its clock after acquisition
             advanceSeconds(20)
             MessageSender.onCompanionEnabledChanged(true)
             // Delayed ordinary ownership and previous-process/previous-route/other-peer
@@ -1074,7 +1074,21 @@ class WearDirectSetTests {
             book.clear()
             assertEquals(40_000L, WearDirectSet.pendingLaneRemaining(node, second, route.generation))
             assertEquals(deadline, WearDirectSet.phoneIntent(node)!!.restoreUntil)
+            // The matching nonce cannot revive ownership after a negative
+            // received during its probe: their source order is not on the ACK.
+            SensorOwnershipRuntime.onPeerReport(ordinary(first, false, 99), node)
             WearSensorClaimStatus.onRemoteStatus(node, WearDirectSet.ack(route, nonce, current))
+            assertFalse(book.confirmed(node, first, route.generation))
+            assertFalse(book.get(node, first)!!.owns)
+            assertEquals(40_000L, WearDirectSet.pendingLaneRemaining(node, first, route.generation))
+            assertTrue(book.confirmed(node, second, route.generation))
+            assertEquals(99L, book.get(node, second)!!.lastReadingMs)
+            // The latest selected-peer report is now positive. The same still-
+            // valid challenge can confirm the lower corrected measurement.
+            SensorOwnershipRuntime.onPeerReport(ordinary(first, true, 99), node)
+            WearSensorClaimStatus.onRemoteStatus(node, WearDirectSet.ack(route, nonce, current))
+            assertEquals(99L, book.get(node, first)!!.lastReadingMs)
+            assertEquals(pair.associateWith { 101L }, WearDirectSet.phoneIntent(node)!!.provedSamples)
             assertEquals(-1L, WearDirectSet.phoneIntent(node)!!.restoreUntil)
             assertEquals(ack, WearDirectSet.phoneIntent(node)!!.ackElapsed)
             assertNull(WearDirectSet.pendingLaneRemaining(node, first, route.generation))
@@ -1083,7 +1097,7 @@ class WearDirectSetTests {
             assertEquals(route, WearDirectSet.phoneIntent(node)!!.snapshot)
             // Actual stand-down after a successful refresh is ordinary loss, not
             // another cold-cache grace window.
-            SensorOwnershipRuntime.onPeerReport(ordinary(first, false, 101), node)
+            SensorOwnershipRuntime.onPeerReport(ordinary(first, false, 99), node)
             assertFalse(book.get(node, first, System.currentTimeMillis())!!.owns)
             assertNull(WearDirectSet.pendingLaneRemaining(node, first, route.generation))
             val confirmedAt = System.currentTimeMillis() + 16_000L
@@ -1139,17 +1153,27 @@ class WearDirectSetTests {
             SensorOwnershipRuntime.onPeerReport(peerWire(second, true, 102), node)
             reconcile.invoke(SensorOwnershipRuntime)
             assertFalse(SensorOwnershipRuntime.hasStoodDown(second))
+            // A real negative received before a newly issued challenge does not
+            // permanently fence recovery. The watch now answers the new nonce.
+            SensorOwnershipRuntime.onPeerReport(peerWire(second, false, 102), node)
+            advanceSeconds(1)
             val newFrame = WearDirectSet.restoreFrame(node, route)!!
             val fresh = org.json.JSONObject(newFrame.copyOfRange(1, newFrame.size).toString(Charsets.UTF_8)).getString("refresh")
             assertNotEquals(nonce, fresh)
             assertEquals(deadline, WearDirectSet.phoneIntent(node)!!.restoreUntil) // no renewed wait
             WearSensorClaimStatus.onRemoteStatus(node, WearDirectSet.ack(route, nonce, mapOf(second to 102L)))
             assertEquals(0L, WearDirectSet.pendingLaneRemaining(node, second, route.generation))
-            WearSensorClaimStatus.onRemoteStatus(node, WearDirectSet.ack(route, fresh, mapOf(second to 102L)))
+            WearSensorClaimStatus.onRemoteStatus(node, WearDirectSet.ack(route, fresh, mapOf(second to 99L)))
             assertNull(WearDirectSet.pendingLaneRemaining(node, second, route.generation))
+            assertEquals(99L, book.get(node, second)!!.lastReadingMs)
+            assertEquals(101L, WearDirectSet.phoneIntent(node)!!.provedSamples[second])
             reconcile.invoke(SensorOwnershipRuntime)
             assertTrue(SensorOwnershipRuntime.hasStoodDown(second))
             assertEquals(route, WearDirectSet.phoneIntent(node)!!.snapshot)
+            // A same-sample actual loss must use the restored current timeline,
+            // not the old high timestamp from the pre-challenge status.
+            SensorOwnershipRuntime.onPeerReport(peerWire(second, false, 99), node)
+            assertFalse(book.get(node, second)!!.owns)
         } finally { unpark.countDown() }
     }
 
