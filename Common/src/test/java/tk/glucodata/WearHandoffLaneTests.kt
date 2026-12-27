@@ -219,7 +219,9 @@ class WearHandoffLaneTests {
             assertFalse(DexcomWatchSetup.canSendToWatch(serial))
             WearProvisioningShadow.anchored = true
             assertTrue(DexcomWatchSetup.canSendToWatch(serial))
-            val root = JSONObject(ManagedSensorHandoff.createStandbyPayload(Applic.app, serial).decodeToString())
+            val root = JSONObject(AutoSensorSwitch.primarySetupPayload(Applic.app, serial, refresh = false, modern = true)!!.decodeToString())
+            assertEquals(2, root.getInt("version"))
+            assertFalse(root.getBoolean("refresh"))
             assertEquals(serial, DexcomWatchSetup.incomingSerial(root))
             assertTrue(DexcomWatchSetup.carriesSetup(root))
             assertTrue(root.isNull("managedSensorId"))
@@ -235,8 +237,14 @@ class WearHandoffLaneTests {
             .putLong("sibionics_test_cursor_$first", 12L)
             .putLong("sibionics_test_cursor_$second", 25L).commit()
         ManagedCurrentSensor.set(first)
-        val bytes = ManagedSensorHandoff.createStandbyPayload(Applic.app, second)
+        // Even when this is the phone's selected primary, modern background
+        // setup does not replace the independently synchronized selection.
+        assertNull(AutoSensorSwitch.primarySetupPayload(Applic.app, second, refresh = false, modern = null))
+        assertEquals(1, JSONObject(AutoSensorSwitch.primarySetupPayload(Applic.app, second, refresh = false, modern = false)!!
+            .decodeToString()).getInt("version"))
+        val bytes = AutoSensorSwitch.primarySetupPayload(Applic.app, second, refresh = false, modern = true)!!
         val root = JSONObject(String(bytes, Charsets.UTF_8))
+        assertFalse(root.getBoolean("refresh"))
         assertEquals(2, root.getInt("version"))
         assertEquals(second, root.getString("managedSensorId"))
         assertFalse(String(bytes, Charsets.UTF_8).contains(first))
