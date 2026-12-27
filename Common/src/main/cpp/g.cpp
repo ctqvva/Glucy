@@ -1274,7 +1274,9 @@ extern "C" JNIEXPORT jint JNICALL fromjava(wearNativeSetupKind)(
                        [](char c) { return c >= 0x20 && c <= 0x7e; })
         ? careSensAirKind : 0;
   }
-  if (hist->isAccuChek()) return info->siIdlen == 46 ? 0x20 : 0;
+  // An explicit local scan of an existing history shell sets the family
+  // and scan time but need not copy the full QR again. Pairing is local.
+  if (hist->isAccuChek()) return info->lastscantime != 0 ? 0x20 : 0;
   if (hist->isSibionics())
     return info->siIdlen > 0 && info->siIdlen <= sizeof(info->siId) ? 0x10 : 0;
   if (hist->isLibre2() && hist->hasLibrePatchInfo() && hist->hasbluetooth() &&
