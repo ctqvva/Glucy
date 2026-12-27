@@ -6,6 +6,7 @@ import android.bluetooth.BluetoothManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Looper
 import org.junit.After
 import org.junit.Assert.*
@@ -106,12 +107,14 @@ class SensorBluetoothColdActivationTests {
         var bonds = 0
         var pairings = 0
         var startedWithReceivers = false
+        var startedWithRequiredReceivers = false
         init { mActiveDeviceAddress = address }
         override fun connectDevice(delayMillis: Long): Boolean {
             connects++
-            startedWithReceivers = SensorBluetooth.blueone?.let {
-                it.bluetoothStarted && receivers(it).all { receiver -> receiver != null }
-            } == true
+            val blue = SensorBluetooth.blueone
+            val registered = blue?.let(::receivers).orEmpty()
+            startedWithReceivers = blue?.bluetoothStarted == true && registered.all { it != null }
+            startedWithRequiredReceivers = blue?.bluetoothStarted == true && registered.take(2).all { it != null }
             return true
         }
         override fun bonded() { bonds++ }
@@ -172,6 +175,42 @@ class SensorBluetoothColdActivationTests {
         assertEquals(2, link.bonds)
     }
 
+    @Test
+    @Config(application = PairingDeniedTestApplication::class)
+    fun optionalPairingReceiverRejectionDoesNotBlockOrdinaryBluetooth() {
+        val rejectingApp = app as PairingDeniedTestApplication
+        ColdActivationNatives.active = arrayOf(nativeNames.first())
+        assertTrue(SensorBluetooth.syncNativeDevicesNoBluetooth())
+        val holder = SensorBluetooth.blueone!!
+        val roster = SensorBluetooth.mygatts()
+        assertTrue(roster.single() is DexGattCallback)
+        assertFalse(holder.bluetoothStarted)
+        assertTrue(receivers(holder).all { it == null })
+        ScanRetryOwnershipShadow.blockedSerials.add(nativeNames.first())
+        val link = RecordingLink()
+        SensorBluetooth.gattcallbacks.add(link)
+        // The real optional registration throws; Android still accepts the
+        // ordinary adapter-state and bond-state registrations.
+        rejectingApp.rejectPairingRequests = true
+        SensorBluetooth.start(true)
+        assertEquals(1, rejectingApp.pairingRejections)
+        assertSame(holder, SensorBluetooth.blueone)
+        assertTrue(holder.bluetoothStarted)
+        assertTrue(receivers(holder).take(2).all { it != null })
+        assertNull(receivers(holder).last())
+        assertEquals(roster + link, SensorBluetooth.mygatts())
+        assertEquals(1, link.connects)
+        assertTrue(link.startedWithRequiredReceivers)
+        assertFalse(link.startedWithReceivers)
+
+        val device = manager.adapter.getRemoteDevice(address)
+        app.sendBroadcast(Intent(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
+            .putExtra(BluetoothDevice.EXTRA_DEVICE, device)
+            .putExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.BOND_BONDED))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, link.bonds)
+    }
+
     @Test fun managedOnlyRecordsInitializeAndConnectAfterControllerStarts() {
         storeMedtrum()
         assertTrue(SensorBluetooth.syncNativeDevicesNoBluetooth())
@@ -190,6 +229,22 @@ class SensorBluetoothColdActivationTests {
         assertSame(link, SensorBluetooth.mygatts().first())
         assertEquals(1, SensorBluetooth.mygatts().count { it is MedtrumBleManager })
         assertTrue(ColdActivationNatives.nativeLookups.isEmpty())
+    }
+}
+
+/** Simulate platforms that deny just the optional PIN interception receiver. */
+class PairingDeniedTestApplication : Applic() {
+    var rejectPairingRequests = false
+    var pairingRejections = 0
+
+    override fun onCreate() {}
+
+    override fun registerReceiver(receiver: BroadcastReceiver?, filter: IntentFilter): Intent? {
+        if (rejectPairingRequests && filter.hasAction(BluetoothDevice.ACTION_PAIRING_REQUEST)) {
+            pairingRejections++
+            throw SecurityException("synthetic pairing receiver rejection")
+        }
+        return super.registerReceiver(receiver, filter)
     }
 }
 

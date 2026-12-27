@@ -2666,8 +2666,9 @@ public class SensorBluetooth {
                 // successful BLE connection. Arm receivers even for an empty
                 // roster so its first native/managed sensor can bond later.
                 addReceivers();
-                bluetoothStarted = mBluetoothAdapterReceiver != null &&
-                        bondStateReceiver != null && pairingRequestReceiver != null;
+                // PIN interception is optional; some platforms reject that
+                // receiver. Ordinary BLE requires adapter and bond events.
+                bluetoothStarted = mBluetoothAdapterReceiver != null && bondStateReceiver != null;
                 if (bluetoothStarted && !gattcallbacks.isEmpty())
                     return connectToAllActiveDevices(0);
             }
