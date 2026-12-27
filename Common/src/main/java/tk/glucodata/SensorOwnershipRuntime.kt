@@ -41,6 +41,21 @@ internal fun resolveSensorHandoffUiState(
     else -> SensorHandoffUiState.HANDING_TO_WATCH
 }
 
+/** Optional trailer to the existing ownership word. These are source-local
+ * monotonic coordinates, never another device's wall clock or a glucose time. */
+internal data class OwnershipStamp(val boot: Long, val sentNanos: Long, val receiptMs: Long) {
+    fun newerThan(other: OwnershipStamp) = boot > other.boot || boot == other.boot && sentNanos > other.sentNanos
+    val valid get() = boot >= 0L && sentNanos >= 0L && receiptMs in -1L..(sentNanos / 1_000_000L)
+    val receiptAgeMs get() = sentNanos / 1_000_000L - receiptMs
+    companion object {
+        fun capture(receiptMs: Long): OwnershipStamp? = runCatching {
+            val boot = android.provider.Settings.Global.getInt(requireNotNull(Applic.app).contentResolver,
+                android.provider.Settings.Global.BOOT_COUNT).toLong()
+            OwnershipStamp(boot, android.os.SystemClock.elapsedRealtimeNanos(), receiptMs).takeIf { it.valid }
+        }.getOrNull()
+    }
+}
+
 /** Source-bound proof for explicit Direct sets; the legacy/Auto report
  * aggregation remains unchanged. A different watch cannot satisfy a route. */
 internal class DirectPeerProofBook {
@@ -48,36 +63,44 @@ internal class DirectPeerProofBook {
     private data class Entry(val serial: String, val report: SensorOwnershipPolicy.PeerReport,
         val firstNegativeElapsed: Long?, val debounceNegative: Boolean,
         val receivedElapsed: Long, val highestSample: Long, val bound: Bound?, val confirmedGeneration: Long?,
-        val available: Boolean = true)
+        val available: Boolean = true, val stamp: OwnershipStamp? = null, val stampSeen: Long = 0L,
+        val highestAt: Long = 0L, val highestReceipt: Long = -1L)
     private val byNode = ConcurrentHashMap<String, ConcurrentHashMap<String, Entry>>()
-    fun note(node: String, serial: String, report: SensorOwnershipPolicy.PeerReport, elapsed: Long = android.os.SystemClock.elapsedRealtime(), generation: Long? = null, preserveStandDown: Boolean = false): Boolean {
+    fun note(node: String, serial: String, report: SensorOwnershipPolicy.PeerReport, elapsed: Long = android.os.SystemClock.elapsedRealtime(), generation: Long? = null, preserveStandDown: Boolean = false, stamp: OwnershipStamp? = null,
+        legacyOrderMs: Long = 11 * 60_000L): Boolean {
         if (node.isBlank()) return false
         val rows = byNode.computeIfAbsent(node) { ConcurrentHashMap() }
         synchronized(rows) {
             val previous = rows.values.filter { SensorIdentity.matches(it.serial, serial) }.maxByOrNull { it.receivedElapsed }
-            val highest = previous?.highestSample ?: 0L
-            // A delayed acquisition receipt proves a reading, not current
-            // ownership. Confirm its generation without replacing newer evidence.
+            val previousStamp = previous?.stamp
+            val stampedOlder = stamp != null && previousStamp != null && !stamp.newerThan(previousStamp)
+            val stampedRecent = previousStamp != null && elapsed - (previous?.stampSeen ?: 0L) in 0 until legacyOrderMs
+            val recentWatermark = previous != null && elapsed - previous.highestAt in 0 until legacyOrderMs
+            val highest = if (recentWatermark) previous!!.highestSample else 0L
+            // Delayed acquisition receipts can confirm the route, but cannot
+            // replace newer source status. Older peers only supply sample times.
             if (preserveStandDown && generation != null && previous != null &&
-                (report.lastReadingMs < highest || !previous.report.owns && report.lastReadingMs <= highest)) {
+                (stampedOlder || stamp == null && (stampedRecent || report.lastReadingMs < highest ||
+                    !previous.report.owns && report.lastReadingMs <= highest))) {
                 rows[previous.serial] = previous.copy(confirmedGeneration = generation,
                     debounceNegative = !previous.report.owns,
                     bound = if (previous.report.hasReadingProof) Bound(generation, report.lastReadingMs, elapsed) else previous.bound)
                 return false
             }
-            // Older timestamped ordinary reports cannot replace a current claim.
-            // A real release may clear its receipt (sample=0), so retain a separate
-            // watermark even through that report and repeated stand-downs.
-            // Bare GATT is not an accepted reading and cannot erase a known loss.
-            if (generation == null && report.lastReadingMs < highest &&
-                (report.lastReadingMs > 0L || report.owns && previous?.report?.owns == false)) return false
-            // Remember the first negative even before we know that the peer had
-            // owned the lane. Do not debounce idle peers without that evidence.
+            if (stampedOlder) return false
+            // Legacy has no way to distinguish a delayed timestamp from a clock
+            // correction. Bound its watermark to the existing silence window.
+            if (generation == null && stamp == null && (stampedRecent || report.lastReadingMs < highest &&
+                (report.lastReadingMs > 0L || report.owns && previous?.report?.owns == false))) return false
+            val newBoot = stamp != null && stamp.boot != previousStamp?.boot
+            val highestReceipt = if (newBoot) -1L else previous?.highestReceipt ?: -1L
+            val advancedReceipt = if (stamp != null) stamp.receiptMs > highestReceipt
+                else previous != null && report.lastReadingMs > previous.highestSample
+            // A new accepted receipt can identify a distinct later loss even if
+            // its measurement timestamp moved backward. A retry never can.
             val since = when {
                 report.owns -> null
-                // A later reading means the watch collected again in between.
-                // Its new loss cannot predate that reading's first negative.
-                previous != null && report.lastReadingMs > highest -> elapsed
+                advancedReceipt -> elapsed
                 else -> previous?.firstNegativeElapsed ?: elapsed
             }
             val debounce = !report.owns && (previous?.report?.owns == true || previous?.debounceNegative == true)
@@ -89,8 +112,12 @@ internal class DirectPeerProofBook {
             // A stand-down invalidates ownership, not the fact this process
             // already observed the route live. Do not reopen restart grace.
             val identity = previous?.serial ?: serial
-            rows[identity] = Entry(identity, report, since, debounce, elapsed, maxOf(highest, report.lastReadingMs),
-                bound, generation ?: previous?.confirmedGeneration)
+            val nextHighest = if (stamp != null) report.lastReadingMs else maxOf(highest, report.lastReadingMs)
+            rows[identity] = Entry(identity, report, since, debounce, elapsed, nextHighest,
+                bound, generation ?: previous?.confirmedGeneration, stamp = stamp ?: previousStamp,
+                stampSeen = if (stamp != null) elapsed else previous?.stampSeen ?: 0L,
+                highestAt = if (stamp != null || report.lastReadingMs > highest) elapsed else previous?.highestAt ?: elapsed,
+                highestReceipt = maxOf(highestReceipt, stamp?.receiptMs ?: -1L))
             return true
         }
     }
@@ -542,7 +569,8 @@ object SensorOwnershipRuntime {
      * and only fit for comparing with the peer; freshness is judged on this.
      * Cleared on release, so a device taking a sensor back has to prove it anew.
      */
-    internal data class LocalReadingReceipt(val sampleTimeMs: Long, val arrivalTimeMs: Long)
+    internal data class LocalReadingReceipt(val sampleTimeMs: Long, val arrivalTimeMs: Long,
+        val arrivalElapsedMs: Long = android.os.SystemClock.elapsedRealtime())
     private val localReadingSeenAt = ConcurrentHashMap<String, LocalReadingReceipt>()
     private val releaseState = SensorOwnershipReleaseState(::key)
     private val yieldWindows = ConcurrentHashMap<String, SensorYieldWindow>()
@@ -616,11 +644,20 @@ object SensorOwnershipRuntime {
         traceLocalRoute("local-live", target, owns = true)
         val id = key(target)
         localReadings[id] = stamp
-        val previous = localReadingSeenAt.put(id, LocalReadingReceipt(stamp, now))
+        val elapsed = android.os.SystemClock.elapsedRealtime()
+        val accepted = LocalReadingReceipt(stamp, now, elapsed)
+        var prior: LocalReadingReceipt? = null
+        val receipt = localReadingSeenAt.compute(id) { _, old ->
+            prior = old
+            // Duplicate accepted measurement is not a new source receipt.
+            if (old?.sampleTimeMs == stamp) old else accepted
+        }
+        if (receipt !== accepted) return
+        val previous = prior
         // First reading since a release, or after the proof had gone stale,
         // changes what we would announce, so say so now rather than at the tick.
         val wasStale = previous == null || now - previous.arrivalTimeMs > PER_READING_OWNERSHIP_FRESH_MS
-        if (Applic.isWearable) WearDirectSet.readingProof(target, previous?.sampleTimeMs ?: 0L, timestampMs)?.let(WearDirectSet::sendProof)
+        if (Applic.isWearable) WearDirectSet.readingProof(target, previous?.sampleTimeMs ?: 0L, timestampMs, elapsed)?.let(WearDirectSet::sendProof)
         else if (wasStale) AutoSensorSwitch.onReadingReady(target)
         if (wasStale) executor.execute { runCatching { announceAndReconcile() } }
     }
@@ -886,13 +923,13 @@ object SensorOwnershipRuntime {
     @JvmStatic @JvmOverloads
     fun onPeerReport(data: ByteArray?, sourceNode: String? = null) {
         val report = decode(data) ?: return
-        acceptPeerReport(report, sourceNode, null)
+        acceptPeerReport(report, sourceNode, null, stamp = decodeOwnershipStamp(data))
     }
 
-    internal fun onDirectReadingProof(node: String, serial: String, sample: Long, generation: Long, preserveStandDown: Boolean = false) =
-        acceptPeerReport(Triple(serial, true, sample), node, generation, preserveStandDown)
+    internal fun onDirectReadingProof(node: String, serial: String, sample: Long, generation: Long, preserveStandDown: Boolean = false, stamp: OwnershipStamp? = null) =
+        acceptPeerReport(Triple(serial, true, sample), node, generation, preserveStandDown, stamp)
 
-    private fun acceptPeerReport(report: Triple<String, Boolean, Long>, sourceNode: String?, generation: Long?, preserveStandDown: Boolean = false) {
+    private fun acceptPeerReport(report: Triple<String, Boolean, Long>, sourceNode: String?, generation: Long?, preserveStandDown: Boolean = false, stamp: OwnershipStamp? = null) {
         if (!Applic.isWearable && !MessageSender.outgoingAllowed()) return
         // Hearing from the peer is proof it is there, whatever the last send said.
         peerDeliverable = true
@@ -902,7 +939,8 @@ object SensorOwnershipRuntime {
             // Serialize receipt and ordinary report ingress across both existing
             // views; a suppressed receipt must not overwrite the legacy view either.
             if (!sourceNode.isNullOrBlank() && !directPeerProofs.note(sourceNode, report.first, proof,
-                    generation = generation, preserveStandDown = preserveStandDown)) return@synchronized
+                    generation = generation, preserveStandDown = preserveStandDown, stamp = stamp,
+                    legacyOrderMs = if (autoSwitchEnabled()) AUTO_SWITCH_PEER_SILENT_AFTER_MS else PEER_SILENT_AFTER_MS)) return@synchronized
             val id = key(report.first)
             val previousOwns = peerReportFor(report.first)?.owns
             val since = resolvePeerStandDownStart(
@@ -1011,7 +1049,8 @@ object SensorOwnershipRuntime {
         sensors().forEach { serial ->
             val owns = holdsSensor(serial, now)
             traceLocalRoute("status", serial, owns)
-            val newest = localReadingSeenAt[key(serial)]?.sampleTimeMs ?: 0L
+            val receipt = localReadingSeenAt[key(serial)]
+            val newest = receipt?.sampleTimeMs ?: 0L
             val id = key(serial)
             // The reading time changes every minute by nature, so it is not part
             // of what counts as a change; only ownership is.
@@ -1021,7 +1060,7 @@ object SensorOwnershipRuntime {
             val previous = lastAnnounced[id]
             val dueForHeartbeat = now - (lastAnnouncedAt[id] ?: 0L) >= heartbeat
             if (previous == announced && !dueForHeartbeat) return@forEach
-            val payload = encode(serial, owns, newest)
+            val payload = encode(serial, owns, newest, OwnershipStamp.capture(receipt?.arrivalElapsedMs ?: -1L))
             if (autoSwitch && !probed) {
                 probed = true
                 val delivered = MessageSender.sendSyncMessageAwait(
@@ -1549,15 +1588,21 @@ object SensorOwnershipRuntime {
 
     private const val VERSION = 1
 
-    private fun encode(serial: String, owns: Boolean, lastReadingMs: Long): ByteArray {
+    internal fun encode(serial: String, owns: Boolean, lastReadingMs: Long, stamp: OwnershipStamp? = null): ByteArray {
         val serialBytes = serial.toByteArray(StandardCharsets.UTF_8)
-        return ByteBuffer.allocate(1 + 1 + 1 + serialBytes.size + 8)
-            .put(VERSION.toByte())
-            .put(if (owns) 1 else 0)
-            .put(serialBytes.size.toByte())
-            .put(serialBytes)
-            .putLong(lastReadingMs)
-            .array()
+        val buffer = ByteBuffer.allocate(1 + 1 + 1 + serialBytes.size + 8 + if (stamp != null) 24 else 0)
+            .put(VERSION.toByte()).put(if (owns) 1 else 0).put(serialBytes.size.toByte()).put(serialBytes).putLong(lastReadingMs)
+        if (stamp != null) buffer.putLong(stamp.boot).putLong(stamp.sentNanos).putLong(stamp.receiptMs)
+        return buffer.array()
+    }
+
+    internal fun decodeOwnershipStamp(data: ByteArray?): OwnershipStamp? {
+        val bytes = data ?: return null
+        if (bytes.size < 11) return null
+        val offset = 11 + (bytes[2].toInt() and 0xFF)
+        if (bytes.size != offset + 24) return null
+        val buffer = ByteBuffer.wrap(bytes, offset, 24)
+        return OwnershipStamp(buffer.long, buffer.long, buffer.long).takeIf { it.valid }
     }
 
     /** [serial, owns, lastReadingMs], or null when malformed. */

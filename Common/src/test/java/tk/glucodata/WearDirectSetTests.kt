@@ -762,6 +762,39 @@ class WearDirectSetTests {
         }
     }
 
+    @Test fun stampedDirectLossSurvivesEarlierTaggedReceiptWithHigherMeasurementClock() {
+        if (Applic.isWearable) return
+        withOwnershipParked {
+            val node = "cadence-watch"
+            MessageSender.onCompanionEnabledChanged(true)
+            val route = cadenceRoute()
+            assertTrue(WearDirectSet.acknowledge(node, route))
+            fun stamped(owns: Boolean, sample: Long, sent: Long, receipt: Long) {
+                val stamp = OwnershipStamp(7, sent * 1_000_000L, receipt)
+                val payload = SensorOwnershipRuntime.encode(first, owns, sample, stamp)
+                assertTrue(payload.copyOfRange(0, peerWire(first, owns, sample).size).contentEquals(peerWire(first, owns, sample)))
+                SensorOwnershipRuntime.onPeerReport(payload, node)
+            }
+            stamped(false, 101, 2000, 1000)
+            advanceSeconds(2)
+            val firstLoss = android.os.SystemClock.elapsedRealtime()
+            stamped(false, 100, 4000, 3000) // new receipt but corrected clock
+            advanceSeconds(3)
+            stamped(false, 101, 2001, 1000) // reordered old-epoch sample
+            stamped(false, 100, 4001, 3000) // duplicate loss, same receipt
+            assertTrue(WearDirectSet.acceptActivationProof(node, first, route.generation, 106,
+                OwnershipStamp(7, 1000_000_000L, 1000)))
+            assertTrue(WearDirectSet.acceptActivationProof(node, second, route.generation, 101))
+            assertTrue(WearDirectSet.recordActivationProof(node, WearDirectSet.phoneIntent(node)!!))
+            reconcileOwnership()
+            assertFalse(peerBook().get(node, first)!!.owns)
+            assertEquals(12_000L, peerBook().remainingGrace(node, first, android.os.SystemClock.elapsedRealtime(), 15_000))
+            advanceSeconds(12); reconcileOwnership()
+            assertEquals(firstLoss + 15_000L, android.os.SystemClock.elapsedRealtime())
+            assertFalse(WearDirectSet.enabled(node)!!)
+        }
+    }
+
     @Test fun reorderedOrdinaryReportsCannotCancelOrRestartDirectStandDown() {
         if (Applic.isWearable) return
         withOwnershipParked {
