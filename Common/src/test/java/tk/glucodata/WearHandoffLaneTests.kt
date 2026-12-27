@@ -145,11 +145,24 @@ class WearHandoffLaneTests {
             med.setSerialNumber(ctx, next.toLong()); med.setSensorId(ctx, next)
             val direct = ManagedSensorHandoff.forSelectedSensor(ctx, next)
             val standby = ManagedSensorHandoff.createStandbyPayload(ctx, next)
+            // Initial and periodic primary Auto setup use the same safe v2
+            // envelope when the watch is known to speak the modern protocol.
+            assertNull(AutoSensorSwitch.primarySetupPayload(ctx, next, refresh = false, modern = null))
+            val oldPeer = AutoSensorSwitch.primarySetupPayload(ctx, next, refresh = false, modern = false)!!
+            assertEquals(1, JSONObject(oldPeer.decodeToString()).getInt("version"))
+            val modernAuto = AutoSensorSwitch.primarySetupPayload(ctx, next, refresh = false, modern = true)!!
+            val modernRoot = JSONObject(modernAuto.decodeToString())
+            assertEquals(2, modernRoot.getInt("version"))
+            assertFalse(modernRoot.getBoolean("refresh"))
+            assertTrue(JSONObject(AutoSensorSwitch.primarySetupPayload(ctx, next, refresh = true, modern = true)!!
+                .decodeToString()).getBoolean("refresh"))
             med.setSerialNumber(ctx, old.toLong()); med.setSensorId(ctx, old)
             med.setSensorStartMs(ctx, 1_700_000_000_000L)
             med.setPendingArchive(ctx, "123456789", 1_700_001_000_000L)
             val oldSetup = storage.all.toMap()
             ManagedSensorHandoff.applyIncoming(ctx, standby)
+            assertEquals(oldSetup, storage.all)
+            ManagedSensorHandoff.applyIncoming(ctx, modernAuto)
             assertEquals(oldSetup, storage.all)
             // Connected proof is absent; the existing transmitter may simply
             // be between readings. A negative setup receipt must change nothing.
