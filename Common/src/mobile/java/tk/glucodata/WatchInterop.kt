@@ -257,21 +257,10 @@ object WatchInterop {
     @JvmStatic
     fun setAutoSensorSwitch(nodeId: String, enabled: Boolean): Boolean {
         AutoSensorSwitch.setEnabled(enabled)
-        val sender = getWearMessageSender() ?: return false
-        if (enabled) {
-            val context = Applic.app ?: MainActivity.thisone ?: return false
-            val selected = SensorIdentity.resolveMainSensor()
-            if (selected != null) {
-                val payload = ManagedSensorHandoff.forSelectedSensor(context, selected)
-                if (!sender.sendSensorHandoff(nodeId, payload)) {
-                    // Retry at the next handshake; still mirror the setting.
-                    WearToggleSync.push()
-                    return false
-                }
-                AutoSensorSwitch.recordProvisioned(nodeId, selected)
-            }
-            AutoSensorSwitch.provisionIfNeeded(nodeId)
-        }
+        getWearMessageSender() ?: return false
+        // A transport send of an empty setup is not provisioning. Use the
+        // same readiness/owner gates here as at subsequent sync handshakes.
+        if (enabled) AutoSensorSwitch.provisionIfNeeded(nodeId)
         WearToggleSync.push()
         return true
     }
