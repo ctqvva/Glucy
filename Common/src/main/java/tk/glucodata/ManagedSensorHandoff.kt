@@ -161,7 +161,9 @@ object ManagedSensorHandoff {
                 if (standby || represented.any { !SensorIdentity.matches(it, directTarget) } ||
                     !validateDirectEntries(root, directTarget, represented)
                 ) return@runCatching false
-                if (represented.isEmpty()) return@runCatching nativeOnlyReceiverReady(root, directTarget)
+                if (represented.isEmpty()) return@runCatching nativeOnlyReceiverReady(root, directTarget).also {
+                    if (!it) Log.w(LOG_ID, "Direct setup needs a locally provisioned native sensor on this watch")
+                }
                 // A proven local stream already has its setup. A connected
                 // GATT without a fresh receipt isn't enough for that shortcut.
                 if (SensorOwnershipRuntime.hasFreshLocalReadingProof(directTarget)) return@runCatching true
@@ -182,7 +184,7 @@ object ManagedSensorHandoff {
             val applyMedtrum = incomingMedtrumId != null && shouldApplyMedtrumHandoff(
                 localMedtrumId = localMedtrumId,
                 incomingMedtrumId = incomingMedtrumId,
-                standby = standby || directTarget != null,
+                standby = standby,
                 readsHere = { SensorOwnershipRuntime.readsLocally(it) },
             )
             if (directTarget != null && incomingMedtrumId != null && !applyMedtrum) return@runCatching false
@@ -315,26 +317,41 @@ object ManagedSensorHandoff {
         return true
     }
 
-    /** Native-backed families without a transferable managed record. CareSens
-     * uses the native sensor identity/PIN and its own Kotlin acquisition worker,
-     * not a ManagedSensorIdentityRegistry record. Require the exact existing
-     * callback on both endpoints, never infer setup from a history shell. */
-    private fun concreteNativeSetupCallback(target: String): Boolean {
+    /** A mirrored history record also has a native pointer and can acquire a
+     * Libre callback by elimination. Only the exact native BLE setup, not
+     * either of those artifacts, is a preparation receipt. */
+    private fun nativeSetup(target: String, receiver: Boolean): Boolean {
         val canonical = SensorIdentity.canonicalSensorId(target) ?: return false
         if (CloneSensorRegistry.isCloneSensor(canonical)) return false
-        return SensorBluetooth.mygatts().any { callback ->
-            callback.dataptr != 0L && SensorIdentity.canonicalSensorId(callback.SerialNumber)
-                ?.equals(canonical, ignoreCase = true) == true && when (callback) {
-                    is Libre2GattCallback, is SiGattCallback, is AccuGattCallback, is CareSensAirGattCallback -> true
+        val kind = runCatching { Natives.wearNativeSetupKind(canonical) }.getOrDefault(0)
+        if (kind == 0) return false
+        fun hasDriver() = SensorBluetooth.mygatts().any { cb ->
+            cb.dataptr != 0L && SensorIdentity.canonicalSensorId(cb.SerialNumber)?.equals(canonical, true) == true &&
+                when (cb) {
+                    is Libre2GattCallback -> kind == SensorSourceResolver.SENSOR_KIND_LIBRE2
+                    is SiGattCallback -> kind == SensorSourceResolver.SENSOR_KIND_SIBIONICS
+                    is AccuGattCallback -> kind == SensorSourceResolver.SENSOR_KIND_ACCUCHEK
+                    is CareSensAirGattCallback -> kind == SensorSourceResolver.SENSOR_KIND_CARESENS_AIR
                     else -> false
                 }
         }
+        if (hasDriver()) return true
+        if (!receiver) return false
+        val one = SensorBluetooth.blueone
+        // Cold watch: radio activation will build its roster from active native records.
+        // On a running watch materialize the missing callback without starting a scan.
+        val active = Natives.activeSensors()?.singleOrNull {
+            SensorIdentity.canonicalSensorId(it)?.equals(canonical, true) == true
+        } ?: return false
+        if (one?.bluetoothStarted != true) return true
+        one.prepareNativeCallback(active)
+        return hasDriver()
     }
 
     /** New set lanes require receiver application readiness, not just sender
      * transport. Duplicate receipts revalidate the concrete callback. */
     private fun nativeOnlyReceiverReady(root: JSONObject, target: String): Boolean =
-        nativeOnlyEnvelope(root, target) && concreteNativeSetupCallback(target)
+        nativeOnlyEnvelope(root, target) && nativeSetup(target, receiver = true)
     internal fun directReceiptReady(context: Context, data: ByteArray, target: String): Boolean {
         val root = runCatching { JSONObject(data.toString(Charsets.UTF_8)) }.getOrNull() ?: return false
         val managed = root.optString("managedSensorId", "").trim()
@@ -344,7 +361,7 @@ object ManagedSensorHandoff {
 
     internal fun nativeOnlyLegacyRoute(data: ByteArray, target: String): Boolean {
         val root = runCatching { JSONObject(data.toString(Charsets.UTF_8)) }.getOrNull() ?: return false
-        return nativeOnlyEnvelope(root, target) && concreteNativeSetupCallback(target)
+        return nativeOnlyEnvelope(root, target) && nativeSetup(target, receiver = false)
     }
 
     private fun validateDirectEntries(root: JSONObject, target: String, represented: List<String>): Boolean {

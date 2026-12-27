@@ -1392,6 +1392,25 @@ public class SensorBluetooth {
         }
     }
 
+    /** One already provisioned native record on the native operations queue.
+     * Do not change selection, restart other drivers, or dial before route ACK. */
+    void prepareNativeCallback(String name) {
+        synchronized (gattcallbacks) {
+            if (blueone != this || !bluetoothStarted || findGattCallbackIndex(name) >= 0)
+                return;
+            final long ptr = Natives.getdataptr(name);
+            if (ptr == 0L)
+                return;
+            final SuperGattCallback callback = getGattCallback(name, ptr);
+            if (callback != null) {
+                gattcallbacks.add(callback);
+                Natives.setmaxsensors(gattcallbacks.size());
+            } else {
+                Natives.freedataptr(ptr);
+            }
+        }
+    }
+
     synchronized void addPersistedManagedCallbacks() {
         final Context context = Applic.app;
         if (context == null) {
