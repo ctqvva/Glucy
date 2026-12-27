@@ -326,6 +326,18 @@ class SibionicsExportModeTests {
         assertEquals(0, field("lastIndex").getInt(callback))
         assertEquals(start, registry.loadPendingHandoffCheckpoint(context, sensor)?.startMs)
         assertTrue(state.contentEquals(registry.loadPendingHandoffCheckpoint(context, sensor)?.state!!))
+        val peerTimes = tk.glucodata.drivers.sibionics.SibionicsPeerTimeline
+        assertEquals(null, peerTimes.matchingLocalSession(context, sensor, start)) // protocol still unknown
+        registry.saveProtocolMode(context, sensor, tk.glucodata.drivers.sibionics.SibionicsConstants.ProtocolMode.CHINESE)
+        assertEquals(sensor, peerTimes.matchingLocalSession(context, sensor, start))
+        assertEquals(null, peerTimes.matchingLocalSession(context, sensor, start + 60_000L))
+        registry.saveStartTimeMs(context, sensor, start + 60_000L)
+        assertEquals(null, peerTimes.matchingLocalSession(context, sensor, start))
+        registry.clearStartTimeMs(context, sensor)
+        registry.saveLastIndex(context, sensor, 9)
+        assertEquals(null, peerTimes.matchingLocalSession(context, sensor, start))
+        registry.saveLastIndex(context, sensor, 0)
+
         // A contradictory anchor or setup cannot replace the accepted stage.
         assertEquals(false, apply(payload(start + 60_000L, 16, state)))
         assertEquals(false, apply(payload(start, 16, state, "DIFFERENT")))
