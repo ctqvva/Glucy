@@ -3438,8 +3438,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="aidex_adaptive_v2_desc">Adaptive raw-signal estimate with a likely range</string>
     <string name="aidex_algorithm_rebuilding">Rebuilding sensor history</string>
     <string name="aidex_algorithm_failed">Unable to rebuild sensor history</string>
-    <string name="voice_sensor_status">Sensor status</string>
-    <string name="voice_sensor_connection_sound">Play a sound when a sensor connects via Bluetooth</string>
+    <string name="voice_sensor_connection_sound">Sensor connection chime</string>
+    <string name="voice_sensor_connection_desc">When a sensor first connects or reconnects after a long gap</string>
     <string name="voice_chime_title">Chime before glucose</string>
     <string name="voice_chime_desc">A short tone first, so you are listening when the value is spoken</string>
     <string name="voice_speak_twice_title">Speak twice</string>

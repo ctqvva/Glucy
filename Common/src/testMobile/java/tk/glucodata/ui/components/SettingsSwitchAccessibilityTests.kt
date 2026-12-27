@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -16,9 +17,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import tk.glucodata.R
 import tk.glucodata.SensorConnectionSound
-import tk.glucodata.ui.alerts.SensorStatusSection
+import tk.glucodata.ui.alerts.SensorConnectionChimeRow
 import tk.glucodata.ui.symbols.Symbols
 
 @RunWith(RobolectricTestRunner::class)
@@ -72,19 +74,28 @@ class SettingsSwitchAccessibilityTests {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun sensorSoundIsOptInAndSurvivesReopeningVoice() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val title = context.getString(R.string.voice_sensor_connection_sound)
         var instance by mutableIntStateOf(0)
-        compose.setContent { MaterialTheme { key(instance) { SensorStatusSection() } } }
-        compose.onNodeWithText(context.getString(R.string.voice_sensor_status))
-            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
-        compose.onNodeWithText(title).assert(switch).assertIsOff().performClick()
+        compose.setContent {
+            MaterialTheme {
+                Column {
+                    SettingsSwitchItem(context.getString(R.string.speakalarms), checked = false,
+                        onCheckedChange = {}, position = CardPosition.MIDDLE)
+                    key(instance) { SensorConnectionChimeRow() }
+                }
+            }
+        }
+        compose.onNodeWithText(context.getString(R.string.voice_sensor_connection_desc)).assert(switch)
+        compose.onNodeWithText(title).assert(switch).assertIsOff()
+            .performSemanticsAction(SemanticsActions.OnClick).assertIsOn()
         compose.runOnIdle {
             assertTrue(SensorConnectionSound.isEnabled(context))
             instance++
         }
-        compose.onNodeWithText(title).assertIsOn().performClick()
+        compose.onNodeWithText(title).assertIsOn().performClick().assertIsOff()
         compose.runOnIdle { assertFalse(SensorConnectionSound.isEnabled(context)) }
     }
 }
