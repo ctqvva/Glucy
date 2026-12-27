@@ -148,6 +148,8 @@ class Libre3BleManager(sensorId: String) :
 
     /** Minute life counts received past [lastLifeCount], waiting for the gap before them to close. */
     private val receivedAhead = TreeSet<Int>()
+    /** Five-minute historic life counts received past [lastHistoricLifeCount], waiting for earlier slots. */
+    private val receivedHistoricAhead = TreeSet<Int>()
     private var highestClinicalSeen = 0
     private var highestHistoricSeen = 0
 
@@ -931,9 +933,9 @@ class Libre3BleManager(sensorId: String) :
             sensorstartmsec = activationTimeMs()
         }
         r.historicalMgdl?.let { hist ->
-            if (r.historicalLifeCount > 0) addHistoric(r.historicalLifeCount, hist)
-            if (r.historicalLifeCount == lastHistoricLifeCount + Libre3HistoricalPage.INTERVAL_MINUTES) {
-                lastHistoricLifeCount = r.historicalLifeCount
+            if (r.historicalLifeCount > 0) {
+                addHistoric(r.historicalLifeCount, hist)
+                markHistoricReceived(r.historicalLifeCount)
             }
         }
         val mgdl = r.currentMgdl
@@ -1089,6 +1091,9 @@ class Libre3BleManager(sensorId: String) :
         noteControlProgress(ControlKind.HISTORIC, page.startLifeCount)
         highestHistoricSeen = maxOf(highestHistoricSeen, page.lastLifeCount)
         page.samples().forEach { (life, mgdl) -> addHistoric(life, mgdl) }
+        for (i in page.words.indices) {
+            markHistoricReceived(page.startLifeCount + i * Libre3HistoricalPage.INTERVAL_MINUTES)
+        }
         scheduleBackfillFlush()
     }
 
@@ -1106,6 +1111,17 @@ class Libre3BleManager(sensorId: String) :
         while (receivedAhead.remove(lastLifeCount + 1)) lastLifeCount++
         // On a first connection nothing is contiguous yet; the first clinical backfill settles it.
         while (receivedAhead.size > 2_000) receivedAhead.pollFirst()
+    }
+
+    /** Advances the contiguous five-minute history mark; slots past a gap wait until the gap closes. */
+    private fun markHistoricReceived(lifeCount: Int) {
+        if (lifeCount <= lastHistoricLifeCount) return
+        receivedHistoricAhead += lifeCount
+        while (receivedHistoricAhead.remove(lastHistoricLifeCount + Libre3HistoricalPage.INTERVAL_MINUTES)) {
+            lastHistoricLifeCount += Libre3HistoricalPage.INTERVAL_MINUTES
+        }
+        // A 15-day sensor holds ~4,320 five-minute slots; bound memory while covering a full replay.
+        while (receivedHistoricAhead.size > 5_000) receivedHistoricAhead.pollFirst()
     }
 
     private fun planBackfill(currentLifeCount: Int) {
@@ -1178,8 +1194,13 @@ class Libre3BleManager(sensorId: String) :
             }
             // A completed request settles the range it covered even when the sensor had no pages
             // for it; otherwise every patch status would ask for the same empty range again.
-            ControlKind.HISTORIC ->
+            ControlKind.HISTORIC -> {
                 lastHistoricLifeCount = maxOf(lastHistoricLifeCount, highestHistoricSeen, requestedHistoricCommitted)
+                receivedHistoricAhead.headSet(lastHistoricLifeCount, true).clear()
+                while (receivedHistoricAhead.remove(lastHistoricLifeCount + Libre3HistoricalPage.INTERVAL_MINUTES)) {
+                    lastHistoricLifeCount += Libre3HistoricalPage.INTERVAL_MINUTES
+                }
+            }
         }
         controlInFlight = null
         flushBackfill()

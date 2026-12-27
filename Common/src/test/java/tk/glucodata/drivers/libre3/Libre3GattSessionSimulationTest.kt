@@ -275,6 +275,61 @@ class Libre3GattSessionSimulationTest {
         assertTrue(Libre3Persistence.getLastHistoricLifeCount(context, sensorId) > 0)
     }
 
+    @Test fun interruptedContiguousHistoryResumesFromStoredProgress() {
+        field("lastLifeCount").setInt(manager, life - 1)
+        sim.answerControls = false
+        val gatt = connect()
+        assertArrayEquals(Libre3ControlCommand.historicalFrom(5), sim.controls.single())
+
+        // Real Libre 3 sensors replay 6-sample pages ascending from life 5 (warmup 5..55, usable >= 60).
+        for (start in listOf(5, 35, 65, 95)) {
+            sim.sendHistory(start)
+        }
+        settle()
+        advance(2_500)
+        assertEquals(120, Libre3Persistence.getLastHistoricLifeCount(context, sensorId))
+        for (minute in 60..120 step 5) assertTrue("history $minute stored", roomWrites.contains(lifeTime(minute)))
+
+        // Link drops before PATCH_CONTROL completion: next connection resumes from 120, not 5.
+        manager.onConnectionStateChange(gatt, 19, BluetoothProfile.STATE_DISCONNECTED)
+        settle()
+        sim.reconnect(life + 1, 104)
+        sim.answerControls = false
+        connect()
+        assertArrayEquals(Libre3ControlCommand.historicalFrom(120), sim.controls.single())
+        sim.sendHistory(125)
+        sim.completeControl()
+        settle()
+        advance(2_500)
+        assertEquals((life + 1 - 16) / 5 * 5, Libre3Persistence.getLastHistoricLifeCount(context, sensorId))
+    }
+
+    @Test fun historicProgressWaitsForMissingGapBeforeAdvancingPastIt() {
+        field("lastLifeCount").setInt(manager, life - 1)
+        sim.answerControls = false
+        val gatt = connect()
+        // Contiguous 5..90, gap at 95..120, then 125..150.
+        for (start in listOf(5, 35, 65, 125)) {
+            sim.sendHistory(start)
+        }
+        settle()
+        advance(31_000) // Stall and flush without completion.
+        assertFalse(gatt in sim.closed)
+        assertEquals(90, Libre3Persistence.getLastHistoricLifeCount(context, sensorId))
+
+        // Reconnect resumes at 90; once 95..120 arrives, progress drains through buffered 125..150.
+        manager.onConnectionStateChange(gatt, 19, BluetoothProfile.STATE_DISCONNECTED)
+        settle()
+        sim.reconnect(life + 1, 105)
+        sim.answerControls = false
+        connect()
+        assertArrayEquals(Libre3ControlCommand.historicalFrom(90), sim.controls.single())
+        sim.sendHistory(95)
+        settle()
+        advance(2_500)
+        assertEquals(150, Libre3Persistence.getLastHistoricLifeCount(context, sensorId))
+    }
+
     @Test fun clinicalProgressExtendsOnlyItsOwnDeadlineAndStillAllowsHistory() {
         sim.answerControls = false
         val gatt = connect()
