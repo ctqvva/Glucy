@@ -28,6 +28,30 @@ class MealPhotoDecodeTests {
         return runBlocking { readMealPhoto(context, uri) }
     }
 
+    @Test fun inlineCameraCropsTheRotatedImageToTheVisibleCenter() {
+        val upright = Bitmap.createBitmap(480, 640, Bitmap.Config.ARGB_8888)
+        upright.setPixel(240, 320, android.graphics.Color.GREEN)
+        val frame = upright.mealCrop(2f)
+        assertEquals(480, frame.width)
+        assertEquals(240, frame.height)
+        assertEquals(android.graphics.Color.GREEN, frame.getPixel(240, 120))
+        assertEquals(240, frame.mealCrop(1f).width)
+        assertEquals(upright, upright.mealCrop(Float.NaN))
+    }
+
+    @Test fun citrusHintRequiresAnIsolatedPatchAndAnAdditionalVisualCue() {
+        val frame = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+        val paint = android.graphics.Paint().apply { color = android.graphics.Color.rgb(240, 130, 12) }
+        val canvas = android.graphics.Canvas(frame)
+        canvas.drawCircle(48f, 48f, 24f, paint)
+        assertEquals("", citrusClues(frame))
+        paint.color = android.graphics.Color.GREEN
+        canvas.drawRect(39f, 16f, 50f, 23f, paint)
+        org.junit.Assert.assertTrue(citrusClues(frame).contains("mandarin"))
+        frame.eraseColor(android.graphics.Color.rgb(240, 130, 12))
+        assertEquals("", citrusClues(frame))
+    }
+
     @Test fun smallJpegKeepsItsDimensions() {
         val bitmap = preview(640, 480)
         assertEquals(640, bitmap.width)

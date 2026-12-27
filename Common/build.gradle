@@ -693,6 +693,7 @@ dependencies {
     mobileImplementation 'com.google.mlkit:genai-prompt:1.0.0'
     mobileImplementation 'com.google.mlkit:genai-embedding:1.0.0-alpha2'
     mobileImplementation 'com.google.ai.edge.litertlm:litertlm-android:0.21.0'
+    mobileRuntimeOnly 'com.google.ai.edge.litert:litert-npu-runtime-google-tensor:2.5.0'
     mobileImplementation 'androidx.exifinterface:exifinterface:1.4.2'
     mobileImplementation 'com.github.luben:zstd-jni:1.5.7-12@aar'
 

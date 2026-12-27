@@ -22,7 +22,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -34,6 +33,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import tk.glucodata.R
+import tk.glucodata.data.food.CommonFoods
+import tk.glucodata.data.food.FoodPortionKind
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import tk.glucodata.ui.symbols.Symbols
 import tk.glucodata.ui.StatusPalette
 import tk.glucodata.ui.components.AdaptiveButtonRow
@@ -175,6 +178,42 @@ private fun IngredientSearch(line: MealLine?, onSelect: (MealMatch) -> Unit) {
     }
 }
 
+// Only link exact SR records to their matching staples. The portion and
+// translated label come from the same table as manual Food entry.
+private val pieceKeys = mapOf(
+    "SR 169105" to "mandarin", "SR 169097" to "orange", "SR 171688" to "apple",
+    "SR 173944" to "banana", "SR 169118" to "pear", "SR 169928" to "peach",
+    "SR 174673" to "grapefruit", "SR 167746" to "lemon", "SR 170457" to "tomato",
+    "SR 168409" to "cucumber"
+)
+
+@Composable
+private fun PiecePresets(line: MealLine, onSelect: (MealLine) -> Unit) {
+    val selected = line.selected ?: return
+    if (selected.source !in pieceKeys) return
+    val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
+    val staples by produceState<CommonFoods?>(null, context, locale) {
+        value = withContext(Dispatchers.IO) { CommonFoods.get(context, locale) }
+    }
+    val foods = staples ?: return
+    // Include the other fruit only for the explicit orange / mandarin pair.
+    val choices = listOf(selected) + line.choices.filter {
+        it != selected && setOf(it.source, selected.source) == setOf("SR 169105", "SR 169097")
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        choices.forEach { option ->
+            val key = pieceKeys.getValue(option.source)
+            val food = foods.byKey(CommonFoods.KEY_PREFIX + key) ?: return@forEach
+            val piece = food.portions.firstOrNull { it.kind == FoodPortionKind.PIECE } ?: return@forEach
+            val weight = piece.grams.toInt()
+            SuggestionChip(onClick = {
+                onSelect(line.copy(item = MealIngredient(key, "raw", weight), selected = option, edited = true))
+            }, label = { Text(food.name + " · " + stringResource(R.string.unit_carbs_value, weight.toString())) })
+        }
+    }
+}
+
 @Composable
 private fun IngredientEditor(line: MealLine, onDone: () -> Unit, onChange: (MealLine?) -> Unit) {
     JournalStepperField(
@@ -223,109 +262,101 @@ internal fun MealPhotoReview(bitmap: Bitmap, draft: MealPhotoDraft, session: Gem
     var showHint by remember { mutableStateOf(false) }
     val confirmed = confirmedCarbs(total)
     val reviewing = !adding && !showHint && expanded < 0
-    // Keep verification visible together. In short windows let the warning scroll with the estimate.
-    val config = LocalConfiguration.current
-    val pinWarning = config.screenHeightDp >= 480 * config.fontScale &&
-        WindowInsets.ime.getBottom(LocalDensity.current) == 0
-    val warning: @Composable () -> Unit = {
-        Text(stringResource(R.string.meal_photo_warning), style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
     fun update(next: MealResult) {
         total = ""
         draft.edited = next
     }
-    MealPanel(R.string.meal_review_heading, draft::close, action = {
-        MealIconButton(Symbols.InfoFilled, R.string.food_sources) { sources = true }
-    }) {
-        Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            ReviewSummary(bitmap, result)
-            if (reviewing && !pinWarning) warning()
-            Text(stringResource(R.string.meal_ingredients), style = MaterialTheme.typography.titleMedium)
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                result.lines.forEachIndexed { index, line ->
-                    key(index) {
-                        IngredientRow(index, result.lines.size, line, result.cloud.getOrNull(index), expanded == index, !busy && !showHint && !adding) {
-                            expanded = if (expanded == index) -1 else index
-                        }
-                        if (expanded == index && !busy) {
-                            Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                IngredientEditor(line, onDone = { expanded = -1 }) { replacement ->
-                                    val rows = result.lines.toMutableList()
-                                    if (replacement == null) { rows.removeAt(index); expanded = -1 }
-                                    else rows[index] = replacement
-                                    update(result.revised(rows))
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            if (busy) {
-                session?.stage?.let { GemmaStatus(it) }
-                LinearProgressIndicator(Modifier.fillMaxWidth())
-            } else {
-                if (adding) {
-                    IngredientSearch(null) { option ->
-                        val item = MealIngredient(option.name.take(64), "unknown", 100)
-                        val line = MealLine(item, listOf(option), option, edited = true)
-                        expanded = result.lines.size
-                        update(result.revised(result.lines + line))
-                        adding = false
-                    }
-                    FilledTonalButton(onClick = { adding = false }, modifier = Modifier.fillMaxWidth(),
-                        shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.cancel)) }
-                } else if (reviewing) AdaptiveButtonRow(Modifier.fillMaxWidth(), lastFills = true) {
-                    if (result.lines.size < 12) FilledTonalButton(onClick = { adding = true },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp), shapes = ButtonDefaults.shapes()) {
-                        Icon(Symbols.AddFilled, null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.additem))
-                    }
-                    FilledTonalButton(onClick = { showHint = true },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp), shapes = ButtonDefaults.shapes()) {
-                        Icon(Symbols.EditNoteFilled, null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.meal_hint))
-                    }
-                }
-                if (showHint) {
-                    JournalTextField(value = hint, onValueChange = { hint = it.take(240) },
-                        label = stringResource(R.string.meal_hint_example))
-                    AdaptiveButtonRow(Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = {
-                            hint = ""
-                            failed = false
-                            showHint = false
-                        }, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.cancel)) }
-                        MealDictation { hint = it.take(240) }
-                        Button(enabled = hint.isNotBlank(), onClick = {
-                            busy = true
-                            failed = false
-                            expanded = -1
-                            scope.launch {
-                                try {
-                                    update(reviseMeal(context, result, hint, session))
-                                    hint = ""
-                                    showHint = false
-                                } catch (_: Exception) {
-                                    ensureActive()
-                                    failed = true
-                                } finally { busy = false }
-                            }
-                        }, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.clone_apply)) }
-                    }
-                }
-                if (failed) Text(stringResource(R.string.meal_hint_failed), color = MaterialTheme.colorScheme.error)
-            }
-            if (!reviewing) Spacer(Modifier.height(8.dp))
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ReviewSummary(bitmap, result)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.meal_ingredients), style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f))
+            MealIconButton(Symbols.InfoFilled, R.string.food_sources) { sources = true }
         }
-        if (reviewing) Column(
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            if (pinWarning) warning()
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            result.lines.forEachIndexed { index, line ->
+                key(index) {
+                    IngredientRow(index, result.lines.size, line, result.cloud.getOrNull(index), expanded == index, !busy && !showHint && !adding) {
+                        expanded = if (expanded == index) -1 else index
+                    }
+                    if (!busy && (expanded == index || (reviewing && result.lines.size == 1))) {
+                        PiecePresets(line) { replacement ->
+                            update(result.revised(result.lines.toMutableList().apply { set(index, replacement) }))
+                        }
+                    }
+                    if (expanded == index && !busy) {
+                        Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            IngredientEditor(line, onDone = { expanded = -1 }) { replacement ->
+                                val rows = result.lines.toMutableList()
+                                if (replacement == null) { rows.removeAt(index); expanded = -1 }
+                                else rows[index] = replacement
+                                update(result.revised(rows))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (busy) {
+            session?.stage?.let { GemmaStatus(it) }
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        } else {
+            if (adding) {
+                IngredientSearch(null) { option ->
+                    val item = MealIngredient(option.name.take(64), "unknown", 100)
+                    val line = MealLine(item, listOf(option), option, edited = true)
+                    expanded = result.lines.size
+                    update(result.revised(result.lines + line))
+                    adding = false
+                }
+                FilledTonalButton(onClick = { adding = false }, modifier = Modifier.fillMaxWidth(),
+                    shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.cancel)) }
+            } else if (reviewing) AdaptiveButtonRow(Modifier.fillMaxWidth(), lastFills = true) {
+                if (result.lines.size < 12) FilledTonalButton(onClick = { adding = true },
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp), shapes = ButtonDefaults.shapes()) {
+                    Icon(Symbols.AddFilled, null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.additem))
+                }
+                FilledTonalButton(onClick = { showHint = true },
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp), shapes = ButtonDefaults.shapes()) {
+                    Icon(Symbols.EditNoteFilled, null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.meal_hint))
+                }
+            }
+            if (showHint) {
+                JournalTextField(value = hint, onValueChange = { hint = it.take(240) },
+                    label = stringResource(R.string.meal_hint_example))
+                AdaptiveButtonRow(Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = {
+                        hint = ""
+                        failed = false
+                        showHint = false
+                    }, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.cancel)) }
+                    MealDictation { hint = it.take(240) }
+                    Button(enabled = hint.isNotBlank(), onClick = {
+                        busy = true
+                        failed = false
+                        expanded = -1
+                        scope.launch {
+                            try {
+                                update(reviseMeal(context, result, hint, session))
+                                hint = ""
+                                showHint = false
+                            } catch (_: Exception) {
+                                ensureActive()
+                                failed = true
+                            } finally { busy = false }
+                        }
+                    }, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.clone_apply)) }
+                }
+            }
+            if (failed) Text(stringResource(R.string.meal_hint_failed), color = MaterialTheme.colorScheme.error)
+        }
+        if (reviewing) {
+            Text(stringResource(R.string.meal_photo_warning), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
             JournalTextField(value = total, onValueChange = { total = it }, singleLine = true,
                 label = stringResource(R.string.meal_photo_total), isError = total.isNotEmpty() && confirmed == null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))

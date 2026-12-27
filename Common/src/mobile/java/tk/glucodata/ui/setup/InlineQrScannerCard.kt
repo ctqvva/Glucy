@@ -23,6 +23,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -347,13 +348,18 @@ fun InlineQrScannerCard(
         }
     }
 
-    Surface(
+    InlineScannerPreview(
         modifier = modifier,
-        shape = RoundedCornerShape(28.dp),
-        tonalElevation = 3.dp,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        torchEnabled = torchEnabled,
+        onTorch = if (hasPermission && camera?.cameraInfo?.hasFlashUnit() == true) { nextTorch ->
+            try {
+                camera?.cameraControl?.enableTorch(nextTorch)
+                torchEnabled = nextTorch
+            } catch (throwable: Throwable) {
+                scannerError = throwable.message ?: throwable.javaClass.simpleName
+            }
+        } else null,
+        preview = {
             if (hasPermission && scannerEnabled) {
                 key(previewInstanceNonce) {
                     AndroidView(
@@ -402,6 +408,95 @@ fun InlineQrScannerCard(
                 )
             }
 
+        }
+    ) {
+        if (hasPermission && onManualFallback != null) {
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(12.dp),
+                shape = RoundedCornerShape(12.dp),
+                color = Color.Black.copy(alpha = 0.45f)
+            ) {
+                IconButtonTooltip(stringResource(R.string.scan_qr_button)) {
+                    IconButton(onClick = {
+                        if (touchActive) {
+                            touchActive = false
+                            onTouchInteractionChangedState.value?.invoke(false)
+                        }
+                        camera = null
+                        torchEnabled = false
+                        previewView = null
+                        previewInstanceNonce++
+                        onManualFallback()
+                    },
+                    shapes = IconButtonDefaults.shapes()) {
+                        Icon(
+                            imageVector = Symbols.OpenInFullFilled,
+                            contentDescription = stringResource(R.string.scan_qr_button),
+                            tint = Color.White
+                        )
+                    }
+                }
+            }
+        }
+
+        if (!hasPermission || scannerError != null) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = if (!hasPermission) {
+                        stringResource(R.string.scan_permission)
+                    } else {
+                        stringResource(R.string.scanner_label)
+                    },
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleMedium
+                )
+
+                if (scannerError != null) {
+                    Text(
+                        text = scannerError ?: "",
+                        color = Color.White.copy(alpha = 0.9f),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+
+                Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }, shapes = ButtonDefaults.shapes(), contentPadding = ButtonDefaults.ContentPadding) {
+                    Text(stringResource(R.string.permission))
+                }
+
+                if (onManualFallback != null) {
+                    OutlinedButton(onClick = onManualFallback, shapes = ButtonDefaults.shapes(), contentPadding = ButtonDefaults.ContentPadding) {
+                        Text(manualFallbackLabel ?: stringResource(R.string.scanname))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun InlineScannerPreview(
+    modifier: Modifier,
+    torchEnabled: Boolean,
+    onTorch: ((Boolean) -> Unit)?,
+    preview: @Composable BoxScope.() -> Unit,
+    controls: @Composable BoxScope.() -> Unit
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(28.dp),
+        tonalElevation = 3.dp,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            preview()
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -432,7 +527,7 @@ fun InlineQrScannerCard(
                 )
             }
 
-            if (hasPermission && camera?.cameraInfo?.hasFlashUnit() == true) {
+            if (onTorch != null) {
                 Surface(
                     modifier = Modifier
                         .align(Alignment.TopStart)
@@ -442,15 +537,7 @@ fun InlineQrScannerCard(
                 ) {
                     IconButtonTooltip(stringResource(R.string.flash)) {
                         IconButton(
-                            onClick = {
-                                val nextTorch = !torchEnabled
-                                try {
-                                    camera?.cameraControl?.enableTorch(nextTorch)
-                                    torchEnabled = nextTorch
-                                } catch (throwable: Throwable) {
-                                    scannerError = throwable.message ?: throwable.javaClass.simpleName
-                                }
-                            },
+                            onClick = { onTorch(!torchEnabled) },
                             shapes = IconButtonDefaults.shapes()
                         ) {
                             Icon(
@@ -463,74 +550,7 @@ fun InlineQrScannerCard(
                 }
             }
 
-            if (hasPermission && onManualFallback != null) {
-                Surface(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(12.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color.Black.copy(alpha = 0.45f)
-                ) {
-                    IconButtonTooltip(stringResource(R.string.scan_qr_button)) {
-                        IconButton(onClick = {
-                            if (touchActive) {
-                                touchActive = false
-                                onTouchInteractionChangedState.value?.invoke(false)
-                            }
-                            camera = null
-                            torchEnabled = false
-                            previewView = null
-                            previewInstanceNonce++
-                            onManualFallback()
-                        },
-                        shapes = IconButtonDefaults.shapes()) {
-                            Icon(
-                                imageVector = Symbols.OpenInFullFilled,
-                                contentDescription = stringResource(R.string.scan_qr_button),
-                                tint = Color.White
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (!hasPermission || scannerError != null) {
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .padding(20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = if (!hasPermission) {
-                            stringResource(R.string.scan_permission)
-                        } else {
-                            stringResource(R.string.scanner_label)
-                        },
-                        color = Color.White,
-                        style = MaterialTheme.typography.titleMedium
-                    )
-
-                    if (scannerError != null) {
-                        Text(
-                            text = scannerError ?: "",
-                            color = Color.White.copy(alpha = 0.9f),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-
-                    Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }, shapes = ButtonDefaults.shapes(), contentPadding = ButtonDefaults.ContentPadding) {
-                        Text(stringResource(R.string.permission))
-                    }
-
-                    if (onManualFallback != null) {
-                        OutlinedButton(onClick = onManualFallback, shapes = ButtonDefaults.shapes(), contentPadding = ButtonDefaults.ContentPadding) {
-                            Text(manualFallbackLabel ?: stringResource(R.string.scanname))
-                        }
-                    }
-                }
-            }
+            controls()
         }
     }
 }

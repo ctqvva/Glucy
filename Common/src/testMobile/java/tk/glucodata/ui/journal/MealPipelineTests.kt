@@ -124,6 +124,32 @@ class MealPipelineTests {
         assertEquals(1, unbinds)
     }
 
+    @Test fun largeModelRequiresMemoryAndOnlyTensorG6GetsTheDedicatedBundle() {
+        val gib = 1024L * 1024 * 1024
+        assertNull(largeMealModel(10 * gib - 1, "Google Tensor G6", true))
+        assertEquals(MealModel.E4B_G6, largeMealModel(10 * gib, "Google Tensor G6", true))
+        assertEquals(MealModel.E4B, largeMealModel(12 * gib, "Tensor G5", true))
+        assertEquals(MealModel.E4B, largeMealModel(12 * gib, "Tensor G6", false))
+        val app = RuntimeEnvironment.getApplication()
+        assertEquals(3, MealModel.entries.map { app.mealModel(it) }.distinct().size)
+        assertEquals(3, MealModel.entries.map { app.mealModelPart(it) }.distinct().size)
+        MealModel.entries.forEach {
+            assertTrue(it.digest.matches(Regex("[a-f0-9]{64}")))
+            assertTrue(it.url.contains("/resolve/${it.revision}/"))
+        }
+    }
+
+    @Test fun visualHintsRankAlternativesAndAbstainOnNonFoodOrInvalidVectors() {
+        val v = floatArrayOf(1f, 0f)
+        val options = mapOf("orange fruit" to floatArrayOf(1f, 1f), "mandarin or tangerine" to v)
+        assertEquals(listOf("mandarin or tangerine", "orange fruit"), visualCandidates(v, options))
+        assertTrue(visualCandidates(floatArrayOf(0f, 0f), options).isEmpty())
+        assertTrue(visualCandidates(v, mapOf("non-food object" to v)).isEmpty())
+        assertFalse(componentPrompt().contains("131"))
+        assertFalse(componentPrompt().contains("88"))
+        assertFalse(componentPrompt().contains("100"))
+    }
+
     @Test fun citrusIsDistinctAndOffersAnExplicitCorrection() = runBlocking {
         val catalog = MealCatalog.get(RuntimeEnvironment.getApplication())
         val orange = catalog.ground(MealIngredient("orange", "raw", 131))

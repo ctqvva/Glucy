@@ -103,6 +103,14 @@ internal fun sharpness(y: ByteBuffer, stride: Int, w: Int, h: Int): Double {
     return if (n == 0) 0.0 else squares / n - (sum / n) * (sum / n)
 }
 
+// Match PreviewView.FILL_CENTER so objects beyond the visible card stay out of the request.
+internal fun Bitmap.mealCrop(ratio: Float): Bitmap {
+    if (!ratio.isFinite() || ratio <= 0f) return this
+    val w = (height * ratio).roundToInt().coerceIn(1, width)
+    val h = (width / ratio).roundToInt().coerceIn(1, height)
+    return Bitmap.createBitmap(this, (width - w) / 2, (height - h) / 2, w, h)
+}
+
 internal fun Bitmap.modelSize(): Bitmap {
     val scale = 512f / max(width, height)
     return if (scale >= 1f) this else Bitmap.createScaledBitmap(this, max(1, (width * scale).roundToInt()),
@@ -117,6 +125,7 @@ internal class MealFrames(
     @Volatile private var focused = false
     @Volatile private var still = true
     @Volatile private var pose: MealPose? = null
+    @Volatile var previewRatio = 0f
     @Volatile var paused = false
     private var best: Pair<Bitmap, MealView>? = null
     private var optics: CameraCharacteristics? = null
@@ -196,8 +205,11 @@ internal class MealFrames(
                 val bitmap = image.toBitmap()
                 val matrix = Matrix().apply { postRotate(image.imageInfo.rotationDegrees.toFloat()) }
                 val widthCm = span?.takeIf { kotlin.math.abs(image.imageInfo.timestamp - it.first) <= 100_000_000L }?.second
-                val frame = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true).modelSize()
-                best = frame to MealView(direction, widthCm)
+                val frame = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true).mealCrop(previewRatio)
+                val visibleCm = widthCm?.let {
+                    (it.toFloat() * max(frame.width, frame.height) / max(bitmap.width, bitmap.height)).roundToInt()
+                }
+                best = frame.modelSize() to MealView(direction, visibleCm)
                 score = value
             }
             if (++samples >= 3) {

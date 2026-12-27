@@ -473,7 +473,7 @@ internal fun JournalEntrySheet(
     var noteFieldFocused by remember(existingEntry?.id) { mutableStateOf(false) }
     val selectedInsulinPreset = draft.insulinPresetId?.let(presetsById::get)
     val saveInputs = draft.toInputs(unit, sensorSerialProvider(), presetsById, foodMacrosEnabled)
-    val canSave = saveInputs.isNotEmpty()
+    val canSave = saveInputs.isNotEmpty() && photoState.draft == null
     val calculatorProfile = remember(doseProfile, draft.timestamp, insulinUi.canAdd) {
         doseProfile?.at(draft.timestamp)?.takeIf {
             insulinUi.canAdd && it.enabled &&
@@ -617,15 +617,7 @@ internal fun JournalEntrySheet(
         val density = LocalDensity.current
         val listState = rememberLazyListState()
         val photoDraft = photoState.draft
-        if (photoDraft != null) {
-            MealPhotoContent(photoDraft) { confirmedGrams ->
-                if (existingEntry == null && draft.acceptsMealPhoto()) {
-                    draft = draft.copy(amountText = confirmedGrams, amountSuggested = false)
-                }
-                photoDraft.dismiss()
-            }
-            return@StableModalBottomSheet
-        }
+        val reviewingPhoto = photoDraft?.initial != null
         val formFocus = remember { JournalFormFocus() }
         FormAboveKeyboardEffect(listState, formFocus) { keyboard.getBottom(density) > 0 }
         LazyColumn(
@@ -706,7 +698,8 @@ internal fun JournalEntrySheet(
                     selectedType = draft.type,
                     includeInsulin = insulinUi.canAdd || existingEntry?.type == JournalEntryType.INSULIN,
                     onTypeSelected = {
-                        draft = draft.withoutSuggestedAmount()
+                        if (photoDraft != null && it != draft.type) photoDraft.close()
+                        if (photoState.draft == null) draft = draft.withoutSuggestedAmount()
                             .copy(type = it)
                             .normalizedForType(unit, suggestedGlucoseMgDl, suggestedAmountFraction)
                     }
@@ -801,7 +794,8 @@ internal fun JournalEntrySheet(
                 JournalEntryType.CARBS -> {
                     val photo: (@Composable () -> Unit)? = if (existingEntry == null && draft.acceptsMealPhoto()) {
                         {
-                            MealPhotoAction(photoState::open)
+                            if (photoDraft == null) MealPhotoAction(photoState::open)
+                            else MealIconButton(Symbols.CloseFilled, R.string.close, photoDraft::close)
                         }
                     } else null
                     if (!foodLibraryEnabled && photo != null) {
@@ -810,6 +804,7 @@ internal fun JournalEntrySheet(
                     if (foodLibraryEnabled) {
                         journalFoodRows(
                             photo = photo,
+                            closePhoto = photoDraft?.let { it::close },
                             row = { key, content -> journalSheetItem(formFocus, key, content) },
                             state = foodPicker,
                             suggestions = foodSuggestions,
@@ -823,11 +818,26 @@ internal fun JournalEntrySheet(
                             }
                         )
                     }
+                    if (photoDraft != null) {
+                        journalSheetItem(formFocus, key = "meal_scanner") {
+                            MealPhotoContent(photoDraft) { confirmedGrams ->
+                                if (existingEntry == null && draft.acceptsMealPhoto()) {
+                                    draft = draft.copy(amountText = confirmedGrams, amountSuggested = false)
+                                }
+                                photoDraft.dismiss()
+                            }
+                        }
+                        if (reviewingPhoto) return@LazyColumn
+                    }
                     journalSheetItem(formFocus, key = "carbs_amount") {
                         JournalStepperField(
                             value = draft.amountText,
-                            onValueChange = { draft = draft.copy(amountText = it, amountSuggested = false, recordFoodUses = false) },
+                            onValueChange = {
+                                photoDraft?.close()
+                                draft = draft.copy(amountText = it, amountSuggested = false, recordFoodUses = false)
+                            },
                             onStep = { delta ->
+                                photoDraft?.close()
                                 draft = draft.copy(
                                     amountText = adjustDecimalDraft(draft.amountText, delta, carbHabit.step, carbStart),
                                     amountSuggested = false,
@@ -865,7 +875,7 @@ internal fun JournalEntrySheet(
                         calculatorProfile != null &&
                         calculationInsulinPresets.isNotEmpty()
                     ) {
-                        journalSheetItem(formFocus, key = "carbs_dose_assist") {
+                        if (photoDraft == null) journalSheetItem(formFocus, key = "carbs_dose_assist") {
                             JournalDoseAssistCard(
                                 draft = draft,
                                 profile = calculatorProfile,

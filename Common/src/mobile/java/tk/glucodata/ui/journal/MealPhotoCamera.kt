@@ -14,14 +14,11 @@ import androidx.camera.camera2.interop.Camera2Interop
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.ImageAnalysis
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.border
-import androidx.compose.foundation.shape.RoundedCornerShape
+import tk.glucodata.ui.setup.InlineScannerPreview
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import tk.glucodata.ui.components.IconButtonTooltip
-import androidx.compose.ui.draw.clip
-import tk.glucodata.ui.components.AdaptiveButtonRow
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import java.util.concurrent.Executors
@@ -51,14 +48,14 @@ import tk.glucodata.R
 @Composable
 internal fun MealPhotoCamera(
     session: GemmaSession?, manual: Boolean, onReview: (Bitmap, MealResult) -> Unit,
-    onDismiss: () -> Unit, onFailure: () -> Unit, onCaptured: (ByteArray) -> Unit) {
+    onGallery: () -> Unit, onFailure: () -> Unit, onCaptured: (ByteArray, Float) -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val main = ContextCompat.getMainExecutor(context)
     val view = remember(context) {
         PreviewView(context).apply {
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-            scaleType = PreviewView.ScaleType.FIT_CENTER
+            scaleType = PreviewView.ScaleType.FILL_CENTER
         }
     }
     var camera by remember { mutableStateOf<ImageCapture?>(null) }
@@ -128,13 +125,17 @@ internal fun MealPhotoCamera(
                 }
             }
         }
+        val layout = android.view.View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            frames.previewRatio = view.width.toFloat() / view.height.coerceAtLeast(1)
+        }
+        frames.previewRatio = view.width.toFloat() / view.height.coerceAtLeast(1)
         val builder = Preview.Builder()
         Camera2Interop.Extender(builder).setSessionCaptureCallback(frames)
         val preview = builder.build()
         val analysis = ImageAnalysis.Builder()
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .setResolutionSelector(ResolutionSelector.Builder().setResolutionStrategy(
-                ResolutionStrategy(Size(640, 480), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)
+                ResolutionStrategy(Size(960, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)
             ).build()).build()
         analysis.setAnalyzer(executor, frames)
         val observer = LifecycleEventObserver { _, event ->
@@ -160,6 +161,7 @@ internal fun MealPhotoCamera(
             fail(e)
             return@DisposableEffect onDispose { executor.shutdown() }
         }
+        view.addOnLayoutChangeListener(layout)
         future.addListener({
             if (!disposed) {
                 try {
@@ -188,6 +190,7 @@ internal fun MealPhotoCamera(
         }, main)
         onDispose {
             disposed = true
+            view.removeOnLayoutChangeListener(layout)
             analysisJob?.cancel()
             camera = null
             owner.lifecycle.removeObserver(observer)
@@ -198,7 +201,7 @@ internal fun MealPhotoCamera(
         }
     }
 
-    MealPhotoViewfinder(view, camera != null && !capturing, onDismiss,
+    MealPhotoViewfinder(view, camera != null && !capturing, onGallery,
         live, processing, failed || manual, { live?.let { onReview(requireNotNull(currentFrame), it) } },
         stage = session?.stage, timedOut = timedOut, torch = torch,
         onTorch = boundCamera?.takeIf { it.cameraInfo.hasFlashUnit() }?.let { lens ->
@@ -214,7 +217,7 @@ internal fun MealPhotoCamera(
             view.display?.let { current.targetRotation = it.rotation }
             current.takePicture(output, main, object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(result: ImageCapture.OutputFileResults) {
-                    if (camera === current) onCaptured(bytes.toByteArray())
+                    if (camera === current) onCaptured(bytes.toByteArray(), view.width.toFloat() / view.height.coerceAtLeast(1))
                 }
 
                 override fun onError(exception: ImageCaptureException) {
@@ -229,56 +232,45 @@ internal fun MealPhotoCamera(
 
 @Composable
 internal fun MealPhotoViewfinder(
-    view: PreviewView, ready: Boolean, onDismiss: () -> Unit,
+    view: PreviewView, ready: Boolean, onGallery: () -> Unit,
     result: MealResult? = null, processing: Boolean = false, failed: Boolean = false,
     onReview: () -> Unit = {}, stage: GemmaStage? = null, timedOut: Boolean = false,
     torch: Boolean = false, onTorch: ((Boolean) -> Unit)? = null,
     onCapture: () -> Unit
 ) {
-    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.weight(1f, fill = false).fillMaxWidth().aspectRatio(3f / 4f)
-            .clip(MaterialTheme.shapes.extraLarge), contentAlignment = Alignment.Center) {
-            AndroidView(factory = { view }, modifier = Modifier.fillMaxSize())
-            Box(Modifier.fillMaxWidth(0.82f).aspectRatio(1f)
-                .border(2.dp, MaterialTheme.colorScheme.surfaceBright.copy(alpha = 0.65f), RoundedCornerShape(32.dp)))
-            if (onTorch != null) Box(Modifier.align(Alignment.TopEnd).padding(12.dp)) {
-                val label = stringResource(R.string.flash)
-                IconButtonTooltip(label) {
-                    FilledIconToggleButton(
-                        checked = torch, onCheckedChange = onTorch, enabled = ready,
-                        shapes = IconButtonDefaults.toggleableShapes()
-                    ) {
-                        Icon(if (torch) Symbols.FlashOnFilled else Symbols.FlashOffFilled, label)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        InlineScannerPreview(
+            modifier = Modifier.fillMaxWidth().height(220.dp),
+            torchEnabled = torch,
+            onTorch = onTorch,
+            preview = { AndroidView(factory = { view }, modifier = Modifier.fillMaxSize()) }
+        ) {
+            val gallery = stringResource(R.string.select_gallery_button)
+            Box(Modifier.align(Alignment.TopEnd).padding(12.dp)) {
+                IconButtonTooltip(gallery) {
+                    FilledTonalIconButton(onClick = onGallery, shapes = IconButtonDefaults.shapes()) {
+                        Icon(Symbols.ImageFilled, gallery)
                     }
                 }
             }
-            Column(Modifier.align(Alignment.BottomCenter).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (processing) {
-                    if (stage != null) Surface(shape = MaterialTheme.shapes.extraLarge) {
-                        GemmaStatus(stage, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                    }
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
-                }
-                if (result != null) {
-                    MacroSummary(result.lines, onReview)
-                } else if (timedOut || (!failed && !processing)) {
-                    Surface(shape = MaterialTheme.shapes.extraLarge) {
-                        Text(stringResource(if (timedOut) R.string.meal_gpu_timeout else R.string.meal_hold),
-                            Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            val capture = stringResource(R.string.meal_photo_camera)
+            Box(Modifier.align(Alignment.BottomEnd).padding(12.dp)) {
+                IconButtonTooltip(capture) {
+                    FilledIconButton(onClick = onCapture, enabled = ready,
+                        modifier = Modifier.size(56.dp), shapes = IconButtonDefaults.shapes()) {
+                        Icon(Symbols.PhotoCameraFilled, capture)
                     }
                 }
             }
         }
-        AdaptiveButtonRow(Modifier.fillMaxWidth(), lastFills = true) {
-            FilledTonalButton(onClick = onDismiss, shapes = ButtonDefaults.shapes(), modifier = Modifier.heightIn(min = 56.dp)) {
-                Text(stringResource(R.string.cancel))
-            }
-            Button(enabled = ready, onClick = onCapture, shapes = ButtonDefaults.shapes(), modifier = Modifier.heightIn(min = 56.dp)) {
-                Icon(Symbols.PhotoCameraFilled, null)
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.meal_photo_camera))
-            }
+        if (stage != null) GemmaStatus(stage)
+        if (processing) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
+        if (result != null) MacroSummary(result.lines, onReview)
+        else if (timedOut || (!failed && !processing)) {
+            Text(stringResource(if (timedOut) R.string.meal_gpu_timeout else R.string.meal_hold),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

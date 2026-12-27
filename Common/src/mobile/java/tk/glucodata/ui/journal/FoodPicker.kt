@@ -280,6 +280,7 @@ internal fun customFood(name: String, barcode: String? = null): FoodItem = FoodI
  */
 internal fun LazyListScope.journalFoodRows(
     photo: (@Composable () -> Unit)? = null,
+    closePhoto: (() -> Unit)? = null,
     row: (key: String, content: @Composable () -> Unit) -> Unit,
     state: FoodPickerState,
     suggestions: FoodCatalog.Suggestions,
@@ -313,9 +314,10 @@ internal fun LazyListScope.journalFoodRows(
             query = state.query,
             onQueryChange = state::onQueryChange,
             active = state.searching,
-            scanning = state.scanning,
-            onActivate = state::activateSearch,
-            onClose = {
+            scanning = state.scanning || closePhoto != null,
+            readOnly = closePhoto != null,
+            onActivate = { if (closePhoto == null) state.activateSearch() },
+            onClose = closePhoto ?: {
                 focusManager.clearFocus()
                 state.close()
             },
@@ -331,6 +333,7 @@ internal fun LazyListScope.journalFoodRows(
         )
     }
 
+    if (closePhoto != null) return
     if (state.scanning) {
         row("food_scanner") {
             FoodBarcodeScanner(
@@ -423,6 +426,7 @@ internal fun FoodSearchField(
     /** The keyboard's search key, when it has something to do. */
     onSearch: (() -> Unit)? = null,
     scanning: Boolean = false,
+    readOnly: Boolean = false,
     photo: (@Composable () -> Unit)? = null
 ) {
     val haptics = LocalHapticFeedback.current
@@ -447,7 +451,8 @@ internal fun FoodSearchField(
             BasicTextField(
                 value = query,
                 onValueChange = onQueryChange,
-                enabled = enabled,
+                enabled = enabled && !readOnly,
+                readOnly = readOnly,
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { onSearch?.invoke() }),

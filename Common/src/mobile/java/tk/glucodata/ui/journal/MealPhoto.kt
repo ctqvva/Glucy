@@ -10,6 +10,12 @@ import com.google.mlkit.genai.common.FeatureStatus
 import com.google.mlkit.genai.prompt.ImagePart
 import com.google.mlkit.genai.prompt.TextPart
 import com.google.mlkit.genai.prompt.Generation
+import com.google.mlkit.genai.prompt.ModelPreference
+import com.google.mlkit.genai.prompt.ModelReleaseStage
+import com.google.mlkit.genai.prompt.generationConfig
+import com.google.mlkit.genai.prompt.modelConfig
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import com.google.mlkit.genai.prompt.content
 import com.google.mlkit.genai.prompt.Candidate
 import com.google.mlkit.genai.prompt.generateContentRequest
@@ -60,10 +66,38 @@ internal fun Bitmap.mealJpeg(): ByteArray = ByteArrayOutputStream().use {
 }
 
 @OptIn(com.google.mlkit.genai.common.ExperimentalGenAiApi::class)
-internal suspend fun nanoMeal(frames: List<Bitmap>, prompt: String, download: Boolean): MealPlate? {
-    val model = Generation.getClient()
+private suspend fun availableFullPreview(): com.google.mlkit.genai.prompt.GenerativeModel? {
+    // Never initiate a preview download in place of the system model.
+    return try {
+        val preview = Generation.getClient(generationConfig {
+            modelConfig = modelConfig {
+                releaseStage = ModelReleaseStage.PREVIEW
+                preference = ModelPreference.FULL
+            }
+        })
+        var available = false
+        try {
+            available = kotlinx.coroutines.withTimeoutOrNull(1500) {
+                preview.checkStatus() == FeatureStatus.AVAILABLE
+            } == true
+            preview.takeIf { available }
+        } finally {
+            if (!available) preview.close()
+        }
+    } catch (_: Exception) {
+        currentCoroutineContext().ensureActive()
+        null
+    }
+}
+
+@OptIn(com.google.mlkit.genai.common.ExperimentalGenAiApi::class)
+internal suspend fun nanoMeal(
+    frames: List<Bitmap>, prompt: String, download: Boolean, reportModel: (String) -> Unit
+): MealPlate? {
+    val preview = availableFullPreview()
+    val model = preview ?: Generation.getClient()
     try {
-        when (model.checkStatus()) {
+        if (preview == null) when (model.checkStatus()) {
             FeatureStatus.DOWNLOADABLE, FeatureStatus.DOWNLOADING -> {
                 if (!download) return null
                 model.download().collect {}
@@ -71,6 +105,12 @@ internal suspend fun nanoMeal(frames: List<Bitmap>, prompt: String, download: Bo
             }
             FeatureStatus.AVAILABLE -> Unit
             else -> throw NanoUnavailable()
+        }
+        try {
+            kotlinx.coroutines.withTimeoutOrNull(750) { model.getBaseModelName() }
+                ?.takeIf { it.matches(Regex("[a-zA-Z0-9._/-]{1,80}")) }?.let(reportModel)
+        } catch (_: Exception) {
+            currentCoroutineContext().ensureActive()
         }
         require(frames.size <= 2)
         // Use the ordinary prompt API for Nano versions without typed generation.
