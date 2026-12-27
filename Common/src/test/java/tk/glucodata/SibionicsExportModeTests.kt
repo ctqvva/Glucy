@@ -126,14 +126,14 @@ class SibionicsExportModeTests {
         val incomingState = source.snapshot()
         val clazz = SibionicsBleManager::class.java
         fun field(name: String) = clazz.getDeclaredField(name).apply { isAccessible = true }
-        fun payload(cursor: Int, shortCode: String = code): ByteArray {
+        fun payload(cursor: Int, shortCode: String = code, anchor: Long = start): ByteArray {
             val entries = org.json.JSONArray()
             fun entry(key: String, type: String, value: Any) {
                 entries.put(org.json.JSONObject().put("prefs", "tk.glucodata_preferences")
                     .put("key", key).put("type", type).put("value", value))
             }
             entry("sibionics_managed_last_index_$sensor", "int", cursor)
-            entry("sibionics_managed_start_time_$sensor", "long", start)
+            entry("sibionics_managed_start_time_$sensor", "long", anchor)
             entry("sibionics_managed_algorithm_state_$sensor", "string", java.util.Base64.getEncoder().encodeToString(incomingState))
             entry("sibionics_managed_short_code_$sensor", "string", shortCode)
             entry("sibionics_managed_variant_$sensor", "string", variant.id)
@@ -142,6 +142,26 @@ class SibionicsExportModeTests {
             return org.json.JSONObject().put("version", 1).put("takeover", true).put("refresh", true)
                 .put("managedSensorId", sensor).put("entries", entries).toString().toByteArray()
         }
+        // Radio/process startup: the record and local continuation still exist
+        // even though no Bluetooth callback has been registered yet.
+        SensorBluetooth.gattcallbacks.remove(receiving)
+        assertTrue(SensorBluetooth.gattcallbacks.isEmpty())
+        fun cold(wire: ByteArray) = ManagedSensorHandoff.applyIncomingForDirect(context, wire, sensor)
+        assertTrue(cold(payload(8)))
+        assertEquals(10, registry.loadLastIndex(context, sensor))
+        assertTrue(cold(payload(10))) // different algorithm state at the same cursor
+        assertEquals(10, registry.loadLastIndex(context, sensor))
+        assertTrue(originalState.contentEquals(registry.loadAlgorithmState(context, sensor)!!))
+        assertEquals(false, cold(payload(18, anchor = start + 60_000L)))
+        assertEquals(false, cold(payload(18, shortCode = "DIFFERENT")))
+        assertEquals(start, registry.loadStartTimeMs(context, sensor))
+        assertEquals(setup, registry.localHandoffSetup(context, sensor))
+        assertEquals(setOf(record), settings.getStringSet(registry.HANDOFF_RECORDS_KEY, emptySet()))
+        assertEquals(null, registry.loadPendingHandoffCheckpoint(context, sensor))
+        assertTrue(cold(payload(15)))
+        assertEquals(10, registry.loadLastIndex(context, sensor))
+        assertEquals(15, registry.loadPendingHandoffCheckpoint(context, sensor)?.nextIndex)
+        SensorBluetooth.gattcallbacks.add(receiving)
         val ticket = WearDirectSetup.Ticket(1L, sensor)
         val wire = WearDirectSetup.requestPayload(payload(15), ticket)
         var applications = 0

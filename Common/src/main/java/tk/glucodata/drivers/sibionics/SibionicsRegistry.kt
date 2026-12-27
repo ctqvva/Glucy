@@ -818,6 +818,36 @@ object SibionicsRegistry {
         return HandoffSetup(variant, shortCode, probe, sensitivity, selection)
     }
 
+    /** Stage against the durable record even when Bluetooth has not created its callback. */
+    @Synchronized
+    internal fun stageHandoffCheckpoint(
+        context: Context, sensorId: String, checkpoint: HandoffCheckpoint,
+        callbackStartMs: Long? = null, callbackNextIndex: Int = 0,
+    ): Boolean {
+        val persistedStart = loadStartTimeMs(context, sensorId)
+        val persistedIndex = loadLastIndex(context, sensorId)
+        val startTimeMs = callbackStartMs ?: persistedStart
+        if (checkpoint.nextIndex <= 1 ||
+            !checkpoint.compatibleSession(startTimeMs, maxOf(callbackNextIndex, persistedIndex), persistedStart) ||
+            checkpoint.setup != localHandoffSetup(context, sensorId)) return false
+        // Only already-persisted continuation can make staging a no-op.
+        // A newer but not yet saved local cursor may be lost on restart;
+        // preserve the peer checkpoint then, without rewinding the live one.
+        if (checkpoint.nextIndex <= maxOf(1, persistedIndex)) {
+            // Commit waits for any earlier async write of the existing pair.
+            return prefs(context).edit().commit()
+        }
+        val previous = loadPendingHandoffCheckpoint(context, sensorId)
+        // Until the anchor is adopted, the acknowledged stage is the only
+        // durable session identity. A contradictory anchor cannot replace it.
+        if (startTimeMs <= 0L && previous != null && previous.startMs != checkpoint.startMs) return false
+        val pending = previous?.takeIf { it.startMs == checkpoint.startMs && it.setup == checkpoint.setup &&
+            it.nextIndex >= checkpoint.nextIndex } ?: checkpoint
+        // Still commit a repeat: SharedPreferences can expose an earlier
+        // failed commit in memory, but it is not sufficient for an ACK.
+        return savePendingHandoffCheckpoint(context, sensorId, pending)
+    }
+
     /** Setup is acknowledged before the actual route can arrive. Keep this
      * continuation durable but separate from the active cursor and settings. */
     internal fun savePendingHandoffCheckpoint(context: Context, sensorId: String, checkpoint: HandoffCheckpoint): Boolean {
