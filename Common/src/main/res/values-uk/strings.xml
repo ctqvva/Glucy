@@ -447,10 +447,10 @@
     <string name="transmitter_id_label">ID Передавача</string>
     <string name="transmitter_id_supporting">8-12 символів з етикетки передавача</string>
     <string name="scan_sensor_title">Сканувати QR-код</string>
-    <string name="scan_sensor_instruction">Скануйте QR-код на коробці вашого сенсора Sibionics.</string>
-    <string name="scan_sensor_instruction_sibionics2">Відскануйте код підключення на передавачі Sibionics 2 або виберіть передавач через Bluetooth нижче.</string>
-    <string name="scan_sensor_instruction_gs1procn">Відскануйте код етикетки GS1 Pro або виберіть датчик через Bluetooth нижче.</string>
-    <string name="scan_sensor_instruction_gs3cn">Sibionics GS3 (Китай) підключається через Bluetooth. Тримайте датчик поруч і виберіть його зі списку нижче.</string>
+    <string name="scan_sensor_instruction">Відскануйте QR-код на упаковці сенсора</string>
+    <string name="scan_sensor_instruction_sibionics2">Відскануйте код підключення на передавачі Sibionics 2 або виберіть його через Bluetooth нижче</string>
+    <string name="scan_sensor_instruction_gs1procn">Відскануйте QR-код з упаковки GS1 Pro, щоб активувати новий датчик\nBluetooth і ручне введення працюють лише для вже активованого датчика</string>
+    <string name="scan_sensor_instruction_gs3cn">Sibionics GS3 (Китай) підключається через Bluetooth — тримайте датчик поруч і виберіть його зі списку нижче</string>
     <string name="scan_qr_button">Сканувати QR</string>
     <string name="select_gallery_button">Вибрати з Галереї</string>
     <string name="skip_fake_sensor">Пропустити (Вик. фіктивний сенсор)</string>
@@ -1968,6 +1968,9 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="cgm_readiness_exact_alarm_title">Точні будильники</string>
     <string name="cgm_readiness_exact_alarm_ready_detail">Планування точних будильників дозволено.</string>
     <string name="cgm_readiness_exact_alarm_detail">Дозвольте точні будильники для надійних нагадувань, перевірок перепідключення та термінових тривог.</string>
+    <string name="cgm_readiness_alarm_over_apps_title">Показ поверх інших застосунків</string>
+    <string name="cgm_readiness_alarm_over_apps_ready_detail">Тривоги можуть відкриватися на весь екран, коли ви користуєтеся іншим застосунком.</string>
+    <string name="cgm_readiness_alarm_over_apps_detail">Без цього дозволу тривога показується лише як сповіщення, коли ви користуєтеся іншим застосунком.</string>
     <string name="cgm_readiness_full_screen_title">Повноекранні тривоги</string>
     <string name="cgm_readiness_full_screen_ready_detail">Тривоги можуть будити заблокований екран.</string>
     <string name="cgm_readiness_full_screen_detail">Без цього дозволу тривоги більше не будять заблокований екран і показуються лише як сповіщення. Android може відкликати його під час кожного оновлення застосунку — перевіряйте після оновлень.</string>

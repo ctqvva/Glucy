@@ -547,10 +547,10 @@ Durch Drücken von „OK“ wird eine Verbindung auf diesem Telefon hergestellt 
     <string name="transmitter_id_label">Transmitter-ID</string>
     <string name="transmitter_id_supporting">8-12 Zeichen vom Transmitter-Etikett</string>
     <string name="scan_sensor_title">QR-Code scannen</string>
-    <string name="scan_sensor_instruction">Scannen Sie den QR-Code auf Ihrer generischen Sibionics-Sensorbox.</string>
-    <string name="scan_sensor_instruction_sibionics2">Scannen Sie den Verbindungscode auf dem Sibionics 2 Transmitter oder wählen Sie den Transmitter unten über Bluetooth.</string>
-    <string name="scan_sensor_instruction_gs1procn">Scannen Sie den GS1 Pro-Etikettencode oder wählen Sie den Sensor unten per Bluetooth.</string>
-    <string name="scan_sensor_instruction_gs3cn">Sibionics GS3 (China) wird über Bluetooth gekoppelt. Halten Sie den Sensor in der Nähe und wählen Sie ihn unten aus der Liste.</string>
+    <string name="scan_sensor_instruction">Scannen Sie den QR-Code auf der Sensorverpackung</string>
+    <string name="scan_sensor_instruction_sibionics2">Scannen Sie den Verbindungscode auf dem Sibionics 2 Transmitter oder wählen Sie ihn unten über Bluetooth</string>
+    <string name="scan_sensor_instruction_gs1procn">Scannen Sie den QR-Code auf der GS1 Pro-Verpackung, um einen neuen Sensor zu aktivieren\nBluetooth und manuelle Eingabe funktionieren nur bei bereits aktivierten Sensoren</string>
+    <string name="scan_sensor_instruction_gs3cn">Sibionics GS3 (China) wird über Bluetooth gekoppelt — halten Sie den Sensor in der Nähe und wählen Sie ihn unten aus der Liste</string>
     <string name="scan_qr_button">QR-Code scannen</string>
     <string name="select_gallery_button">Aus Galerie auswählen</string>
     <string name="skip_fake_sensor">Überspringen (simulierten Sensor verwenden)</string>
@@ -2074,6 +2074,9 @@ Durch Drücken von „OK“ wird eine Verbindung auf diesem Telefon hergestellt 
     <string name="cgm_readiness_exact_alarm_title">Exakte Alarme</string>
     <string name="cgm_readiness_exact_alarm_ready_detail">Exakte Alarmplanung ist erlaubt.</string>
     <string name="cgm_readiness_exact_alarm_detail">Exakte Alarme für zuverlässige Erinnerungen, Wiederverbindungsprüfungen und zeitkritische Alarme erlauben.</string>
+    <string name="cgm_readiness_alarm_over_apps_title">Über anderen Apps einblenden</string>
+    <string name="cgm_readiness_alarm_over_apps_ready_detail">Alarme können im Vollbild erscheinen, während du eine andere App verwendest.</string>
+    <string name="cgm_readiness_alarm_over_apps_detail">Ohne diese Berechtigung erscheint ein Alarm nur als Benachrichtigung, während du eine andere App verwendest.</string>
     <string name="cgm_readiness_full_screen_title">Vollbild-Alarme</string>
     <string name="cgm_readiness_full_screen_ready_detail">Alarme dürfen den gesperrten Bildschirm aufwecken.</string>
     <string name="cgm_readiness_full_screen_detail">Ohne diese Berechtigung wecken Alarme den gesperrten Bildschirm nicht mehr auf und erscheinen nur als Benachrichtigung. Android kann sie bei jedem App-Update wieder entziehen – nach Updates prüfen.</string>

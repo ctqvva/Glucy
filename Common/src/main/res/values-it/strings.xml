@@ -308,10 +308,10 @@
     <string name="transmitter_id_label">ID Trasmettitore</string>
     <string name="transmitter_id_supporting">8-12 caratteri dall\'etichetta del trasmettitore</string>
     <string name="scan_sensor_title">Scansiona Codice QR</string>
-    <string name="scan_sensor_instruction">Scansiona il codice QR sulla scatola del sensore Sibionics generico.</string>
-    <string name="scan_sensor_instruction_sibionics2">Scansiona il codice di connessione sul trasmettitore Sibionics 2 oppure scegli il trasmettitore dal Bluetooth qui sotto.</string>
-    <string name="scan_sensor_instruction_gs1procn">Scansiona il codice dell\'etichetta GS1 Pro o scegli il sensore via Bluetooth sotto.</string>
-    <string name="scan_sensor_instruction_gs3cn">Il Sibionics GS3 (Cina) si associa tramite Bluetooth. Tieni il sensore vicino e sceglilo dall\'elenco qui sotto.</string>
+    <string name="scan_sensor_instruction">Scansiona il codice QR sulla confezione del sensore</string>
+    <string name="scan_sensor_instruction_sibionics2">Scansiona il codice di connessione sul trasmettitore Sibionics 2 oppure sceglilo dal Bluetooth qui sotto</string>
+    <string name="scan_sensor_instruction_gs1procn">Scansiona il codice QR della confezione GS1 Pro per attivare un nuovo sensore\nBluetooth e inserimento manuale funzionano solo se il sensore è già attivato</string>
+    <string name="scan_sensor_instruction_gs3cn">Il Sibionics GS3 (Cina) si associa tramite Bluetooth — tieni il sensore vicino e sceglilo dall\'elenco qui sotto</string>
     <string name="scan_qr_button">Scansiona Codice QR</string>
     <string name="select_gallery_button">Seleziona da Galleria</string>
     <string name="skip_fake_sensor">Salta (Usa sensore falso)</string>
@@ -1873,6 +1873,9 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="cgm_readiness_exact_alarm_title">Allarmi esatti</string>
     <string name="cgm_readiness_exact_alarm_ready_detail">Pianificazione allarmi esatti consentita.</string>
     <string name="cgm_readiness_exact_alarm_detail">Consenti allarmi esatti per promemoria affidabili, controlli di riconnessione e avvisi urgenti.</string>
+    <string name="cgm_readiness_alarm_over_apps_title">Mostra sopra altre app</string>
+    <string name="cgm_readiness_alarm_over_apps_ready_detail">Gli allarmi possono aprirsi a schermo intero mentre usi un’altra app.</string>
+    <string name="cgm_readiness_alarm_over_apps_detail">Senza questo permesso un allarme appare solo come notifica mentre usi un’altra app.</string>
     <string name="cgm_readiness_full_screen_title">Allarmi a schermo intero</string>
     <string name="cgm_readiness_full_screen_ready_detail">Gli allarmi possono riattivare lo schermo bloccato.</string>
     <string name="cgm_readiness_full_screen_detail">Senza questa autorizzazione gli allarmi non riattivano più lo schermo bloccato e compaiono solo come notifica. Android può revocarla a ogni aggiornamento dell’app: controllala dopo gli aggiornamenti.</string>
