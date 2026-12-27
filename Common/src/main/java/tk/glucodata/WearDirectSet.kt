@@ -769,7 +769,9 @@ internal object WearDirectSet {
             }
         } else if (WearProtocol.directSetCapability(node) == true) {
             resumePhoneRoute(node) { command ->
-                WearRoutingRequest.sendLegacyCurrent(node)
+                // The old one-byte ON cannot name the sensor. An upgraded
+                // watch must keep its existing assignment until the complete
+                // scoped setup and replacement route are ready.
                 MessageSender.scope.launch(Dispatchers.IO) {
                     MessageSender.getMessageSender()?.let { sender ->
                         apply(sender, node, true, WearRoutingRequest.enterRequested(node),

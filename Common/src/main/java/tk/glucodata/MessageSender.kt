@@ -395,9 +395,12 @@ private fun nodeSendmessage(node:Node,messagePath: WearMessagePath,data:ByteArra
         nameSendMessageResult(name, WearMessagePath.BLUETOOTH, data, timeoutSeconds = 5L)
     internal fun sendDirectSetReply(name: String, data: ByteArray): Boolean =
         nameSendMessageResult(name, WearMessagePath.SENSOR_CLAIM_STATUS, data, timeoutSeconds = 5L)
-    // Released single-sensor peers use exactly one byte.
+    // Released single-sensor peers use exactly one byte. Recheck capability
+    // here too: discovery can upgrade a peer while an old ON is queued.
+    // Legacy OFF remains available for safe return/retirement.
     internal fun sendLegacyDirectRoute(name: String, direct: Boolean): Boolean =
-        nameSendMessageResult(name, WearMessagePath.BLUETOOTH, WearRouteProtocol.legacyCommand(direct), timeoutSeconds = 5L)
+        (!direct || WearProtocol.directSetCapability(name) == false) &&
+            nameSendMessageResult(name, WearMessagePath.BLUETOOTH, WearRouteProtocol.legacyCommand(direct), timeoutSeconds = 5L)
 
     internal fun sendAutoReturn(name: String, frame: WearRouteProtocol.AutoReturn): Boolean =
         nameSendMessageResult(name, WearMessagePath.SYNC2_RETURN, WearRouteProtocol.encodeAutoReturn(frame), timeoutSeconds = 5L)
