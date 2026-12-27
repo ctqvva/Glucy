@@ -20,6 +20,8 @@ class WearHandoffLaneTests {
     private val record = { id: String -> "$id||Demo|eu|TEST||" }
     private val prefs get() = Applic.app.getSharedPreferences("tk.glucodata_preferences", Context.MODE_PRIVATE)
 
+    private var previousBluetooth: SensorBluetooth? = null
+
     @Before fun init() {
         Applic.app = RuntimeEnvironment.getApplication() as NativeHistoryTestApplication
         prefs.edit().clear().commit()
@@ -27,11 +29,17 @@ class WearHandoffLaneTests {
         Applic.app.getSharedPreferences("wear_direct_setup", Context.MODE_PRIVATE).edit().clear().commit()
         WearDirectSetup.cancelAll()
 
+        // These fixtures explicitly supply the callback or exercise the no-callback
+        // path. A running singleton would materialize another driver from the roster.
+        previousBluetooth = SensorBluetooth.blueone
+        SensorBluetooth.blueone = null
         SensorBluetooth.gattcallbacks.clear()
         ManagedCurrentSensor.invalidate()
         SensorIdentity.invalidateCaches()
     }
     @After fun finish() {
+        SensorBluetooth.gattcallbacks.clear()
+        SensorBluetooth.blueone = previousBluetooth
         ManagedCurrentSensor.invalidate()
         SensorIdentity.invalidateCaches()
     }
@@ -250,6 +258,38 @@ class WearHandoffLaneTests {
         } finally {
             SensorBluetooth.gattcallbacks.remove(caseCallback)
             caseCallback.destroy()
+        }
+    }
+
+    @Test fun handoffUpdatesAutoRestoredICanCallbackWithoutCreatingDuplicate() {
+        val sensor = "0123456789ABCDEF"
+        val seq = tk.glucodata.drivers.icanhealth.ICanHealthConstants.PREF_HISTORY_EDGE_SEQUENCE_PREFIX + sensor
+        val time = tk.glucodata.drivers.icanhealth.ICanHealthConstants.PREF_HISTORY_EDGE_TIMESTAMP_PREFIX + sensor
+        val base = 1_700_000_000_000L
+        prefs.edit().putStringSet("icanhealth_sensors", setOf("$sensor|AA:BB:CC:DD:EE:FF|iCan"))
+            .putInt(seq, 30).putLong(time, base).commit()
+        SensorIdentity.invalidateCaches()
+        val firstWire = ManagedSensorHandoff.forSelectedSensor(Applic.app, sensor)
+        prefs.edit().putInt(seq, 33).putLong(time, base + 180_000).commit()
+        val nextWire = ManagedSensorHandoff.forSelectedSensor(Applic.app, sensor)
+        prefs.edit().remove(seq).remove(time).commit()
+        SensorBluetooth.blueone = SensorBluetooth()
+        try {
+            assertTrue(ManagedSensorHandoff.applyIncomingForDirect(Applic.app, firstWire, sensor))
+            val callback = SensorBluetooth.mygatts().filterIsInstance<tk.glucodata.drivers.icanhealth.ICanHealthBleManager>().single()
+            val cache = callback.javaClass.getDeclaredField("persistedCoveredSequence").apply { isAccessible = true }
+            val cachedTime = callback.javaClass.getDeclaredField("persistedCoveredTimestampMs").apply { isAccessible = true }
+            assertEquals(30, cache.getInt(callback))
+            assertTrue(ManagedSensorHandoff.applyIncomingForDirect(Applic.app, nextWire, sensor))
+            assertSame(callback, SensorBluetooth.mygatts().filterIsInstance<tk.glucodata.drivers.icanhealth.ICanHealthBleManager>().single())
+            assertEquals(33, prefs.getInt(seq, -1))
+            assertEquals(base + 180_000, prefs.getLong(time, -1))
+            assertEquals(33, cache.getInt(callback))
+            assertEquals(base + 180_000, cachedTime.getLong(callback))
+        } finally {
+            SensorBluetooth.mygatts().filterIsInstance<tk.glucodata.drivers.icanhealth.ICanHealthBleManager>().forEach { it.destroy() }
+            SensorBluetooth.gattcallbacks.clear()
+            SensorBluetooth.blueone = null
         }
     }
 
