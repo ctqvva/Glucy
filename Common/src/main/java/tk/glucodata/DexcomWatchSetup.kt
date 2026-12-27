@@ -110,8 +110,16 @@ object DexcomWatchSetup {
         // Before the driver exists: its constructor reads the slot.
         DexcomBluetoothSlot.pin(name, slot)
         if (serial.isNotEmpty() && serial != name) DexcomBluetoothSlot.pin(serial, slot)
-        if (runCatching { Natives.getusebluetooth() }.getOrDefault(false)) {
+        val blue = SensorBluetooth.blueone
+        if (blue != null) {
+            // The converted mirror kept its identity but changed record and
+            // driver kind. Do not reuse the mirror's pointer or restart peers.
+            if (!blue.prepareDexcomCallback(name)) return null
+            UiRefreshBus.requestStatusRefresh()
+        } else if (runCatching { Natives.getusebluetooth() }.getOrDefault(false)) {
+            // Cold radio: no existing collection to interrupt.
             Applic.updateDevices()
+            if (SensorBluetooth.blueone?.prepareDexcomCallback(name) != true) return null
         } else {
             runCatching { Natives.updateUsedSensors() }
         }
