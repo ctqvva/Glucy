@@ -169,10 +169,9 @@ internal class FoodPickerState(
         onlineJob?.cancel()
         online = FoodOnlineSearch.Idle
         searchJob?.cancel()
-        if (text.isBlank()) {
-            shelves = FoodCatalog.Shelves()
-            return
-        }
+        // Old library hits must not remain eligible for Select all during the debounce.
+        shelves = FoodCatalog.Shelves()
+        if (text.isBlank()) return
         searchJob = scope.launch {
             // A word being typed is not worth a search per letter.
             delay(SEARCH_DEBOUNCE_MILLIS)
