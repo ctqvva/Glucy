@@ -232,11 +232,10 @@ public fun startWearOSActivity(nodeName:String) {
 public fun toDefaults(node:Node) {
     WearRoutingRequest.clear(node.id)
     val setOff = WearDirectSet.stopPayload(node.id)
-    val off = if (setOff == null) WearRoutingRequest.stopCommand(node.id) else null
-    val payload = setOff ?: if (off?.direct == false) WearRouteProtocol.encode(off) else byteArrayOf(0)
-    nodeSendmessage(node,WearMessagePath.DEFAULTS,payload)
-    // Retry the OFF even if the native defaults message does not arrive.
-    if (off != null) WearRoutingRequest.scheduleRetry(node.id) else if (setOff != null) WearDirectSet.scheduleRetry(node.id)
+    if (setOff == null) WearRoutingRequest.stopLegacyIntent(node.id)
+    nodeSendmessage(node, WearMessagePath.DEFAULTS, setOff ?: WearRouteProtocol.legacyCommand(false))
+    // Retry modern OFF even if the native defaults message does not arrive.
+    if (setOff != null) WearDirectSet.scheduleRetry(node.id)
     }
 /*
 private fun startnodedetection(context: Context):String? {
@@ -396,16 +395,13 @@ private fun nodeSendmessage(node:Node,messagePath: WearMessagePath,data:ByteArra
         nameSendMessageResult(name, WearMessagePath.BLUETOOTH, data, timeoutSeconds = 5L)
     internal fun sendDirectSetReply(name: String, data: ByteArray): Boolean =
         nameSendMessageResult(name, WearMessagePath.SENSOR_CLAIM_STATUS, data, timeoutSeconds = 5L)
-    // Legacy single-sensor peers use a named route (older releases consume byte zero).
-    internal fun sendDirectRoute(name: String, command: WearRouteProtocol.Command): Boolean =
-        nameSendMessageResult(name, WearMessagePath.BLUETOOTH, WearRouteProtocol.encode(command), timeoutSeconds = 5L)
+    // Released single-sensor peers use exactly one byte.
+    internal fun sendLegacyDirectRoute(name: String, direct: Boolean): Boolean =
+        nameSendMessageResult(name, WearMessagePath.BLUETOOTH, WearRouteProtocol.legacyCommand(direct), timeoutSeconds = 5L)
 
     internal fun sendAutoReturn(name: String, frame: WearRouteProtocol.AutoReturn): Boolean =
         nameSendMessageResult(name, WearMessagePath.SYNC2_RETURN, WearRouteProtocol.encodeAutoReturn(frame), timeoutSeconds = 5L)
 
-    internal fun sendDirectRouteReply(name: String, reply: WearRouteProtocol.Reply): Boolean =
-        nameSendMessageResult(name, WearMessagePath.SENSOR_CLAIM_STATUS,
-            WearRouteProtocol.encodeReply(WearSensorClaim.currentStateValue(), reply), timeoutSeconds = 5L)
     @JvmOverloads
     public fun sendSensorHandoff(name:String, data:ByteArray, timeoutSeconds: Long = 60L): Boolean {
         return nameSendMessageResult(name, WearMessagePath.SENSOR_HANDOFF, data, timeoutSeconds = timeoutSeconds)
@@ -552,14 +548,13 @@ companion object {
             // The caller may have already revoked the route, or be recovering
             // stale disabled-companion prefs. Persist the OFF revision first.
             val setOff = WearDirectSet.stopPayload(nodeId)
-            val off = if (setOff == null) WearRoutingRequest.stopCommand(nodeId) else null
-            val payload = setOff ?: if (off?.direct == false) WearRouteProtocol.encode(off) else byteArrayOf(0)
+            if (setOff == null) WearRoutingRequest.stopLegacyIntent(nodeId)
+            val payload = setOff ?: WearRouteProtocol.legacyCommand(false)
             Wearable.getMessageClient(context)
                 .sendMessage(nodeId, WearMessagePath.BLUETOOTH.wire, payload)
                 .addOnFailureListener { th ->
                     Log.stack(LOG_ID, "stop direct sensor on $nodeId", th)
                 }
-            if (outgoingAllowed() && off != null) WearRoutingRequest.scheduleRetry(nodeId)
             if (outgoingAllowed() && setOff != null) WearDirectSet.scheduleRetry(nodeId)
             true
         }.onFailure { th ->

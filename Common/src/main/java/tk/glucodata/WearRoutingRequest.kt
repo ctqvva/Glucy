@@ -2,30 +2,30 @@ package tk.glucodata
 
 import android.content.Context
 import java.util.concurrent.ConcurrentHashMap
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
  * What the user asked each watch to do, as opposed to what the watch has since
- * proved it is doing. Each explicit route change has a durable phone-authored
- * revision; acknowledgements concern the command, not BLE ownership.
+ * proved it is doing. A local legacy revision fences migration to the
+ * complete modern set; only the modern set has wire acknowledgements.
  */
 object WearRoutingRequest {
     private const val PREFS = "wear_routing_request"
     private const val KEY_DIRECT = "direct."
     private const val KEY_ENTER = "enter."
     private const val KEY_SENSOR = "sensor."
-    private const val KEY_GENERATION = "route.generation."
-    private const val KEY_COMMAND_DIRECT = "route.direct."
-    private const val KEY_COMMAND_SENSOR = "route.sensor."
-    private const val KEY_ACK = "route.ack."
-    private const val RETRY_MS = 60_000L
-    private val retrying = ConcurrentHashMap.newKeySet<String>()
+    private const val KEY_GENERATION = "legacy.epoch."
+    private const val KEY_COMMAND_DIRECT = "legacy.direct."
+    private const val KEY_COMMAND_SENSOR = "legacy.sensor."
+    private const val KEY_RETIRED_TEST = "legacy.retired_test."
     private val lastHandshakeSendMs = ConcurrentHashMap<String, Long>()
 
     private fun prefs() = Applic.app?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     data class DirectSensorRoute(val nodeId: String, val legacyStop: Boolean = true)
+
+    /** Local comparison token, never serialized onto the legacy wire. */
+    internal data class LegacyIntent(val generation: Long, val direct: Boolean, val serial: String?)
 
     @JvmStatic fun directRequested(nodeId: String): Boolean = WearDirectSet.enabled(nodeId) ?: (prefs()?.getBoolean(KEY_DIRECT + nodeId, false) ?: false)
     @JvmStatic fun enterRequested(nodeId: String): Boolean = prefs()?.getBoolean(KEY_ENTER + nodeId, false) ?: false
@@ -43,9 +43,68 @@ object WearRoutingRequest {
     internal fun directNodes(): Set<String> = prefs()?.all.orEmpty().filter { (key, value) -> key.startsWith(KEY_DIRECT) && value == true }
         .keys.map { it.removePrefix(KEY_DIRECT) }.toSet() + WearDirectSet.phoneNodes().filter { WearDirectSet.enabled(it) == true }
 
+    /** Retire only positively identified intermediate test assignments before
+     * transport/driver startup. Public release prefs contained none of these
+     * keys. The new local fencing keys are deliberately distinct. */
+    @JvmStatic @Synchronized
+    fun retireIntermediateRoutes(): Set<String> {
+        if (Applic.isWearable) return emptySet()
+        val shared = prefs() ?: return emptySet()
+        val oldPrefixes = listOf("route.generation.", "route.direct.", "route.sensor.", "route.ack.")
+        val nodes = shared.all.keys.mapNotNull { key ->
+            oldPrefixes.firstOrNull { key.startsWith(it) }?.let { key.removePrefix(it) }
+        }.filter { it.isNotBlank() }.toSet()
+        if (nodes.isEmpty()) return emptySet()
+        val returned = mutableSetOf<String>()
+        val retired = mutableSetOf<String>()
+        val editor = shared.edit()
+        for (node in nodes) {
+            oldPrefixes.forEach { editor.remove(it + node) }
+            val oldEpoch = shared.getLong("route.generation.$node", 0L)
+            if (oldEpoch <= 0L) continue
+            val direct = shared.getBoolean(KEY_DIRECT + node, false)
+            val recorded = shared.getString("route.sensor.$node", null)
+            val selected = shared.getString(KEY_SENSOR + node, null)
+            val oldDirect = shared.getBoolean("route.direct.$node", false)
+            // A released build can have changed the old boolean/selection after
+            // a downgrade. Never retire an unrelated current release route.
+            val tainted = direct && oldDirect && SensorIdentity.isUsableSensorId(recorded) &&
+                SensorIdentity.matches(recorded, selected)
+            if (!tainted && direct) continue
+            val modern = WearDirectSet.phoneIntent(node)
+            // A positively identified canceled test assignment can also have
+            // a native ON waiting for delivery. It retires without any radio change.
+            if (!direct && !oldDirect && shared.contains("route.direct.$node") && selected.isNullOrBlank())
+                editor.putBoolean(KEY_RETIRED_TEST + node, true)
+            if (tainted) {
+                if (modern == null) {
+                    returned.add(SensorIdentity.canonicalSensorId(recorded) ?: recorded!!)
+                    retired.add(node)
+                }
+                editor.putBoolean(KEY_DIRECT + node, false).remove(KEY_SENSOR + node)
+                    .putBoolean(KEY_RETIRED_TEST + node, true)
+            }
+            // A modern snapshot, including OFF, is still authoritative. A
+            // retired old peer otherwise gets a local legacy OFF on reconnect.
+            if (modern == null) {
+                editor.putLong(KEY_GENERATION + node, WearRouteProtocol.nextGeneration(
+                    maxOf(oldEpoch, shared.getLong(KEY_GENERATION + node, 0L)), System.currentTimeMillis()))
+                    .putBoolean(KEY_COMMAND_DIRECT + node, false).remove(KEY_COMMAND_SENSOR + node)
+            }
+        }
+        if (!editor.commit()) {
+            Log.w("WearRoutingRequest", "could not persist retirement of intermediate route prefs")
+            return emptySet()
+        }
+        retired.forEach(WearDirectSetup::cancel)
+        return returned.filterNot { serial -> directNodes().any { node ->
+            assignedSensors(node).any { SensorIdentity.matches(it, serial) }
+        } }.toSet()
+    }
+
     /** Migration: an old build persisted the route but no revision. Preserve it and give it an ID. */
     @Synchronized
-    internal fun currentCommand(nodeId: String): WearRouteProtocol.Command? {
+    internal fun currentLegacyIntent(nodeId: String): LegacyIntent? {
         if (WearDirectSet.phoneIntent(nodeId) != null) return null
         val shared = prefs() ?: return null
         val generation = shared.getLong(KEY_GENERATION + nodeId, 0L)
@@ -56,7 +115,7 @@ object WearRoutingRequest {
         val storedDirect = shared.getBoolean(KEY_COMMAND_DIRECT + nodeId, false)
         val storedTarget = shared.getString(KEY_COMMAND_SENSOR + nodeId, null)
         if (generation > 0L && storedDirect == direct && (!direct || storedTarget == target)) {
-            return WearRouteProtocol.Command(generation, direct, storedTarget)
+            return LegacyIntent(generation, direct, storedTarget)
         }
         // Also notices a preference changed by a downgraded legacy phone; do not
         // reuse the old command revision for a new desired state.
@@ -65,10 +124,10 @@ object WearRoutingRequest {
 
     /** Record intent before transmitting; a peer can reply before the send Task completes. */
     @Synchronized
-    internal fun record(nodeId: String, direct: Boolean, enter: Boolean, sensorId: String? = null): WearRouteProtocol.Command? {
+    internal fun record(nodeId: String, direct: Boolean, enter: Boolean, sensorId: String? = null): LegacyIntent? {
         WearDirectSetup.cancel(nodeId)
         val shared = prefs() ?: return null
-        val old = currentCommand(nodeId)
+        val old = currentLegacyIntent(nodeId)
         val target = if (direct) SensorIdentity.canonicalSensorId(sensorId ?: assignedSensor(nodeId)) else old?.serial ?: sensorId
         if (direct && (!SensorIdentity.isUsableSensorId(target) || assignedElsewhere(nodeId, target!!))) return null
         if (old == null && !direct) {
@@ -82,15 +141,15 @@ object WearRoutingRequest {
         return writeRoute(nodeId, direct, enter, target, old?.generation ?: shared.getLong(KEY_GENERATION + nodeId, 0L))
     }
 
-    private fun writeRoute(nodeId: String, direct: Boolean, enter: Boolean, target: String?, previous: Long): WearRouteProtocol.Command? {
+    private fun writeRoute(nodeId: String, direct: Boolean, enter: Boolean, target: String?, previous: Long): LegacyIntent? {
         val shared = prefs() ?: return null
         val generation = WearRouteProtocol.nextGeneration(previous, System.currentTimeMillis())
         val editor = shared.edit().putBoolean(KEY_DIRECT + nodeId, direct).putBoolean(KEY_ENTER + nodeId, enter)
             .putLong(KEY_GENERATION + nodeId, generation).putBoolean(KEY_COMMAND_DIRECT + nodeId, direct)
-            .putString(KEY_COMMAND_SENSOR + nodeId, target).remove(KEY_ACK + nodeId)
+            .putString(KEY_COMMAND_SENSOR + nodeId, target)
         if (direct) editor.putString(KEY_SENSOR + nodeId, target) else editor.remove(KEY_SENSOR + nodeId)
-        // This revision must survive a process restart before the peer can accept it.
-        return if (editor.commit()) WearRouteProtocol.Command(generation, direct, target) else null
+        // Keep the local migration fence across process restarts.
+        return if (editor.commit()) LegacyIntent(generation, direct, target) else null
     }
 
     /**
@@ -106,7 +165,7 @@ object WearRoutingRequest {
         forceSend: Boolean = false,
         mayApply: () -> Boolean = { true },
         sendNetInfo: () -> Unit,
-        sendRoute: (WearRouteProtocol.Command) -> Boolean,
+        sendRoute: (LegacyIntent) -> Boolean,
         onChanged: (Boolean, String?) -> Unit,
     ): Boolean {
         val (changed, target, command) = synchronized(this) {
@@ -115,7 +174,7 @@ object WearRoutingRequest {
             val previousTarget = assignedSensor(nodeId)
             val target = if (direct) setupTarget ?: if (wasDirect) previousTarget else SensorIdentity.resolveMainSensor() else previousTarget
             val changed = direct != wasDirect || (direct && !SensorIdentity.matches(target, previousTarget))
-            val command = record(nodeId, direct, enter, target) ?: if (forceSend && !direct) stopCommand(nodeId) else null
+            val command = record(nodeId, direct, enter, target) ?: if (forceSend && !direct) stopLegacyIntent(nodeId) else null
             if ((changed || forceSend) && command == null) return false
             Triple(changed, target, command)
         }
@@ -132,7 +191,7 @@ object WearRoutingRequest {
     ): Boolean = runCatching {
         applyPreparedRoute(nodeId, direct, enter, setupTarget, forceSend, mayApply,
             sendNetInfo = { sender.sendnetinfo(nodeId, netInfo) },
-            sendRoute = { sender.sendDirectRoute(nodeId, it).also { scheduleRetry(nodeId) } },
+            sendRoute = { sender.sendLegacyDirectRoute(nodeId, it.direct) },
             onChanged = { onWatch, sensor ->
                 if (onWatch) SensorOwnershipRuntime.onDirectRouteChanged()
                 else {
@@ -215,108 +274,61 @@ object WearRoutingRequest {
         }
     }
 
+    /** An unversioned native ON retry from a retired test assignment must
+     * not create a new Direct request. Re-enable it intentionally on the phone.
+     * Ordinary released peers retain their behavior. A duplicate old ON must
+     * also be consumed while a deliberate newer ON is in progress, rather
+     * than racing a subsequent OFF. */
+    internal fun ignoresRetiredNativeOn(nodeId: String, direct: Boolean): Boolean = direct &&
+        prefs()?.getBoolean(KEY_RETIRED_TEST + nodeId, false) == true
+
+    /** A delayed native netinfo claim from an old retired test must not undo
+     * the phone return by changing its global radio flag. Preserve the current
+     * flag, without forcing a deliberately disabled radio back on. */
+    internal fun preserveRetiredTestRadio(nodeId: String): Boolean =
+        ignoresRetiredNativeOn(nodeId, true) && !directRequested(nodeId)
+
     /** Retain the Java/JNI entry ABI used by native setBlueWatch. */
     @JvmStatic
     fun applyNativeLegacyRouting(nodeId: String, netInfo: ByteArray?, direct: Boolean): Boolean {
-        if (Applic.isWearable || netInfo == null || !MessageSender.outgoingAllowed()) return false
+        if (Applic.isWearable || netInfo == null) return false
+        // Success consumes the obsolete native retry without starting acquisition.
+        if (ignoresRetiredNativeOn(nodeId, direct)) return true
+        if (!MessageSender.outgoingAllowed()) return false
         val sender = MessageSender.getMessageSender() ?: return false
         return runCatching {
             applySetupAndRoute(sender, nodeId, direct, enterRequested(nodeId), forceSend = true, netInfo = { netInfo })
         }.getOrDefault(false)
     }
 
-    /** A return must name the exact current assignment, not just the same sensor. */
-    @Synchronized
-    internal fun revokeFromWatch(nodeId: String, reply: WearRouteProtocol.Reply): Boolean {
-        if (reply.kind != WearRouteProtocol.Kind.RETURN || !SensorIdentity.isUsableSensorId(reply.serial)) return false
-        val current = currentCommand(nodeId)
-        if (current == null) {
-            // Phone prefs were cleared or this watch once held a legacy route.
-            // The authoritative state is OFF. Reply with a newer OFF revision
-            // so the watch is not stuck waiting forever, but do not claim a
-            // successful targeted revocation of a route we do not possess.
-            if (!directRequested(nodeId) && reply.generation in 1 until Long.MAX_VALUE) {
-                writeRoute(nodeId, false, enterRequested(nodeId), reply.serial, reply.generation)
-            }
-            return false
-        }
-        if (!WearRouteProtocol.matchesReply(current, reply)) return false
-        return record(nodeId, false, enterRequested(nodeId), current.serial)?.direct == false
-    }
-
-    @Synchronized
-    internal fun acknowledge(nodeId: String, reply: WearRouteProtocol.Reply): Boolean {
-        val current = currentCommand(nodeId) ?: return false
-        if (reply.kind != WearRouteProtocol.Kind.ACK || !WearRouteProtocol.matchesReply(current, reply)) return false
-        prefs()?.edit()?.putLong(KEY_ACK + nodeId, current.generation)?.apply()
-        return true
-    }
-
-    private fun acknowledged(nodeId: String, generation: Long): Boolean = prefs()?.getLong(KEY_ACK + nodeId, 0L) == generation
-
-    /** The current command is also the return acknowledgement: a newer OFF revision
-     * supersedes any delayed ON for the returned assignment. A stale return receives
-     * the current command without changing it. */
-    internal fun sendCurrent(nodeId: String, force: Boolean = false) {
+    /** Released watches cannot acknowledge. Repeat only on discovery, never in a retry loop. */
+    internal fun sendLegacyCurrent(nodeId: String) {
         if (Applic.isWearable || !MessageSender.outgoingAllowed()) return
-        val current = currentCommand(nodeId) ?: return
-        if (!force && acknowledged(nodeId, current.generation)) return
+        val current = currentLegacyIntent(nodeId) ?: return
         MessageSender.scope.launch {
-            if (!MessageSender.outgoingAllowed() || currentCommand(nodeId) != current) return@launch
-            MessageSender.getMessageSender()?.sendDirectRoute(nodeId, current)
+            if (!MessageSender.outgoingAllowed() || currentLegacyIntent(nodeId) != current) return@launch
+            MessageSender.getMessageSender()?.sendLegacyDirectRoute(nodeId, current.direct)
         }
-        scheduleRetry(nodeId)
     }
 
-    /** New peers can acknowledge and therefore receive idempotent retries. Old
-     * watches only get the actual user command, not repeated monitor resets. */
     internal fun onPeerAvailable(nodeId: String, reconnected: Boolean = false) {
-        if (WearProtocol.directSetCapability(nodeId) == true &&
-            (WearDirectSet.phoneIntent(nodeId) != null || legacyAssignedIfDirect(nodeId) != null)) {
+        val supported = WearProtocol.directSetCapability(nodeId) ?: return
+        if (supported && (WearDirectSet.phoneIntent(nodeId) != null || legacyAssignedIfDirect(nodeId) != null)) {
             WearDirectSet.onPeerAvailable(nodeId); return
         }
-        if (WearProtocol.directSetCapability(nodeId) == false) WearDirectSet.dropForLegacy(nodeId)
-        val supported = WearProtocol.supportsRouteControl(nodeId) ?: return
-        // Legacy watches cannot acknowledge; resend only on discovery, never in
-        // the periodic retry loop. New watches can safely receive a repeated
-        // command on a fresh handshake (e.g. app data was cleared).
-        if (!supported && !reconnected) return
+        if (!supported) WearDirectSet.dropForLegacy(nodeId)
+        if (!reconnected) return
         val now = System.currentTimeMillis()
         val previous = lastHandshakeSendMs.put(nodeId, now)
         if (previous != null && now - previous in 0 until 5_000L) return
-        sendCurrent(nodeId, force = reconnected)
+        sendLegacyCurrent(nodeId)
     }
 
-    internal fun scheduleRetry(nodeId: String) {
-        if (WearProtocol.supportsRouteControl(nodeId) != true || !retrying.add(nodeId)) return
-        MessageSender.scope.launch {
-            try {
-                while (MessageSender.outgoingAllowed() && WearProtocol.supportsRouteControl(nodeId) == true) {
-                    delay(RETRY_MS)
-                    val command = currentCommand(nodeId) ?: break
-                    if (acknowledged(nodeId, command.generation) || !MessageSender.outgoingAllowed() ||
-                        WearProtocol.supportsRouteControl(nodeId) != true) break
-                    val sender = MessageSender.getMessageSender() ?: break
-                    if (sender.nodes?.any { it.id == nodeId } != true) break // discovery/handshake re-arms on reconnect
-                    sender.sendDirectRoute(nodeId, command)
-                }
-            } finally {
-                retrying.remove(nodeId)
-                // A new command can be recorded just while the old ack ends this
-                // loop. Recheck after relinquishing the per-node retry slot.
-                val pending = currentCommand(nodeId)
-                if (pending != null && !acknowledged(nodeId, pending.generation) && MessageSender.outgoingAllowed() &&
-                    MessageSender.getMessageSender()?.nodes?.any { it.id == nodeId } == true) scheduleRetry(nodeId)
-            }
-        }
-    }
-
-    /** An explicit global/direct stop is a command even when no assignment was
-     * recorded locally (e.g. migrated prefs); never emit an unordered stop when possible. */
+    /** Persist the local OFF intent even when no legacy assignment was recorded. */
     @Synchronized
-    internal fun stopCommand(nodeId: String): WearRouteProtocol.Command? {
+    internal fun stopLegacyIntent(nodeId: String): LegacyIntent? {
         WearDirectSetup.cancel(nodeId)
-        val current = currentCommand(nodeId)
+        val current = currentLegacyIntent(nodeId)
         if (current != null) return if (current.direct) record(nodeId, false, enterRequested(nodeId), current.serial) else current
         return writeRoute(nodeId, false, enterRequested(nodeId), null, prefs()?.getLong(KEY_GENERATION + nodeId, 0L) ?: 0L)
     }

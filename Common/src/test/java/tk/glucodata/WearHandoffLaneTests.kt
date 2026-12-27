@@ -491,20 +491,21 @@ class WearHandoffLaneTests {
         }
     }
 
-    @Test fun legacyAndModernRouteApplyPersistTheSameVersionedCommandBeforeDispatch() {
+    @Test fun legacyRoutePersistsLocalIntentBeforeDispatchingTheReleasedBoolean() {
         prefs.edit().putStringSet("sibionics_managed_sensors", setOf(record(first), record(second))).commit()
         ManagedCurrentSensor.set(first)
-        val frames = mutableListOf<WearRouteProtocol.Command>()
+        val frames = mutableListOf<WearRoutingRequest.LegacyIntent>()
         val changes = mutableListOf<Pair<Boolean, String?>>()
         fun apply(direct: Boolean, target: String?, force: Boolean): Boolean =
             WearRoutingRequest.applyPreparedRoute("watch-a", direct, true, target, force,
                 sendNetInfo = {
                     assertEquals(direct, WearRoutingRequest.directRequested("watch-a"))
-                    assertEquals(direct, WearRoutingRequest.currentCommand("watch-a")?.direct)
+                    assertEquals(direct, WearRoutingRequest.currentLegacyIntent("watch-a")?.direct)
                 },
                 sendRoute = { command ->
-                    assertEquals(command, WearRoutingRequest.currentCommand("watch-a"))
-                    frames.add(WearRouteProtocol.decodeCommand(WearRouteProtocol.encode(command))!!)
+                    assertEquals(command, WearRoutingRequest.currentLegacyIntent("watch-a"))
+                    assertArrayEquals(byteArrayOf(if (command.direct) 1 else 0), WearRouteProtocol.legacyCommand(command.direct))
+                    frames.add(command)
                     true
                 },
                 onChanged = { onWatch, sensor -> changes.add(onWatch to sensor) },
@@ -532,7 +533,7 @@ class WearHandoffLaneTests {
             sendRoute = { fail("superseded legacy request sent route"); false },
             onChanged = { _, _ -> fail("superseded legacy request changed route") }))
         assertEquals(before, frames.size)
-        assertEquals(next, WearRoutingRequest.currentCommand("watch-a"))
+        assertEquals(next, WearRoutingRequest.currentLegacyIntent("watch-a"))
     }
 
     @Test fun directRouteWaitsForMatchingAppliedSetupReceiptAndRetransmitsSamePayload() {
@@ -653,53 +654,31 @@ class WearHandoffLaneTests {
         }
     }
 
-    @Test fun staleReturnForSameSensorCannotRevokeNewAssignmentAndOffRevisionAcknowledgesReturn() {
+    @Test fun localLegacyRevisionFencesMigrationAcrossOffOnOfTheSameSensor() {
         val old = WearRoutingRequest.record("watch-a", true, true, first)!!
-        val returned = WearRouteProtocol.Reply(old.generation, WearRouteProtocol.Kind.RETURN, false, first)
         val stopped = WearRoutingRequest.record("watch-a", false, true, first)!!
         val current = WearRoutingRequest.record("watch-a", true, true, first)!!
         assertTrue(old.generation < stopped.generation && stopped.generation < current.generation)
-        assertFalse(WearRoutingRequest.revokeFromWatch("watch-a", returned))
-        assertEquals(current, WearRoutingRequest.currentCommand("watch-a"))
-        assertFalse(WearRoutingRequest.revokeFromWatch("watch-b", returned.copy(generation = current.generation)))
-        assertFalse(WearRoutingRequest.revokeFromWatch("watch-a", returned.copy(generation = current.generation, serial = second)))
+        assertNotEquals(old, WearRoutingRequest.currentLegacyIntent("watch-a"))
+        assertEquals(current, WearRoutingRequest.currentLegacyIntent("watch-a"))
         assertTrue(WearRoutingRequest.directRequested("watch-a"))
-        assertFalse(WearRoutingRequest.acknowledge("watch-a", WearRouteProtocol.Reply(old.generation, WearRouteProtocol.Kind.ACK, true, first)))
-        assertTrue(WearRoutingRequest.acknowledge("watch-a", WearRouteProtocol.Reply(current.generation, WearRouteProtocol.Kind.ACK, true, first)))
-        assertTrue(WearRoutingRequest.revokeFromWatch("watch-a", returned.copy(generation = current.generation)))
-        val ack = WearRoutingRequest.currentCommand("watch-a")!!
-        assertFalse(ack.direct)
-        assertTrue(ack.generation > current.generation)
-        assertFalse(WearRoutingRequest.revokeFromWatch("watch-a", returned.copy(generation = current.generation)))
-        assertEquals(ack, WearRoutingRequest.currentCommand("watch-a"))
-        assertTrue(WearRoutingRequest.acknowledge("watch-a", WearRouteProtocol.Reply(ack.generation, WearRouteProtocol.Kind.ACK, false, first)))
         assertTrue(WearRoutingRequest.enterRequested("watch-a"))
     }
 
-    @Test fun defaultsPersistAnOffRevisionBeforeAnyResetMessageCanBeSent() {
+    @Test fun defaultsPersistALocalOffBeforeAnyResetMessageCanBeSent() {
         val assigned = WearRoutingRequest.record("watch-a", true, true, first)!!
         WearRoutingRequest.clear("watch-a")
-        val off = WearRoutingRequest.stopCommand("watch-a")!!
+        val off = WearRoutingRequest.stopLegacyIntent("watch-a")!!
         assertFalse(off.direct)
         assertTrue(off.generation > assigned.generation)
-        assertEquals(off, WearRoutingRequest.currentCommand("watch-a"))
+        assertEquals(off, WearRoutingRequest.currentLegacyIntent("watch-a"))
         assertFalse(WearRoutingRequest.directRequested("watch-a"))
         assertFalse(WearRoutingRequest.enterRequested("watch-a"))
-        assertEquals(off, WearRoutingRequest.stopCommand("watch-a"))
+        assertEquals(off, WearRoutingRequest.stopLegacyIntent("watch-a"))
         val next = WearRoutingRequest.record("watch-a", true, false, first)!!
-        assertFalse(WearRouteProtocol.acceptsDefaults(WearRouteProtocol.encode(off), next, next.generation, false))
+        assertTrue(next.generation > off.generation)
     }
 
-    @Test fun onlyTheAssignedWatchAndLaneCanRevokeADirectRoute() {
-        val route = WearRoutingRequest.record("watch-a", true, true, first)!!
-        val returned = WearRouteProtocol.Reply(route.generation, WearRouteProtocol.Kind.RETURN, false, first)
-        assertFalse(WearRoutingRequest.revokeFromWatch("watch-b", returned))
-        assertFalse(WearRoutingRequest.revokeFromWatch("watch-a", returned.copy(serial = second)))
-        assertTrue(WearRoutingRequest.directRequested("watch-a"))
-        assertTrue(WearRoutingRequest.revokeFromWatch("watch-a", returned))
-        assertFalse(WearRoutingRequest.directRequested("watch-a"))
-        assertTrue(WearRoutingRequest.enterRequested("watch-a"))
-    }
 }
 
 @Implements(value = Natives::class, callThroughByDefault = false)

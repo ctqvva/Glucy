@@ -198,7 +198,7 @@ internal object WearDirectSet {
         return known
     }
     fun apply(sender: MessageSender, node: String, on: Boolean, enter: Boolean, mayApply: () -> Boolean,
-              netInfo: () -> ByteArray?, migrating: WearRouteProtocol.Command? = null, resumeEpoch: Long? = null,
+              netInfo: () -> ByteArray?, migrating: WearRoutingRequest.LegacyIntent? = null, resumeEpoch: Long? = null,
               onSetupRejected: ((String) -> Unit)? = null): Boolean {
         if (!mayApply()) return false
         val info = netInfo()
@@ -327,8 +327,8 @@ internal object WearDirectSet {
         return savePhone(node, state.copy(setupWait = null))
     }
 
-    private fun migrationIntent(node: String, command: WearRouteProtocol.Command): Intent? =
-        if (command.direct && phoneIntent(node) == null && WearRoutingRequest.currentCommand(node) == command)
+    private fun migrationIntent(node: String, command: WearRoutingRequest.LegacyIntent): Intent? =
+        if (command.direct && phoneIntent(node) == null && WearRoutingRequest.currentLegacyIntent(node) == command)
             Intent(Snapshot(command.generation, true, emptyMap())) else null
 
     private fun validBatch(ids: Set<String>) = ids.isNotEmpty() && ids.size <= MAX_LANES && ids.all(::valid)
@@ -337,7 +337,7 @@ internal object WearDirectSet {
      * actual current eligible set is rechecked after preparation, so no partial
      * roster can become Direct even if sensors change during setup. */
     internal fun commitPreparedAll(node: String, epoch: Long, prepared: List<WearDirectSetup.Pending>,
-        baselines: Map<String, Long> = emptyMap(), migrating: WearRouteProtocol.Command? = null,
+        baselines: Map<String, Long> = emptyMap(), migrating: WearRoutingRequest.LegacyIntent? = null,
         eligible: () -> Set<String> = { eligibleLanes().toSet() }): Snapshot? = synchronized(WearRoutingRequest) { synchronized(this) {
         val state = (if (migrating == null) phoneIntent(node) else migrationIntent(node, migrating)) ?: return null
         val required = eligible()
@@ -769,7 +769,7 @@ internal object WearDirectSet {
             }
         } else if (WearProtocol.directSetCapability(node) == true) {
             resumePhoneRoute(node) { command ->
-                WearRoutingRequest.sendCurrent(node)
+                WearRoutingRequest.sendLegacyCurrent(node)
                 MessageSender.scope.launch(Dispatchers.IO) {
                     MessageSender.getMessageSender()?.let { sender ->
                         apply(sender, node, true, WearRoutingRequest.enterRequested(node),
@@ -780,9 +780,9 @@ internal object WearDirectSet {
             }
         }
     }
-    internal fun resumePhoneRoute(node: String, prepareLegacy: (WearRouteProtocol.Command) -> Unit) {
+    internal fun resumePhoneRoute(node: String, prepareLegacy: (WearRoutingRequest.LegacyIntent) -> Unit) {
         if (phoneIntent(node) != null) { sendCurrent(node); ensurePrepared(node) }
-        else WearRoutingRequest.currentCommand(node)?.takeIf { it.direct }?.let(prepareLegacy)
+        else WearRoutingRequest.currentLegacyIntent(node)?.takeIf { it.direct }?.let(prepareLegacy)
     }
     fun sendCurrent(node: String, replyingToSetReturn: Boolean = false) {
         val snapshot = phoneIntent(node)?.snapshot ?: return

@@ -948,6 +948,13 @@ public class Applic extends Application implements androidx.work.Configuration.P
             // settings screen exists, so restore user-selected endpoints as
             // soon as the native library and persisted backup hosts are ready.
             CloneIceNetworkConfigStore.initialize(this);
+            // The unreleased single-lane revision protocol is gone. Retire only
+            // its old test assignments before Wear discovery or BLE restoration;
+            // real release and acknowledged modern routes remain untouched.
+            final var retiredTestRoutes = WearRoutingRequest.retireIntermediateRoutes();
+            if (!retiredTestRoutes.isEmpty()) Natives.setusebluetooth(true);
+            if (WearSensorClaim.retireIntermediateRoute() && !AutoSensorSwitch.isEnabled())
+                Natives.setusebluetooth(false);
             // Native backup hosts are restored before the Java Wear transport.
             // Honour the persisted companion switch immediately, otherwise a
             // disabled Wear host reconnects during every process start.
@@ -1064,6 +1071,7 @@ public class Applic extends Application implements androidx.work.Configuration.P
             }
             VariantBootstrapAccess.create().start(this);
             SensorOwnershipRuntime.start();
+            retiredTestRoutes.forEach(serial -> SensorOwnershipRuntime.requestPhoneOwnership(serial, true));
             if (!isWearable) {
                 // Widgets keep their last picture across a process death, but the expiry
                 // alarm does not survive it. Redraw them from the saved reading: a fresh

@@ -112,6 +112,22 @@ class WearProtocolTests {
     }
 
     @Test
+    fun publishedReleaseHandshakesStayLegacyAndNeverAdvertiseRetiredControl() {
+        val v133 = "v:1".toByteArray()
+        val v134 = "v:1\n${tk.glucodata.wear.WearHistoryRepair.CAPABILITY}\napp:1.3.4-Alpha".toByteArray()
+        for (wire in listOf(v133, v134)) {
+            WearProtocol.onPeerVersionReport(wire, "released-watch")
+            assertEquals(false, WearProtocol.directSetCapability("released-watch"))
+            assertEquals(false, WearProtocol.directSetupCapability("released-watch"))
+        }
+        val current = WearProtocol.handshake().toString(Charsets.UTF_8).lines()
+        assertFalse(current.contains("direct-route-2"))
+        assertTrue(current.contains(WearDirectSet.CAPABILITY))
+        assertTrue(current.contains(WearDirectSetup.CAPABILITY))
+        assertTrue(current.contains(WearRouteProtocol.AUTO_RETURN_CAPABILITY))
+    }
+
+    @Test
     fun releaseMetadataPreservesRepairAndIsScopedToTheReportingWatch() {
         val wire = WearProtocol.handshake()
         assertTrue(WearProtocol.supportsHistoryRepair(wire))
@@ -120,8 +136,8 @@ class WearProtocolTests {
         assertEquals(WearProtocol.Peer(WearProtocol.VERSION, BuildConfig.BASE_VERSION_NAME),
             WearProtocol.peerReports.value["A"])
         assertEquals(WearProtocol.Peer(2, "other"), WearProtocol.peerReports.value["B"])
-        assertEquals(true, WearProtocol.supportsRouteControl("A"))
-        assertEquals(false, WearProtocol.supportsRouteControl("B"))
+        assertEquals(true, WearProtocol.directSetCapability("A"))
+        assertEquals(false, WearProtocol.directSetCapability("B"))
         assertTrue(WearProtocol.supportsAutoReturn("A"))
         assertFalse(WearProtocol.supportsAutoReturn("B"))
         assertTrue(WearProtocol.supportsAutoReadingLease("A"))
@@ -134,7 +150,7 @@ class WearProtocolTests {
         // A legacy handshake after a downgrade must clear the old release.
         WearProtocol.onPeerVersionReport("v:1".toByteArray(), "A")
         assertNull(WearProtocol.peerReports.value.getValue("A").release)
-        assertEquals(false, WearProtocol.supportsRouteControl("A"))
+        assertEquals(false, WearProtocol.directSetCapability("A"))
         assertFalse(WearProtocol.supportsAutoReturn("A"))
         assertFalse(WearProtocol.supportsAutoReadingLease("A"))
         WearProtocol.onPeerVersionReport("v:1\napp:bad value".toByteArray(), "B")

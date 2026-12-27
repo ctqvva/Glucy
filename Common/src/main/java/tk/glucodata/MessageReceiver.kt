@@ -111,7 +111,9 @@ class MessageReceiver: WearableListenerService() {
                     if (doLog) {
                         Log.i(LOG_ID, "path==WearMessagePath.DEFAULTS " + source)
                     }
-                    if (isWearable && !WearSensorClaim.onDefaultsMessage(messageEvent.sourceNodeId, data)) return@launch
+                    if (isWearable) {
+                        if (!WearSensorClaim.onDefaultsMessage(messageEvent.sourceNodeId, data)) return@launch
+                    } else if (WearRouteProtocol.decodeLegacyCommand(data) != false) return@launch
                     setWearosdefaults(source, true)
                     val context = if (MainActivity.thisone == null) Applic.app else MainActivity.thisone
                     // Defaults do not turn automatic switching off on either
@@ -135,14 +137,14 @@ class MessageReceiver: WearableListenerService() {
             WearMessagePath.PROTOCOL -> {
                 // Each side advertises its protocol version on the handshake; a mismatch is logged
                 // here instead of the peers silently disagreeing about message shapes.
-                val knownRouteCapability = WearProtocol.supportsRouteControl(messageEvent.sourceNodeId)
+                val knownSetCapability = WearProtocol.directSetCapability(messageEvent.sourceNodeId)
                 val reportedVersion = WearProtocol.onPeerVersionReport(data, messageEvent.sourceNodeId)
                 if (isWearable) {
                     WearSync2.onPhoneProtocol(messageEvent.sourceNodeId, data)
                     WearSensorClaim.onRoutePeerAvailable(messageEvent.sourceNodeId)
                 } else {
                     WearRoutingRequest.onPeerAvailable(messageEvent.sourceNodeId,
-                        reconnected = WearProtocol.supportsRouteControl(messageEvent.sourceNodeId) == true || knownRouteCapability == null)
+                        reconnected = WearProtocol.directSetCapability(messageEvent.sourceNodeId) == true || knownSetCapability == null)
                     // A first Auto setup may have waited for this reply. The
                     // normal provisioner rechecks owner, readiness and send cache.
                     if (reportedVersion != null && WearProtocol.directSetCapability(messageEvent.sourceNodeId) != null)
@@ -291,7 +293,8 @@ class MessageReceiver: WearableListenerService() {
                     val preserveBluetooth = if (isWearable) {
                         AutoSensorSwitch.isEnabled() || WearSensorClaim.isDirectRequested() || WearDirectSet.watchSnapshot() != null
                     } else AutoSensorSwitch.isEnabled() ||
-                        WearProtocol.supportsRouteControl(sourceId) == true ||
+                        WearProtocol.directSetCapability(sourceId) == true ||
+                        WearRoutingRequest.preserveRetiredTestRadio(sourceId) ||
                         SensorOwnershipRuntime.keepPhoneRadioArmed(sourceId)
                     val applied = Natives.setmynetinfo(name, data, galaxy, preserveBluetooth)
                     if (!isWearable && !Natives.getusebluetooth() &&
@@ -409,7 +412,8 @@ class MessageReceiver: WearableListenerService() {
                 MessageSender.scope.launch(nativeOps) {
                 if (!isWearable && !MessageSender.outgoingAllowed()) return@launch
                 val context=if(MainActivity.thisone==null)Applic.app;else MainActivity.thisone;
-                val on = if (isWearable) WearSensorClaim.onRouteMessage(messageEvent.sourceNodeId, data) else booldata(data)
+                val on = if (isWearable) WearSensorClaim.onRouteMessage(messageEvent.sourceNodeId, data)
+                    else WearRouteProtocol.decodeLegacyCommand(data)
                 if (on == null) return@launch // an old, duplicate or malformed route must not touch the radio
                 if (tk.glucodata.Log.doLog) Log.i(LOG_ID, "set bluetooth $on")
                 // The phone tells the watch to drop Bluetooth whenever it means

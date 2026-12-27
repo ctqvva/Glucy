@@ -29,8 +29,6 @@ object WearProtocol {
     // intact for older peers. The release name excludes phone/watch suffixes.
     internal data class Peer(val protocol: Int, val release: String?, val bareV1: Boolean = false)
     private val reports = MutableStateFlow<Map<String, Peer>>(emptyMap())
-    private val routeControl = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
-    internal fun supportsRouteControl(nodeId: String): Boolean? = routeControl[nodeId]
     private val autoReturn = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
     internal fun autoReturnCapability(nodeId: String): Boolean? = autoReturn[nodeId]
     internal fun supportsAutoReturn(nodeId: String): Boolean = autoReturnCapability(nodeId) == true
@@ -62,7 +60,7 @@ object WearProtocol {
     private const val REQUEST_CAPABILITIES = "request:capabilities"
 
     fun handshake(requestReply: Boolean = false): ByteArray =
-        ("${versionLine()}\n${tk.glucodata.wear.WearHistoryRepair.CAPABILITY}\napp:${BuildConfig.BASE_VERSION_NAME}\n${WearRouteProtocol.CAPABILITY}\n${WearRouteProtocol.AUTO_RETURN_CAPABILITY}\n${WearDirectSetup.CAPABILITY}\n${WearDirectSet.CAPABILITY}\n$AUTO_READING_LEASE_CAPABILITY" +
+        ("${versionLine()}\n${tk.glucodata.wear.WearHistoryRepair.CAPABILITY}\napp:${BuildConfig.BASE_VERSION_NAME}\n${WearRouteProtocol.AUTO_RETURN_CAPABILITY}\n${WearDirectSetup.CAPABILITY}\n${WearDirectSet.CAPABILITY}\n$AUTO_READING_LEASE_CAPABILITY" +
             if (requestReply) "\n$REQUEST_CAPABILITIES" else "").toByteArray(Charsets.UTF_8)
 
     /** Old parsers ignore extra lines. Only requests carry the marker; a reply
@@ -139,7 +137,6 @@ object WearProtocol {
             val release = text.lineSequence().firstOrNull { it.startsWith("app:") }
                 ?.removePrefix("app:")?.takeIf(releasePattern::matches)
             reports.update { it + (nodeId to Peer(version, release, bareV1 = text == "v:1")) }
-            routeControl[nodeId] = text.lineSequence().any { it == WearRouteProtocol.CAPABILITY }
             autoReturn[nodeId] = text.lineSequence().any { it == WearRouteProtocol.AUTO_RETURN_CAPABILITY }
             directSetupAck[nodeId] = text.lineSequence().any { it == WearDirectSetup.CAPABILITY }
             directSet[nodeId] = text.lineSequence().any { it == WearDirectSet.CAPABILITY }
@@ -156,7 +153,6 @@ object WearProtocol {
     /** Test seam: forget the peer so a case starts from "unknown". */
     internal fun resetForTest() {
         reports.value = emptyMap()
-        routeControl.clear()
         autoReturn.clear()
         directSetupAck.clear()
         directSet.clear()

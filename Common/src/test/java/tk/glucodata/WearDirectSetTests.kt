@@ -217,8 +217,8 @@ class WearDirectSetTests {
         assertFalse(WearDirectSet.newer(off, both, 4))
         assertTrue(WearDirectSet.newer(off, off, 4))
         assertFalse(WearDirectSet.newer(off, both.copy(generation = 4), 4))
-        assertNull(WearDirectSet.decode(WearRouteProtocol.encode(WearRouteProtocol.Command(4, true, first))))
-        assertNull(WearRouteProtocol.decodeCommand(WearDirectSet.encode(both)))
+        assertNull(WearDirectSet.decode(WearRouteProtocol.legacyCommand(true)))
+        assertNull(WearRouteProtocol.decodeLegacyCommand(WearDirectSet.encode(both)))
         assertNull(WearRouteProtocol.decodeLegacyCommand(WearDirectSet.encode(off)))
         assertNull(WearDirectSet.decode(WearDirectSet.encode(off.copy(lanes = mapOf(first to 2L)))))
         assertNull(WearDirectSet.decode(WearDirectSet.encode(both.copy(lanes = emptyMap()))))
@@ -285,7 +285,10 @@ class WearDirectSetTests {
     }
 
     @Test fun capablePeerUpgradePreservesLegacyUntilAllScopedReceiptsAreReady() {
-        val legacy = WearRoutingRequest.record("watch", true, true, first)!!
+        // Exact preference shape of public 1.3.3/1.3.4, no revision or ACK.
+        Applic.app.getSharedPreferences("wear_routing_request", Context.MODE_PRIVATE).edit()
+            .putBoolean("direct.watch", true).putBoolean("enter.watch", true).putString("sensor.watch", first).commit()
+        val legacy = WearRoutingRequest.currentLegacyIntent("watch")!!
         WearProtocol.onPeerVersionReport(WearProtocol.handshake(), "watch")
         WearDirectSet.resumePhoneRoute("watch") { current ->
             assertEquals(legacy, current)
@@ -1438,7 +1441,7 @@ class WearDirectSetTests {
     @Test fun newCapabilityIsNotAssumedForOldOrUnknownPeers() {
         WearProtocol.resetForTest()
         assertNull(WearProtocol.directSetCapability("watch"))
-        WearProtocol.onPeerVersionReport("v:${WearProtocol.VERSION}\n${WearRouteProtocol.CAPABILITY}".toByteArray(), "watch")
+        WearProtocol.onPeerVersionReport("v:${WearProtocol.VERSION}\ndirect-route-2".toByteArray(), "watch")
         assertEquals(false, WearProtocol.directSetCapability("watch"))
         WearProtocol.onPeerVersionReport("v:${WearProtocol.VERSION}\ndirect-route-set-1".toByteArray(), "watch")
         assertEquals(false, WearProtocol.directSetCapability("watch")) // unbound global-proof draft

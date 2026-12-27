@@ -18,7 +18,7 @@ class WearRadioIsolationSourceTests {
     }
 
     @Test
-    fun bothLegacyControlsUseTheSameVersionedRoutingAsModernSettings() {
+    fun bothLegacyControlsUseTheSameNegotiatedRoutingAsModernSettings() {
         val ui = read("Common/src/main/java/tk/glucodata/Wearos.java")
         assertTrue(ui.contains("WearRoutingRequest.applyLegacySettings(name,isGalaxy(node),watchdirect,watchnums)"))
         val legacyJni = read("Common/src/main/java/tk/glucodata/Applic.java")
@@ -28,6 +28,17 @@ class WearRadioIsolationSourceTests {
         assertTrue(!legacyJni.contains("setbluetooth("))
         val modern = read("Common/src/mobile/java/tk/glucodata/WatchInterop.kt")
         assertTrue(modern.contains("WearRoutingRequest.applySetupAndRoute(sender, nodeId, directOnWatch, enterOnWatch, setupTarget"))
+    }
+
+    @Test
+    fun retiredTestRoutesAreHandledBeforeTransportAndOwnershipStart() {
+        val startup = read("Common/src/main/java/tk/glucodata/Applic.java").substringAfter("boolean initproc()")
+        val migration = startup.indexOf("WearRoutingRequest.retireIntermediateRoutes()")
+        assertTrue(migration >= 0)
+        assertTrue(migration < startup.indexOf("initwearos(this)"))
+        assertTrue(migration < startup.indexOf("SensorOwnershipRuntime.start()"))
+        assertTrue(startup.indexOf("WearSensorClaim.retireIntermediateRoute()") < startup.indexOf("WearSensorClaim.restoreOnStart()"))
+        assertTrue(startup.contains("retiredTestRoutes.forEach(serial -> SensorOwnershipRuntime.requestPhoneOwnership(serial, true))"))
     }
 
     @Test
@@ -54,6 +65,7 @@ class WearRadioIsolationSourceTests {
         assertTrue(writes.all { it.contains("if(!preserveBluetooth)") })
         val receiver = read("Common/src/main/java/tk/glucodata/MessageReceiver.kt")
         assertTrue(receiver.contains("Natives.setmynetinfo(name, data, galaxy, preserveBluetooth)"))
+        assertTrue(receiver.contains("WearRoutingRequest.preserveRetiredTestRadio(sourceId)"))
         val declaration = read("Common/src/main/java/tk/glucodata/Natives.java")
         assertTrue(declaration.contains("setmynetinfo(String name, byte[] jar, boolean galaxy, boolean preserveBluetooth)"))
     }

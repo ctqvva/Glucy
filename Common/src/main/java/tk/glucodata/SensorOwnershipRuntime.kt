@@ -957,7 +957,7 @@ object SensorOwnershipRuntime {
         if (!WearRoutingRequest.directRequested(nodeId)) return false
         // Even a single-lane phone must remain capable of recovering from a
         // missing watch when the user explicitly enabled automatic switching.
-        if (AutoSensorSwitch.isEnabled() || WearProtocol.supportsRouteControl(nodeId) == true) return true
+        if (AutoSensorSwitch.isEnabled() || WearProtocol.directSetCapability(nodeId) == true) return true
         val target = WearRoutingRequest.assignedSensor(nodeId) ?: return false
         return runCatching { SensorBluetooth.mygatts()?.any {
             SensorIdentity.isUsableSensorId(it.SerialNumber) && (!it.pauseRequested() || hasStoodDown(it.SerialNumber)) &&
