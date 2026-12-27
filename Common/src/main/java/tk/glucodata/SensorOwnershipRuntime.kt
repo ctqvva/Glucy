@@ -47,30 +47,35 @@ internal class DirectPeerProofBook {
     private data class Bound(val generation: Long, val sample: Long, val elapsed: Long)
     private data class Entry(val serial: String, val report: SensorOwnershipPolicy.PeerReport,
         val firstNegativeElapsed: Long?, val debounceNegative: Boolean,
-        val receivedElapsed: Long, val bound: Bound?, val confirmedGeneration: Long?, val available: Boolean = true)
+        val receivedElapsed: Long, val highestSample: Long, val bound: Bound?, val confirmedGeneration: Long?,
+        val available: Boolean = true)
     private val byNode = ConcurrentHashMap<String, ConcurrentHashMap<String, Entry>>()
     fun note(node: String, serial: String, report: SensorOwnershipPolicy.PeerReport, elapsed: Long = android.os.SystemClock.elapsedRealtime(), generation: Long? = null, preserveStandDown: Boolean = false): Boolean {
         if (node.isBlank()) return false
         val rows = byNode.computeIfAbsent(node) { ConcurrentHashMap() }
         synchronized(rows) {
             val previous = rows.values.filter { SensorIdentity.matches(it.serial, serial) }.maxByOrNull { it.receivedElapsed }
-            // An acquisition receipt proves that a reading was accepted, not that
-            // the link survived. Preserve a same/newer-sample stand-down and its
-            // original grace even when the receipt confirms a new route generation.
-            if (preserveStandDown && generation != null && previous != null && !previous.report.owns &&
-                previous.report.lastReadingMs >= report.lastReadingMs) {
-                // The tagged receipt proves the watch had owned this lane even
-                // if its first ordinary report was already negative.
-                rows[previous.serial] = previous.copy(confirmedGeneration = generation, debounceNegative = true)
+            val highest = previous?.highestSample ?: 0L
+            // A delayed acquisition receipt proves a reading, not current
+            // ownership. Confirm its generation without replacing newer evidence.
+            if (preserveStandDown && generation != null && previous != null &&
+                (report.lastReadingMs < highest || !previous.report.owns && report.lastReadingMs <= highest)) {
+                rows[previous.serial] = previous.copy(confirmedGeneration = generation,
+                    debounceNegative = !previous.report.owns,
+                    bound = if (previous.report.hasReadingProof) Bound(generation, report.lastReadingMs, elapsed) else previous.bound)
                 return false
             }
+            // Older timestamped ordinary reports cannot replace a current claim.
+            // A real release may clear its receipt (sample=0), so retain a separate
+            // watermark even through that report and repeated stand-downs.
+            if (generation == null && report.lastReadingMs > 0L && report.lastReadingMs < highest) return false
             // Remember the first negative even before we know that the peer had
             // owned the lane. Do not debounce idle peers without that evidence.
             val since = when {
                 report.owns -> null
                 // A later reading means the watch collected again in between.
                 // Its new loss cannot predate that reading's first negative.
-                previous != null && report.lastReadingMs > previous.report.lastReadingMs -> elapsed
+                previous != null && report.lastReadingMs > highest -> elapsed
                 else -> previous?.firstNegativeElapsed ?: elapsed
             }
             val debounce = !report.owns && (previous?.report?.owns == true || previous?.debounceNegative == true)
@@ -81,7 +86,9 @@ internal class DirectPeerProofBook {
             }
             // A stand-down invalidates ownership, not the fact this process
             // already observed the route live. Do not reopen restart grace.
-            rows[serial] = Entry(serial, report, since, debounce, elapsed, bound, generation ?: previous?.confirmedGeneration)
+            val identity = previous?.serial ?: serial
+            rows[identity] = Entry(identity, report, since, debounce, elapsed, maxOf(highest, report.lastReadingMs),
+                bound, generation ?: previous?.confirmedGeneration)
             return true
         }
     }
