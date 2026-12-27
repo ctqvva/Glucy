@@ -527,6 +527,79 @@ class SibionicsExportModeTests {
     }
 
     @Test
+    fun acknowledgedSetupEditRebuildsAtIdleWithoutImportingStateOrRewindingLocalProgress() {
+        val registry = SibionicsRegistry
+        val context = Applic.app
+        val start = 1_760_000_000_000L
+        val old = registry.localHandoffSetup(context, sensor)
+        val record = "$sensor||test|${old.variant.id}|${old.shortCode}||"
+        registry.prefs(context).edit().putStringSet(registry.HANDOFF_RECORDS_KEY, setOf(record)).commit()
+        registry.saveStartTimeMs(context, sensor, start)
+        val oldBytes = byteArrayOf(1, 2, 3)
+        registry.saveAlgorithmCheckpoint(context, sensor, 15, oldBytes)
+        val target = old.copy(selection = old.selection.withCalibration(!old.selection.calibrationEnabled),
+            probeCode = "PROBE", sensitivity = 1.44f)
+        val entries = org.json.JSONArray()
+        fun entry(key: String, type: String, value: Any) {
+            entries.put(org.json.JSONObject().put("prefs", "tk.glucodata_preferences")
+                .put("key", key).put("type", type).put("value", value))
+        }
+        entry(registry.HANDOFF_RECORDS_KEY, "stringSet", org.json.JSONArray(listOf(record)))
+        entry("sibionics_managed_last_index_$sensor", "int", 12)
+        entry("sibionics_managed_start_time_$sensor", "long", start)
+        entry("sibionics_managed_algorithm_state_$sensor", "string", java.util.Base64.getEncoder().encodeToString(oldBytes))
+        entry("sibionics_managed_algorithm_selection_$sensor", "int", target.selection.storageId)
+        entry("sibionics_managed_algorithm_sensitivity_$sensor", "float", target.sensitivity!!)
+        entry("sibionics_managed_probe_code_$sensor", "string", target.probeCode!!)
+        entry("sibionics_managed_protocol_$sensor", "string", "CHINESE")
+        fun wire() = org.json.JSONObject().put("version", 1).put("takeover", true).put("refresh", true)
+            .put("managedSensorId", sensor).put("entries", entries).toString().toByteArray()
+        // Cold receiver: a setup edit accompanying an older checkpoint still applies; no
+        // change to the active settings/cursor before the idle connection boundary.
+        assertTrue(ManagedSensorHandoff.applyIncomingChecked(context, wire(), true))
+        assertTrue(ManagedSensorHandoff.sibionicsCheckpointReady(context, sensor, entries))
+        assertEquals(old, registry.localHandoffSetup(context, sensor))
+        assertTrue(oldBytes.contentEquals(registry.loadAlgorithmState(context, sensor)!!))
+        assertEquals(null, registry.loadPendingHandoffCheckpoint(context, sensor)?.state)
+        assertEquals("CHINESE", registry.loadProtocolMode(context, sensor).name)
+        val callback = driver().also { it.restoreFromPersistence(context) }
+        SensorBluetooth.gattcallbacks.add(callback)
+        val clazz = SibionicsBleManager::class.java
+        fun field(name: String) = clazz.getDeclaredField(name).apply { isAccessible = true }
+        val phase = field("phase")
+        val idle = phase.get(callback)
+        phase.set(callback, phase.type.enumConstants.first { (it as Enum<*>).name == "CONNECTING" })
+        val consume = clazz.getDeclaredMethod("consumeHandoffCheckpoint").apply { isAccessible = true }
+        consume.invoke(callback)
+        assertEquals(old, registry.localHandoffSetup(context, sensor))
+        phase.set(callback, idle)
+        consume.invoke(callback)
+        assertEquals(target, registry.localHandoffSetup(context, sensor))
+        assertEquals(15, registry.loadLastIndex(context, sensor))
+        assertEquals(15, field("startupRecoveryIndex").getInt(callback))
+        assertEquals(null, registry.loadAlgorithmState(context, sensor))
+        assertEquals(null, registry.loadPendingHandoffCheckpoint(context, sensor))
+        assertEquals(target.selection.storageId, callback.getCustomAlgorithmMode())
+        assertTrue(ManagedSensorHandoff.sibionicsCheckpointReady(context, sensor, entries))
+        // Reconfigure again using this existing callback, clearing an optional factory
+        // override on the phone and retaining the known protocol on a conflicting hint.
+        for (i in entries.length() - 1 downTo 0) {
+            val key = entries.getJSONObject(i).getString("key")
+            if (key == "sibionics_managed_algorithm_sensitivity_$sensor" || key == "sibionics_managed_probe_code_$sensor")
+                entries.remove(i)
+            if (key == "sibionics_managed_protocol_$sensor") entries.getJSONObject(i).put("value", "V120")
+        }
+        phase.set(callback, phase.type.enumConstants.first { (it as Enum<*>).name == "CONNECTING" })
+        assertEquals(false, ManagedSensorHandoff.applyIncomingChecked(context, wire(), true))
+        assertEquals(null, registry.loadPendingHandoffCheckpoint(context, sensor))
+        phase.set(callback, idle)
+        assertTrue(ManagedSensorHandoff.applyIncomingChecked(context, wire(), true))
+        consume.invoke(callback)
+        assertEquals(target.copy(sensitivity = null, probeCode = null), registry.localHandoffSetup(context, sensor))
+        assertEquals("CHINESE", registry.loadProtocolMode(context, sensor).name)
+    }
+
+    @Test
     fun rejectedHandoffKeepsPersistedAlgorithmSetupAndSameSensorRecord() {
         val registry = SibionicsRegistry
         val context = Applic.app

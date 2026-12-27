@@ -547,12 +547,14 @@ class SibionicsBleManager(
         )
 
     @Synchronized
-    internal fun stageHandoffCheckpoint(checkpoint: SibionicsRegistry.HandoffCheckpoint): Boolean {
+    internal fun stageHandoffCheckpoint(checkpoint: SibionicsRegistry.HandoffCheckpoint, authoritative: Boolean = false): Boolean {
         val context = Applic.app ?: return false
         synchronized(algorithmLock) {
-            if (checkpoint.setup != handoffSetup()) return false
+            val local = handoffSetup()
+            if (local != SibionicsRegistry.localHandoffSetup(context, SerialNumber)) return false
+            val idle = mBluetoothGatt == null && phase == Phase.IDLE && !SensorOwnershipRuntime.readsLocally(SerialNumber)
             return SibionicsRegistry.stageHandoffCheckpoint(context, SerialNumber, checkpoint,
-                startTimeMs, maxOf(lastIndex, startupRecoveryIndex, rehydrationTargetIndex))
+                startTimeMs, maxOf(lastIndex, startupRecoveryIndex, rehydrationTargetIndex), allowSetupChange = authoritative && idle)
         }
     }
 
@@ -564,21 +566,37 @@ class SibionicsBleManager(
             SensorOwnershipRuntime.readsLocally(SerialNumber)) return
         val context = Applic.app ?: return
         synchronized(algorithmLock) {
-            val checkpoint = SibionicsRegistry.loadPendingHandoffCheckpoint(context, SerialNumber) ?: return
+            if (protocolMode == SibionicsConstants.ProtocolMode.UNKNOWN)
+                protocolMode = SibionicsConstants.initialProtocolMode(variant, SibionicsRegistry.loadProtocolMode(context, SerialNumber))
+            val pending = SibionicsRegistry.loadPendingHandoffCheckpoint(context, SerialNumber) ?: return
             // The rebuild commits its cursor under this same lock. Recheck
             // monotonicity here, then invalidate and replace the pair atomically.
             val persistedStart = SibionicsRegistry.loadStartTimeMs(context, SerialNumber)
             val localIndex = maxOf(lastIndex, startupRecoveryIndex, rehydrationTargetIndex,
                 SibionicsRegistry.loadLastIndex(context, SerialNumber))
-            if (!checkpoint.advances(startTimeMs, localIndex, persistedStart) || checkpoint.setup != handoffSetup() ||
-                checkpoint.setup != SibionicsRegistry.localHandoffSetup(context, SerialNumber)) {
+            val previous = pending.replacing
+            val local = handoffSetup()
+            val reconfigure = previous != null
+            val valid = if (reconfigure) pending.compatibleSession(startTimeMs, localIndex, persistedStart)
+                else pending.advances(startTimeMs, localIndex, persistedStart)
+            if (!valid || (previous ?: pending.setup) != local ||
+                local != SibionicsRegistry.localHandoffSetup(context, SerialNumber)) {
                 SibionicsRegistry.clearPendingHandoffCheckpoint(context, SerialNumber)
                 return
+            }
+            // Configuration can change at an unchanged (or older peer) cursor. Do not rewind.
+            val checkpoint = if (reconfigure) pending.copy(nextIndex = maxOf(pending.nextIndex, localIndex), state = null) else pending
+            if (reconfigure) {
+                probeCode = checkpoint.setup.probeCode
+                sensitivityOverride = checkpoint.setup.sensitivity
+                automaticSensitivity = SibionicsSensitivity.sensitivityFor(shortCode, variant, probeCode)
+                sensitivity = sensitivityOverride ?: automaticSensitivity
+                algorithmSelection = checkpoint.setup.selection
             }
             val replacement = SibionicsAlgorithmContext(SerialNumber).apply {
                 configure(shortCode, sensitivity, variant, algorithmSelection)
             }
-            val exact = replacement.restore(checkpoint.state) && replacement.hasExactContinuation(checkpoint.nextIndex)
+            val exact = !reconfigure && replacement.restore(checkpoint.state) && replacement.hasExactContinuation(checkpoint.nextIndex)
             rebuildGeneration++
             handler.removeCallbacks(rebuildLaunchRunnable)
             startupRecoveryGeneration++
@@ -587,13 +605,17 @@ class SibionicsBleManager(
             rehydrationExpectedIndex = -1
             rehydrationTargetIndex = 0
             historyTransferActive = false
-            val firstAnchor = startTimeMs <= 0L
+            val firstAnchor = startTimeMs <= 0L && checkpoint.startMs > 0L
             startTimeMs = checkpoint.startMs
             lastIndex = checkpoint.nextIndex
             lastLiveAlgorithmIndexSeen = if (exact) lastIndex - 1 else -1
             startupRecoveryIndex = if (exact) 0 else lastIndex
             algorithmStateDirty = false
             lastIndexDirty = false
+            if (reconfigure) {
+                algorithm = replacement
+                ManagedSensorRuntime.clearCaches()
+            }
             if (exact) {
                 algorithm = replacement
                 pendingHandoffLivePriority = true
