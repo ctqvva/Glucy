@@ -34,4 +34,11 @@
     <string name="meal_starting_model">Modell indítása</string>
     <string name="meal_analyzing_photo">Fénykép elemzése</string>
     <string name="meal_updating_items">Összetevők frissítése</string>
+    <string name="meal_label">Tápértékcímke</string>
+    <string name="meal_describe">Étel leírása</string>
+    <string name="meal_text_only">Csak a leírás alapján</string>
+    <string name="meal_includes_fiber">Szénhidrát rosttal</string>
+    <string name="meal_excludes_fiber">Szénhidrát rost nélkül</string>
+    <string name="meal_total_only">Csak az ellenőrzött összeg lesz hozzáadva.</string>
+    <string name="meal_eaten">Elfogyasztott rész</string>
 </resources>

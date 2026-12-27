@@ -12,9 +12,8 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.ButtonDefaults
+import tk.glucodata.ui.symbols.Symbols
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -63,12 +62,11 @@ internal fun MealDictation(onText: (String) -> Unit) {
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         if (it) listen() else error = true
     }
-    TextButton(onClick = {
+    MealIconButton(if (recognizer == null) Symbols.RecordVoiceOverFilled else Symbols.StopFilled,
+        if (recognizer == null) R.string.meal_speak else R.string.stop) {
         if (recognizer != null) release()
         else if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) listen()
         else permission.launch(Manifest.permission.RECORD_AUDIO)
-    }, shapes = ButtonDefaults.shapes()) {
-        Text(stringResource(if (recognizer == null) R.string.meal_speak else R.string.stop))
     }
     if (error) Text(stringResource(R.string.meal_hint_failed))
 }

@@ -34,4 +34,11 @@
     <string name="meal_starting_model">Starting model</string>
     <string name="meal_analyzing_photo">Analyzing photo</string>
     <string name="meal_updating_items">Updating ingredients</string>
+    <string name="meal_label">Nutrition label</string>
+    <string name="meal_describe">Describe meal</string>
+    <string name="meal_text_only">Use description only</string>
+    <string name="meal_includes_fiber">Carbs include fibre</string>
+    <string name="meal_excludes_fiber">Carbs exclude fibre</string>
+    <string name="meal_total_only">Only your verified total will be added.</string>
+    <string name="meal_eaten">Eaten</string>
 </resources>

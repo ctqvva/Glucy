@@ -34,4 +34,11 @@
     <string name="meal_starting_model">Запуск моделі</string>
     <string name="meal_analyzing_photo">Аналіз фото</string>
     <string name="meal_updating_items">Оновлення інгредієнтів</string>
+    <string name="meal_label">Етикетка</string>
+    <string name="meal_describe">Описати їжу</string>
+    <string name="meal_text_only">Лише за описом</string>
+    <string name="meal_includes_fiber">Вуглеводи з клітковиною</string>
+    <string name="meal_excludes_fiber">Вуглеводи без клітковини</string>
+    <string name="meal_total_only">Буде додано лише підтверджену суму.</string>
+    <string name="meal_eaten">З’їдено</string>
 </resources>

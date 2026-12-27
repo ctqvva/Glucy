@@ -34,4 +34,11 @@
     <string name="meal_starting_model">Qaabka ayaa bilaabmaya</string>
     <string name="meal_analyzing_photo">Sawirka ayaa la falanqaynayaa</string>
     <string name="meal_updating_items">Maaddooyinka ayaa la cusboonaysiinayaa</string>
+    <string name="meal_label">Summadda nafaqada</string>
+    <string name="meal_describe">Sharax cuntada</string>
+    <string name="meal_text_only">Isticmaal sharaxaadda keliya</string>
+    <string name="meal_includes_fiber">Karbohaydrayt leh faybar</string>
+    <string name="meal_excludes_fiber">Karbohaydrayt aan faybar lahayn</string>
+    <string name="meal_total_only">Wadarta aad xaqiijisay oo keliya ayaa lagu darayaa.</string>
+    <string name="meal_eaten">Inta la cunay</string>
 </resources>

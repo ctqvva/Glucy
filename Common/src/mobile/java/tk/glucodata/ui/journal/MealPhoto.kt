@@ -60,8 +60,8 @@ internal fun decodeMealPhoto(bytes: ByteArray): Bitmap {
 }
 
 // Encode only the pixels shown in the preview. Never pass the original URI or EXIF to a provider.
-internal fun Bitmap.mealJpeg(): ByteArray = ByteArrayOutputStream().use {
-    check(compress(Bitmap.CompressFormat.JPEG, 85, it))
+internal fun Bitmap.mealJpeg(quality: Int = 85): ByteArray = ByteArrayOutputStream().use {
+    check(compress(Bitmap.CompressFormat.JPEG, quality, it))
     it.toByteArray()
 }
 
@@ -93,7 +93,7 @@ private suspend fun availableFullPreview(): com.google.mlkit.genai.prompt.Genera
 @OptIn(com.google.mlkit.genai.common.ExperimentalGenAiApi::class)
 internal suspend fun nanoMeal(
     frames: List<Bitmap>, prompt: String, download: Boolean, reportModel: (String) -> Unit
-): MealPlate? {
+): String? {
     val preview = availableFullPreview()
     val model = preview ?: Generation.getClient()
     try {
@@ -124,7 +124,7 @@ internal suspend fun nanoMeal(
         }
         val candidate = model.generateContent(request).candidates.single()
         check(candidate.finishReason == null || candidate.finishReason == Candidate.FinishReason.STOP)
-        return readPlate(candidate.text)
+        return candidate.text.takeIf { it.length <= 8192 } ?: error("Reply too long")
     } finally {
         model.close()
     }

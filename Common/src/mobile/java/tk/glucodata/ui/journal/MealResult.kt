@@ -20,14 +20,19 @@ internal data class MealResult(
 internal suspend fun analyzeLocal(
     context: Context, frames: List<Bitmap>, session: GemmaSession?,
     prior: MealPlate? = null, hint: String? = null, download: Boolean = false,
-    views: List<MealView> = emptyList()
+    views: List<MealView> = emptyList(), description: String = ""
 ): MealResult? {
-    val prompt = componentPrompt(prior, hint, views)
+    val prompt = componentPrompt(prior, hint, views, description)
     val plate = if (session != null) session.run(frames, prompt) else {
         MealEngine(context.applicationContext, gemma = false).use { it.run(frames, prompt, download) }
     } ?: return null
     val catalog = MealCatalog.get(context)
-    return MealResult(plate.vessel, plate.items.map { catalog.ground(it) }, gemma = session != null)
+    val rows = plate.items.map { catalog.ground(it) }.toMutableList()
+    for (part in description.split(',')) {
+        val (index, item) = dryCorrection(part, rows) ?: continue
+        rows[index] = catalog.ground(item).copy(edited = true)
+    }
+    return MealResult(plate.vessel, rows, gemma = session != null)
 }
 
 internal fun MealResult.applyPatch(patch: MealResult): MealResult {

@@ -1,6 +1,9 @@
 package tk.glucodata.ui.journal
 
 import android.content.Context
+import tk.glucodata.data.food.FoodItem
+import tk.glucodata.data.food.FoodCatalog
+import tk.glucodata.data.journal.JournalFood
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import com.google.mlkit.genai.common.FeatureStatus
@@ -23,7 +26,23 @@ internal data class MealMacros(val carbs: Double, val fiber: Double, val protein
     fun portion(grams: Int) = MealMacros(carbs * grams / 100, fiber * grams / 100, protein * grams / 100, fat * grams / 100)
 }
 
-internal data class MealMatch(val name: String, val source: String, val per100: MealMacros)
+internal data class MealMatch(val name: String, val source: String, val per100: MealMacros, val personal: FoodItem? = null)
+
+// Offer personal matches first. A name match alone never substitutes a recipe or a dry/cooked state.
+internal fun personalMatches(library: List<JournalFood>, query: String): List<MealMatch> {
+    if (query.isBlank()) return emptyList()
+    return FoodCatalog.searchLibrary(library.filterNot { it.isArchived }.sortedByDescending { it.lastUsedAt }, query)
+        .mapNotNull { saved ->
+            val food = saved.toFoodItem()
+            val basis = food.referenceGrams?.takeIf { it.isFinite() && it > 0 } ?: return@mapNotNull null
+            if (food.isLiquid || food.protein == null || food.fat == null || food.fiber == null) return@mapNotNull null
+            val factor = 100.0 / basis
+            val macros = MealMacros(food.carbs * factor, food.fiber * factor, food.protein * factor, food.fat * factor)
+            if (listOf(macros.carbs, macros.protein, macros.fat, macros.fiber).any { it !in 0.0..100.0 }) return@mapNotNull null
+            MealMatch(listOfNotNull(food.brand, food.name).joinToString(" "), "", macros, food)
+        }.take(4)
+}
+
 internal data class MealLine(
     val item: MealIngredient, val choices: List<MealMatch>, val selected: MealMatch?, val edited: Boolean = false
 ) {

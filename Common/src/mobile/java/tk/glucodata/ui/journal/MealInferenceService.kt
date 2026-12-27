@@ -200,6 +200,7 @@ class MealInferenceService : Service() {
             }
             val frames = (0..1).mapNotNull { request.data.getByteArray("frame$it") }
             val prompt = requireNotNull(request.data.getString("prompt"))
+            val label = request.data.getBoolean("label")
             val bitmaps = if (request.what == NANO_REQUEST) frames else frames.takeLast(1)
             val images = bitmaps.map { requireNotNull(BitmapFactory.decodeByteArray(it, 0, it.size)) }
             // Android initializes ML Kit in the default process only.
@@ -211,7 +212,7 @@ class MealInferenceService : Service() {
                     if (request.what == NANO_REQUEST) throw failure
                 }
             }
-            val hints = if (mlKitInitialized && images.isNotEmpty()) runBlocking {
+            val hints = if (!label && mlKitInitialized && images.isNotEmpty()) runBlocking {
                 visualMealHints(applicationContext, images.last())
             } else ""
             if (request.what == NANO_REQUEST) {
@@ -221,13 +222,13 @@ class MealInferenceService : Service() {
                     }
                 }
                 if (result == null) response.data.putBoolean("download", true)
-                else response.data.putString("result", result.json())
+                else response.data.putString("result", result)
             } else {
                 check(request.what == GEMMA_REQUEST && loaded?.name == request.data.getString("model"))
                 val parts = frames.map { Content.ImageBytes(it) } + Content.Text(prompt + hints)
                 val config = ConversationConfig(enableResponseFormat = true, maxOutputToken = 384)
                 val result = checkNotNull(engine).createConversation(config).use {
-                    it.sendMessage(Contents.of(parts), responseFormat = ResponseFormat.json(SCHEMA))
+                    it.sendMessage(Contents.of(parts), responseFormat = ResponseFormat.json(if (label) LABEL_SCHEMA else SCHEMA))
                         .contents.contents.filterIsInstance<Content.Text>().single().text
                 }
                 if (result.length <= 8192) response.data.putString("result", result)
@@ -283,6 +284,7 @@ internal class GemmaSession(private val context: Context, private val model: Mea
         return engine?.takeIf { it.bound } ?: MealEngine(context, model = model).also { engine = it }
     }
 
+    suspend fun label(frame: Bitmap) = acquire().label(frame)
     suspend fun run(frames: List<Bitmap>, prompt: String) = acquire().run(frames, prompt)
 
     override fun close() {
@@ -361,7 +363,13 @@ internal class MealEngine(
         }
     }
 
-    suspend fun run(frames: List<Bitmap>, prompt: String, download: Boolean = false): MealPlate? {
+    suspend fun run(frames: List<Bitmap>, prompt: String, download: Boolean = false): MealPlate? =
+        generate(frames, prompt, download, label = false)?.let(::readPlate)
+
+    suspend fun label(frame: Bitmap, download: Boolean = false): MealPackage? =
+        generate(listOf(frame), LABEL_PROMPT, download, label = true)?.let(::readPackage)
+
+    private suspend fun generate(frames: List<Bitmap>, prompt: String, download: Boolean, label: Boolean): String? {
         if (!gemma && !bound) throw NanoUnavailable()
         check(bound && frames.size <= 2 && active == null)
         val reply = CompletableDeferred<android.os.Bundle>()
@@ -373,7 +381,14 @@ internal class MealEngine(
             if (gemma) request.data.putString("model", model.name)
             request.data.putBoolean("download", download)
             request.data.putString("prompt", prompt)
-            val bytes = withContext(Dispatchers.Default) { frames.map { it.mealJpeg() } }
+            request.data.putBoolean("label", label)
+            val bytes = withContext(Dispatchers.Default) {
+                frames.map { frame ->
+                    val jpeg = frame.mealJpeg()
+                    // Keep the label resolution while fitting a noisy frame into the Binder budget.
+                    if (label && jpeg.size > 480_000) frame.mealJpeg(quality = 65) else jpeg
+                }
+            }
             require(bytes.sumOf { it.size } <= 480_000)
             bytes.forEachIndexed { index, image -> request.data.putByteArray("frame$index", image) }
             request.replyTo = Messenger(Handler(Looper.getMainLooper()) {
@@ -399,7 +414,7 @@ internal class MealEngine(
             if (data.getBoolean("unavailable")) throw NanoUnavailable()
             if (data.getBoolean("download")) return null
             data.getString("failure")?.let { tk.glucodata.Log.w("MealPhoto", "Inference failed (Gemma=$gemma): $it") }
-            return readPlate(requireNotNull(data.getString("result")))
+            return requireNotNull(data.getString("result"))
         } finally {
             active = null
             if (gemma) {

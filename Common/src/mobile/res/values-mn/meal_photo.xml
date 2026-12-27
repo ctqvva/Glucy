@@ -34,4 +34,11 @@
     <string name="meal_starting_model">Загварыг эхлүүлж байна</string>
     <string name="meal_analyzing_photo">Зургийг шинжилж байна</string>
     <string name="meal_updating_items">Орцыг шинэчилж байна</string>
+    <string name="meal_label">Шим тэжээлийн шошго</string>
+    <string name="meal_describe">Хоол тайлбарлах</string>
+    <string name="meal_text_only">Зөвхөн тайлбар ашиглах</string>
+    <string name="meal_includes_fiber">Эслэг орсон</string>
+    <string name="meal_excludes_fiber">Эслэг ороогүй</string>
+    <string name="meal_total_only">Зөвхөн баталгаажуулсан нийт хэмжээг нэмнэ.</string>
+    <string name="meal_eaten">Идсэн хэмжээ</string>
 </resources>

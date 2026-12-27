@@ -281,6 +281,7 @@ internal fun customFood(name: String, barcode: String? = null): FoodItem = FoodI
 internal fun LazyListScope.journalFoodRows(
     photo: (@Composable () -> Unit)? = null,
     closePhoto: (() -> Unit)? = null,
+    onReadLabel: (() -> Unit)? = null,
     row: (key: String, content: @Composable () -> Unit) -> Unit,
     state: FoodPickerState,
     suggestions: FoodCatalog.Suggestions,
@@ -338,6 +339,7 @@ internal fun LazyListScope.journalFoodRows(
         row("food_scanner") {
             FoodBarcodeScanner(
                 lookup = state.barcode,
+                onReadLabel = onReadLabel,
                 onBarcode = { code -> state.lookUp(code, addAndClose) },
                 onEnterValues = { code -> addAndClose(customFood(name = code, barcode = code)) }
             )
@@ -777,7 +779,8 @@ internal fun FoodBarcodeScanner(
     lookup: FoodBarcodeLookup,
     onBarcode: (String) -> Unit,
     onEnterValues: (String) -> Unit,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    onReadLabel: (() -> Unit)? = null
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when (lookup) {
@@ -812,6 +815,15 @@ internal fun FoodBarcodeScanner(
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(horizontal = 4.dp)
                 )
+                if (onReadLabel != null) FilledTonalButton(
+                    onClick = onReadLabel,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                    shapes = ButtonDefaults.shapes()
+                ) {
+                    Icon(Symbols.PhotoCameraFilled, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(R.string.meal_label))
+                }
                 FilledTonalButton(
                     onClick = { onEnterValues(lookup.barcode) },
                     modifier = Modifier

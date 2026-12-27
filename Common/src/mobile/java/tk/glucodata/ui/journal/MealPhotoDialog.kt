@@ -52,27 +52,32 @@ internal class MealPhotoState {
     var draft by mutableStateOf<MealPhotoDraft?>(null)
         private set
 
-    fun open() {
-        draft = MealPhotoDraft { draft = null }
+    fun open(label: Boolean = false) {
+        draft = MealPhotoDraft(label) { draft = null }
     }
 
     fun canHideSheet(): Boolean {
         val active = draft ?: return true
-        active.close()
+        active.closeRequested = true
         return false
     }
 }
 
-internal class MealPhotoDraft(val dismiss: () -> Unit) {
+internal class MealPhotoDraft(val startWithLabel: Boolean = false, val dismiss: () -> Unit) {
+    var closeRequested by mutableStateOf(false)
     var photo by mutableStateOf<Bitmap?>(null)
     var initial by mutableStateOf<MealResult?>(null)
+    var pack by mutableStateOf<MealPackage?>(null)
+    var description by mutableStateOf("")
+    var packageEdited by mutableStateOf(false)
+    var eatenPercent by mutableStateOf(100)
     var edited by mutableStateOf<MealResult?>(null)
     var total by mutableStateOf("")
     var hint by mutableStateOf("")
     var discard by mutableStateOf(false)
 
     fun close() {
-        if (total.isNotBlank() || hint.isNotBlank() || (edited != null && edited != initial)) discard = true
+        if (packageEdited || eatenPercent != 100 || description.isNotBlank() || total.isNotBlank() || hint.isNotBlank() || (edited != null && edited != initial)) discard = true
         else dismiss()
     }
 }
@@ -93,7 +98,10 @@ internal fun MealIconButton(icon: ImageVector, description: Int, onClick: () -> 
 }
 
 @Composable
-internal fun MealPhotoContent(draft: MealPhotoDraft, confirm: (String) -> Unit) {
+internal fun MealPhotoContent(draft: MealPhotoDraft, foodPicker: FoodPickerState?, confirm: (ReviewedMeal) -> Unit) {
+    MealDiscard(draft)
+    var describing by remember { mutableStateOf(false) }
+    var readingLabel by remember { mutableStateOf(draft.startWithLabel) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var photo by draft::photo
@@ -186,11 +194,21 @@ internal fun MealPhotoContent(draft: MealPhotoDraft, confirm: (String) -> Unit) 
     LaunchedEffect(draft) {
         if (!cameraOpen && photo == null) permission.launch(Manifest.permission.CAMERA)
     }
-    suspend fun analyze(bitmap: Bitmap) {
-        val frame = withContext(Dispatchers.Default) { bitmap.modelSize() }
-        val answer = analyzeLocal(context, listOf(frame), session, download = download)
-        download = answer == null
-        draft.initial = answer
+    suspend fun analyze(bitmap: Bitmap?) {
+        if (readingLabel) {
+            val image = requireNotNull(bitmap)
+            val pack = if (session != null) session.label(image) else {
+                MealEngine(context.applicationContext, gemma = false).use { it.label(image, download) }
+            }
+            download = pack == null
+            draft.pack = pack
+        } else {
+            val frames = withContext(Dispatchers.Default) { listOfNotNull(bitmap?.modelSize()) }
+            val answer = analyzeLocal(context, frames, session, download = download,
+                description = if (describing) draft.description else "")
+            download = answer == null
+            draft.initial = answer
+        }
     }
     fun acceptPhoto(read: suspend () -> Bitmap) {
         runTask {
@@ -219,8 +237,15 @@ internal fun MealPhotoContent(draft: MealPhotoDraft, confirm: (String) -> Unit) 
             error = R.string.meal_photo_read_error
         }
     }
+    draft.pack?.let { pack ->
+        MealPackageReview(requireNotNull(photo), pack, draft, onSearch = { query ->
+            foodPicker?.onQueryChange(query)
+            draft.dismiss()
+        }, confirm = confirm)
+        return
+    }
     if (draft.initial != null) {
-        MealPhotoReview(requireNotNull(photo), draft, session, confirm)
+        MealPhotoReview(photo, draft, session, foodPicker, confirm)
         return
     }
     if (removeModel && weights != null) AlertDialog(
@@ -277,9 +302,9 @@ internal fun MealPhotoContent(draft: MealPhotoDraft, confirm: (String) -> Unit) 
     }
     val live = cameraOpen && !busy && bitmap == null && (!gemma || modelReady) && !selecting
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (live) androidx.compose.runtime.key(provider) {
+        if (live) androidx.compose.runtime.key(provider, readingLabel, describing) {
             MealPhotoCamera(
-                session = session, manual = cloud,
+                session = session, manual = cloud || readingLabel || describing,
                 onReview = { image, answer ->
                     photo = image
                     draft.initial = answer
@@ -305,7 +330,15 @@ internal fun MealPhotoContent(draft: MealPhotoDraft, confirm: (String) -> Unit) 
                     }
                 },
                 selectedOption = provider,
-                onOptionSelected = { provider = it; error = null; download = false },
+                onOptionSelected = {
+                    provider = it
+                    error = null
+                    download = false
+                    if (it == Provider.CHATGPT) {
+                        describing = false
+                        readingLabel = false
+                    }
+                },
                 label = {},
                 labelText = { when (it) {
                     Provider.NANO -> "Nano"
@@ -319,6 +352,32 @@ internal fun MealPhotoContent(draft: MealPhotoDraft, confirm: (String) -> Unit) 
                 selectedContentColor = MaterialTheme.colorScheme.onSurface,
                 unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+        if (!cloud && !busy && (!gemma || modelReady)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (foodPicker != null) FilterChip(selected = readingLabel, onClick = {
+                    readingLabel = !readingLabel
+                    describing = false
+                    error = null
+                }, label = { Text(stringResource(R.string.meal_label)) })
+                FilterChip(selected = describing, onClick = {
+                    describing = !describing
+                    readingLabel = false
+                    error = null
+                }, label = { Text(stringResource(R.string.meal_describe)) })
+            }
+            if (describing) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    JournalTextField(value = draft.description, onValueChange = { draft.description = it.take(240) },
+                        label = stringResource(R.string.meal_describe), modifier = Modifier.weight(1f), maxLines = 3)
+                    MealDictation { draft.description = it.take(240) }
+                }
+                if (bitmap == null && draft.description.isNotBlank()) {
+                    PhotoButton(stringResource(if (download) R.string.meal_photo_download else R.string.meal_text_only)) {
+                        runTask { analyze(null) }
+                    }
+                }
+            }
         }
         if (!live || cloud || gemma) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {

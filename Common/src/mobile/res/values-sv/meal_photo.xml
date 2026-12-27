@@ -34,4 +34,11 @@
     <string name="meal_starting_model">Startar modellen</string>
     <string name="meal_analyzing_photo">Analyserar fotot</string>
     <string name="meal_updating_items">Uppdaterar ingredienserna</string>
+    <string name="meal_label">Näringsdeklaration</string>
+    <string name="meal_describe">Beskriv måltiden</string>
+    <string name="meal_text_only">Använd bara beskrivningen</string>
+    <string name="meal_includes_fiber">Kolhydrater med fibrer</string>
+    <string name="meal_excludes_fiber">Kolhydrater utan fibrer</string>
+    <string name="meal_total_only">Endast den verifierade summan läggs till.</string>
+    <string name="meal_eaten">Äten andel</string>
 </resources>

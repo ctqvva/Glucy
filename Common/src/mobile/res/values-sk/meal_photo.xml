@@ -34,4 +34,11 @@
     <string name="meal_starting_model">Spúšťa sa model</string>
     <string name="meal_analyzing_photo">Analyzuje sa fotka</string>
     <string name="meal_updating_items">Aktualizujú sa prísady</string>
+    <string name="meal_label">Výživové údaje</string>
+    <string name="meal_describe">Opísať jedlo</string>
+    <string name="meal_text_only">Použiť iba opis</string>
+    <string name="meal_includes_fiber">Sacharidy s vlákninou</string>
+    <string name="meal_excludes_fiber">Sacharidy bez vlákniny</string>
+    <string name="meal_total_only">Pridá sa iba overený súčet.</string>
+    <string name="meal_eaten">Zjedená časť</string>
 </resources>

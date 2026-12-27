@@ -34,6 +34,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import tk.glucodata.R
 import tk.glucodata.data.food.CommonFoods
+import tk.glucodata.data.journal.JournalFood
 import tk.glucodata.data.food.FoodPortionKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -41,8 +42,9 @@ import tk.glucodata.ui.symbols.Symbols
 import tk.glucodata.ui.StatusPalette
 import tk.glucodata.ui.components.AdaptiveButtonRow
 import tk.glucodata.ui.components.SettingsItem
+import tk.glucodata.ui.util.ConnectedButtonGroup
 
-private fun grams(value: Double) = NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 }.format(value)
+private fun grams(value: Double) = formatFoodQuantity(roundToTenth(value.toFloat()))
 
 @Composable
 internal fun MealPreview(bitmap: Bitmap, showEntirePhoto: Boolean = false) {
@@ -100,12 +102,12 @@ private fun macroDetails(total: MealMacros) = listOf(stringResource(R.string.jou
     .joinToString(" · ") { it.replace(' ', '\u00a0') }
 
 @Composable
-private fun ReviewSummary(bitmap: Bitmap, result: MealResult) {
+private fun ReviewSummary(bitmap: Bitmap?, result: MealResult) {
     val total = result.lines.totals()
     val cloud = result.cloud
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        MealPreview(bitmap)
+        if (bitmap != null) MealPreview(bitmap)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (cloud.isNotEmpty()) {
                 Text(CHAT_GPT, style = MaterialTheme.typography.labelLarge)
@@ -153,17 +155,19 @@ private fun IngredientRow(index: Int, count: Int, line: MealLine, original: Esti
 }
 
 @Composable
-private fun MealMatch.details() = source + " · " + stringResource(R.string.food_carbs_value, grams(per100.carbs)) +
+private fun MealMatch.details() = (if (personal == null) source else stringResource(R.string.food_my_foods)) +
+    " · " + stringResource(R.string.food_carbs_value, grams(per100.carbs)) +
     " / " + stringResource(R.string.unit_carbs_value, "100")
 
 @Composable
-private fun IngredientSearch(line: MealLine?, onSelect: (MealMatch) -> Unit) {
+private fun IngredientSearch(line: MealLine?, library: List<JournalFood>, onSelect: (MealMatch) -> Unit) {
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
-    var choices by remember(line?.choices) { mutableStateOf(line?.choices.orEmpty()) }
-    LaunchedEffect(query) {
-        choices = if (query.isBlank()) line?.choices.orEmpty() else {
-            delay(180)
+    var choices by remember(query, line?.choices, library) { mutableStateOf(emptyList<MealMatch>()) }
+    LaunchedEffect(query, line?.choices, library) {
+        if (query.isNotBlank()) delay(180)
+        val mine = withContext(Dispatchers.Default) { personalMatches(library, query.ifBlank { line?.item?.name.orEmpty() }) }
+        choices = mine + if (query.isBlank()) line?.choices.orEmpty() else {
             try { MealCatalog.get(context).search(query) } catch (_: Exception) { ensureActive(); emptyList() }
         }
     }
@@ -215,7 +219,7 @@ private fun PiecePresets(line: MealLine, onSelect: (MealLine) -> Unit) {
 }
 
 @Composable
-private fun IngredientEditor(line: MealLine, onDone: () -> Unit, onChange: (MealLine?) -> Unit) {
+private fun IngredientEditor(line: MealLine, library: List<JournalFood>, onDone: () -> Unit, onChange: (MealLine?) -> Unit) {
     JournalStepperField(
         value = line.item.grams.takeIf { it > 0 }?.toString().orEmpty(),
         onValueChange = { input ->
@@ -230,7 +234,7 @@ private fun IngredientEditor(line: MealLine, onDone: () -> Unit, onChange: (Meal
         Text(it.name + " · " + it.details(), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    IngredientSearch(line) { option ->
+    IngredientSearch(line, library) { option ->
         onChange(line.copy(item = MealIngredient(option.name.take(64), "unknown", line.item.grams),
             selected = option, edited = true))
     }
@@ -247,12 +251,11 @@ private fun IngredientEditor(line: MealLine, onDone: () -> Unit, onChange: (Meal
 }
 
 @Composable
-internal fun MealPhotoReview(bitmap: Bitmap, draft: MealPhotoDraft, session: GemmaSession?, confirm: (String) -> Unit) {
+internal fun MealPhotoReview(bitmap: Bitmap?, draft: MealPhotoDraft, session: GemmaSession?, picker: FoodPickerState?, confirm: (ReviewedMeal) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val result = draft.edited ?: requireNotNull(draft.initial)
     var total by draft::total
-    var discard by draft::discard
     var adding by remember { mutableStateOf(false) }
     var expanded by remember { mutableIntStateOf(-1) }
     var hint by draft::hint
@@ -260,10 +263,10 @@ internal fun MealPhotoReview(bitmap: Bitmap, draft: MealPhotoDraft, session: Gem
     var failed by remember { mutableStateOf(false) }
     var sources by remember { mutableStateOf(false) }
     var showHint by remember { mutableStateOf(false) }
-    val confirmed = confirmedCarbs(total)
     val reviewing = !adding && !showHint && expanded < 0
     fun update(next: MealResult) {
         total = ""
+        if (next.lines.totals() == null) draft.eatenPercent = 100
         draft.edited = next
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -286,7 +289,7 @@ internal fun MealPhotoReview(bitmap: Bitmap, draft: MealPhotoDraft, session: Gem
                     }
                     if (expanded == index && !busy) {
                         Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            IngredientEditor(line, onDone = { expanded = -1 }) { replacement ->
+                            IngredientEditor(line, picker?.library.orEmpty(), onDone = { expanded = -1 }) { replacement ->
                                 val rows = result.lines.toMutableList()
                                 if (replacement == null) { rows.removeAt(index); expanded = -1 }
                                 else rows[index] = replacement
@@ -302,7 +305,7 @@ internal fun MealPhotoReview(bitmap: Bitmap, draft: MealPhotoDraft, session: Gem
             LinearProgressIndicator(Modifier.fillMaxWidth())
         } else {
             if (adding) {
-                IngredientSearch(null) { option ->
+                IngredientSearch(null, picker?.library.orEmpty()) { option ->
                     val item = MealIngredient(option.name.take(64), "unknown", 100)
                     val line = MealLine(item, listOf(option), option, edited = true)
                     expanded = result.lines.size
@@ -355,17 +358,33 @@ internal fun MealPhotoReview(bitmap: Bitmap, draft: MealPhotoDraft, session: Gem
             if (failed) Text(stringResource(R.string.meal_hint_failed), color = MaterialTheme.colorScheme.error)
         }
         if (reviewing) {
-            Text(stringResource(R.string.meal_photo_warning), style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            JournalTextField(value = total, onValueChange = { total = it }, singleLine = true,
-                label = stringResource(R.string.meal_photo_total), isError = total.isNotEmpty() && confirmed == null,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-            Button(enabled = confirmed != null, onClick = { confirmed?.let(confirm) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shapes = ButtonDefaults.shapes()) {
-                Icon(Symbols.CheckFilled, null)
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.confirm))
+            val plate = result.foodItems()
+            if (plate.isNotEmpty()) {
+                Text(stringResource(R.string.meal_eaten), style = MaterialTheme.typography.titleMedium)
+                val percent = NumberFormat.getPercentInstance()
+                ConnectedButtonGroup(
+                    options = listOf(25, 50, 75, 100),
+                    selectedOption = draft.eatenPercent,
+                    onOptionSelected = {
+                        if (it != draft.eatenPercent) {
+                            total = ""
+                            draft.eatenPercent = it
+                        }
+                    },
+                    label = {}, labelText = { percent.format(it / 100.0) },
+                    modifier = Modifier.fillMaxWidth(), itemHeight = 48.dp,
+                    selectedContainerColor = journalTypeSelectedContainerColor(
+                        tk.glucodata.data.journal.JournalEntryType.CARBS, MaterialTheme.colorScheme.surfaceContainerHigh),
+                    selectedContentColor = MaterialTheme.colorScheme.onSurface
+                )
             }
+            val eaten = plate.eaten(draft.eatenPercent)
+            if (eaten.isNotEmpty() && draft.eatenPercent != 100) {
+                val carbs = eaten.sumOf { it.nutrients.carbs.toDouble() }.toFloat()
+                Text("≈ " + stringResource(R.string.food_carbs_value, formatFoodQuantity(roundToTenth(carbs))),
+                    style = MaterialTheme.typography.titleLarge)
+            }
+            MealConfirmation(draft, if (picker == null) emptyList() else eaten, confirm)
         }
     }
     if (sources) {
@@ -380,6 +399,31 @@ internal fun MealPhotoReview(bitmap: Bitmap, draft: MealPhotoDraft, session: Gem
                 TextButton(onClick = { sources = false }, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.close)) }
             })
     }
+}
+
+@Composable
+internal fun MealConfirmation(draft: MealPhotoDraft, items: List<JournalDraftFoodItem>, confirm: (ReviewedMeal) -> Unit) {
+    var total by draft::total
+    val confirmed = confirmedCarbs(total)?.let { reviewedMeal(it, items) }
+    Text(stringResource(R.string.meal_photo_warning), style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (confirmed != null && confirmed.items.isEmpty()) {
+        Text(stringResource(R.string.meal_total_only), style = MaterialTheme.typography.bodyMedium)
+    }
+    JournalTextField(value = total, onValueChange = { total = it }, singleLine = true,
+        label = stringResource(R.string.meal_photo_total), isError = total.isNotEmpty() && confirmed == null,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+    Button(enabled = confirmed != null, onClick = { confirmed?.let(confirm) },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shapes = ButtonDefaults.shapes()) {
+        Icon(Symbols.CheckFilled, null)
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.confirm))
+    }
+}
+
+@Composable
+internal fun MealDiscard(draft: MealPhotoDraft) {
+    var discard by draft::discard
     if (discard) AlertDialog(
         onDismissRequest = { discard = false },
         title = { Text(stringResource(R.string.lumiflex_discard_changes_title)) },

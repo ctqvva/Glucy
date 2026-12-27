@@ -568,4 +568,96 @@ class MealPhotoDialogTests {
         compose.onNodeWithText("Save").assertExists()
         compose.onNodeWithContentDescription("Estimate carbs from a photo").assertDoesNotExist()
     }
+
+    @Test fun labelReviewRequiresConventionAndAChangedPortionClearsVerification() {
+        RuntimeEnvironment.setFontScale(1.3f)
+        compose.setContent { JugglucoTheme(ThemeMode.DARK) { FoodEntry() } }
+        compose.onNodeWithContentDescription("Estimate carbs from a photo").performClick()
+        compose.onNodeWithText("Nutrition label").performClick()
+        compose.runOnIdle {
+            val draft = requireNotNull(photos.draft)
+            draft.photo = Bitmap.createBitmap(72, 96, Bitmap.Config.ARGB_8888)
+            draft.pack = MealPackage("Farm", "Yogurt", "Berry", 300.0, 50.0, 100.0, 12.0, 4.0, 2.0, 2.0, null)
+        }
+        compose.onNodeWithText("Confirm").assertDoesNotExist()
+        compose.onNodeWithText("Carbs include fibre").performScrollTo().performClick()
+        compose.onNodeWithText("10 g carbs").assertExists()
+        capture("label-review")
+        compose.onNodeWithText("Verified carbs (g)").performScrollTo().performTextReplacement("10")
+        compose.onNodeWithText("½ pack").performScrollTo().performClick()
+        compose.onNodeWithText("Confirm").assertIsNotEnabled()
+        compose.onNodeWithText("15 g carbs").assertExists()
+        compose.onNodeWithText("Verified carbs (g)").performScrollTo().performTextReplacement("15")
+        compose.onNodeWithText("Confirm").performScrollTo().performClick()
+        compose.onNodeWithTag("food_meal_list").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Yogurt Berry").assertExists()
+        compose.onNodeWithText("Save").assertExists()
+        compose.onAllNodes(isDialog()).assertCountEquals(1)
+    }
+
+    @Test fun descriptionCanBeAnalyzedWithoutAFrameAndNeverGoesToCloud() {
+        val app = RuntimeEnvironment.getApplication() as TestApplication
+        var sent: android.os.Bundle? = null
+        app.remote = Messenger(Handler(Looper.getMainLooper()) {
+            sent = it.data
+            it.replyTo.send(Message.obtain().apply {
+                data.putString("result", MealPlate("bowl", listOf(MealIngredient("rice", "cooked", 220))).json())
+            })
+            true
+        })
+        compose.setContent { JugglucoTheme(ThemeMode.LIGHT) { FoodEntry() } }
+        compose.onNodeWithContentDescription("Estimate carbs from a photo").performClick()
+        compose.onNodeWithText("Describe meal").performClick()
+        compose.onNode(hasText("Describe meal") and hasSetTextAction()).performScrollTo().performTextReplacement("60 g dry rice")
+        compose.onNodeWithText("ChatGPT").performScrollTo().performClick()
+        compose.onNodeWithText("Use description only").assertDoesNotExist()
+        compose.onNodeWithText("Send photo to ChatGPT").assertDoesNotExist()
+        compose.onNodeWithText("Nano").performClick()
+        compose.onNodeWithText("Describe meal").performClick()
+        compose.onNodeWithText("Use description only").performScrollTo().assertIsDisplayed()
+        capture("describe")
+        compose.onNodeWithText("Use description only").performClick()
+        compose.waitUntil(10000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            photos.draft?.initial != null
+        }
+        assertTrue(requireNotNull(sent).getString("prompt")!!.contains("60 g dry rice"))
+        assertTrue(!requireNotNull(sent).containsKey("frame0"))
+        compose.runOnIdle {
+            assertNull(photos.draft!!.photo)
+            assertEquals(MealIngredient("white rice", "dry", 60), photos.draft!!.initial!!.lines.single().item)
+        }
+        compose.onNodeWithText("Confirm").assertIsNotEnabled()
+    }
+
+    @Test fun packageCaptureUsesFullPreviewAndFrontOpensSearchWithoutAnEstimate() {
+        val app = RuntimeEnvironment.getApplication() as TestApplication
+        var sent: android.os.Bundle? = null
+        app.remote = Messenger(Handler(Looper.getMainLooper()) {
+            sent = it.data
+            it.replyTo.send(Message.obtain().apply {
+                data.putString("result", """{"brand":"Farm","product":"Yogurt","variant":"Berry","net_g":"150","serving_g":"","basis":"","carbs":"","protein":"","fat":"","fiber":"","convention":""}""")
+            })
+            true
+        })
+        compose.setContent { JugglucoTheme(ThemeMode.LIGHT) { FoodEntry() } }
+        compose.onNodeWithContentDescription("Estimate carbs from a photo").performClick()
+        compose.onNodeWithText("Nutrition label").performClick()
+        compose.runOnIdle {
+            photos.draft!!.photo = Bitmap.createBitmap(1024, 600, Bitmap.Config.ARGB_8888)
+        }
+        compose.onNodeWithText("Analyze photo").performScrollTo().performClick()
+        compose.waitUntil(10000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            photos.draft?.pack != null
+        }
+        assertTrue(requireNotNull(sent).getBoolean("label"))
+        val bytes = requireNotNull(sent!!.getByteArray("frame0"))
+        assertEquals(1024, android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size).width)
+        compose.onNodeWithText("Confirm").assertDoesNotExist()
+        compose.onNodeWithText("Search").performScrollTo().performClick()
+        compose.onNodeWithText("Farm Yogurt Berry").assertExists()
+        compose.runOnIdle { assertNull(photos.draft) }
+        assertOnlyCameraPermissionRequested()
+    }
 }

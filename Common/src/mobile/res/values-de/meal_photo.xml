@@ -34,4 +34,11 @@
     <string name="meal_starting_model">Modell wird gestartet</string>
     <string name="meal_analyzing_photo">Foto wird analysiert</string>
     <string name="meal_updating_items">Zutaten werden aktualisiert</string>
+    <string name="meal_label">Nährwertangaben</string>
+    <string name="meal_describe">Mahlzeit beschreiben</string>
+    <string name="meal_text_only">Nur Beschreibung nutzen</string>
+    <string name="meal_includes_fiber">Mit Ballaststoffen</string>
+    <string name="meal_excludes_fiber">Ohne Ballaststoffe</string>
+    <string name="meal_total_only">Nur die bestätigte Gesamtmenge wird übernommen.</string>
+    <string name="meal_eaten">Gegessener Anteil</string>
 </resources>

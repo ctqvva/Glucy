@@ -34,4 +34,11 @@
     <string name="meal_starting_model">Model starten</string>
     <string name="meal_analyzing_photo">Foto analyseren</string>
     <string name="meal_updating_items">Ingrediënten bijwerken</string>
+    <string name="meal_label">Voedingsetiket</string>
+    <string name="meal_describe">Maaltijd beschrijven</string>
+    <string name="meal_text_only">Alleen beschrijving gebruiken</string>
+    <string name="meal_includes_fiber">Koolhydraten met vezels</string>
+    <string name="meal_excludes_fiber">Koolhydraten zonder vezels</string>
+    <string name="meal_total_only">Alleen het gecontroleerde totaal wordt toegevoegd.</string>
+    <string name="meal_eaten">Gegeten deel</string>
 </resources>

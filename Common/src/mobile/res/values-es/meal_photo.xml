@@ -34,4 +34,11 @@
     <string name="meal_starting_model">Iniciando el modelo</string>
     <string name="meal_analyzing_photo">Analizando la foto</string>
     <string name="meal_updating_items">Actualizando los ingredientes</string>
+    <string name="meal_label">Etiqueta nutricional</string>
+    <string name="meal_describe">Describir comida</string>
+    <string name="meal_text_only">Usar solo la descripción</string>
+    <string name="meal_includes_fiber">Carbohidratos con fibra</string>
+    <string name="meal_excludes_fiber">Carbohidratos sin fibra</string>
+    <string name="meal_total_only">Solo se añadirá el total verificado.</string>
+    <string name="meal_eaten">Porción consumida</string>
 </resources>

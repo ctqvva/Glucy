@@ -89,6 +89,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -411,6 +412,20 @@ internal fun JournalEntrySheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { target ->
         target != SheetValue.Hidden || photoState.canHideSheet()
     })
+    // Material asks to hide repeatedly during a drag. Changing height while the
+    // target is still Hidden can dismiss the whole editor on the same gesture.
+    val closingPhoto = photoState.draft?.takeIf { it.closeRequested }
+    LaunchedEffect(closingPhoto) {
+        if (closingPhoto != null) {
+            snapshotFlow {
+                sheetState.targetValue == SheetValue.Expanded && !sheetState.isAnimationRunning
+            }.first { it }
+            if (photoState.draft === closingPhoto) {
+                closingPhoto.closeRequested = false
+                closingPhoto.close()
+            }
+        }
+    }
     val context = LocalContext.current
     val activeInsulinPresets = remember(insulinPresets) { insulinPresets.filter { !it.isArchived } }
     val calculationInsulinPresets = remember(activeInsulinPresets) {
@@ -617,7 +632,7 @@ internal fun JournalEntrySheet(
         val density = LocalDensity.current
         val listState = rememberLazyListState()
         val photoDraft = photoState.draft
-        val reviewingPhoto = photoDraft?.initial != null
+        val reviewingPhoto = photoDraft?.initial != null || photoDraft?.pack != null
         val formFocus = remember { JournalFormFocus() }
         FormAboveKeyboardEffect(listState, formFocus) { keyboard.getBottom(density) > 0 }
         LazyColumn(
@@ -794,7 +809,7 @@ internal fun JournalEntrySheet(
                 JournalEntryType.CARBS -> {
                     val photo: (@Composable () -> Unit)? = if (existingEntry == null && draft.acceptsMealPhoto()) {
                         {
-                            if (photoDraft == null) MealPhotoAction(photoState::open)
+                            if (photoDraft == null) MealPhotoAction { photoState.open() }
                             else MealIconButton(Symbols.CloseFilled, R.string.close, photoDraft::close)
                         }
                     } else null
@@ -805,6 +820,10 @@ internal fun JournalEntrySheet(
                         journalFoodRows(
                             photo = photo,
                             closePhoto = photoDraft?.let { it::close },
+                            onReadLabel = if (photo == null) null else ({
+                                foodPicker.close()
+                                photoState.open(label = true)
+                            }),
                             row = { key, content -> journalSheetItem(formFocus, key, content) },
                             state = foodPicker,
                             suggestions = foodSuggestions,
@@ -820,9 +839,10 @@ internal fun JournalEntrySheet(
                     }
                     if (photoDraft != null) {
                         journalSheetItem(formFocus, key = "meal_scanner") {
-                            MealPhotoContent(photoDraft) { confirmedGrams ->
+                            MealPhotoContent(photoDraft, if (foodLibraryEnabled) foodPicker else null) { review ->
                                 if (existingEntry == null && draft.acceptsMealPhoto()) {
-                                    draft = draft.copy(amountText = confirmedGrams, amountSuggested = false)
+                                    draft = draft.withReviewedMeal(review, foodMacrosEnabled)
+                                    foodPicker.openItem = -1
                                 }
                                 photoDraft.dismiss()
                             }
@@ -1297,6 +1317,13 @@ internal fun buildDraft(
     )
 }
 
+internal fun JournalEntryDraft.withReviewedMeal(review: ReviewedMeal, macrosEnabled: Boolean): JournalEntryDraft {
+    val result = if (review.items.isEmpty()) this else withFoodItems(review.items, macrosEnabled)
+    return result.copy(amountText = review.grams, amountSuggested = false, durationText = durationText,
+        proteinText = result.proteinText.takeIf { review.items.all { it.food.protein != null } }.orEmpty(),
+        fatText = result.fatText.takeIf { review.items.all { it.food.fat != null } }.orEmpty())
+}
+
 private fun JournalEntryDraft.acceptsMealPhoto(): Boolean =
     type == JournalEntryType.CARBS && foodItems.isEmpty() && !pairWithDose && (amountText.isBlank() || amountSuggested)
 
@@ -1358,7 +1385,7 @@ internal fun JournalEntryDraft.withFoodItems(
     )
 }
 
-private fun roundToTenth(value: Float): Float = (value * 10f).roundToInt() / 10f
+internal fun roundToTenth(value: Float): Float = (value * 10f).roundToInt() / 10f
 
 private fun JournalEntryDraft.normalizedForType(
     unit: String,
