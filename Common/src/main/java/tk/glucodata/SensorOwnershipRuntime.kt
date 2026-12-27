@@ -594,6 +594,11 @@ object SensorOwnershipRuntime {
             (autoUnassigned && elapsed - previous.arrivalElapsedMs !in 0L until autoCadenceMs(target))
         if (Applic.isWearable) WearDirectSet.readingProof(target, previous?.sampleTimeMs ?: 0L, timestampMs)?.let(WearDirectSet::sendProof)
         if (wasStale) executor.execute { runCatching { announceAndReconcile() } }
+        else if (autoUnassigned && timestampMs > (previous?.sampleTimeMs ?: 0L)) {
+            // Correct arbitration cannot depend on the independent chart/history
+            // transport delivering this lane. Old peers keep their sparse heartbeat.
+            executor.execute { runCatching { announce() } }
+        }
     }
 
     /** Wear's wire drops milliseconds; do not identify a different row in the same minute. */
@@ -1082,13 +1087,14 @@ object SensorOwnershipRuntime {
                 // A returning/cold receiver must not believe the first retained
                 // but stale positive from a connected driver for another cadence.
                 // Keep old-peer and Direct wire semantics unchanged.
-                val freshAutoReceipt = receipt != null &&
+                val freshAutoReceipt = receipt != null && WearLiveTimeWindow.isFresh(newest, now, autoCadenceMs(serial)) &&
                     android.os.SystemClock.elapsedRealtime() - receipt.arrivalElapsedMs in 0L until autoCadenceMs(serial)
                 nodes.forEach { node ->
                     val nodeOwns = owns && (!automatic || newest <= 0L ||
                         !WearProtocol.supportsAutoReadingLease(node) || freshAutoReceipt)
                     autoOwnershipOutbox.offer(node, id, nodeOwns to (newest > 0L),
-                        encode(serial, nodeOwns, newest), heartbeat)
+                        encode(serial, nodeOwns, newest), heartbeat,
+                        if (automatic && nodeOwns && WearProtocol.supportsAutoReadingLease(node)) newest else 0L)
                 }
             } else if (previous != announced || dueForHeartbeat) {
                 MessageSender.sendSyncMessage(WearMessagePath.SYNC2_OWN, encode(serial, owns, newest))
