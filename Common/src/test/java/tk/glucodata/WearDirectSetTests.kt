@@ -760,6 +760,8 @@ class WearDirectSetTests {
             assertTrue(WearDirectSet.acknowledge(node, route))
             pair.forEach { assertTrue(WearDirectSet.acceptActivationProof(node, it, route.generation, 101)) }
             assertTrue(WearDirectSet.recordActivationProof(node, WearDirectSet.phoneIntent(node)!!))
+            reconcileOwnership()
+            pair.forEach { assertTrue(SensorOwnershipRuntime.hasStoodDown(it)) }
             SensorOwnershipRuntime.onPeerReport(peerWire(first, true, 106), node)
             SensorOwnershipRuntime.onPeerReport(peerWire(first.lowercase(), false, 100), node)
             assertTrue(peerBook().get(node, first)!!.owns)
@@ -783,6 +785,7 @@ class WearDirectSetTests {
             advanceSeconds(14)
             reconcileOwnership()
             assertTrue(WearDirectSet.enabled(node)!!)
+            pair.forEach { assertTrue(SensorOwnershipRuntime.hasStoodDown(it)) }
             advanceSeconds(1)
             reconcileOwnership()
             assertFalse(WearDirectSet.enabled(node)!!)
