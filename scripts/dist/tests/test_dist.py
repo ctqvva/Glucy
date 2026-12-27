@@ -1,6 +1,7 @@
 import importlib.util
 import json
 from pathlib import Path
+import re
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -52,6 +53,17 @@ class TestApkStaging(unittest.TestCase):
         for flavor, build_type in dist.TARGETS[target]:
             (directory / dist.filename(flavor, build_type)).write_bytes(f'{flavor}:{build_type}'.encode())
         return directory
+
+    def test_filename_matches_gradle_output_file_name(self):
+        gradle = (dist.ROOT / 'Common/build.gradle').read_text()
+        match = re.search(r'output\.outputFileName\.set\("([^"$]+)\$\{appVersionName\}\$\{suffix\}\.apk"\)', gradle)
+        self.assertIsNotNone(match, 'Common/build.gradle must declare outputFileName template')
+        prefix = match[1].rstrip('-')
+        version_name, _ = dist.version()
+        self.assertEqual(dist.filename('mobile', 'release'), f'{prefix}-{version_name}.apk')
+        self.assertEqual(dist.filename('mobile', 'releasedub'), f'{prefix}-{version_name}-dub.apk')
+        self.assertEqual(dist.filename('wear', 'release'), f'{prefix}-{version_name}-wear.apk')
+        self.assertEqual(dist.filename('wear', 'releasedub'), f'{prefix}-{version_name}-wear-dub.apk')
 
     def test_all_targets_and_sources_preserve_each_variant_and_bytes(self):
         for target in dist.TARGETS:
