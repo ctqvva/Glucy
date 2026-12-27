@@ -194,7 +194,7 @@ class WearHandoffLaneTests {
     }
 
     @Test @Config(shadows = [WearProvisioningShadow::class])
-    fun primaryDexcomSetupReadsRealAnchorUnderDriverLock() {
+    fun secondaryDexcomSetupTravelsInNonSelectingStandbyEnvelope() {
         // The sender creates the actual wire in the Mobile flavor.
         org.junit.Assume.assumeFalse(Applic.isWearable)
         val serial = "SYNTHETICDEX"
@@ -206,7 +206,7 @@ class WearHandoffLaneTests {
             assertFalse(DexcomWatchSetup.canSendToWatch(serial))
             WearProvisioningShadow.anchored = true
             assertTrue(DexcomWatchSetup.canSendToWatch(serial))
-            val root = JSONObject(ManagedSensorHandoff.forSelectedSensor(Applic.app, serial).decodeToString())
+            val root = JSONObject(ManagedSensorHandoff.createStandbyPayload(Applic.app, serial).decodeToString())
             assertEquals(serial, DexcomWatchSetup.incomingSerial(root))
             assertTrue(DexcomWatchSetup.carriesSetup(root))
             assertTrue(root.isNull("managedSensorId"))
