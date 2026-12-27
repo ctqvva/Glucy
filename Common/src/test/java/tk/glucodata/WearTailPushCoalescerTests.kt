@@ -70,4 +70,24 @@ class WearTailPushCoalescerTests {
         assertEquals(interval - 5_000L, tail.offer("secondary", corrected, corrected, elapsed + 5_000L, freshness))
         assertTrue(tail.wake(elapsed + interval).send)
     }
+    @Test fun visibilityRetryCannotReplaceANewerOfferOrRenewItsOriginalDeadline() {
+        val tail = WearTailPushCoalescer(interval)
+        val key = "a"
+        assertEquals(0L, tail.offer(key, now, now, elapsed, freshness))
+        assertTrue(tail.wake(elapsed).send)
+        val older = now / 1000L
+        assertEquals(interval, tail.retryUnseen(key, older, elapsed, null).delayMs)
+        assertNull(tail.offer(key, now + 60_000L, now + 60_000L, elapsed + 60_000L, freshness))
+        val newer = older + 60L
+        tail.sourceSettled(key, older)
+        assertEquals(newer, tail.awaitingEnd(key, elapsed + 60_000L))
+        assertNull(tail.retryUnseen(key, older, elapsed + 60_000L, null).delayMs)
+        assertTrue(tail.wake(elapsed + 60_000L).send)
+        assertFalse(tail.isRetryOnly())
+        val deadline = elapsed + 60_000L + freshness
+        tail.retryUnseen(key, newer, deadline - 1L, null)
+        assertNull(tail.retryUnseen(key, newer, deadline + 1L, null).delayMs)
+        assertFalse(tail.wake(deadline + 1L).send)
+        assertNull(tail.awaitingEnd(key, deadline + 1L))
+    }
 }

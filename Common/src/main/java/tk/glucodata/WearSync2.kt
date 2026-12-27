@@ -485,6 +485,57 @@ object WearSync2 {
         return allCompleted
     }
 
+    private fun readTailPoints(serial: String, fromSec: Long, latestTimeMs: Long): List<GlucosePoint> =
+        NotificationHistorySource.getRawHistory(fromSec * 1000L, serial)
+            .filter { it.timestamp in 1L..latestTimeMs && GlucoseValuePlausibility.isPlausibleMgdl(it.value) }
+            .sortedBy { it.timestamp }
+
+    /**
+     * Room owns the phone lane when it has rows. An accepted local callback
+     * can offer before its asynchronous write is visible, so do not finish
+     * that offer by sending the preceding Room row. Keep actual history
+     * transport independent, including legitimate timestamp normalization;
+     * only the original fresh still-local sample can rearm a visibility check.
+     * This never reads native
+     * over Room, rounds a sample timestamp, or marks a replay as live.
+     */
+    internal fun phoneLiveTailForSend(
+        serial: String, fromSec: Long,
+        queue: WearTailPushCoalescer = liveTailQueue,
+        nowMs: Long = System.currentTimeMillis(),
+        elapsedMs: Long = SystemClock.elapsedRealtime(),
+        scheduleRetry: (Long) -> Unit = ::scheduleLiveTail,
+    ): List<GlucosePoint>? {
+        val key = tailSensorKey(serial)
+        val retryOnly = queue.isRetryOnly()
+        val end = queue.awaitingEnd(key, elapsedMs)
+        if (retryOnly && end == null) return null
+        val freshFor = minOf(Notify.glucosetimeout, TAIL_TRIPLES * 60_000L)
+        val local = end != null && WearLiveTimeWindow.isFresh(end * 1000L, nowMs, freshFor) &&
+            SensorOwnershipRuntime.readsLocally(serial) &&
+            SensorOwnershipRuntime.hasRecentLocalReadingAtWireTime(serial, end, freshFor)
+        if (end != null && !local) {
+            queue.sourceSettled(key, end)
+            // Initial tails also transport a follower's primary history, but
+            // retrying a lane after its local receipt/ownership is gone is invalid.
+            if (retryOnly) return null
+        }
+        val points = runCatching { readTailPoints(serial, fromSec, WearLiveTimeWindow.latestAllowedMs(nowMs)) }
+            .getOrDefault(emptyList())
+        if (end != null && local) {
+            val source = points.lastOrNull()?.let { WearTailPushCoalescer.SourceEnd(it.timestamp / 1000L, it.value, it.rawValue) }
+            if ((source?.wireSecond ?: 0L) < end) {
+                val retry = queue.retryUnseen(key, end, elapsedMs, source)
+                retry.delayMs?.let(scheduleRetry)
+                // A retry sends only changed history, even if its canonical
+                // stored timestamp is earlier than the callback's timestamp.
+                // The existing exact local receipt gate remains the live marker.
+                if (retryOnly && !retry.sourceChanged) return null
+            } else queue.sourceSettled(key, end)
+        }
+        return points
+    }
+
     private fun serveSensorSince(
         serial: String,
         fromSec: Long,
@@ -496,7 +547,6 @@ object WearSync2 {
         // anchors it was given or the two would fight over the revision.
         // The regular request still carries calibration. Repair uses the
         // exact same source lanes and only adds missing samples.
-        if (!Applic.isWearable && repair == null) sendCalibration(serial)
         // Serve the phone's authoritative Room-backed source lanes, not only the
         // native stream. For a managed driver native storage can begin after
         // Room history, which otherwise truncates the watch chart. Calibration
@@ -504,10 +554,11 @@ object WearSync2 {
         val includeSealedTrailer = !Applic.isWearable
         val freezeEnabled = includeSealedTrailer && CalibrationAccess.shouldFreezeDisplayedValues()
         val latestTailTimeMs = if (liveTail) WearLiveTimeWindow.latestAllowedMs(System.currentTimeMillis()) else Long.MAX_VALUE
-        var points = runCatching { NotificationHistorySource.getRawHistory(fromSec * 1000L, serial) }
+        var points = if (liveTail && !Applic.isWearable) {
+            phoneLiveTailForSend(serial, fromSec) ?: return true
+        } else runCatching { readTailPoints(serial, fromSec, latestTailTimeMs) }
             .getOrElse { if (repair != null) throw it else emptyList() }
-            .filter { it.timestamp in 1L..latestTailTimeMs && GlucoseValuePlausibility.isPlausibleMgdl(it.value) }
-            .sortedBy { it.timestamp }
+        if (!Applic.isWearable && repair == null) sendCalibration(serial)
         if (repair != null) {
             val missing = repair.request.missing(serial, points.asSequence().map { it.timestamp / 1000L })
             if (missing.isEmpty()) return true
