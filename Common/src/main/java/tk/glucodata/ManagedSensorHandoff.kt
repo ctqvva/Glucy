@@ -82,8 +82,8 @@ object ManagedSensorHandoff {
 
     /** Standby setup must not replace the watch's selected sensor. Version 1
      * readers reject this envelope instead of silently selecting its lane. */
-    fun createStandbyPayload(context: Context, sensorId: String): ByteArray =
-        createScopedPayload(context, sensorId, refresh = true, standby = true)
+    fun createStandbyPayload(context: Context, sensorId: String, refresh: Boolean = true): ByteArray =
+        createScopedPayload(context, sensorId, refresh = refresh, standby = true)
 
     private fun createScopedPayload(context: Context?, target: String?, refresh: Boolean, standby: Boolean): ByteArray {
         val ctx = context ?: Applic.app
