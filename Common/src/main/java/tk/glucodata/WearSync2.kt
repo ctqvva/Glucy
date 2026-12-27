@@ -827,8 +827,9 @@ object WearSync2 {
                     pos += 20
                 }
                 SibionicsPeerTimeline.TRAILER -> {
-                    sibionicsTimes = SibionicsPeerTimeline.decode(buf, pos, trailerStart - count * 16, count)
-                    break // this optional trailer is always last
+                    val (times, end) = SibionicsPeerTimeline.decode(buf, pos, trailerStart - count * 16, count) ?: break
+                    sibionicsTimes = times
+                    pos = end
                 }
                 else -> break
             }
