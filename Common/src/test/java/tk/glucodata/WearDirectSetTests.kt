@@ -43,6 +43,7 @@ class WearDirectSetTests {
         val state = WearDirectSet.begin(node, true)!!
         assertTrue(WearDirectSet.deferSetup(node, state.epoch, roster, 15 * 60_000))
         val pending = WearDirectSet.phoneIntent(node)!!
+        assertEquals(WearDirectSet.STATUS_WARMUP, WearDirectSet.status(node))
         val deadline = pending.setupWait!!.untilElapsed
         assertTrue(pending.snapshot.lanes.isEmpty())
         assertTrue(WearDirectSet.effectiveAssigned(node).orEmpty().isEmpty())
