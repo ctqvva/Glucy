@@ -168,7 +168,7 @@ object ManagedSensorHandoff {
                 if (represented.isEmpty()) return@runCatching nativeOnlyReceiverReady(root, directTarget)
                 // A proven local stream already has its setup. A connected
                 // GATT without a fresh receipt isn't enough for that shortcut.
-                if (SensorOwnershipRuntime.hasFreshLocalReadingProof(directTarget)) return@runCatching true
+                if (SensorOwnershipRuntime.hasFreshLocalReadingProof(directTarget)) return@runCatching sibionicsCheckpointReady(ctx, managedSensor ?: directTarget, root.optJSONArray("entries"))
                 val directEntries = root.optJSONArray("entries") ?: return@runCatching false
                 val carriesManagedSetup = (0 until directEntries.length()).any {
                     directEntries.optJSONObject(it)?.optString("key") != KEY_MANAGED_CURRENT
@@ -400,8 +400,7 @@ object ManagedSensorHandoff {
         val managed = root.optString("managedSensorId", "").trim()
         return if ((managed.isEmpty() || managed == "null") && DexcomWatchSetup.incomingSerial(root) == null)
             nativeOnlyReceiverReady(root, target)
-        else directSetupReady(context, target) && (SensorOwnershipRuntime.hasFreshLocalReadingProof(target) ||
-            sibionicsCheckpointReady(context, managed, root.optJSONArray("entries")))
+        else directSetupReady(context, target) && sibionicsCheckpointReady(context, managed, root.optJSONArray("entries"))
     }
 
     internal fun nativeOnlyLegacyRoute(data: ByteArray, target: String): Boolean {

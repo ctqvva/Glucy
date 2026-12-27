@@ -48,11 +48,18 @@ internal object SibionicsPeerTimeline {
 
     /** Exact identity and session only; a matching short display suffix is insufficient. */
     fun matchingLocalSession(context: Context, serial: String, sessionStartMs: Long): String? {
+        if (sessionStartMs <= 0L) return null
         val record = SibionicsRegistry.persistedRecords(context).singleOrNull { it.sensorId == serial } ?: return null
-        if (SibionicsRegistry.loadProtocolMode(context, record.sensorId) != SibionicsConstants.ProtocolMode.CHINESE) return null
-        return record.sensorId.takeIf {
-            sessionStartMs > 0L && SibionicsRegistry.loadStartTimeMs(context, it) == sessionStartMs
-        }
+        if (record.variant.usesGs1ProProtocol || record.variant.usesGs3Protocol ||
+            SibionicsRegistry.loadProtocolMode(context, serial) != SibionicsConstants.ProtocolMode.CHINESE) return null
+        val start = SibionicsRegistry.loadStartTimeMs(context, serial)
+        if (start > 0L) return serial.takeIf { start == sessionStartMs }
+        // The accepted first anchor may still be staged while the watch follows the phone.
+        // Match only that session; never promote an arbitrary annotation into a local anchor.
+        val pending = SibionicsRegistry.loadPendingHandoffCheckpoint(context, serial) ?: return null
+        return serial.takeIf { pending.startMs == sessionStartMs &&
+            pending.compatibleSession(start, SibionicsRegistry.loadLastIndex(context, serial)) &&
+            (pending.replacing ?: pending.setup) == SibionicsRegistry.localHandoffSetup(context, serial) }
     }
 
     /** Only annotate rows that can be tied to a unique, actual journal observation. */
