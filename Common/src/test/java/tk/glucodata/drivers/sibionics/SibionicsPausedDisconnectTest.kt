@@ -159,6 +159,17 @@ class SibionicsPausedDisconnectTest {
         driver.onConnectionStateChange(attempt, BluetoothGatt.GATT_SUCCESS, BluetoothProfile.STATE_DISCONNECTED)
     }
 
+    @Test fun highPriorityIsRequestedOnlyAfterSuccessfulDiscovery() {
+        assertTrue(driver.connectDevice(0))
+        val a = awaitAttempt()
+        driver.onConnectionStateChange(a, BluetoothGatt.GATT_SUCCESS, BluetoothProfile.STATE_CONNECTED)
+        drain()
+        val radio = Shadow.extract<GattStub>(a)
+        assertFalse(radio.priorities.contains(BluetoothGatt.CONNECTION_PRIORITY_HIGH))
+        driver.onServicesDiscovered(a, BluetoothGatt.GATT_SUCCESS)
+        assertTrue(radio.priorities.contains(BluetoothGatt.CONNECTION_PRIORITY_HIGH))
+    }
+
     @Test fun chineseHistoryWithoutTerminalStillRelaxesHighPriority() {
         val a = streaming()
         val radio = Shadow.extract<GattStub>(a)
