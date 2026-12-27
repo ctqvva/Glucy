@@ -111,7 +111,7 @@ private int authSlot;
     // A real first sample pins the shared Dexcom grid. Keep the phone collecting
     // through the normal warmup and one reading opportunity instead of exporting
     // its provisional start or interpreting absent setup as a native-only lane.
-    @Override public long watchSetupWaitMillis(long now) {
+    @Override public synchronized long watchSetupWaitMillis(long now) {
         if (dataptr == 0L) return 0L;
         final long start = Natives.getSensorStartmsec(dataptr);
         if (start <= 0L || start > now) return 0L;

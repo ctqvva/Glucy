@@ -56,6 +56,8 @@ import tk.glucodata.WearDirectSet
 import tk.glucodata.WearSensorClaimState
 import tk.glucodata.WearSensorClaimStatus
 import tk.glucodata.WearToggleSync
+import tk.glucodata.drivers.ManagedSensorIdentityRegistry
+import tk.glucodata.drivers.ManagedSensorUiFamily
 import tk.glucodata.ui.components.*
 import tk.glucodata.ui.symbols.Symbols
 import tk.glucodata.update.UpdateArtifacts
@@ -136,6 +138,15 @@ fun WearOsConfigScreen(navController: NavController) {
     }
 
     val node = nodes?.firstOrNull { it.id == selectedId }
+    var setupError by rememberSaveable { mutableStateOf<String?>(null) }
+    setupError?.let { message ->
+        AlertDialog(
+            onDismissRequest = { setupError = null },
+            title = { Text(stringResource(R.string.wear_direct_sensor_on_watch)) },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { setupError = null }) { Text(stringResource(android.R.string.ok)) } },
+        )
+    }
     fun runAction(notify: Boolean = false, failureText: () -> String? = { null }, action: () -> Boolean) {
         if (busy || refreshing) return
         busy = true
@@ -143,9 +154,9 @@ fun WearOsConfigScreen(navController: NavController) {
             try {
                 val ok = withContext(Dispatchers.IO) { action() }
                 if (!ok || notify) {
-                    val message = if (ok) context.getString(R.string.wear_request_queued)
-                                  else failureText() ?: context.getString(R.string.wentwrong)
-                    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                    val rejectedSetup = if (ok) null else failureText()
+                    if (rejectedSetup != null) setupError = rejectedSetup
+                    else Toast.makeText(context, if (ok) R.string.wear_request_queued else R.string.wentwrong, Toast.LENGTH_SHORT).show()
                 }
             } finally {
                 refresh++
@@ -190,7 +201,11 @@ fun WearOsConfigScreen(navController: NavController) {
             if (node != null) {
                 var unprepared: String? = null
                 runAction(failureText = {
-                    unprepared?.let { "${context.getString(R.string.wear_direct_sensor_on_watch)} · $it: ${context.getString(R.string.libre3_managed_identity_none)}" }
+                    unprepared?.let { sensor ->
+                        val key = if (ManagedSensorIdentityRegistry.resolvePersistedFamily(sensor) == ManagedSensorUiFamily.MEDTRUM)
+                            R.string.wear_medtrum_setup_rejected else R.string.wear_sensor_setup_rejected
+                        context.getString(key, sensor)
+                    }
                 }) {
                     WatchInterop.applyStandaloneSensorMode(node.id, node.isGalaxy, checked, node.enterChecked) { unprepared = it }
                 }

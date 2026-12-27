@@ -1479,6 +1479,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="wear_auto_sensor_switch_on_desc">Telefonen och klockan lämnar över sensorn själva, så den som är inom räckhåll läser av den.</string>
     <string name="wear_auto_sensor_switch_off_desc">Bara enheten du väljer läser av sensorn.</string>
     <string name="wear_direct_sensor_on_watch">Direkt sensor på klockan</string>
+    <string name="wear_sensor_setup_rejected">Sensor %1$s kunde inte förberedas. Kontrollera att den är konfigurerad på klockan och försök igen.</string>
+    <string name="wear_medtrum_setup_rejected">Medtrum %1$s kunde inte förberedas. Bara en Medtrum kan vara konfigurerad på klockan. Om du inte längre använder den gamla sändaren, tryck länge på den under Sensorer på klockan och välj Glöm. Dess mätvärden tas också bort från klockan. Försök sedan igen.</string>
     <string name="wear_direct_sensor_watch_desc">Klockan söker efter sensorn och tar över Bluetooth efter den första godkända avläsningen.</string>
     <string name="wear_direct_sensor_phone_desc">Följeslagarläge: telefonen skannar och skickar värden.</string>
     <string name="wear_claim_state_phone_owns">Telefonen styr sensorn</string>

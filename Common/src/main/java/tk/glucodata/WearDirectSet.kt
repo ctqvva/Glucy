@@ -199,7 +199,7 @@ internal object WearDirectSet {
     }
     fun apply(sender: MessageSender, node: String, on: Boolean, enter: Boolean, mayApply: () -> Boolean,
               netInfo: () -> ByteArray?, migrating: WearRouteProtocol.Command? = null, resumeEpoch: Long? = null,
-              onNativeSetupUnavailable: ((String) -> Unit)? = null): Boolean {
+              onSetupRejected: ((String) -> Unit)? = null): Boolean {
         if (!mayApply()) return false
         val info = netInfo()
         if (on && info == null && migrating == null && resumeEpoch == null) return false
@@ -264,8 +264,9 @@ internal object WearDirectSet {
                 try {
                     val payload = ManagedSensorHandoff.forSelectedSensor(context, id)
                     if (!WearDirectSetup.awaitApplication(sender, request, payload, allowNativeLegacy = false)) {
-                        if (onNativeSetupUnavailable != null && request.result.get() == false &&
-                            ManagedSensorHandoff.nativeOnlyLegacyRoute(payload, id)) onNativeSetupUnavailable(id)
+                        // An application NACK is distinct from transport timeout.
+                        // Report the rejected setup without claiming a particular receiver fault.
+                        if (request.result.get() == false && current()) onSetupRejected?.invoke(id)
                         return fail()
                     }
                     prepared += request

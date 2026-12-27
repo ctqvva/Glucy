@@ -1452,6 +1452,8 @@
     <string name="wear_auto_sensor_switch_on_desc">O celular e o relógio passam o sensor um para o outro sozinhos, e quem estiver ao alcance faz a leitura.</string>
     <string name="wear_auto_sensor_switch_off_desc">Apenas o dispositivo que você escolher lê o sensor.</string>
     <string name="wear_direct_sensor_on_watch">Sensor direto no relógio</string>
+    <string name="wear_sensor_setup_rejected">Não foi possível preparar o sensor %1$s. Verifique se ele está configurado no relógio e tente novamente.</string>
+    <string name="wear_medtrum_setup_rejected">Não foi possível preparar o Medtrum %1$s. O relógio permite apenas uma configuração Medtrum. Se você não usa mais o transmissor anterior, pressione-o e mantenha-o pressionado em Sensores no relógio e escolha Esquecer. As leituras dele também serão removidas do relógio. Depois, tente novamente.</string>
     <string name="wear_direct_sensor_watch_desc">O relógio procura o sensor e assume o Bluetooth após a primeira leitura aceita.</string>
     <string name="wear_direct_sensor_phone_desc">Modo companheiro: o celular lê e envia leituras.</string>
     <string name="wear_claim_state_phone_owns">O celular controla o sensor</string>
