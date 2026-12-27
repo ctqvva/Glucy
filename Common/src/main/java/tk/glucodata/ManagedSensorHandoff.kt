@@ -262,13 +262,20 @@ object ManagedSensorHandoff {
                 if (!applyEntry(entry)) return@runCatching false
             }
             sibiSensor?.let { sensorId ->
-                val checkpoint = SibionicsRegistry.incomingCheckpoint(sensorId, sibiFields)
                 if (existingSibiId != null) {
-                    val accepted = checkpoint?.let {
-                        existingSibi?.stageHandoffCheckpoint(it) ?: SibionicsRegistry.stageHandoffCheckpoint(ctx, sensorId, it)
-                    } ?: (!requireCompatibleCheckpoint || SibionicsRegistry.compatibleInitialHandoff(ctx, sensorId, sibiFields))
+                    val checkpoint = SibionicsRegistry.requestedCheckpoint(sensorId, sibiFields)
+                    // A partial/legacy checkpoint cannot reset omitted optional settings. Only
+                    // the explicit, scoped setup carrying this exact sensor record owns edits.
+                    val allowSetupChange = requireCompatibleCheckpoint &&
+                        (sibiFields[SibionicsRegistry.HANDOFF_RECORDS_KEY] as? Set<*>)?.isNotEmpty() == true
+                    val accepted = checkpoint != null && (existingSibi?.stageHandoffCheckpoint(checkpoint, allowSetupChange)
+                        ?: SibionicsRegistry.stageHandoffCheckpoint(ctx, sensorId, checkpoint, allowSetupChange = allowSetupChange))
                     if (requireCompatibleCheckpoint && !accepted) return@runCatching false
-                } else if (checkpoint != null) SibionicsRegistry.noteProvisionedPeerCheckpoint(sensorId, checkpoint)
+                    if (accepted && !SibionicsRegistry.learnHandoffProtocol(ctx, sensorId, sibiFields) && requireCompatibleCheckpoint)
+                        return@runCatching false
+                } else SibionicsRegistry.incomingCheckpoint(sensorId, sibiFields)?.let {
+                    SibionicsRegistry.noteProvisionedPeerCheckpoint(sensorId, it)
+                }
             }
             // Legacy imports keep their previous best-effort behavior. For an
             // acknowledged setup, rejection must precede unrelated prefs writes.
