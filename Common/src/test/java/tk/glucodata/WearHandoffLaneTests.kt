@@ -153,6 +153,20 @@ class WearHandoffLaneTests {
         } finally { storage.edit().clear().commit() }
     }
 
+    @Test @Config(shadows = [WearProvisioningShadow::class])
+    fun dexcomWaitsForItsOwnFirstSampleNotAnInventedAnchorOrOtherSensorsSample() {
+        val start = 1_700_000_000_000L
+        val cb = DexGattCallback("SYNTHETICDEX", 42L)
+        WearProvisioningShadow.anchored = false
+        try {
+            val left = cb.watchSetupWaitMillis(start + 10 * 60_000)
+            assertEquals(25 * 60_000L, left)
+            assertEquals(0L, cb.watchSetupWaitMillis(start + 36 * 60_000))
+            WearProvisioningShadow.anchored = true
+            assertEquals(0L, cb.watchSetupWaitMillis(start + 10 * 60_000))
+        } finally { WearProvisioningShadow.anchored = true }
+    }
+
     @Test fun standbyCarriesOnlyItsOwnRosterAndNeverChangesSelection() {
         prefs.edit().putStringSet("sibionics_managed_sensors", setOf(record(first), record(second)))
             .putLong("sibionics_test_cursor_$first", 12L)
@@ -573,6 +587,12 @@ class WearProvisioningShadow {
     companion object {
         var active = emptyArray<String>()
         var kind = 0
+        @JvmStatic @Implementation fun dexScanPayload(pointer: Long) = "SYNTHETIC TEST SCAN"
+        var anchored = true
+        @JvmStatic @Implementation fun getSensorStartmsec(pointer: Long) = 1_700_000_000_000L
+        @JvmStatic @Implementation fun getSensorWarmupMinutes(pointer: Long) = 30
+        @JvmStatic @Implementation fun dexPeerAnchor(pointer: Long): LongArray? =
+            if (anchored) longArrayOf(1234L, 1L, 1534L, 110L, 0L, 0L) else null
         @JvmStatic @Implementation fun __staticInitializer__() {}
         @JvmStatic @Implementation fun activeSensors() = active
         @JvmStatic @Implementation fun wearNativeSetupKind(id: String): Int =

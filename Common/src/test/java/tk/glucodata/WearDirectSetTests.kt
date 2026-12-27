@@ -37,6 +37,31 @@ class WearDirectSetTests {
         return request
     }
 
+    @Test fun waitingForFirstTransferableSampleKeepsEveryLaneOnPhoneAndDoesNotRenewTheWait() {
+        val node = "watch"
+        val roster = setOf(first, second)
+        val state = WearDirectSet.begin(node, true)!!
+        assertTrue(WearDirectSet.deferSetup(node, state.epoch, roster, 15 * 60_000))
+        val pending = WearDirectSet.phoneIntent(node)!!
+        val deadline = pending.setupWait!!.untilElapsed
+        assertTrue(pending.snapshot.lanes.isEmpty())
+        assertTrue(WearDirectSet.effectiveAssigned(node).orEmpty().isEmpty())
+        assertTrue(WearDirectSet.validSetupWait(pending, roster, deadline - 1))
+        assertFalse(WearDirectSet.validSetupWait(pending, roster, deadline))
+        assertFalse(WearDirectSet.validSetupWait(pending, setOf(first), deadline - 1))
+        assertTrue(WearDirectSet.deferSetup(node, state.epoch, roster, 40 * 60_000))
+        assertEquals(deadline, WearDirectSet.phoneIntent(node)!!.setupWait!!.untilElapsed)
+        val prepared = roster.map { prepare(node, it, state.epoch) }
+        assertNull(WearDirectSet.commitPreparedAll(node, state.epoch, prepared.take(1), eligible = { setOf(first) }))
+        val complete = WearDirectSet.commitPreparedAll(node, state.epoch, prepared, eligible = { roster })!!
+        assertEquals(roster, complete.lanes.keys)
+        assertNull(WearDirectSet.phoneIntent(node)!!.setupWait)
+        assertTrue(WearDirectSet.effectiveAssigned(node).orEmpty().isEmpty()) // still no route ACK
+        WearDirectSet.begin(node, false)
+        assertFalse(WearDirectSet.deferSetup(node, state.epoch, roster, 60_000))
+        assertNull(WearDirectSet.commitPreparedAll(node, state.epoch, prepared, eligible = { roster }))
+    }
+
     @Test fun allThreeExactSetupsCommitInOneSnapshotAndRequireExactRouteAck() {
         val intent = WearDirectSet.begin("watch", true)!!
         val prepared = mutableListOf(prepare("watch", first, intent.epoch))
