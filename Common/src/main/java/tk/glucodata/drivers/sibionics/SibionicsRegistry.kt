@@ -752,9 +752,8 @@ object SibionicsRegistry {
     internal fun consumeProvisionedPeerCheckpoint(sensorId: String, startMs: Long, nextIndex: Int): Boolean =
         provisionedPeerCheckpoints.remove(sensorId) == (startMs to nextIndex)
 
-    /** The record/configuration and checkpoint form one continuation. An
-     * existing callback owns its local setup and may only import a checkpoint
-     * that agrees with it. Never write these preferences independently. */
+    /** Keep identity, algorithm options and continuation out of the generic prefs
+     * import. A validated edit is staged for the same sensor's idle boundary. */
     internal fun handoffCheckpointKeys(sensorId: String): Set<String> = setOf(
         PREF_START_TIME_PREFIX, PREF_LAST_INDEX_PREFIX, PREF_ALGORITHM_STATE_PREFIX,
         PREF_VARIANT_PREFIX, PREF_SHORT_CODE_PREFIX, PREF_PROBE_CODE_PREFIX,
@@ -816,6 +815,7 @@ object SibionicsRegistry {
 
     /** Protocol is observed, not a user preference. Fill an unknown local record only;
      * never replace a locally established mode or infer it from variant/first packets. */
+    @Synchronized
     internal fun learnHandoffProtocol(context: Context, sensorId: String, entries: Map<String, Any>): Boolean {
         if (loadProtocolMode(context, sensorId) != SibionicsConstants.ProtocolMode.UNKNOWN) return true
         val mode = SibionicsConstants.ProtocolMode.entries.firstOrNull {
@@ -853,7 +853,7 @@ object SibionicsRegistry {
     @Synchronized
     internal fun stageHandoffCheckpoint(
         context: Context, sensorId: String, checkpoint: HandoffCheckpoint,
-        callbackStartMs: Long? = null, callbackNextIndex: Int = 0, allowSetupChange: Boolean = false,
+        callbackStartMs: Long? = null, callbackNextIndex: Int = 0, explicit: Boolean = false, autoRefresh: Boolean = false,
     ): Boolean {
         val persistedStart = loadStartTimeMs(context, sensorId)
         val persistedIndex = loadLastIndex(context, sensorId)
@@ -863,7 +863,9 @@ object SibionicsRegistry {
         if (!checkpoint.setup.sameIdentity(local)) return false
         if (startTimeMs <= 0L && previous != null && previous.startMs > 0L && previous.startMs != checkpoint.startMs) return false
         if (checkpoint.setup != local) {
-            if (!allowSetupChange ||
+            val advancingAuto = autoRefresh && checkpoint.nextIndex > maxOf(1, callbackNextIndex, persistedIndex, previous?.nextIndex ?: 0) &&
+                (previous?.replacing == null || previous.setup == checkpoint.setup)
+            if ((!explicit && !advancingAuto) ||
                 !checkpoint.compatibleSession(startTimeMs, maxOf(callbackNextIndex, persistedIndex), persistedStart)) return false
             // Do not transplant either algorithm across configuration changes. Retain the
             // furthest staged cursor for this session; the callback rebuilds from source.
@@ -872,7 +874,7 @@ object SibionicsRegistry {
         }
         // A later explicit request can cancel a pending edit. Unordered legacy
         // refreshes must not undo changes that an acknowledged request staged.
-        if (previous?.replacing != null && !allowSetupChange) return false
+        if (previous?.replacing != null && !explicit) return false
         if (checkpoint.nextIndex <= 1) {
             if (checkpoint.startMs > 0L && persistedStart > 0L && checkpoint.startMs != persistedStart) return false
         } else if (!checkpoint.compatibleSession(startTimeMs, maxOf(callbackNextIndex, persistedIndex), persistedStart)) return false
@@ -1181,6 +1183,7 @@ object SibionicsRegistry {
             )
         }.getOrDefault(SibionicsConstants.ProtocolMode.UNKNOWN)
 
+    @Synchronized
     fun saveProtocolMode(context: Context, sensorId: String, mode: SibionicsConstants.ProtocolMode) {
         prefs(context).edit().putString(PREF_PROTOCOL_PREFIX + sensorId, mode.name).apply()
     }

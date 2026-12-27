@@ -597,6 +597,20 @@ class SibionicsExportModeTests {
         consume.invoke(callback)
         assertEquals(target.copy(sensitivity = null, probeCode = null), registry.localHandoffSetup(context, sensor))
         assertEquals("CHINESE", registry.loadProtocolMode(context, sensor).name)
+        // An unordered Auto refresh cannot roll back that edit at an older/equal index;
+        // the next genuinely advancing source checkpoint can stage another change.
+        entry("sibionics_managed_algorithm_sensitivity_$sensor", "float", 1.31)
+        fun cursor(index: Int) = (0 until entries.length()).map(entries::getJSONObject)
+            .first { it.getString("key") == "sibionics_managed_last_index_$sensor" }.put("value", index)
+        cursor(15)
+        assertTrue(ManagedSensorHandoff.applyIncoming(context, wire()))
+        assertEquals(null, registry.loadPendingHandoffCheckpoint(context, sensor))
+        cursor(16)
+        assertTrue(ManagedSensorHandoff.applyIncoming(context, wire()))
+        assertEquals(16, registry.loadPendingHandoffCheckpoint(context, sensor)?.nextIndex)
+        consume.invoke(callback)
+        assertEquals(1.31f, registry.loadAlgorithmSensitivityOverride(context, sensor))
+
     }
 
     @Test
