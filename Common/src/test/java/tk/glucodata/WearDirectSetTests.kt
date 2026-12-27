@@ -733,7 +733,17 @@ class WearDirectSetTests {
             advanceSeconds(2)
             val firstLoss = android.os.SystemClock.elapsedRealtime() // watch collected again in between
             SensorOwnershipRuntime.onPeerReport(peerWire(first, false, 106), node)
-            advanceSeconds(3)
+            advanceSeconds(1)
+            SensorOwnershipRuntime.onPeerReport(peerWire(first.lowercase(), false, 100), node)
+            SensorOwnershipRuntime.onPeerReport(peerWire(first, true, 104), node)
+            assertEquals(106L, peerBook().get(node, first)!!.lastReadingMs)
+            assertFalse(peerBook().get(node, first)!!.owns)
+            // An actual release can clear the receipt; even then the repeated
+            // 106 negative is not evidence of another intervening reading.
+            advanceSeconds(1)
+            SensorOwnershipRuntime.onPeerReport(peerWire(first, false, 0), node)
+            assertEquals(0L, peerBook().get(node, first)!!.lastReadingMs)
+            advanceSeconds(1)
             SensorOwnershipRuntime.onPeerReport(peerWire(first, false, 106), node)
             advanceSeconds(6)
             assertTrue(WearDirectSet.acceptActivationProof(node, first, route.generation, 105))
@@ -755,6 +765,44 @@ class WearDirectSetTests {
             assertTrue(WearDirectSet.enabled(node)!!)
             // No new packet or heartbeat is needed after the scheduled wake.
             advanceSeconds(3)
+            reconcileOwnership()
+            assertFalse(WearDirectSet.enabled(node)!!)
+        }
+    }
+
+    @Test fun reorderedOrdinaryReportsCannotCancelOrRestartDirectStandDown() {
+        if (Applic.isWearable) return
+        withOwnershipParked {
+            val node = "cadence-watch"
+            MessageSender.onCompanionEnabledChanged(true)
+            val route = cadenceRoute()
+            assertTrue(WearDirectSet.acknowledge(node, route))
+            pair.forEach { assertTrue(WearDirectSet.acceptActivationProof(node, it, route.generation, 101)) }
+            assertTrue(WearDirectSet.recordActivationProof(node, WearDirectSet.phoneIntent(node)!!))
+            SensorOwnershipRuntime.onPeerReport(peerWire(first, true, 106), node)
+            SensorOwnershipRuntime.onPeerReport(peerWire(first.lowercase(), false, 100), node)
+            assertTrue(peerBook().get(node, first)!!.owns)
+            advanceSeconds(1)
+            SensorOwnershipRuntime.onPeerReport(peerWire(first, false, 106), node)
+            advanceSeconds(5)
+            SensorOwnershipRuntime.onPeerReport(peerWire(first, true, 105), node)
+            SensorOwnershipRuntime.onPeerReport(peerWire(first, false, 100), node)
+            SensorOwnershipRuntime.onPeerReport(peerWire(first, false, 106), node)
+            assertEquals(10_000L, peerBook().remainingGrace(node, first, android.os.SystemClock.elapsedRealtime(), 15_000))
+            // A genuinely newer reading cancels the grace. A stale negative
+            // arriving after the new reading cannot stand the watch down.
+            SensorOwnershipRuntime.onPeerReport(peerWire(first, true, 107), node)
+            SensorOwnershipRuntime.onPeerReport(peerWire(first, false, 106), node)
+            assertTrue(peerBook().get(node, first)!!.owns)
+            assertNull(peerBook().remainingGrace(node, first, android.os.SystemClock.elapsedRealtime(), 15_000))
+            advanceSeconds(1)
+            // A fresh negative with the current sample is a distinct loss.
+            SensorOwnershipRuntime.onPeerReport(peerWire(first, false, 107), node)
+            reconcileOwnership()
+            advanceSeconds(14)
+            reconcileOwnership()
+            assertTrue(WearDirectSet.enabled(node)!!)
+            advanceSeconds(1)
             reconcileOwnership()
             assertFalse(WearDirectSet.enabled(node)!!)
         }
