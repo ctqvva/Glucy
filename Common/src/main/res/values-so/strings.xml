@@ -3741,6 +3741,7 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="libre3_lingo_identity_missing">Qaybta Dareemayaasha, fur Ku dar dareeme → Libre → Libre 3 si aad u soo geliso faylka aqoonsiga Lingo ka hor iskaanka.</string>
     <string name="libre3_lingo_version_unsupported">Dareemahan Lingo wuxuu adeegsadaa nooc borotokool amni oo aan la taageerin.</string>
     <string name="libre3_status_certificate_rejected">Shahaadada dareemaha lama aqoonsan; mar kale iskaan garee</string>
+    <string name="libre3_status_data_quality">Akhris ma jiro (tayada xogta)</string>
     <string name="libre3_status_identity_missing">Aqoonsiga abka Libre 3 lama soo gelin</string>
     <string name="libre3_status_lingo_identity_missing">Aqoonsiga abka Lingo lama soo gelin</string>
     <string name="libre3_status_identity_rejected">Dareemuhu ma aqbalin aqoonsiga abka</string>

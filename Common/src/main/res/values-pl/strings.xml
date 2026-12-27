@@ -3617,6 +3617,7 @@
     <string name="libre3_lingo_identity_missing">W sekcji Sensory otwórz Dodaj sensor → Libre → Libre 3, aby przed skanowaniem zaimportować plik tożsamości Lingo.</string>
     <string name="libre3_lingo_version_unsupported">Ten sensor Lingo używa nieobsługiwanej wersji protokołu zabezpieczeń.</string>
     <string name="libre3_status_certificate_rejected">Nie rozpoznano certyfikatu sensora; zeskanuj sensor ponownie</string>
+    <string name="libre3_status_data_quality">Brak odczytu (jakość danych)</string>
     <string name="libre3_status_identity_missing">Nie zaimportowano tożsamości aplikacji Libre 3</string>
     <string name="libre3_status_lingo_identity_missing">Nie zaimportowano tożsamości aplikacji Lingo</string>
     <string name="libre3_status_identity_rejected">Sensor nie zaakceptował tożsamości aplikacji</string>

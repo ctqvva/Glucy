@@ -3583,6 +3583,7 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="libre3_lingo_identity_missing">Taramadan önce bir Lingo kimlik dosyası içe aktarmak için Sensörler bölümünde Sensör ekle → Libre → Libre 3 yolunu açın.</string>
     <string name="libre3_lingo_version_unsupported">Bu Lingo sensörü desteklenmeyen bir güvenlik sürümü kullanıyor.</string>
     <string name="libre3_status_certificate_rejected">Sensör sertifikası tanınmadı; sensörü yeniden tarayın</string>
+    <string name="libre3_status_data_quality">Okuma yok (veri kalitesi)</string>
     <string name="libre3_status_identity_missing">Libre 3 uygulama kimliği içe aktarılmadı</string>
     <string name="libre3_status_lingo_identity_missing">Lingo uygulama kimliği içe aktarılmadı</string>
     <string name="libre3_status_identity_rejected">Sensör uygulama kimliğini kabul etmedi</string>
