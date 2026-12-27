@@ -116,13 +116,13 @@ object DexcomWatchSetup {
             // driver kind. Do not reuse the mirror's pointer or restart peers.
             if (!blue.prepareDexcomCallback(name)) return null
             UiRefreshBus.requestStatusRefresh()
-        } else if (runCatching { Natives.getusebluetooth() }.getOrDefault(false)) {
-            // Cold radio: no existing collection to interrupt.
-            Applic.updateDevices()
-            if (SensorBluetooth.blueone?.prepareDexcomCallback(name) != true) return null
         } else {
             runCatching { Natives.updateUsedSensors() }
         }
+        // Direct alone must wait for route activation. An already-enabled
+        // Auto setting can arm a cold radio through its existing owner gate;
+        // keepWatchRadioArmed is a no-op on a running radio.
+        if (AutoSensorSwitch.isEnabled()) AutoSensorSwitch.keepWatchRadioArmed("Dexcom standby setup")
         Log.i(LOG_ID, "set up Dexcom $name on this watch, Bluetooth slot $slot")
         return Result.SET_UP
     }
