@@ -3080,6 +3080,8 @@
     <string name="aidex_adaptive_v2_desc">根据原始信号进行自适应估计并显示可能范围</string>
     <string name="aidex_algorithm_rebuilding">正在重新计算传感器历史记录</string>
     <string name="aidex_algorithm_failed">无法重新计算传感器历史记录</string>
+    <string name="voice_sensor_connection_sound">传感器连接提示音</string>
+    <string name="voice_sensor_connection_desc">传感器首次连接或长时间断开后重新连接时播放</string>
     <string name="voice_chime_title">播报血糖前提示音</string>
     <string name="voice_chime_desc">先播放一声短促提示音，让您在播报数值时已在聆听</string>
     <string name="voice_speak_twice_title">播报两次</string>

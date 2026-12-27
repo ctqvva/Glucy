@@ -3109,6 +3109,8 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="aidex_adaptive_v2_desc">Adaptieve schatting uit het ruwe signaal met een waarschijnlijk bereik</string>
     <string name="aidex_algorithm_rebuilding">Sensorgeschiedenis wordt opnieuw berekend</string>
     <string name="aidex_algorithm_failed">Sensorgeschiedenis kon niet opnieuw worden berekend</string>
+    <string name="voice_sensor_connection_sound">Verbindingsgeluid voor de sensor</string>
+    <string name="voice_sensor_connection_desc">Bij de eerste verbinding of na een lange onderbreking</string>
     <string name="voice_chime_title">Signaal vóór glucose</string>
     <string name="voice_chime_desc">Eerst een korte toon, zodat je luistert als de waarde wordt uitgesproken</string>
     <string name="voice_speak_twice_title">Twee keer voorlezen</string>

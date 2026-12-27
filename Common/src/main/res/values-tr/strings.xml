@@ -3094,6 +3094,8 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="aidex_adaptive_v2_desc">Olası aralıkla ham sinyalden uyarlanabilir tahmin</string>
     <string name="aidex_algorithm_rebuilding">Sensör geçmişi yeniden hesaplanıyor</string>
     <string name="aidex_algorithm_failed">Sensör geçmişi yeniden hesaplanamadı</string>
+    <string name="voice_sensor_connection_sound">Sensör bağlantı sesi</string>
+    <string name="voice_sensor_connection_desc">Sensör ilk kez bağlandığında veya uzun bir aradan sonra yeniden bağlandığında</string>
     <string name="voice_chime_title">Glikozdan önce sinyal</string>
     <string name="voice_chime_desc">Önce kısa bir ses, böylece değer okunurken dinliyor olursunuz</string>
     <string name="voice_speak_twice_title">İki kez oku</string>

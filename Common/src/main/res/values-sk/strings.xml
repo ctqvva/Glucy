@@ -3294,6 +3294,8 @@ Stlačením OK sa v tomto telefóne vytvorí pripojenie a zobrazí sa QR kód, k
     <string name="aidex_adaptive_v2_desc">Adaptívny odhad z nespracovaného signálu s pravdepodobným rozsahom</string>
     <string name="aidex_algorithm_rebuilding">Obnovuje sa história senzora</string>
     <string name="aidex_algorithm_failed">Históriu senzora sa nepodarilo obnoviť</string>
+    <string name="voice_sensor_connection_sound">Zvuk pripojenia senzora</string>
+    <string name="voice_sensor_connection_desc">Pri prvom pripojení alebo po dlhšom prerušení</string>
     <string name="voice_chime_title">Zvuk pred glukózou</string>
     <string name="voice_chime_desc">Najprv krátky tón, aby ste počúvali, keď sa hodnota vysloví</string>
     <string name="voice_speak_twice_title">Vyslovovať dvakrát</string>

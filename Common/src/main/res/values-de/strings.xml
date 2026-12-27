@@ -3181,6 +3181,8 @@ Durch Drücken von „OK“ wird eine Verbindung auf diesem Telefon hergestellt 
     <string name="aidex_adaptive_v2_desc">Adaptive Schätzung aus dem Rohsignal mit wahrscheinlichem Bereich</string>
     <string name="aidex_algorithm_rebuilding">Sensorverlauf wird neu berechnet</string>
     <string name="aidex_algorithm_failed">Sensorverlauf konnte nicht neu berechnet werden</string>
+    <string name="voice_sensor_connection_sound">Verbindungston für Sensoren</string>
+    <string name="voice_sensor_connection_desc">Bei der ersten Verbindung und nach einer längeren Unterbrechung</string>
     <string name="voice_chime_title">Signalton vor Glukose</string>
     <string name="voice_chime_desc">Erst ein kurzer Ton, damit du zuhörst, wenn der Wert vorgelesen wird</string>
     <string name="voice_speak_twice_title">Zweimal vorlesen</string>

@@ -293,6 +293,7 @@ private boolean activeLink(BluetoothGatt gatt) {
 public synchronized void onConnectionStateChange(BluetoothGatt bluetoothGatt, int status, int newState) {
     if (!acceptConnectionAttemptCallback(bluetoothGatt, newState)) return;
     noteFirstGattCallback("onConnectionStateChange", bluetoothGatt);
+    noteConnectionForChime(bluetoothGatt, status, newState);
     long tim = System.currentTimeMillis();
     final var bondstate = bluetoothGatt.getDevice().getBondState();
     if (doLog) {

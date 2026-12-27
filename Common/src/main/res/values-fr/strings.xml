@@ -3073,6 +3073,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="aidex_adaptive_v2_desc">Estimation adaptative du signal brut avec une plage probable</string>
     <string name="aidex_algorithm_rebuilding">Recalcul de l’historique du capteur</string>
     <string name="aidex_algorithm_failed">Impossible de recalculer l’historique du capteur</string>
+    <string name="voice_sensor_connection_sound">Son de connexion du capteur</string>
+    <string name="voice_sensor_connection_desc">À la première connexion ou après une longue interruption</string>
     <string name="voice_chime_title">Carillon avant la glycémie</string>
     <string name="voice_chime_desc">Un bref son d\'abord, pour être attentif quand la valeur est annoncée</string>
     <string name="voice_speak_twice_title">Lire deux fois</string>

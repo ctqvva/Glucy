@@ -3137,6 +3137,8 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="aidex_adaptive_v2_desc">Adaptív becslés a nyers jelből, valószínű tartománnyal</string>
     <string name="aidex_algorithm_rebuilding">Az érzékelő előzményeinek újraszámítása</string>
     <string name="aidex_algorithm_failed">Az érzékelő előzményeit nem sikerült újraszámítani</string>
+    <string name="voice_sensor_connection_sound">Érzékelő csatlakozási hangja</string>
+    <string name="voice_sensor_connection_desc">Az első csatlakozáskor vagy hosszabb szünet utáni újracsatlakozáskor</string>
     <string name="voice_chime_title">Jelzőhang a glükóz előtt</string>
     <string name="voice_chime_desc">Előbb egy rövid hang, hogy figyelj, amikor elhangzik az érték</string>
     <string name="voice_speak_twice_title">Felolvasás kétszer</string>

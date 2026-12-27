@@ -3067,6 +3067,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="aidex_adaptive_v2_desc">Adaptiv uppskattning från råsignalen med ett sannolikt intervall</string>
     <string name="aidex_algorithm_rebuilding">Räknar om sensorhistoriken</string>
     <string name="aidex_algorithm_failed">Kunde inte räkna om sensorhistoriken</string>
+    <string name="voice_sensor_connection_sound">Ljud vid sensoranslutning</string>
+    <string name="voice_sensor_connection_desc">När sensorn ansluts för första gången eller efter ett längre avbrott</string>
     <string name="voice_chime_title">Signal före glukos</string>
     <string name="voice_chime_desc">Först en kort ton, så att du lyssnar när värdet läses upp</string>
     <string name="voice_speak_twice_title">Läs upp två gånger</string>

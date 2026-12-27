@@ -3169,6 +3169,8 @@ OK дарснаар энэ утсан дээр холболт үүсч, өөр A
     <string name="aidex_adaptive_v2_desc">Түүхий дохионы дасан зохицох тооцоо, магадлалтай хүрээтэй</string>
     <string name="aidex_algorithm_rebuilding">Мэдрэгчийн түүхийг дахин тооцоолж байна</string>
     <string name="aidex_algorithm_failed">Мэдрэгчийн түүхийг дахин тооцоолж чадсангүй</string>
+    <string name="voice_sensor_connection_sound">Мэдрэгч холбогдох дохио</string>
+    <string name="voice_sensor_connection_desc">Мэдрэгч анх холбогдох эсвэл удаан тасарсны дараа дахин холбогдох үед</string>
     <string name="voice_chime_title">Глюкозын өмнө дохио</string>
     <string name="voice_chime_desc">Эхлээд богино дуу, ингэснээр утгыг хэлэхэд та сонсож байна</string>
     <string name="voice_speak_twice_title">Хоёр удаа унших</string>

@@ -455,7 +455,7 @@ androidComponents {
         def parts = [isWear ? 'wear' : '', buildTypeTag].findAll { it }
         def suffix = parts ? '-' + parts.join('-') : ''
         variant.outputs.each { output ->
-            output.outputFileName.set("JugglucoNG-${appVersionName}${suffix}.apk")
+            output.outputFileName.set("Glucy-${appVersionName}${suffix}.apk")
         }
     }
 }
