@@ -41,6 +41,11 @@ object AutoSensorSwitch {
             ?.getBoolean(PREF_KEY, false)
     }.getOrNull() ?: false
 
+    internal fun explicitlyDisabled(): Boolean = runCatching {
+        val prefs = Applic.app?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        prefs?.contains(PREF_KEY) == true && !prefs.getBoolean(PREF_KEY, false)
+    }.getOrDefault(false)
+
     /**
      * Writes the setting on this device and brings its radio into line.
      *
@@ -57,6 +62,7 @@ object AutoSensorSwitch {
         }.onFailure { Log.stack(LOG_ID, "persist($enabled)", it) }
         Log.i(LOG_ID, "automatic sensor switching $enabled")
         applyRadioState(enabled)
+        SensorOwnershipRuntime.onAutoSwitchChanged()
         UiRefreshBus.requestStatusRefresh()
     }
 
