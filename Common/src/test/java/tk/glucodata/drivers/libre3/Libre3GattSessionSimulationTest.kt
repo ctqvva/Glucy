@@ -330,7 +330,13 @@ class Libre3GattSessionSimulationTest {
         assertEquals(150, Libre3Persistence.getLastHistoricLifeCount(context, sensorId))
     }
 
-    @Test fun clockRollbackHoldsHistoricProgressBackUntilRejectedSamplesCanBeStored() {
+    @Test fun clockRollbackHoldsHistoricProgressBackUntilRejectedSamplesCanBeStored() =
+        verifyClockRollback(failCompletionWrite = false)
+
+    @Test fun failedCompletionWriteCannotSkipClockRejectedHistoryOnRetry() =
+        verifyClockRollback(failCompletionWrite = true)
+
+    private fun verifyClockRollback(failCompletionWrite: Boolean) {
         val recentLife = 140
         wear(recentLife, 20_160)
         val trueLifeZero = field("lifeZeroMs").getLong(manager)
@@ -353,16 +359,24 @@ class Libre3GattSessionSimulationTest {
         field("lifeZeroMs").setLong(manager, rolledBackZero)
         sim.sendHistory(95)
         settle()
+        if (failCompletionWrite) {
+            onRoomStore = { error("Room unavailable during completion") }
+            sim.completeControl()
+            settle()
+            onRoomStore = null
+            assertEquals(90, Libre3Persistence.getLastHistoricLifeCount(context, sensorId))
+        }
         advance(2_500)
         assertTrue(roomWrites.contains(rolledBackZero + 110 * 60_000L))
         assertFalse(roomWrites.contains(rolledBackZero + 115 * 60_000L))
         assertFalse(roomWrites.contains(rolledBackZero + 120 * 60_000L))
         assertEquals(110, Libre3Persistence.getLastHistoricLifeCount(context, sensorId))
 
-        // Even a completion reply while rolled back must not jump past the rejected samples.
-        sim.completeControl()
-        settle()
-        assertEquals(110, Libre3Persistence.getLastHistoricLifeCount(context, sensorId))
+        if (!failCompletionWrite) {
+            sim.completeControl()
+            settle()
+            assertEquals(110, Libre3Persistence.getLastHistoricLifeCount(context, sensorId))
+        }
 
         // Link drops, phone clock recovers, and reconnect re-requests from 110 and stores 115..120.
         manager.onConnectionStateChange(gatt, 19, BluetoothProfile.STATE_DISCONNECTED)
