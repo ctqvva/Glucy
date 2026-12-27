@@ -8,6 +8,8 @@ import java.util.LinkedHashSet
 import org.json.JSONArray
 import org.json.JSONObject
 import tk.glucodata.drivers.ManagedSensorIdentityRegistry
+import tk.glucodata.drivers.icanhealth.ICanHealthConstants
+import tk.glucodata.drivers.icanhealth.ICanHealthRegistry
 import tk.glucodata.drivers.medtrum.MedtrumPersistence
 import tk.glucodata.drivers.medtrum.MedtrumRegistry
 
@@ -197,8 +199,13 @@ object ManagedSensorHandoff {
                 runCatching { Natives.finishSensorById(localMedtrumId) }
                     .onFailure { Log.stack(LOG_ID, "finishPreviousMedtrumMirror", it) }
             }
+            val iCanEdgeEntries = ArrayList<JSONObject>()
             for (index in 0 until entries.length()) {
                 val entry = entries.optJSONObject(index) ?: continue
+                if (entry.optString("prefs") == MAIN_PREFS && isICanCoveredEdgeKey(entry.optString("key"))) {
+                    iCanEdgeEntries.add(entry)
+                    continue
+                }
                 // Preparing a Direct lane must not select it before the
                 // phone actually authorizes the route.
                 if ((standby || directTarget != null) && entry.optString("key") == KEY_MANAGED_CURRENT) continue
@@ -214,6 +221,7 @@ object ManagedSensorHandoff {
                 }
                 if (!importEntry(ctx, entry) && directTarget != null) return@runCatching false
             }
+            if (!applyICanCoveredEdges(ctx, iCanEdgeEntries, directTarget) && directTarget != null) return@runCatching false
             if (applyMedtrum) {
                 val transferredAddr = MedtrumPersistence.getLastBtAddress(ctx).takeIf { it.isNotBlank() }
                 runCatching {
@@ -541,6 +549,41 @@ object ManagedSensorHandoff {
             else -> out.put("type", "unsupported").put("value", JSONObject.NULL)
         }
         return out
+    }
+
+    private fun isICanCoveredEdgeKey(key: String) =
+        key.startsWith(ICanHealthConstants.PREF_HISTORY_EDGE_SEQUENCE_PREFIX) ||
+            key.startsWith(ICanHealthConstants.PREF_HISTORY_EDGE_TIMESTAMP_PREFIX)
+
+    /** The covered sequence and its timestamp describe the same real reading;
+     * generic per-entry preference imports may split or rewind that checkpoint. */
+    private fun applyICanCoveredEdges(context: Context, entries: List<JSONObject>, directTarget: String?): Boolean {
+        if (entries.isEmpty()) return true
+        val records = ICanHealthRegistry.persistedRecords(context)
+        val directCanonical = directTarget?.let(SensorIdentity::canonicalSensorId)
+        val sequencePrefix = ICanHealthConstants.PREF_HISTORY_EDGE_SEQUENCE_PREFIX
+        val timestampPrefix = ICanHealthConstants.PREF_HISTORY_EDGE_TIMESTAMP_PREFIX
+        // Older unscoped envelopes can carry multiple sensors. Do not mix fields
+        // under different suffixes, even if an old alias resolves to the same id.
+        val bySensor = entries.groupBy {
+            it.optString("key").removePrefix(sequencePrefix).removePrefix(timestampPrefix)
+        }.mapNotNull { (suffix, fields) ->
+            val record = records.singleOrNull { it.sensorId.equals(suffix, ignoreCase = true) }
+                ?: records.singleOrNull { it.matchesId(suffix) } ?: return@mapNotNull null
+            if (ICanHealthConstants.isProvisionalSensorId(record.sensorId) ||
+                (directTarget != null && !record.sensorId.equals(directCanonical, ignoreCase = true))) return@mapNotNull null
+            record.sensorId to fields
+        }.groupBy({ it.first }, { it.second })
+        for ((sensor, groups) in bySensor) {
+            val fields = groups.singleOrNull() ?: continue
+            val sequence = fields.singleOrNull { it.optString("key").startsWith(sequencePrefix) }
+                ?.takeIf { it.optString("type") == "int" }?.optInt("value", -1) ?: continue
+            val timestamp = fields.singleOrNull { it.optString("key").startsWith(timestampPrefix) }
+                ?.takeIf { it.optString("type") == "long" }?.optLong("value", 0L) ?: continue
+            if (sequence < 0 || timestamp <= 0L) continue
+            if (!ICanHealthRegistry.importHandoffCoveredEdge(context, sensor, sequence, timestamp)) return false
+        }
+        return true
     }
 
     private fun importEntry(context: Context, entry: JSONObject): Boolean {
