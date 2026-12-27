@@ -1411,6 +1411,52 @@ public class SensorBluetooth {
         }
     }
 
+    /**
+     * A native Dexcom scan may have converted a plain mirrored record in
+     * place. Its old stream wrapper still references the moved-aside files,
+     * so an ID-only roster refresh cannot reuse it. Rebind this exact native
+     * record by its sensor index; no global scan/connection restart.
+     */
+    synchronized boolean prepareDexcomCallback(String name) {
+        synchronized (gattcallbacks) {
+            if (blueone != this) return false;
+            final long ptr = Natives.getdataptr(name);
+            if (ptr == 0L) return false;
+            boolean retained = false;
+            try {
+                if (Natives.getLibreVersion(ptr) != 0x40) return false;
+                final ArrayList<SuperGattCallback> mirrors = new ArrayList<>();
+                DexGattCallback existing = null;
+                int index = gattcallbacks.size();
+                for (SuperGattCallback callback : gattcallbacks) {
+                    synchronized (callback) {
+                        if (callback.dataptr == 0L || !Natives.sameSensor(ptr, callback.dataptr)) continue;
+                        if (callback instanceof DexGattCallback dex) {
+                            existing = dex;
+                        } else if (callback instanceof Libre2GattCallback) {
+                            index = Math.min(index, gattcallbacks.indexOf(callback));
+                            mirrors.add(callback);
+                        } else {
+                            return false; // Never replace a different real driver.
+                        }
+                    }
+                }
+                final DexGattCallback replacement = existing == null ? new DexGattCallback(name, ptr) : existing;
+                for (SuperGattCallback mirror : mirrors) {
+                    if (gattcallbacks.remove(mirror)) mirror.free();
+                }
+                if (existing == null) {
+                    gattcallbacks.add(Math.max(0, Math.min(index, gattcallbacks.size())), replacement);
+                    retained = true;
+                }
+                Natives.setmaxsensors(gattcallbacks.size());
+                return true;
+            } finally {
+                if (!retained) Natives.freedataptr(ptr);
+            }
+        }
+    }
+
     synchronized void addPersistedManagedCallbacks() {
         final Context context = Applic.app;
         if (context == null) {

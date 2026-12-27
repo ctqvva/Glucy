@@ -232,6 +232,47 @@ class WearHandoffLaneTests {
         }
     }
 
+    @Test @Config(shadows = [WearProvisioningShadow::class])
+    fun watchDexcomConvertsOnlyItsExactMirrorCallbackWithoutStartingCollection() {
+        org.junit.Assume.assumeTrue(Applic.isWearable)
+        val serial = "SYNTHETICDEX"
+        val mirror = Libre2GattCallback(serial, 42L)
+        val unrelated = Libre2GattCallback("SYNTHETICOTHER", 43L)
+        val blue = SensorBluetooth().apply { bluetoothStarted = true }
+        SensorBluetooth.blueone = blue
+        SensorBluetooth.gattcallbacks.addAll(listOf(unrelated, mirror))
+        WearProvisioningShadow.nativeDexcomConversion = true
+        WearProvisioningShadow.freed.clear()
+        val root = JSONObject().put("dexcom", JSONObject()
+            .put("serial", serial).put("scan", "SYNTHETIC TEST SCAN").put("phoneSlot", 2)
+            .put("anchor", org.json.JSONArray(listOf(1234L, 1L, 1534L, 110L, 0L, 0L))))
+        try {
+            assertFalse(WearSensorClaim.prefersSensor(serial)) // no route has committed
+            assertEquals(DexcomWatchSetup.Result.SET_UP, DexcomWatchSetup.applyOnWatch(root))
+            val drivers = SensorBluetooth.mygatts()
+            assertEquals(2, drivers.size)
+            assertSame(unrelated, drivers[0])
+            assertEquals(43L, unrelated.dataptr)
+            val converted = drivers[1] as DexGattCallback
+            assertEquals(serial, converted.SerialNumber)
+            assertEquals(84L, converted.dataptr)
+            assertEquals(0L, mirror.dataptr)
+            assertEquals(listOf(42L), WearProvisioningShadow.freed)
+            assertFalse(WearSensorClaim.prefersSensor(serial))
+            assertFalse(SensorBluetooth.scanActiveOrPending())
+            assertFalse(converted.hasLocallyConnectedGatt())
+            assertFalse(converted.connectScheduled())
+            // A setup refresh reuses the already-converted callback.
+            assertEquals(DexcomWatchSetup.Result.ALREADY_SET_UP, DexcomWatchSetup.applyOnWatch(root))
+            assertSame(converted, SensorBluetooth.mygatts()[1])
+            assertEquals(listOf(42L), WearProvisioningShadow.freed)
+            assertFalse(SensorBluetooth.scanActiveOrPending())
+        } finally {
+            WearProvisioningShadow.nativeDexcomConversion = false
+            WearProvisioningShadow.freed.clear()
+        }
+    }
+
     @Test fun standbyCarriesOnlyItsOwnRosterAndNeverChangesSelection() {
         prefs.edit().putStringSet("sibionics_managed_sensors", setOf(record(first), record(second)))
             .putLong("sibionics_test_cursor_$first", 12L)
@@ -679,6 +720,17 @@ class WearProvisioningShadow {
             assertDriverLocked()
             return if (anchored) longArrayOf(1234L, 1L, 1534L, 110L, 0L, 0L) else null
         }
+        var nativeDexcomConversion = false
+        val freed = mutableListOf<Long>()
+        @JvmStatic @Implementation fun addDexcomScanFromPeer(scan: String, anchor: LongArray): String? =
+            if (nativeDexcomConversion) "SYNTHETICDEX" else null
+        @JvmStatic @Implementation fun getdataptr(id: String): Long =
+            if (nativeDexcomConversion && id == "SYNTHETICDEX") 84L else 0L
+        @JvmStatic @Implementation fun getLibreVersion(ptr: Long): Int = if (ptr == 84L) 0x40 else 2
+        @JvmStatic @Implementation fun sameSensor(first: Long, second: Long): Boolean =
+            first == second || (first == 84L && second == 42L) || (first == 42L && second == 84L)
+        @JvmStatic @Implementation fun freedataptr(ptr: Long) { if (nativeDexcomConversion) freed.add(ptr) }
+        @JvmStatic @Implementation fun getusebluetooth() = nativeDexcomConversion
         @JvmStatic @Implementation fun __staticInitializer__() {}
         @JvmStatic @Implementation fun activeSensors() = active
         @JvmStatic @Implementation fun wearNativeSetupKind(id: String): Int =
