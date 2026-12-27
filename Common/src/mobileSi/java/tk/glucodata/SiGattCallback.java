@@ -48,6 +48,9 @@ public class SiGattCallback extends SuperGattCallback {
    static private final String LOG_ID = "SiGattCallback";
    static int siNR = 0;
 
+   // The native GS1 path uses one minute per record (sibionics/process.cpp).
+   @Override public int getReadingIntervalMinutes() { return 1; }
+
    public SiGattCallback(String SerialNumber, long dataptr) {
       super(SerialNumber, dataptr, 0x10);
       {
