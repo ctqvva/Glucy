@@ -5104,6 +5104,19 @@ class ICanHealthBleManager(
         }
     }
 
+    /** Serialize checkpoint adoption with live and history covered-edge writers. */
+    @Synchronized
+    internal fun acceptHandoffCoveredEdge(context: Context, sensorId: String, sequence: Int, timestampMs: Long): Boolean {
+        val localSensorId = SerialNumber
+        if (!localSensorId.equals(sensorId, ignoreCase = true)) return false
+        if (tk.glucodata.SensorOwnershipRuntime.readsLocally(localSensorId)) return true
+        loadPersistedCoveredEdge()
+        if (persistedCoveredSequence >= sequence && persistedCoveredTimestampMs > 0L) return true
+        if (!ICanHealthRegistry.mergeHandoffCoveredEdgePreferences(context, localSensorId, sequence, timestampMs)) return false
+        loadPersistedCoveredEdge(force = true)
+        return true
+    }
+
     private fun rememberCoveredEdge(sequenceNumber: Int, timestampMs: Long, sync: Boolean = true) {
         if (sequenceNumber < 0 || timestampMs <= 0L) {
             return

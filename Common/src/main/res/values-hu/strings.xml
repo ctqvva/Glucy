@@ -1793,6 +1793,8 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="wear_auto_sensor_switch_on_desc">A telefon és az óra automatikusan átadják egymásnak a szenzort, így az olvassa, amelyik a hatótávolságán belül van.</string>
     <string name="wear_auto_sensor_switch_off_desc">Csak a kiválasztott eszköz olvassa a szenzort.</string>
     <string name="wear_direct_sensor_on_watch">Közvetlen szenzorkapcsolat az órán</string>
+    <string name="wear_sensor_setup_rejected">A(z) %1$s szenzor előkészítése sikertelen. Ellenőrizd, hogy be van-e állítva az órán, majd próbáld újra.</string>
+    <string name="wear_medtrum_setup_rejected">A(z) %1$s Medtrum előkészítése sikertelen. Az órán csak egy Medtrum állítható be. Ha a régi jeladót már nem használod, az óra Szenzorok képernyőjén tartsd hosszan lenyomva, majd válaszd az Elfelejtés lehetőséget. Ezzel az óráról a mérései is törlődnek. Ezután próbáld újra.</string>
     <string name="wear_direct_sensor_watch_desc">Az óra szkenneli a szenzort, és az első elfogadott mérés után átveszi a Bluetooth-kapcsolatot.</string>
     <string name="wear_direct_sensor_phone_desc">Társalkalmazás-mód: a telefon szkenneli a szenzort, és küldi a méréseket.</string>
     <string name="wear_claim_state_phone_owns">A telefon kezeli a szenzort</string>

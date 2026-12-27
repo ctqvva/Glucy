@@ -12,6 +12,22 @@ enum class SensorHandoffUiState {
     STREAMING_FROM_WATCH,
 }
 
+/** A saved callback can survive a stand-down racing the UI read; never treat
+ * that receipt as a successful fallback once the local ownership gate closed.
+ */
+internal fun hasConfirmedPhoneFallback(
+    localOwner: Boolean,
+    sampleTimeMs: Long?,
+    receivedAtMs: Long?,
+    nowMs: Long,
+    freshForMs: Long,
+): Boolean = localOwner && sampleTimeMs != null && sampleTimeMs > 0L && receivedAtMs != null &&
+    nowMs - receivedAtMs in 0L..freshForMs && nowMs - sampleTimeMs in -15_000L..freshForMs
+
+/** Legacy native netinfo reports 1 only for a recent, confirmed direct route on this node. */
+internal fun shouldRestorePhoneCompanionRadio(previouslyEnabled: Boolean, recentNativeRoute: Int): Boolean =
+    previouslyEnabled || recentNativeRoute == 1
+
 internal fun resolveSensorHandoffUiState(
     companionEnabled: Boolean,
     releasedLocally: Boolean,
@@ -25,6 +41,169 @@ internal fun resolveSensorHandoffUiState(
     else -> SensorHandoffUiState.HANDING_TO_WATCH
 }
 
+/** Optional trailer to the existing ownership word. These are source-local
+ * monotonic coordinates, never another device's wall clock or a glucose time. */
+internal data class OwnershipStamp(val boot: Long, val sentNanos: Long, val receiptMs: Long) {
+    fun newerThan(other: OwnershipStamp) = boot > other.boot || boot == other.boot && sentNanos > other.sentNanos
+    val valid get() = boot in 0L..Int.MAX_VALUE.toLong() && sentNanos >= 0L && receiptMs in -1L..(sentNanos / 1_000_000L)
+    val receiptAgeMs get() = sentNanos / 1_000_000L - receiptMs
+    companion object {
+        private var knownBoot: Long? = null
+        private var lastSent = -1L
+        private var lastRaw = -1L
+        // The process cannot survive a device reboot. Retain the last readable
+        // boot count through a transient Settings read failure; if never known,
+        // send the legacy word instead of inventing a boot identity.
+        @Synchronized fun capture(receiptMs: Long): OwnershipStamp? {
+            val now = android.os.SystemClock.elapsedRealtimeNanos()
+            // Process-local cache is only meaningful in the same elapsed epoch.
+            if (now < lastRaw) { knownBoot = null; lastSent = -1L }
+            val boot = runCatching { android.provider.Settings.Global.getInt(requireNotNull(Applic.app).contentResolver,
+                android.provider.Settings.Global.BOOT_COUNT).toLong() }.getOrNull()?.takeIf { it >= 0L }
+                ?: knownBoot ?: return null
+            val ordinal = if (boot == knownBoot) maxOf(now, lastSent + 1L) else now
+            knownBoot = boot
+            lastRaw = now
+            lastSent = ordinal
+            // Tie-break reports captured in the same clock tick by one ns; the
+            // rounded source age and acceptance timestamp remain monotonic.
+            return OwnershipStamp(boot, ordinal, receiptMs).takeIf { it.valid }
+        }
+    }
+}
+
+/** Source-bound proof for explicit Direct sets; the legacy/Auto report
+ * aggregation remains unchanged. A different watch cannot satisfy a route. */
+internal class DirectPeerProofBook {
+    private data class Bound(val generation: Long, val sample: Long, val elapsed: Long)
+    private data class Entry(val serial: String, val report: SensorOwnershipPolicy.PeerReport,
+        val firstNegativeElapsed: Long?, val debounceNegative: Boolean,
+        val receivedElapsed: Long, val highestSample: Long, val bound: Bound?, val confirmedGeneration: Long?,
+        val available: Boolean = true, val stamp: OwnershipStamp? = null, val stampSeen: Long = 0L,
+        val highestAt: Long = 0L, val highestReceipt: Long = -1L)
+    private val byNode = ConcurrentHashMap<String, ConcurrentHashMap<String, Entry>>()
+    fun note(node: String, serial: String, report: SensorOwnershipPolicy.PeerReport, elapsed: Long = android.os.SystemClock.elapsedRealtime(), generation: Long? = null, preserveStandDown: Boolean = false, stamp: OwnershipStamp? = null,
+        legacyOrderMs: Long = 11 * 60_000L): Boolean {
+        if (node.isBlank()) return false
+        val rows = byNode.computeIfAbsent(node) { ConcurrentHashMap() }
+        synchronized(rows) {
+            val previous = rows.values.filter { SensorIdentity.matches(it.serial, serial) }.maxByOrNull { it.receivedElapsed }
+            val previousStamp = previous?.stamp
+            val stampedOlder = stamp != null && previousStamp != null && !stamp.newerThan(previousStamp)
+            val stampedRecent = previousStamp != null && elapsed - (previous?.stampSeen ?: 0L) in 0 until legacyOrderMs
+            val recentWatermark = previous != null && elapsed - previous.highestAt in 0 until legacyOrderMs
+            val highest = if (recentWatermark) previous!!.highestSample else 0L
+            // Delayed acquisition receipts can confirm the route, but cannot
+            // replace newer source status. Older peers only supply sample times.
+            // The tag may be constructed just after a concurrent stand-down;
+            // its actual acceptance event still predates that source status.
+            val lossAfterReceipt = stamp != null && previousStamp != null && previous?.report?.owns == false &&
+                stamp.boot == previousStamp.boot && stamp.receiptMs <= previousStamp.sentNanos / 1_000_000L
+            if (preserveStandDown && generation != null && previous != null &&
+                (stampedOlder || lossAfterReceipt || stamp == null && (stampedRecent || report.lastReadingMs < highest ||
+                    !previous.report.owns && report.lastReadingMs <= highest))) {
+                rows[previous.serial] = previous.copy(confirmedGeneration = generation,
+                    debounceNegative = !previous.report.owns,
+                    bound = if (previous.report.hasReadingProof) Bound(generation, report.lastReadingMs, elapsed) else previous.bound)
+                return false
+            }
+            if (stampedOlder) return false
+            // Legacy has no way to distinguish a delayed timestamp from a clock
+            // correction. Bound its watermark to the existing silence window.
+            if (generation == null && stamp == null && (stampedRecent || report.lastReadingMs < highest &&
+                (report.lastReadingMs > 0L || report.owns && previous?.report?.owns == false))) return false
+            val newBoot = stamp != null && stamp.boot != previousStamp?.boot
+            val highestReceipt = if (newBoot) -1L else previous?.highestReceipt ?: -1L
+            val advancedReceipt = if (stamp != null) stamp.receiptMs > highestReceipt
+                else previous != null && report.lastReadingMs > previous.highestSample
+            // A new accepted receipt can identify a distinct later loss even if
+            // its measurement timestamp moved backward. A retry never can.
+            val since = when {
+                report.owns -> null
+                advancedReceipt -> elapsed
+                else -> previous?.firstNegativeElapsed ?: elapsed
+            }
+            val debounce = !report.owns && (previous?.report?.owns == true || previous?.debounceNegative == true)
+            val bound = when {
+                !report.hasReadingProof -> null
+                generation != null -> Bound(generation, report.lastReadingMs, elapsed)
+                else -> previous?.bound
+            }
+            // A stand-down invalidates ownership, not the fact this process
+            // already observed the route live. Do not reopen restart grace.
+            val identity = previous?.serial ?: serial
+            val nextHighest = if (stamp != null) report.lastReadingMs else maxOf(highest, report.lastReadingMs)
+            rows[identity] = Entry(identity, report, since, debounce, elapsed, nextHighest,
+                bound, generation ?: previous?.confirmedGeneration, stamp = stamp ?: previousStamp,
+                stampSeen = if (stamp != null) elapsed else previous?.stampSeen ?: 0L,
+                highestAt = if (stamp != null || report.lastReadingMs > highest) elapsed else previous?.highestAt ?: elapsed,
+                highestReceipt = maxOf(highestReceipt, stamp?.receiptMs ?: -1L))
+            return true
+        }
+    }
+    private fun latest(node: String, serial: String) =
+        byNode[node]?.values?.filter { SensorIdentity.matches(it.serial, serial) }
+            ?.maxWithOrNull(compareBy<Entry> { it.receivedElapsed }.thenBy { it.available })
+    fun fresh(node: String, serial: String, afterElapsed: Long, baseline: Long, timeout: Long, nowElapsed: Long, generation: Long? = null): Boolean {
+        val entry = latest(node, serial)?.takeIf { it.available && it.report.hasReadingProof } ?: return false
+        fun valid(sample: Long, elapsed: Long) = sample > baseline && elapsed >= afterElapsed && nowElapsed - elapsed in 0L..timeout
+        if (generation == null) return valid(entry.report.lastReadingMs, entry.receivedElapsed)
+        return entry.bound?.let { it.generation == generation && valid(it.sample, it.elapsed) } == true
+    }
+
+    fun confirmed(node: String, serial: String, generation: Long): Boolean =
+        latest(node, serial)?.confirmedGeneration == generation
+
+    fun current(node: String, serial: String, generation: Long): Boolean =
+        latest(node, serial)?.let { it.confirmedGeneration == generation && it.available } == true
+
+    /** Once the phone actually takes a lane temporarily, a pre-gap claim
+     * cannot stand it down again just because discovery finds any peer. Keep
+     * the generation confirmation (no new wait); the next selected report wins. */
+    fun awaitNextReport(node: String, serial: String, generation: Long, peerGone: Boolean, now: Long, timeout: Long): Boolean {
+        val rows = byNode[node] ?: return true
+        synchronized(rows) {
+            val current = latest(node, serial)?.takeIf { it.confirmedGeneration == generation } ?: return true
+            // A recent negative from a reachable watch is real evidence. Let
+            // its existing confirmation grace run, rather than suppressing it.
+            if (current.available && !peerGone && now - current.report.receivedAtMs in 0L..timeout &&
+                (!current.report.owns || current.report.hasReadingProof)) return false
+            rows.entries.filter { SensorIdentity.matches(it.value.serial, serial) }.forEach { (key, entry) ->
+                rows[key] = entry.copy(available = false)
+            }
+            return true
+        }
+    }
+
+    /** Silence is not a stand-down. Require a still-current negative report
+     * from the same selected peer which this process confirmed for this route. */
+    fun confirmedStandDown(node: String, serial: String, generation: Long, now: Long, graceMs: Long, timeout: Long): Boolean =
+        latest(node, serial)?.let {
+            it.available && it.confirmedGeneration == generation && it.debounceNegative &&
+                now - it.receivedElapsed in 0L..timeout && it.remainingGrace(now, graceMs) == 0L
+        } == true
+
+    private fun Entry.remainingGrace(elapsed: Long, graceMs: Long): Long? =
+        firstNegativeElapsed?.takeIf { available && debounceNegative }
+            ?.let { (graceMs - (elapsed - it)).coerceIn(0L, graceMs) }
+
+    fun remainingGrace(node: String, serial: String, elapsed: Long, graceMs: Long): Long? =
+        latest(node, serial)?.remainingGrace(elapsed, graceMs)
+
+    fun get(node: String, serial: String, elapsed: Long = android.os.SystemClock.elapsedRealtime(), graceMs: Long = 0L): SensorOwnershipPolicy.PeerReport? {
+        val entry = latest(node, serial)?.takeIf { it.available } ?: return null
+        return if ((entry.remainingGrace(elapsed, graceMs) ?: 0L) > 0L) entry.report.copy(owns = true) else entry.report
+    }
+    fun forget(serial: String) { byNode.values.forEach { rows -> rows.entries.removeAll { SensorIdentity.matches(it.value.serial, serial) } } }
+    fun clear() { byNode.clear() }
+}
+
+/** Every lane of the acknowledged global Direct set prefers the watch;
+ * no per-lane fallback lease may veto it. Auto still governs unassigned lanes. */
+internal fun globalSetWatchIntent(ordinary: SensorOwnershipPolicy.Intent, autoEnabled: Boolean): SensorOwnershipPolicy.Intent =
+    if (ordinary == SensorOwnershipPolicy.Intent.PREFER || autoEnabled)
+        ordinary else SensorOwnershipPolicy.Intent.NEVER
+
 internal fun resolveSensorOwnershipIntent(
     isWearable: Boolean,
     companionEnabled: Boolean,
@@ -36,6 +215,12 @@ internal fun resolveSensorOwnershipIntent(
     companionEnabled && assignedToWatch -> SensorOwnershipPolicy.Intent.YIELD
     else -> SensorOwnershipPolicy.Intent.TAKE
 }
+
+/** Manual automatic handback temporarily prefers the phone for that lane;
+ * an explicit assignment to the watch always takes precedence. */
+internal fun phoneReturnIntent(ordinary: SensorOwnershipPolicy.Intent, untilMs: Long?, nowMs: Long): SensorOwnershipPolicy.Intent =
+    if (ordinary == SensorOwnershipPolicy.Intent.TAKE && untilMs != null && untilMs > nowMs)
+        SensorOwnershipPolicy.Intent.PREFER else ordinary
 
 /**
  * Whether the other device should be treated as gone rather than merely quiet.
@@ -59,6 +244,20 @@ internal fun resolvePeerGone(
     // snapshot can be just as brief, so neither may skip the grace: acting early
     // pulled a device onto a sensor the peer was still reading.
     return undiscoverableForMs >= 0L && undiscoverableForMs >= graceMs
+}
+
+/** A failed explicit return remains distinct from ordinary standby until the
+ * phone proves it accepted a new reading. Closing the yield window alone is
+ * not enough: a connected phone with no new sample may still advertise owns. */
+internal enum class WatchReturnPhase { WAITING, FALLBACK, COMPLETE }
+
+internal fun watchReturnPhase(startMs: Long, nowMs: Long, windowMs: Long, peerGone: Boolean,
+    peer: SensorOwnershipPolicy.PeerReport?, previousPeerSampleMs: Long?, alreadyFailed: Boolean = false): WatchReturnPhase = when {
+    // Compare peer timestamps only, never the phone clock to the watch clock.
+    !peerGone && peer?.owns == true && peer.receivedAtMs > startMs && previousPeerSampleMs != null &&
+        peer.lastReadingMs > previousPeerSampleMs -> WatchReturnPhase.COMPLETE
+    alreadyFailed || peerGone || nowMs - startMs !in 0 until windowMs -> WatchReturnPhase.FALLBACK
+    else -> WatchReturnPhase.WAITING
 }
 
 /**
@@ -139,6 +338,71 @@ internal fun resolveLocalOwnershipProof(
     return sinceReading <= connectedStaleMs
 }
 
+/** An explicit watch preference is not an unlimited BLE acquisition attempt.
+ * While the phone is reachable, give a failed acquisition a bounded phone-only
+ * recovery period. Once the phone proves a reading, wait for a real stand-down
+ * before retrying. An unreachable phone must never keep the watch paused. */
+internal enum class DirectWatchPhase { ACQUIRING, OWNED, PHONE_FALLBACK }
+internal data class DirectWatchLease(
+    val phase: DirectWatchPhase,
+    val startedAtMs: Long,
+    val phoneSampleBaselineMs: Long,
+    val phoneProved: Boolean = false,
+    val lastPhoneAdvanceAtMs: Long? = null,
+)
+
+internal fun resolveDirectWatchLease(
+    previous: DirectWatchLease?,
+    nowMs: Long,
+    windowMs: Long,
+    peerAvailable: Boolean,
+    peer: SensorOwnershipPolicy.PeerReport?,
+    localHasReadingProof: Boolean,
+    peerProofWindowMs: Long = 11L * 60_000L,
+): DirectWatchLease {
+    val peerSample = peer?.lastReadingMs?.coerceAtLeast(0L) ?: 0L
+    if (localHasReadingProof) return DirectWatchLease(DirectWatchPhase.OWNED, nowMs, peerSample)
+    fun acquiring() = DirectWatchLease(DirectWatchPhase.ACQUIRING, nowMs, peerSample)
+    val existing = previous?.takeUnless { nowMs < it.startedAtMs } ?: return acquiring()
+    if (!peerAvailable) return if (existing.phase != DirectWatchPhase.ACQUIRING) acquiring() else existing
+    // A repeated pre-attempt phone sample is not evidence that the fallback
+    // has worked. Compare only readings from the same peer, never its clock
+    // against ours. Genuine progress after release keeps the phone's lane.
+    val advancingPhoneProof = peer?.hasReadingProof == true &&
+        peerSample > existing.phoneSampleBaselineMs && peer.receivedAtMs >= existing.startedAtMs
+    // Once the watch loses previously proven ownership, the phone's completed
+    // yield window is already spent. Give it the same exclusive recovery period
+    // instead of starting another competing watch attempt.
+    if (existing.phase == DirectWatchPhase.OWNED) {
+        return DirectWatchLease(DirectWatchPhase.PHONE_FALLBACK, nowMs, peerSample)
+    }
+    return when (existing.phase) {
+        DirectWatchPhase.ACQUIRING -> if (nowMs - existing.startedAtMs >= windowMs) {
+            DirectWatchLease(DirectWatchPhase.PHONE_FALLBACK, nowMs,
+                maxOf(existing.phoneSampleBaselineMs, peerSample), advancingPhoneProof,
+                peer?.receivedAtMs?.takeIf { advancingPhoneProof })
+        } else existing
+        DirectWatchPhase.PHONE_FALLBACK -> when {
+            advancingPhoneProof -> existing.copy(phoneProved = true, phoneSampleBaselineMs = peerSample,
+                lastPhoneAdvanceAtMs = peer?.receivedAtMs)
+            // Discovery can lag after the phone goes away. A silent report or
+            // an endlessly repeated old sample must not keep the watch idle.
+            existing.phoneProved && (peer == null || !peer.owns ||
+                existing.lastPhoneAdvanceAtMs?.let { nowMs - it >= peerProofWindowMs } != false) -> acquiring()
+            !existing.phoneProved && nowMs - existing.startedAtMs >= windowMs -> acquiring()
+            else -> existing
+        }
+        DirectWatchPhase.OWNED -> acquiring()
+    }
+}
+
+internal fun directWatchLeaseDeadline(lease: DirectWatchLease, windowMs: Long, peerProofWindowMs: Long): Long =
+    when {
+        lease.phase == DirectWatchPhase.OWNED -> 0L
+        lease.phoneProved -> lease.lastPhoneAdvanceAtMs?.plus(peerProofWindowMs) ?: 0L
+        else -> lease.startedAtMs + windowMs
+    }
+
 /** The state of one sensor's handover window; see [resolveYieldWindow]. */
 internal data class SensorYieldWindow(
     /** When the current handover attempt began, or null to forget it. */
@@ -147,6 +411,7 @@ internal data class SensorYieldWindow(
     val deadlineMs: Long,
     /** `%s` stands for the sensor. Null when nothing changed worth saying. */
     val logMessage: String? = null,
+    val completed: Boolean = false,
 )
 
 /**
@@ -169,6 +434,7 @@ internal fun resolveYieldWindow(
     nowMs: Long,
     windowMs: Long,
     retryIntervalMs: Long,
+    completed: Boolean = false,
 ): SensorYieldWindow {
     if (intent != SensorOwnershipPolicy.Intent.YIELD || peerGone) {
         return SensorYieldWindow(startedAtMs = null, deadlineMs = 0L)
@@ -178,7 +444,7 @@ internal fun resolveYieldWindow(
     // moment the peer loses the sensor looks like a fresh handover and opens
     // a new window, so a watch dropping its connection put the phone into a
     // blackout instead of straight back onto the sensor.
-    if (peerOwns) return SensorYieldWindow(startedAtMs = nowMs, deadlineMs = 0L)
+    if (peerOwns) return SensorYieldWindow(startedAtMs = nowMs, deadlineMs = 0L, completed = true)
     if (startedAtMs == null) {
         return SensorYieldWindow(
             startedAtMs = nowMs,
@@ -186,7 +452,7 @@ internal fun resolveYieldWindow(
             logMessage = "handing %s to the watch: standing down for ${windowMs / 1000}s",
         )
     }
-    if (nowMs < startedAtMs + windowMs) {
+    if (!completed && nowMs < startedAtMs + windowMs) {
         return SensorYieldWindow(startedAtMs = startedAtMs, deadlineMs = startedAtMs + windowMs)
     }
     if (nowMs >= startedAtMs + retryIntervalMs) {
@@ -197,7 +463,7 @@ internal fun resolveYieldWindow(
         )
     }
     // Window spent and the peer did not take it: read it ourselves again.
-    return SensorYieldWindow(startedAtMs = startedAtMs, deadlineMs = 0L)
+    return SensorYieldWindow(startedAtMs = startedAtMs, deadlineMs = 0L, completed = completed)
 }
 
 /**
@@ -216,6 +482,19 @@ internal fun resolveYieldWindow(
  */
 object SensorOwnershipRuntime {
     private const val LOG_ID = "SensorOwnership"
+
+    // Off by default. A local "adb shell setprop log.tag.GlucyHandoff VERBOSE"
+    // enables provenance checks without logging measurements, addresses, IDs
+    // or sample timestamps. No new control or remotely accessible endpoint.
+    private fun traceLocalRoute(event: String, serial: String, owns: Boolean) {
+        if (!android.util.Log.isLoggable("GlucyHandoff", android.util.Log.VERBOSE)) return
+        runCatching {
+            val family = tk.glucodata.drivers.ManagedSensorIdentityRegistry.resolvePersistedFamily(serial)?.name ?: "OTHER"
+            val assigned = if (Applic.isWearable) WearSensorClaim.prefersSensor(serial) else assignedToWatch(serial)
+            // Ordinary Log.v calls are compiled out of signed release builds.
+            android.util.Log.println(android.util.Log.VERBOSE, "GlucyHandoff", "event=$event family=$family owns=$owns assignedToWatch=$assigned")
+        }
+    }
 
     /** How often each device says what it is holding. */
     private const val ANNOUNCE_INTERVAL_MS = 60_000L
@@ -269,7 +548,7 @@ object SensorOwnershipRuntime {
     private const val YIELD_WINDOW_MS = 3L * 60L * 1000L
 
     /** After a failed handover, how long before offering the watch another go. */
-    private const val YIELD_RETRY_INTERVAL_MS = 15L * 60L * 1000L
+    internal const val YIELD_RETRY_INTERVAL_MS = 15L * 60L * 1000L
 
     /**
      * How long a connect-per-reading sensor (Dexcom G7/ONE+, one reading per five
@@ -302,6 +581,7 @@ object SensorOwnershipRuntime {
     private val peerReports = ConcurrentHashMap<String, SensorOwnershipPolicy.PeerReport>()
     /** Serials as the peer spells them, so we can answer about sensors we lack. */
     private val peerSerials = ConcurrentHashMap<String, String>()
+    private val directPeerProofs = DirectPeerProofBook()
     private val localReadings = ConcurrentHashMap<String, Long>()
     /**
      * This device's clock when a local driver last accepted a live reading.
@@ -309,10 +589,15 @@ object SensorOwnershipRuntime {
      * and only fit for comparing with the peer; freshness is judged on this.
      * Cleared on release, so a device taking a sensor back has to prove it anew.
      */
-    internal data class LocalReadingReceipt(val sampleTimeMs: Long, val arrivalTimeMs: Long)
+    internal data class LocalReadingReceipt(val sampleTimeMs: Long, val arrivalTimeMs: Long,
+        val arrivalElapsedMs: Long = android.os.SystemClock.elapsedRealtime())
     private val localReadingSeenAt = ConcurrentHashMap<String, LocalReadingReceipt>()
     private val releaseState = SensorOwnershipReleaseState(::key)
-    private val yieldStartedAt = ConcurrentHashMap<String, Long>()
+    private val yieldWindows = ConcurrentHashMap<String, SensorYieldWindow>()
+    // One explicit hand-back to the phone. Auto still takes over if the phone cannot collect.
+    private data class ReturnWindow(val sensor: String, val startMs: Long, val peerSampleMs: Long?, val failed: Boolean = false)
+    private val returningToPhone = mutableMapOf<String, ReturnWindow>() // ownership executor only
+    private val phoneReturnUntil = mutableMapOf<String, Long>() // per lane, bounded, not a Direct preference
 
     /** When a peer that was reading a sensor said it stopped; see [resolvePeerStandDownStart]. */
     private val peerOwnsFalseSinceMs = ConcurrentHashMap<String, Long>()
@@ -371,14 +656,29 @@ object SensorOwnershipRuntime {
     @JvmStatic
     fun noteLocalReading(serial: String?, timestampMs: Long) {
         val target = serial?.trim()?.takeIf { SensorIdentity.isUsableSensorId(it) } ?: return
+        // A notification already queued when the lane was released may still
+        // reach a driver. It must not re-establish ownership for the next turn.
+        if (releaseState.isReleased(target)) return
         val now = System.currentTimeMillis()
         val stamp = if (timestampMs > 0L) timestampMs else now
+        traceLocalRoute("local-live", target, owns = true)
         val id = key(target)
         localReadings[id] = stamp
-        val previousSeenAt = localReadingSeenAt.put(id, LocalReadingReceipt(stamp, now))?.arrivalTimeMs
+        val elapsed = android.os.SystemClock.elapsedRealtime()
+        val accepted = LocalReadingReceipt(stamp, now, elapsed)
+        var prior: LocalReadingReceipt? = null
+        val receipt = localReadingSeenAt.compute(id) { _, old ->
+            prior = old
+            // Duplicate accepted measurement is not a new source receipt.
+            if (old?.sampleTimeMs == stamp) old else accepted
+        }
+        if (receipt !== accepted) return
+        val previous = prior
         // First reading since a release, or after the proof had gone stale,
         // changes what we would announce, so say so now rather than at the tick.
-        val wasStale = previousSeenAt == null || now - previousSeenAt > PER_READING_OWNERSHIP_FRESH_MS
+        val wasStale = previous == null || now - previous.arrivalTimeMs > PER_READING_OWNERSHIP_FRESH_MS
+        if (Applic.isWearable) WearDirectSet.readingProof(target, previous?.sampleTimeMs ?: 0L, timestampMs, elapsed)?.let(WearDirectSet::sendProof)
+        else if (wasStale) AutoSensorSwitch.onReadingReady(target)
         if (wasStale) executor.execute { runCatching { announceAndReconcile() } }
     }
 
@@ -388,6 +688,25 @@ object SensorOwnershipRuntime {
         return receipt.sampleTimeMs / 1000L == sampleSec &&
             System.currentTimeMillis() - receipt.arrivalTimeMs in 0L..maxAgeMs
     }
+
+    /** Setup ACK may bypass transfer only for actual fresh local acquisition,
+     * not the provisional GATT-only warmup/connection ownership word. */
+    internal fun hasFreshLocalReadingProof(serial: String): Boolean = freshLocalReadingSample(serial) != null
+
+    internal fun freshLocalReadingSample(serial: String): Long? {
+        val receipt = localReadingSeenAt[key(serial)] ?: return null
+        val perReading = SensorBluetooth.mygatts().any { SensorIdentity.matches(it.SerialNumber, serial) && it.connectsPerReading() }
+        val freshFor = if (perReading) PER_READING_OWNERSHIP_FRESH_MS else CONNECTED_OWNERSHIP_STALE_MS
+        return receipt.sampleTimeMs.takeIf {
+            hasConfirmedPhoneFallback(readsLocally(serial), it, receipt.arrivalTimeMs, System.currentTimeMillis(), freshFor)
+        }
+    }
+
+    /** Acquisition proof was captured on the accepted-reading callback. A
+     * transient GATT disconnect cannot erase that fact; the route's original
+     * deadline bounds retries. A release or any superseding receipt invalidates it. */
+    internal fun canRetryLocalReadingProof(serial: String, sample: Long): Boolean =
+        sample > 0L && !releaseState.isReleased(serial) && localReadingSeenAt[key(serial)]?.sampleTimeMs == sample
 
     /** Receipt for the same reading, allowing Room's minute-aligned timestamp. */
     internal fun localReadingArrivalMs(serial: String?, sampleTimeMs: Long): Long? {
@@ -429,6 +748,28 @@ object SensorOwnershipRuntime {
         return releaseState.isReleased(target)
     }
 
+    /** Phone-side status only: the requested watch lane is back on the phone.
+     * A GATT connection by itself is not evidence that the fallback succeeded.
+     * Release clears local receipts; a new handover window clears this status.
+     */
+    fun directFallbackOnPhone(nodeId: String): Boolean {
+        if (Applic.isWearable || !WearRoutingRequest.directRequested(nodeId)) return false
+        val lanes = WearRoutingRequest.assignedSensors(nodeId)
+        if (lanes.isEmpty()) return false
+        return lanes.all(::hasFreshLocalReadingProof)
+    }
+
+    /** Watch presentation may use its peer's proven route, but a peer status is
+     * never a replacement for a received glucose sample. Do not compare clocks.
+     */
+    fun peerPhoneCollects(serial: String): Boolean {
+        if (!Applic.isWearable || readsLocally(serial)) return false
+        val source = WearDirectSet.watchNode()?.takeIf { WearDirectSet.watchSnapshot() != null }
+        val peer = (if (source == null) peerReportFor(serial) else directPeerProofs.get(source, serial)) ?: return false
+        val timeout = if (autoSwitchEnabled()) AUTO_SWITCH_PEER_SILENT_AFTER_MS else PEER_SILENT_AFTER_MS
+        return peer.hasReadingProof && System.currentTimeMillis() - peer.receivedAtMs in 0L..timeout
+    }
+
     /** Phone UI state for the deliberate gap and the subsequent watch-owned stream. */
     @JvmStatic
     fun handoffUiState(serial: String?): SensorHandoffUiState {
@@ -437,8 +778,9 @@ object SensorOwnershipRuntime {
             ?: return SensorHandoffUiState.NONE
         val companionEnabled = MessageSender.outgoingAllowed()
         if (!companionEnabled) return SensorHandoffUiState.NONE
-        val peer = peerReportFor(target)
         val now = System.currentTimeMillis()
+        val source = WearDirectSet.effectiveNodeFor(target)
+        val peer = if (source == null) peerReportFor(target) else directPeerProofs.get(source, target)
         val autoSwitch = autoSwitchEnabled()
         // A watch that discovery can no longer find is not streaming to us,
         // whatever its last report said; saying otherwise is what "it kept
@@ -466,9 +808,10 @@ object SensorOwnershipRuntime {
             runCatching {
                 if (!enabled) {
                     peerReports.clear()
+                    directPeerProofs.clear()
                     peerSerials.clear()
                     peerOwnsFalseSinceMs.clear()
-                    yieldStartedAt.clear()
+                    yieldWindows.clear()
                     resumeReleasedSensors("WearOS companion disabled")
                 }
                 reconcile()
@@ -479,13 +822,18 @@ object SensorOwnershipRuntime {
 
     /** User explicitly revoked a handoff from the sensor card. */
     @JvmStatic
-    fun requestPhoneOwnership(serial: String?) {
+    @JvmOverloads
+    fun requestPhoneOwnership(serial: String?, preferTemporarily: Boolean = false) {
         if (Applic.isWearable) return
         val target = serial?.trim()?.takeIf { SensorIdentity.isUsableSensorId(it) } ?: return
         executor.execute {
             runCatching {
-                forgetPeerReport(target)
-                yieldStartedAt.remove(key(target))
+                if (!WearDirectSet.runIfNoCommittedLane(target) {
+                    forgetPeerReport(target)
+                    yieldWindows.remove(key(target))
+                    if (preferTemporarily) phoneReturnUntil[key(target)] = System.currentTimeMillis() + YIELD_WINDOW_MS
+                    else phoneReturnUntil.remove(key(target))
+                }) return@runCatching
                 if (releaseState.isReleased(target)) {
                     resume(target, "requested on phone")
                 } else if (!holdsSensor(target)) {
@@ -499,46 +847,139 @@ object SensorOwnershipRuntime {
         }
     }
 
-    /** The peer told us what it is holding. */
+    /** Reconcile a user change now, not at the next minute tick. */
     @JvmStatic
-    fun onPeerReport(data: ByteArray?) {
-        if (!Applic.isWearable && !MessageSender.outgoingAllowed()) return
+    fun onDirectRouteChanged(returnFromWatch: String? = null) {
+        executor.execute {
+            runCatching {
+                if (Applic.isWearable) {
+                    directWatchLeases.clear()
+                    // A later explicit Direct assignment wins for its sensor,
+                    // without cancelling an unrelated automatic handback.
+                    returningToPhone.entries.removeAll { WearSensorClaim.prefersSensor(it.value.sensor) }
+                    returnFromWatch?.takeIf { it.isNotBlank() }?.let {
+                        returningToPhone[key(it)] = ReturnWindow(it, System.currentTimeMillis(), peerReportFor(it)?.lastReadingMs)
+                    }
+                }
+                reconcile()
+                announce()
+            }.onFailure { Log.stack(LOG_ID, "direct route change", it) }
+        }
+    }
+
+    /** Reconcile the complete set; a global return with Auto enabled uses the
+     * existing bounded handback window for every formerly assigned lane. */
+    internal fun onDirectRouteChangedSet(removed: Set<String> = emptySet(), acceptedOnPhone: Set<String> = emptySet()) {
+        executor.execute {
+            runCatching {
+                if (Applic.isWearable) {
+                    directWatchLeases.keys.removeAll { !WearSensorClaim.prefersSensor(it) }
+                    returningToPhone.entries.removeAll { WearSensorClaim.prefersSensor(it.value.sensor) }
+                    if (autoSwitchEnabled()) removed.forEach { id -> returningToPhone[key(id)] = ReturnWindow(id,
+                        System.currentTimeMillis(), peerReportFor(id)?.lastReadingMs) }
+                } else acceptedOnPhone.forEach { id ->
+                    // A deliberate acknowledged new global route supersedes a prior return.
+                    if (WearDirectSet.effectiveNodeFor(id) != null) phoneReturnUntil.remove(key(id))
+                }
+                reconcile(); announce()
+            }.onFailure { Log.stack(LOG_ID, "direct set change", it) }
+        }
+    }
+
+    /** Strict source-bound proof for complete Direct acquisition; bare GATT
+     * and old peer samples do not establish a successful activation. */
+    internal fun hasFreshPeerReadingProof(serial: String, node: String, afterElapsed: Long = 0L, baseline: Long = 0L, generation: Long? = null): Boolean {
+        val timeout = if (autoSwitchEnabled()) AUTO_SWITCH_PEER_SILENT_AFTER_MS else PEER_SILENT_AFTER_MS
+        return directPeerProofs.fresh(node, serial, afterElapsed, baseline, timeout, android.os.SystemClock.elapsedRealtime(), generation)
+    }
+    internal fun confirmedDirectGeneration(node: String, serial: String, generation: Long): Boolean =
+        directPeerProofs.confirmed(node, serial, generation)
+
+    internal fun hasCurrentDirectReport(node: String, serial: String, generation: Long): Boolean =
+        directPeerProofs.current(node, serial, generation)
+
+    internal fun confirmedDirectStandDown(node: String, serial: String, generation: Long): Boolean {
+        val auto = autoSwitchEnabled()
+        if (peerGone(auto)) return false
+        val timeout = if (auto) AUTO_SWITCH_PEER_SILENT_AFTER_MS else PEER_SILENT_AFTER_MS
+        return directPeerProofs.confirmedStandDown(node, serial, generation, android.os.SystemClock.elapsedRealtime(),
+            PEER_STOOD_DOWN_CONFIRM_MS, timeout)
+    }
+
+    internal fun peerReadingProofSample(serial: String, node: String? = null): Long =
+        (if (node == null) peerReportFor(serial) else directPeerProofs.get(node, serial))?.lastReadingMs ?: 0L
+
+    /** A phone-side return for an automatically acquired lane has no Direct
+     * preference to revoke. Yield this sensor only, never the watch's radio. */
+    internal fun requestAutomaticWatchReturn(serial: String) {
+        if (!Applic.isWearable || !SensorIdentity.isUsableSensorId(serial)) return
+        executor.execute {
+            runCatching {
+                if (!autoSwitchEnabled() || WearSensorClaim.prefersSensor(serial) || findGatt(serial) == null) return@runCatching
+                returningToPhone[key(serial)] = ReturnWindow(serial, System.currentTimeMillis(), peerReportFor(serial)?.lastReadingMs)
+                reconcile()
+                announce()
+            }.onFailure { Log.stack(LOG_ID, "automatic handback", it) }
+        }
+    }
+
+    /** Newer builds arbitrate each sensor independently. A legacy netinfo claim
+     * must not globally switch off the phone radio while a second driver is active. */
+    @JvmStatic
+    fun keepPhoneRadioArmed(nodeId: String): Boolean {
+        if (Applic.isWearable) return false
+        if (!WearRoutingRequest.directRequested(nodeId)) return false
+        // Even a single-lane phone must remain capable of recovering from a
+        // missing watch when the user explicitly enabled automatic switching.
+        if (AutoSensorSwitch.isEnabled() || WearProtocol.supportsRouteControl(nodeId) == true) return true
+        val target = WearRoutingRequest.assignedSensor(nodeId) ?: return false
+        return runCatching { SensorBluetooth.mygatts()?.any {
+            SensorIdentity.isUsableSensorId(it.SerialNumber) && (!it.pauseRequested() || hasStoodDown(it.SerialNumber)) &&
+                !SensorIdentity.matches(it.SerialNumber, target)
+        } == true }.getOrDefault(false)
+    }
+
+    /** The peer told us what it is holding. */
+    @JvmStatic @JvmOverloads
+    fun onPeerReport(data: ByteArray?, sourceNode: String? = null) {
         val report = decode(data) ?: return
+        val stamp = decodeOwnershipStamp(data)
+        // A truncated/invalid extension is not a legacy ownership message.
+        if (stamp == null && data!!.size != 11 + (data[2].toInt() and 0xFF)) return
+        acceptPeerReport(report, sourceNode, null, stamp = stamp)
+    }
+
+    internal fun onDirectReadingProof(node: String, serial: String, sample: Long, generation: Long, preserveStandDown: Boolean = false, stamp: OwnershipStamp? = null) =
+        acceptPeerReport(Triple(serial, true, sample), node, generation, preserveStandDown, stamp)
+
+    private fun acceptPeerReport(report: Triple<String, Boolean, Long>, sourceNode: String?, generation: Long?, preserveStandDown: Boolean = false, stamp: OwnershipStamp? = null) {
+        if (!Applic.isWearable && !MessageSender.outgoingAllowed()) return
         // Hearing from the peer is proof it is there, whatever the last send said.
         peerDeliverable = true
-        val now = System.currentTimeMillis()
-        val id = key(report.first)
-        // Before storing: the previous word may have come under another spelling.
-        val previousOwns = peerReportFor(report.first)?.owns
-        val falseSince = resolvePeerStandDownStart(
-            previousOwns = previousOwns,
-            reportOwns = report.second,
-            currentFalseSinceMs = standDownSinceFor(report.first),
-            nowMs = now,
-        )
-        if (falseSince == null) forgetStandDown(report.first) else peerOwnsFalseSinceMs[id] = falseSince
-        peerSerials[id] = report.first
-        peerReports[id] = SensorOwnershipPolicy.PeerReport(
-            owns = report.second,
-            lastReadingMs = report.third,
-            receivedAtMs = now,
-        )
-        if (Log.doLog) {
-            Log.i(LOG_ID, "peer holds ${report.first}=${report.second} newest=${report.third}")
-        }
-        executor.execute { runCatching { reconcile() }.onFailure { Log.stack(LOG_ID, "reconcile", it) } }
-        if (falseSince != null) {
-            // An unchanged owns=false is only repeated at the heartbeat, and the
-            // tick is a minute: reconcile again when the confirmation window
-            // closes, so a real hand-back waits the window and not the tick.
-            runCatching {
-                executor.schedule(
-                    { runCatching { reconcile() }.onFailure { Log.stack(LOG_ID, "stand-down reconcile", it) } },
-                    PEER_STOOD_DOWN_CONFIRM_MS + 1_000L,
-                    TimeUnit.MILLISECONDS,
-                )
+        synchronized(directPeerProofs) {
+            val now = System.currentTimeMillis()
+            val proof = SensorOwnershipPolicy.PeerReport(owns = report.second, lastReadingMs = report.third, receivedAtMs = now)
+            // Serialize receipt and ordinary report ingress across both existing
+            // views; a suppressed receipt must not overwrite the legacy view either.
+            if (!sourceNode.isNullOrBlank() && !directPeerProofs.note(sourceNode, report.first, proof,
+                    generation = generation, preserveStandDown = preserveStandDown, stamp = stamp,
+                    legacyOrderMs = if (autoSwitchEnabled()) AUTO_SWITCH_PEER_SILENT_AFTER_MS else PEER_SILENT_AFTER_MS)) return@synchronized
+            val id = key(report.first)
+            val previousOwns = peerReportFor(report.first)?.owns
+            val since = resolvePeerStandDownStart(
+                previousOwns = previousOwns,
+                reportOwns = report.second,
+                currentFalseSinceMs = standDownSinceFor(report.first),
+                nowMs = now,
+            )
+            if (since == null) forgetStandDown(report.first) else peerOwnsFalseSinceMs[id] = since
+            peerSerials[id] = report.first
+            peerReports[id] = proof
+            if (Log.doLog) {
+                Log.i(LOG_ID, "peer holds ${report.first}=${report.second} newest=${report.third}")
             }
         }
+        executor.execute { runCatching { reconcile() }.onFailure { Log.stack(LOG_ID, "reconcile", it) } }
     }
 
     /**
@@ -552,13 +993,13 @@ object SensorOwnershipRuntime {
      * up and took the sensor back.
      */
     private fun peerReportFor(serial: String): SensorOwnershipPolicy.PeerReport? {
-        peerReports[key(serial)]?.let { return it }
+        val exact = peerReports[key(serial)]
         return peerSerials.entries
             .asSequence()
             .filter { (_, spelling) -> SensorIdentity.matches(spelling, serial) }
             .mapNotNull { (id, _) -> peerReports[id] }
             // Several spellings of one sensor: trust the most recent word.
-            .maxByOrNull { it.receivedAtMs }
+            .plus(listOfNotNull(exact)).maxByOrNull { it.receivedAtMs }
     }
 
     /**
@@ -599,8 +1040,11 @@ object SensorOwnershipRuntime {
     }
 
     private fun announceAndReconcile() {
-        announce()
+        // Publish the post-release state on this pass: otherwise the watch
+        // loses up to a minute of the phone's bounded acquisition window.
         reconcile()
+        announce()
+        WearDirectSet.tickPhone()
     }
 
     /**
@@ -627,7 +1071,9 @@ object SensorOwnershipRuntime {
         var probed = false
         sensors().forEach { serial ->
             val owns = holdsSensor(serial, now)
-            val newest = localReadings[key(serial)] ?: 0L
+            traceLocalRoute("status", serial, owns)
+            val receipt = localReadingSeenAt[key(serial)]
+            val newest = receipt?.sampleTimeMs ?: 0L
             val id = key(serial)
             // The reading time changes every minute by nature, so it is not part
             // of what counts as a change; only ownership is.
@@ -637,7 +1083,7 @@ object SensorOwnershipRuntime {
             val previous = lastAnnounced[id]
             val dueForHeartbeat = now - (lastAnnouncedAt[id] ?: 0L) >= heartbeat
             if (previous == announced && !dueForHeartbeat) return@forEach
-            val payload = encode(serial, owns, newest)
+            val payload = encode(serial, owns, newest, OwnershipStamp.capture(receipt?.arrivalElapsedMs ?: -1L))
             if (autoSwitch && !probed) {
                 probed = true
                 val delivered = MessageSender.sendSyncMessageAwait(
@@ -724,6 +1170,26 @@ object SensorOwnershipRuntime {
     private val lastAnnounced = ConcurrentHashMap<String, Pair<Boolean, Boolean>>()
     private val lastAnnouncedAt = ConcurrentHashMap<String, Long>()
 
+    // Owned by the reconciliation executor, never the BLE callback threads.
+    private val directWatchLeases = mutableMapOf<String, DirectWatchLease>()
+    private val scheduledReconcileDeadlines = mutableMapOf<String, Long>()
+
+    private fun reconcileAt(lane: String, deadlineMs: Long, nowMs: Long) {
+        if (deadlineMs <= nowMs) {
+            scheduledReconcileDeadlines.remove(lane)
+            return
+        }
+        if (scheduledReconcileDeadlines[lane] == deadlineMs) return
+        scheduledReconcileDeadlines[lane] = deadlineMs
+        executor.schedule({
+            if (scheduledReconcileDeadlines[lane] == deadlineMs) {
+                scheduledReconcileDeadlines.remove(lane)
+                runCatching { announceAndReconcile() }
+                    .onFailure { Log.stack(LOG_ID, "acquisition deadline", it) }
+            }
+        }, deadlineMs - nowMs, TimeUnit.MILLISECONDS)
+    }
+
     private fun reconcile() {
         val now = System.currentTimeMillis()
         val companionEnabled = Applic.isWearable || MessageSender.outgoingAllowed()
@@ -743,21 +1209,137 @@ object SensorOwnershipRuntime {
         val peerGone = peerGone(autoSwitch)
         val peerSilentAfterMs =
             if (autoSwitch) AUTO_SWITCH_PEER_SILENT_AFTER_MS else PEER_SILENT_AFTER_MS
+        if (!autoSwitch) returningToPhone.clear()
+        directWatchLeases.keys.removeAll { id ->
+            !Applic.isWearable || !WearSensorClaim.prefersSensor(id)
+        }
+        phoneReturnUntil.entries.removeAll { it.value <= now }
+        val phases = mutableMapOf<String, WatchReturnPhase>()
+        val iterator = returningToPhone.iterator()
+        while (iterator.hasNext()) {
+            val entry = iterator.next()
+            val window = entry.value
+            val proof = peerReportFor(window.sensor)
+            val phase = watchReturnPhase(window.startMs, now, YIELD_WINDOW_MS, peerGone, proof,
+                window.peerSampleMs, window.failed)
+            if (phase == WatchReturnPhase.COMPLETE || WearSensorClaim.prefersSensor(window.sensor)) iterator.remove()
+            else {
+                entry.setValue(window.copy(peerSampleMs = window.peerSampleMs ?: proof?.lastReadingMs,
+                    failed = phase == WatchReturnPhase.FALLBACK))
+                phases[entry.key] = phase
+            }
+        }
         sensors().forEach { serial ->
             val id = key(serial)
-            val peer = if (companionEnabled && !peerGone) confirmedPeerReportFor(serial, now) else null
-            val intent = intentFor(serial, companionEnabled)
+            val returning = returningToPhone[id] ?: returningToPhone.values.firstOrNull { SensorIdentity.matches(serial, it.sensor) }
+            val returnPhase = returning?.let { phases[key(it.sensor)] }
+            // After a failed handback, allow reacquisition of this sensor even
+            // if the phone still repeats its pre-return/connection-only claim.
+            val explicitNode = if (Applic.isWearable) WearDirectSet.watchNode()?.takeIf { WearDirectSet.watchPrefers(serial) == true }
+                else WearDirectSet.effectiveNodeFor(serial)
+            val globalGeneration = if (Applic.isWearable) null else explicitNode?.let { WearDirectSet.phoneIntent(it)?.snapshot?.generation }
+            // A tagged receipt can retrospectively confirm that the first negative
+            // was a stand-down. Arm the original deadline from the retained report,
+            // not ingress order, and cancel it when newer evidence wins.
+            val elapsed = android.os.SystemClock.elapsedRealtime()
+            val graceRemaining = if (explicitNode != null) {
+                directPeerProofs.remainingGrace(explicitNode, serial, elapsed, PEER_STOOD_DOWN_CONFIRM_MS)
+            } else standDownSinceFor(serial)?.let { (PEER_STOOD_DOWN_CONFIRM_MS - (now - it)).coerceIn(0L, PEER_STOOD_DOWN_CONFIRM_MS) }
+            reconcileAt("stand-down:$id", elapsed + (graceRemaining ?: 0L), elapsed)
+            val peer = if (companionEnabled && !peerGone && returnPhase != WatchReturnPhase.FALLBACK) {
+                if (explicitNode != null) directPeerProofs.get(explicitNode, serial, graceMs = PEER_STOOD_DOWN_CONFIRM_MS)
+                else confirmedPeerReportFor(serial, now)
+            } else null
+            val returnUntil = returning?.takeIf { returnPhase == WatchReturnPhase.WAITING }?.let { it.startMs + YIELD_WINDOW_MS }
+            val ordinaryIntent = intentFor(serial, companionEnabled)
+            val directSet = if (Applic.isWearable) WearDirectSet.watchSnapshot() else null
             val holds = holdsSensor(serial, now)
-            val shouldRead = SensorOwnershipPolicy.shouldReadLocally(
+            val intent = if (returnUntil != null) SensorOwnershipPolicy.Intent.YIELD
+                         else if (!Applic.isWearable) phoneReturnIntent(ordinaryIntent, phoneReturnUntil[id], now)
+                         else if (directSet != null) globalSetWatchIntent(ordinaryIntent, autoSwitch)
+                         else if (ordinaryIntent == SensorOwnershipPolicy.Intent.PREFER) {
+                             // Retain the legacy single-lane lease only for older peers. An available phone gets
+                             // a genuine recovery window even before its first sample.
+                             val currentPeer = peer?.takeIf { now - it.receivedAtMs in 0L..peerSilentAfterMs }
+                             val reachable = undiscoverableForMs() < PEER_UNDISCOVERABLE_GRACE_MS &&
+                                 (currentPeer != null || MessageSender.getMessageSender()?.nodes.orEmpty().isNotEmpty())
+                             val lease = resolveDirectWatchLease(
+                                 directWatchLeases[id], now, YIELD_WINDOW_MS, reachable, currentPeer,
+                                 holds && localReadingSeenAt[id] != null, peerSilentAfterMs,
+                             )
+                             directWatchLeases[id] = lease
+                             reconcileAt("watch:$id", directWatchLeaseDeadline(lease, YIELD_WINDOW_MS, peerSilentAfterMs), now)
+                             val deferred = lease.phase == DirectWatchPhase.PHONE_FALLBACK
+                             WearSensorClaim.onAcquisitionDeferred(serial, deferred)
+                             if (deferred) SensorOwnershipPolicy.Intent.NEVER else ordinaryIntent
+                         } else ordinaryIntent
+            val globalPending = if (!Applic.isWearable && explicitNode != null && globalGeneration != null &&
+                intent == SensorOwnershipPolicy.Intent.YIELD) WearDirectSet.pendingLaneRemaining(explicitNode, serial, globalGeneration) else null
+            if (globalPending == 0L && explicitNode != null && globalGeneration != null) {
+                // Even a retained pre-route peer report cannot pass the initial
+                // deadline. The phone returns the entire assignment atomically.
+                if (WearDirectSet.abortOnPhoneFallback(explicitNode, serial, globalGeneration, true) ||
+                    !WearDirectSet.acquiredGeneration(explicitNode, globalGeneration)) return@forEach
+                // An acquired route's expired cold refresh permits local recovery,
+                // but an unconfirmed cached claim cannot delay it any further.
+            }
+            // A generation proof publishes current peer ownership before it
+            // commits the durable first-proof bit under the route monitor.
+            // Re-read that peer AFTER pendingLaneRemaining: reconciliation may
+            // have captured a pre-proof null above and then observed a newly
+            // proved lane, which would otherwise return a successful Direct set.
+            val globalYield = !Applic.isWearable && explicitNode != null && globalGeneration != null &&
+                intent == SensorOwnershipPolicy.Intent.YIELD
+            val decisionNow = if (globalYield) System.currentTimeMillis() else now
+            // Grace may keep an already-yielded phone off briefly. It must not
+            // stand a collecting phone down again on an explicit negative.
+            val decisionGrace = if (releaseState.isReleased(serial)) PEER_STOOD_DOWN_CONFIRM_MS else 0L
+            val decisionPeer = if (globalYield) {
+                if (companionEnabled && !peerGone && directPeerProofs.confirmed(explicitNode!!, serial, globalGeneration!!))
+                    directPeerProofs.get(explicitNode, serial, graceMs = decisionGrace) else null
+            } else peer
+            // A pending global lane uses the route's elapsed budget, not the
+            // legacy wall-clock yield timer. A proven lane resumes ordinary
+            // ownership-loss arbitration and never reopens initial acquisition.
+            val effectiveYield = if (globalYield) {
+                yieldWindows.remove(id)
+                DirectAcquisitionBudget.yieldUntil(decisionNow, globalPending, peerGone).also {
+                    reconcileAt("global:$id", it, decisionNow)
+                }
+            } else returnUntil ?: yieldDeadline(id, intent, peer, now, peerGone)
+            var shouldRead = SensorOwnershipPolicy.shouldReadLocally(
                 isPhone = !Applic.isWearable,
                 intent = intent,
                 localHasConnection = holds,
                 localLastReadingMs = localReadings[id] ?: 0L,
-                peer = peer,
-                nowMs = now,
+                peer = decisionPeer,
+                nowMs = decisionNow,
                 peerSilentAfterMs = peerSilentAfterMs,
-                yieldUntilMs = yieldDeadline(id, intent, peer, now, peerGone),
+                yieldUntilMs = effectiveYield,
             )
+            if (!Applic.isWearable && intent == SensorOwnershipPolicy.Intent.YIELD && explicitNode != null &&
+                globalGeneration != null && shouldRead) {
+                if (WearDirectSet.abortOnPhoneFallback(explicitNode, serial, globalGeneration, true) ||
+                    !WearDirectSet.acquiredGeneration(explicitNode, globalGeneration)) return@forEach
+                // The watch can keep collecting while the phone is away. Resume
+                // locally without revoking Direct, then yield on selected-peer proof.
+                // Re-read after the route decision in case a reunion raced fallback.
+                if (!peerGone && directPeerProofs.confirmed(explicitNode, serial, globalGeneration)) {
+                    val current = directPeerProofs.get(explicitNode, serial, graceMs = decisionGrace)
+                    if (current?.hasReadingProof == true &&
+                        System.currentTimeMillis() - current.receivedAtMs in 0L..peerSilentAfterMs) shouldRead = false
+                }
+                if (shouldRead) {
+                    if (directPeerProofs.awaitNextReport(explicitNode, serial, globalGeneration,
+                            peerGone, System.currentTimeMillis(), peerSilentAfterMs)) {
+                        WearDirectSet.requestAcquiredRefresh(explicitNode, globalGeneration)
+                    } else if (!peerGone) {
+                        val current = directPeerProofs.get(explicitNode, serial, graceMs = decisionGrace)
+                        if (current?.hasReadingProof == true &&
+                            System.currentTimeMillis() - current.receivedAtMs in 0L..peerSilentAfterMs) shouldRead = false
+                    }
+                }
+            }
             val released = releaseState.isReleased(serial)
             when {
                 !shouldRead && !released -> release(serial)
@@ -766,7 +1348,7 @@ object SensorOwnershipRuntime {
                 // connection. Reconnecting only ever happened on the way back
                 // from a release, so a device that was armed while the sensor
                 // was simply not its own sat here doing nothing at all.
-                shouldRead && autoSwitch && !holds -> nudge(serial)
+                shouldRead && (autoSwitch || (Applic.isWearable && WearSensorClaim.prefersSensor(serial))) && !holds -> nudge(serial)
             }
         }
     }
@@ -783,7 +1365,7 @@ object SensorOwnershipRuntime {
         resolveSensorOwnershipIntent(
             isWearable = Applic.isWearable,
             companionEnabled = companionEnabled,
-            directRequested = Applic.isWearable && WearSensorClaim.isDirectRequested(),
+            directRequested = Applic.isWearable && WearSensorClaim.prefersSensor(serial),
             assignedToWatch = !Applic.isWearable && assignedToWatch(serial),
         )
 
@@ -792,8 +1374,8 @@ object SensorOwnershipRuntime {
      *
      * The window opens when the handover starts and closes once it expires; if
      * the watch took the sensor in the meantime the ordinary rules keep the phone
-     * off anyway. A handover that failed is retried periodically, so a watch that
-     * was out of range gets another chance without the user touching anything.
+     * off anyway. A failed global Direct set ends the entire request; only the
+     * bounded legacy route retains its original periodic retry behavior.
      */
     private fun yieldDeadline(
         id: String,
@@ -802,40 +1384,26 @@ object SensorOwnershipRuntime {
         now: Long,
         peerGone: Boolean = false,
     ): Long {
+        val previous = yieldWindows[id]
         val window = resolveYieldWindow(
             intent = intent,
-            peerOwns = peer?.owns == true,
+            peerOwns = peer?.hasReadingProof == true,
             peerGone = peerGone,
-            startedAtMs = yieldStartedAt[id],
+            startedAtMs = previous?.startedAtMs,
+            completed = previous?.completed == true,
             nowMs = now,
             windowMs = YIELD_WINDOW_MS,
             retryIntervalMs = YIELD_RETRY_INTERVAL_MS,
         )
-        if (window.startedAtMs == null) yieldStartedAt.remove(id) else yieldStartedAt[id] = window.startedAtMs
+        if (window.startedAtMs == null) yieldWindows.remove(id) else yieldWindows[id] = window
+        reconcileAt("phone:$id", window.deadlineMs, now)
         window.logMessage?.let { Log.i(LOG_ID, it.replace("%s", id)) }
         return window.deadlineMs
     }
 
     /** Whether the user has assigned the sensor to the watch, read from prefs. */
     private fun assignedToWatch(serial: String): Boolean = runCatching {
-        val prefs = Applic.app
-            ?.getSharedPreferences("wear_routing_request", android.content.Context.MODE_PRIVATE)
-            ?: return@runCatching false
-        val requestedNodes = prefs.all
-            .filter { (prefKey, value) -> prefKey.startsWith("direct.") && value == true }
-            .keys
-            .map { it.removePrefix("direct.") }
-        requestedNodes.any { nodeId ->
-            val assigned = prefs.getString("sensor.$nodeId", null)
-            if (!assigned.isNullOrBlank()) {
-                SensorIdentity.matches(assigned, serial)
-            } else {
-                // Absence-only migration for requests saved by older builds:
-                // they meant the sensor selected when direct mode was enabled,
-                // not every sensor on the phone.
-                SensorIdentity.matches(SensorIdentity.resolveMainSensor(), serial)
-            }
-        }
+        WearRoutingRequest.directNodes().any { node -> WearRoutingRequest.effectiveAssignedSensors(node).any { SensorIdentity.matches(it, serial) } }
     }.getOrDefault(false)
 
     /**
@@ -851,17 +1419,10 @@ object SensorOwnershipRuntime {
             "wear_routing_request",
             android.content.Context.MODE_PRIVATE,
         )
-        val directNodes = prefs.all
-            .filter { (prefKey, value) -> prefKey.startsWith("direct.") && value == true }
-            .keys
-            .map { it.removePrefix("direct.") }
-            .filter { it.isNotBlank() }
+        val directNodes = WearRoutingRequest.directNodes().filter { it.isNotBlank() }
         if (directNodes.isEmpty()) return
 
-        val fallback = SensorIdentity.resolveMainSensor()
-        val assignedSensors = directNodes.mapNotNull { nodeId ->
-            prefs.getString("sensor.$nodeId", null)?.takeIf { it.isNotBlank() } ?: fallback
-        }.distinctBy(::key)
+        val assignedSensors = directNodes.flatMap(WearRoutingRequest::assignedSensors).distinctBy(::key)
         directNodes.forEach { nodeId -> MessageSender.sendDirectSensorStop(nodeId) }
         val editor = prefs.edit()
         directNodes.forEach { nodeId ->
@@ -871,9 +1432,10 @@ object SensorOwnershipRuntime {
         editor.apply()
 
         peerReports.clear()
+        directPeerProofs.clear()
         peerSerials.clear()
         peerOwnsFalseSinceMs.clear()
-        yieldStartedAt.clear()
+        yieldWindows.clear()
         assignedSensors.forEach { serial ->
             releaseState.resume(serial)
             findGatt(serial)?.let { gatt ->
@@ -894,6 +1456,7 @@ object SensorOwnershipRuntime {
         releaseState.release(serial)
         // Readings from before the release prove nothing about holding it later.
         localReadingSeenAt.remove(key(serial))
+        localReadings.remove(key(serial))
         Log.i(LOG_ID, "standing down from $serial: the other device is reading it")
         val gatt = findGatt(serial) ?: return
         runCatching {
@@ -904,6 +1467,16 @@ object SensorOwnershipRuntime {
 
     private fun resume(serial: String, reason: String = "the other device is no longer reading it") {
         releaseState.resume(serial)
+        if (!Applic.isWearable && autoSwitchEnabled() && assignedToWatch(serial) &&
+            !runCatching { Natives.getusebluetooth() }.getOrDefault(true)
+        ) {
+            // Recover a disabled native radio left by an older build’s direct
+            // claim, but only on the actual transition back to this phone.
+            MessageReceiver.runNativeOp("restore phone radio for hand-back") {
+                if (autoSwitchEnabled() && assignedToWatch(serial) && !Natives.getusebluetooth() &&
+                    !releaseState.isReleased(serial)) Applic.app?.let { Applic.setbluetooth(it, true) }
+            }
+        }
         val gatt = findGatt(serial)
         if (gatt == null) {
             // Nothing to reconnect: this device has no driver for the sensor, so
@@ -961,6 +1534,7 @@ object SensorOwnershipRuntime {
     }
 
     private fun forgetPeerReport(serial: String) {
+        directPeerProofs.forget(serial)
         val matchingKeys = peerSerials.entries
             .filter { (id, spelling) -> id == key(serial) || SensorIdentity.matches(spelling, serial) }
             .map { it.key }
@@ -1037,15 +1611,21 @@ object SensorOwnershipRuntime {
 
     private const val VERSION = 1
 
-    private fun encode(serial: String, owns: Boolean, lastReadingMs: Long): ByteArray {
+    internal fun encode(serial: String, owns: Boolean, lastReadingMs: Long, stamp: OwnershipStamp? = null): ByteArray {
         val serialBytes = serial.toByteArray(StandardCharsets.UTF_8)
-        return ByteBuffer.allocate(1 + 1 + 1 + serialBytes.size + 8)
-            .put(VERSION.toByte())
-            .put(if (owns) 1 else 0)
-            .put(serialBytes.size.toByte())
-            .put(serialBytes)
-            .putLong(lastReadingMs)
-            .array()
+        val buffer = ByteBuffer.allocate(1 + 1 + 1 + serialBytes.size + 8 + if (stamp != null) 24 else 0)
+            .put(VERSION.toByte()).put(if (owns) 1 else 0).put(serialBytes.size.toByte()).put(serialBytes).putLong(lastReadingMs)
+        if (stamp != null) buffer.putLong(stamp.boot).putLong(stamp.sentNanos).putLong(stamp.receiptMs)
+        return buffer.array()
+    }
+
+    internal fun decodeOwnershipStamp(data: ByteArray?): OwnershipStamp? {
+        val bytes = data ?: return null
+        if (bytes.size < 11) return null
+        val offset = 11 + (bytes[2].toInt() and 0xFF)
+        if (bytes.size != offset + 24) return null
+        val buffer = ByteBuffer.wrap(bytes, offset, 24)
+        return OwnershipStamp(buffer.long, buffer.long, buffer.long).takeIf { it.valid }
     }
 
     /** [serial, owns, lastReadingMs], or null when malformed. */

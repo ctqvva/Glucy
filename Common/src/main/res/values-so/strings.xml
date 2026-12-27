@@ -4025,4 +4025,6 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="health_connect_import_resting_heart_rate_desc">Muuji calaamadaha garaaca nasashada iyo garaaca cadaadiska dhiigga</string>
     <string name="health_connect_resting_heart_rate_permission_needed">U oggolow gelitaanka garaaca nasashada gudaha Health Connect</string>
     <string name="resting_heart_rate_tooltip_value">Nasasho %1$d bpm</string>
+    <string name="wear_sensor_setup_rejected">Dareemaha %1$s lama diyaarin karin. Hubi in lagu dejiyey saacadda, ka dibna mar kale isku day.</string>
+    <string name="wear_medtrum_setup_rejected">Medtrum %1$s lama diyaarin karin. Saacaddu waxay taageertaa dejinta hal Medtrum oo keliya. Haddii aadan isticmaalin gudbiyihii hore, farta ku hay qaybta Dareemayaasha ee saacadda oo dooro Illow. Cabbirradiisa sidoo kale waa laga saarayaa saacadda. Ka dib mar kale isku day.</string>
 </resources>

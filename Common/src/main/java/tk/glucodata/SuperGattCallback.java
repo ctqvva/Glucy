@@ -278,6 +278,13 @@ public abstract class SuperGattCallback extends BluetoothGattCallback {
         return false;
     }
 
+    /** Declared interval of accepted live samples, not history rows or BLE polling. Zero is unknown. */
+    /** Remaining legitimate wait for a transferable setup (not for ownership).
+     * Zero means attempt normal setup now; it is never evidence of a reading. */
+    public long watchSetupWaitMillis(long now) { return 0L; }
+
+    public int getReadingIntervalMinutes() { return 0; }
+
     public synchronized void setPause(boolean pause) {
         if (!pause && retired) return;
         this.stop = pause;

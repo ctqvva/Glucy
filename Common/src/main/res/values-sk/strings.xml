@@ -1899,6 +1899,8 @@ Stlačením OK sa v tomto telefóne vytvorí pripojenie a zobrazí sa QR kód, k
     <string name="wear_auto_sensor_switch_on_desc">Telefón a hodinky si senzor odovzdávajú samy, takže ho číta to zariadenie, ktoré je v jeho dosahu.</string>
     <string name="wear_auto_sensor_switch_off_desc">Senzor číta len zariadenie, ktoré vyberiete.</string>
     <string name="wear_direct_sensor_on_watch">Priamy senzor v hodinkách</string>
+    <string name="wear_sensor_setup_rejected">Senzor %1$s sa nepodarilo pripraviť. Skontrolujte, či je nastavený v hodinkách, a skúste to znova.</string>
+    <string name="wear_medtrum_setup_rejected">Medtrum %1$s sa nepodarilo pripraviť. Hodinky podporujú iba jedno nastavenie Medtrum. Ak už starý vysielač nepoužívate, podržte ho na obrazovke Senzory v hodinkách a vyberte Zabudnúť. Z hodiniek sa odstránia aj jeho merania. Potom to skúste znova.</string>
     <string name="wear_direct_sensor_watch_desc">Hodinky naskenujú senzor a po prvom prijatom meraní prevezmú Bluetooth.</string>
     <string name="wear_direct_sensor_phone_desc">Režim sprievodného zariadenia: telefón skenuje a odosiela merania.</string>
     <string name="wear_claim_state_phone_owns">Senzor vlastní telefón</string>
