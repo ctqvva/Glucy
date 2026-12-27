@@ -231,12 +231,13 @@ internal object SibionicsPeerTimeline {
     }
 
     /** Reject ambiguous, truncated or unbound metadata without affecting ordinary history. */
-    fun decode(buf: ByteBuffer, pos: Int, triplesStart: Int, count: Int): SibionicsPeerTimes? {
-        if (count !in 1..MAX_CHUNK_ROWS || triplesStart < 0 || triplesStart + count * 16 > pos ||
-            pos < 0 || pos + TRAILER_HEADER_BYTES > buf.limit()) return null
+    fun decode(buf: ByteBuffer, pos: Int, triplesStart: Int, count: Int): Pair<SibionicsPeerTimes, Int>? {
+        if (count !in 1..MAX_CHUNK_ROWS || triplesStart < 0 || pos < 0 || triplesStart > pos - count * 16 ||
+            pos > buf.limit() - TRAILER_HEADER_BYTES) return null
         val session = buf.getLong(pos + 4)
         val size = buf.getShort(pos + 12).toInt() and 0xFFFF
-        if (session <= 0L || size !in 1..count || pos + TRAILER_HEADER_BYTES + size * ENTRY_BYTES != buf.limit()) return null
+        val length = TRAILER_HEADER_BYTES + size * ENTRY_BYTES
+        if (session <= 0L || size !in 1..count || length > buf.limit() - pos) return null
         val samples = LinkedHashMap<Long, SibionicsSequenceTime>()
         val indices = HashSet<Int>()
         repeat(size) { i ->
@@ -250,6 +251,6 @@ internal object SibionicsPeerTimeline {
             if (seconds < session / 1000L || buf.getInt(rowAt + 8) <= 0 || !sample.matchesRawLane(buf.getInt(rowAt + 12).toLong()) ||
                 samples.put(seconds, sample) != null) return null
         }
-        return SibionicsPeerTimes(session, samples)
+        return SibionicsPeerTimes(session, samples) to (pos + length)
     }
 }
