@@ -134,6 +134,155 @@ class WearHandoffLaneTests {
         assertEquals(25L, prefs.getLong("sibionics_test_cursor_$second", -1L))
     }
 
+    @Test fun staleICanHandoffCannotRewindReceiverCoveredEdge() {
+        val sensor = "0123456789ABCDEF"
+        val seq = tk.glucodata.drivers.icanhealth.ICanHealthConstants.PREF_HISTORY_EDGE_SEQUENCE_PREFIX + sensor
+        val time = tk.glucodata.drivers.icanhealth.ICanHealthConstants.PREF_HISTORY_EDGE_TIMESTAMP_PREFIX + sensor
+        val base = 1_700_000_000_000L
+        prefs.edit().putStringSet("icanhealth_sensors", setOf("$sensor|AA:BB:CC:DD:EE:FF|iCan"))
+            .putInt(seq, 30).putLong(time, base).commit()
+        SensorIdentity.invalidateCaches()
+        assertFalse(SensorOwnershipRuntime.readsLocally(sensor))
+        val wire = ManagedSensorHandoff.forSelectedSensor(Applic.app, sensor)
+        val standby = ManagedSensorHandoff.createStandbyPayload(Applic.app, sensor)
+        val root = JSONObject(String(wire, Charsets.UTF_8))
+        assertEquals(sensor, root.getString("managedSensorId"))
+        val entries = root.getJSONArray("entries")
+        assertTrue((0 until entries.length()).any { entries.getJSONObject(it).optString("key") == seq })
+        assertTrue((0 until entries.length()).any { entries.getJSONObject(it).optString("key") == time })
+        // Receiver previously collected a newer reading, now stood down; source
+        // only has the older edge from before that interval.
+        prefs.edit().putInt(seq, 33).putLong(time, base + 180_000).commit()
+        assertTrue(ManagedSensorHandoff.applyIncomingForDirect(Applic.app, wire, sensor))
+        assertEquals(33, prefs.getInt(seq, -1))
+        assertEquals(base + 180_000, prefs.getLong(time, -1))
+        // Both existing envelope versions are kept; older sender's legacy transfer
+        // and standby setup cannot rewind the receiver either.
+        for (oldWire in listOf(wire, standby)) {
+            assertTrue(ManagedSensorHandoff.applyIncoming(Applic.app, oldWire))
+            assertEquals(33, prefs.getInt(seq, -1))
+            assertEquals(base + 180_000, prefs.getLong(time, -1))
+        }
+    }
+
+    @Test fun iCanHandoffCoveredEdgeRequiresCompleteAdvancingPairForExistingOrNewCallback() {
+        val sensor = "0123456789ABCDEF"
+        val seq = tk.glucodata.drivers.icanhealth.ICanHealthConstants.PREF_HISTORY_EDGE_SEQUENCE_PREFIX + sensor
+        val time = tk.glucodata.drivers.icanhealth.ICanHealthConstants.PREF_HISTORY_EDGE_TIMESTAMP_PREFIX + sensor
+        val base = 1_700_000_000_000L
+        prefs.edit().putStringSet("icanhealth_sensors", setOf("$sensor|AA:BB:CC:DD:EE:FF|iCan")).commit()
+        SensorIdentity.invalidateCaches()
+        fun setEdge(sequence: Int, stamp: Long) = prefs.edit().putInt(seq, sequence).putLong(time, stamp).commit()
+        fun wire(sequence: Int, stamp: Long): JSONObject {
+            setEdge(sequence, stamp)
+            return JSONObject(ManagedSensorHandoff.forSelectedSensor(Applic.app, sensor).toString(Charsets.UTF_8))
+        }
+        fun apply(root: JSONObject) = assertTrue(ManagedSensorHandoff.applyIncomingForDirect(Applic.app, root.toString().toByteArray(), sensor))
+        fun assertEdge(sequence: Int, stamp: Long) {
+            assertEquals(sequence, prefs.getInt(seq, -1))
+            assertEquals(stamp, prefs.getLong(time, -1))
+        }
+        val equal = wire(33, base + 250_000)
+        val invalid = wire(36, 0L)
+        val advance = wire(36, base + 360_000)
+        val partial = JSONObject(advance.toString())
+        val fields = partial.getJSONArray("entries")
+        for (i in fields.length() - 1 downTo 0) if (fields.getJSONObject(i).optString("key") == time) fields.remove(i)
+        val split = JSONObject(advance.toString())
+        val splitFields = split.getJSONArray("entries")
+        for (i in 0 until splitFields.length()) if (splitFields.getJSONObject(i).optString("key") == time)
+            splitFields.getJSONObject(i).put("key", time.replace(sensor, sensor.lowercase()))
+        setEdge(33, base + 180_000)
+        for (ignored in listOf(equal, invalid, partial, split)) {
+            apply(ignored)
+            assertEdge(33, base + 180_000)
+        }
+        // Both existing and absent callback paths use the same monotonic pair merge.
+        val callback = tk.glucodata.drivers.icanhealth.ICanHealthBleManager(sensor, 0L)
+        SensorBluetooth.gattcallbacks.add(callback)
+        try {
+            assertFalse(SensorOwnershipRuntime.readsLocally(sensor))
+            val cache = callback.javaClass.getDeclaredField("persistedCoveredSequence").apply { isAccessible = true }
+            val cachedTime = callback.javaClass.getDeclaredField("persistedCoveredTimestampMs").apply { isAccessible = true }
+            apply(equal)
+            assertEdge(33, base + 180_000)
+            assertEquals(33, cache.getInt(callback))
+            apply(advance)
+            assertEdge(36, base + 360_000)
+            assertEquals(36, cache.getInt(callback))
+            assertEquals(base + 360_000, cachedTime.getLong(callback))
+            // Ownership may have changed after the outer handoff guard ran. The
+            // driver's synchronized adoption must check its current local link too.
+            val gatt = org.robolectric.shadow.api.Shadow.newInstanceOf(android.bluetooth.BluetoothGatt::class.java)
+            val connected = SuperGattCallback::class.java.getDeclaredField("locallyConnectedGatt").apply { isAccessible = true }
+            callback.mBluetoothGatt = gatt
+            connected.set(callback, gatt)
+            try {
+                assertTrue(SensorOwnershipRuntime.readsLocally(sensor))
+                assertTrue(tk.glucodata.drivers.icanhealth.ICanHealthRegistry.importHandoffCoveredEdge(Applic.app, sensor, 39, base + 540_000))
+                assertEdge(36, base + 360_000)
+                assertEquals(36, cache.getInt(callback))
+            } finally {
+                connected.set(callback, null)
+                callback.mBluetoothGatt = null
+            }
+        } finally {
+            SensorBluetooth.gattcallbacks.remove(callback)
+            callback.destroy()
+        }
+        prefs.edit().remove(seq).remove(time).commit()
+        apply(advance)
+        assertEdge(36, base + 360_000)
+        // If a callback retains a case variant, adopt using its actual persisted
+        // key. A greater sequence remains valid even when its timestamp is older,
+        // matching the existing covered-edge writer rather than inventing a clock rule.
+        val lower = sensor.lowercase()
+        val lowerSeq = seq.replace(sensor, lower)
+        val lowerTime = time.replace(sensor, lower)
+        prefs.edit().putInt(lowerSeq, 33).putLong(lowerTime, base + 180_000).commit()
+        val caseCallback = tk.glucodata.drivers.icanhealth.ICanHealthBleManager(lower, 0L)
+        SensorBluetooth.gattcallbacks.add(caseCallback)
+        try {
+            assertTrue(tk.glucodata.drivers.icanhealth.ICanHealthRegistry.importHandoffCoveredEdge(Applic.app, sensor, 39, base + 120_000))
+            assertEquals(39, prefs.getInt(lowerSeq, -1))
+            assertEquals(base + 120_000, prefs.getLong(lowerTime, -1))
+            assertEdge(36, base + 360_000)
+        } finally {
+            SensorBluetooth.gattcallbacks.remove(caseCallback)
+            caseCallback.destroy()
+        }
+    }
+
+    @Test fun legacyUnscopedICanSetupKeepsEveryValidPairIndependent() {
+        val a = "0123456789ABCDEF"
+        val b = "FEDCBA9876543210"
+        val seq = tk.glucodata.drivers.icanhealth.ICanHealthConstants.PREF_HISTORY_EDGE_SEQUENCE_PREFIX
+        val time = tk.glucodata.drivers.icanhealth.ICanHealthConstants.PREF_HISTORY_EDGE_TIMESTAMP_PREFIX
+        val base = 1_700_000_000_000L
+        prefs.edit().putStringSet("icanhealth_sensors", setOf("$a|AA:BB:CC:DD:EE:FF|iCan", "$b|AA:BB:CC:DD:EE:01|iCan"))
+            .putInt(seq + a, 30).putLong(time + a, base).putInt(seq + b, 12).putLong(time + b, base).commit()
+        SensorIdentity.invalidateCaches()
+        val root = JSONObject(ManagedSensorHandoff.forSelectedSensor(Applic.app, a).toString(Charsets.UTF_8))
+        val sibling = JSONObject(ManagedSensorHandoff.forSelectedSensor(Applic.app, b).toString(Charsets.UTF_8)).getJSONArray("entries")
+        for (i in 0 until sibling.length()) {
+            val field = sibling.getJSONObject(i)
+            if (field.optString("key") == seq + b || field.optString("key") == time + b) {
+                field.put("key", field.optString("key").replace(b, b.lowercase()))
+            }
+            root.getJSONArray("entries").put(field)
+        }
+        for (managed in listOf(JSONObject.NULL, a)) {
+            prefs.edit().putInt(seq + a, 33).putLong(time + a, base + 180_000)
+                .putInt(seq + b, 9).putLong(time + b, base - 180_000).commit()
+            root.put("managedSensorId", managed)
+            assertTrue(ManagedSensorHandoff.applyIncoming(Applic.app, root.toString().toByteArray()))
+            assertEquals(33, prefs.getInt(seq + a, -1))
+            assertEquals(base + 180_000, prefs.getLong(time + a, -1))
+            assertEquals(12, prefs.getInt(seq + b, -1))
+            assertEquals(base, prefs.getLong(time + b, -1))
+        }
+    }
+
     @Test fun legacyAndModernRouteApplyPersistTheSameVersionedCommandBeforeDispatch() {
         prefs.edit().putStringSet("sibionics_managed_sensors", setOf(record(first), record(second))).commit()
         ManagedCurrentSensor.set(first)
