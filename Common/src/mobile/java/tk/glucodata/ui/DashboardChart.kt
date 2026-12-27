@@ -4870,47 +4870,51 @@ fun InteractiveGlucoseChart(
                 journalChipWidth(label, chipMacros[index])
             }
             // Compact overlapping preferred label rectangles before the solver spreads them
-            // across the curve. Evaluate only the mathematically independent active window of
-            // mergeable (CARBS/INSULIN) markers around the viewport instead of walking the
-            // entire journal database on every layout/Y-range change.
+            // across the curve. Evaluate only the mathematically independent gap-bounded slice of
+            // mergeable (CARBS/INSULIN) markers around the viewport and preserve incremental leader
+            // state across pans so wide gapless runs never shift piles or recompute earlier prefixes.
+            val densityLeaderCache = remember(
+                mergeableOverlayMarkers, journalChipLayoutZoom, overlayDataWidthPx, chartHeightPx,
+                journalChipTextStyle, journalChipMacroStyle, journalChipDensity, renderedYMin, renderedYMax,
+                insulinStyle, chartLocale, hasMealMacros
+            ) {
+                JournalChipDensity.LeaderCache(
+                    durationMillis = journalChipLayoutZoom,
+                    chartWidth = overlayDataWidthPx,
+                    chipHeight = journalChipPillHeightPx,
+                    gap = journalChipGapPx,
+                )
+            }
             val densityPileOfEntry = if (mergeableOverlayMarkers.isEmpty() || chipMarkers.isEmpty()) {
                 emptyMap()
             } else {
                 val maxFoldMillis = kotlin.math.ceil(
                     (widestJournalChipPx + 1f + journalChipGapPx).toDouble() *
                         journalChipLayoutZoom / overlayDataWidthPx.coerceAtLeast(1f)
-                ).toLong().coerceAtLeast(1L)
+                ).toLong().coerceAtLeast(1L) + 1L
                 val sliceRange = JournalChipDensity.windowSliceRange(
                     timestamps = mergeableOverlayTimestamps,
                     windowStart = chipMarkers.first().timestamp,
                     windowEnd = chipMarkers.last().timestamp,
                     maxFoldMillis = maxFoldMillis
                 )
-                if (sliceRange.isEmpty()) {
-                    emptyMap()
-                } else {
-                    val entries = mergeableOverlayMarkers.subList(sliceRange.first, sliceRange.last + 1)
-                    val leaders = JournalChipDensity.leaders(
-                        entries.map { marker ->
-                            val label = chipLabel(marker)
-                            val macros = journalMealMacroText(marker.mealMacros, compact = true, context = journalChipContext)
-                            JournalChipDensity.Entry(
-                                marker.timestamp,
-                                journalChipWidth(label, macros),
-                                journalChipKind(marker),
-                                journalChipBaseTop(marker) + journalChipPillInsetYPx,
-                                height = journalChipReservedHeight(marker),
-                                isMeal = marker.type == JournalEntryType.CARBS
-                            )
-                        },
-                        journalChipLayoutZoom, overlayDataWidthPx, journalChipPillHeightPx, journalChipGapPx
-                    )
-                    HashMap<Long, Long>(entries.size * 2).apply {
-                        for (i in entries.indices) {
-                            put(entries[i].entryId, entries[leaders[i]].entryId)
-                        }
+                densityLeaderCache.resolve(
+                    sliceRange = sliceRange,
+                    idAt = { idx -> mergeableOverlayMarkers[idx].entryId },
+                    entryAt = { idx ->
+                        val marker = mergeableOverlayMarkers[idx]
+                        val label = chipLabel(marker)
+                        val macros = journalMealMacroText(marker.mealMacros, compact = true, context = journalChipContext)
+                        JournalChipDensity.Entry(
+                            marker.timestamp,
+                            journalChipWidth(label, macros),
+                            journalChipKind(marker),
+                            journalChipBaseTop(marker) + journalChipPillInsetYPx,
+                            height = journalChipReservedHeight(marker),
+                            isMeal = marker.type == JournalEntryType.CARBS
+                        )
                     }
-                }
+                )
             }
             // Entries showing the same thing closer together than a few dp can't be told apart on
             // screen, as with a loop's equal doses on a wide zoom; the later ones fold behind the
