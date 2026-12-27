@@ -53,7 +53,17 @@ class WearDirectSetTests {
         assertTrue(WearDirectSet.deferSetup(node, state.epoch, roster, 40 * 60_000))
         assertEquals(deadline, WearDirectSet.phoneIntent(node)!!.setupWait!!.untilElapsed)
         val prepared = roster.map { prepare(node, it, state.epoch) }
-        assertNull(WearDirectSet.commitPreparedAll(node, state.epoch, prepared.take(1), eligible = { setOf(first) }))
+        assertNull(WearDirectSet.commitPreparedAll(node, state.epoch, prepared, eligible = { roster }))
+        assertFalse(WearDirectSet.finishSetupWait(node, state.epoch, roster, deadline))
+        assertFalse(WearDirectSet.finishSetupWait(node, state.epoch, setOf(first), deadline - 1))
+        assertTrue(WearDirectSet.finishSetupWait(node, state.epoch, roster, deadline - 1))
+        assertEquals(WearDirectSet.STATUS_PENDING, WearDirectSet.status(node))
+        // Receiver setup can complete after the original warmup deadline: the
+        // exact complete roster ACK is independently bounded from here.
+        val elapsed = android.os.SystemClock.elapsedRealtime()
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(deadline - elapsed + 1))
+        assertFalse(WearDirectSet.validSetupWait(pending, roster))
+        assertNull(WearDirectSet.commitPreparedAll(node, state.epoch, prepared.take(1), eligible = { setOf(first, third) }))
         val complete = WearDirectSet.commitPreparedAll(node, state.epoch, prepared, eligible = { roster })!!
         assertEquals(roster, complete.lanes.keys)
         assertNull(WearDirectSet.phoneIntent(node)!!.setupWait)

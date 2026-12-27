@@ -256,6 +256,9 @@ internal object WearDirectSet {
                 if (migrating != null) return false
                 return deferSetup(node, epoch, required, remaining) || fail()
             }
+            // Readiness ended the warmup preflight. Setup delivery has its own
+            // bounded receipts; it must not consume the old warmup deadline.
+            if (wait != null && !finishSetupWait(node, epoch, required)) return fail()
             val context = Applic.app ?: return fail()
             val prepared = ArrayList<WearDirectSetup.Pending>()
             for (id in required) {
@@ -308,6 +311,14 @@ internal object WearDirectSet {
             setupWait = SetupWait(roster, SystemClock.elapsedRealtime() + remaining + RETRY_MS))) // allow one ownership tick
     }
 
+    @Synchronized internal fun finishSetupWait(node: String, epoch: Long, roster: Set<String>,
+                                                  now: Long = SystemClock.elapsedRealtime()): Boolean {
+        val state = phoneIntent(node)?.takeIf { it.epoch == epoch && it.snapshot.enabled && it.snapshot.lanes.isEmpty() }
+            ?: return false
+        if (!validSetupWait(state, roster, now)) return false
+        return savePhone(node, state.copy(setupWait = null))
+    }
+
     private fun migrationIntent(node: String, command: WearRouteProtocol.Command): Intent? =
         if (command.direct && phoneIntent(node) == null && WearRoutingRequest.currentCommand(node) == command)
             Intent(Snapshot(command.generation, true, emptyMap())) else null
@@ -325,7 +336,7 @@ internal object WearDirectSet {
         val supplied = prepared.map { it.ticket.sensor }.toSet()
         if (!state.snapshot.enabled || state.epoch != epoch || state.snapshot.lanes.isNotEmpty() ||
             !validBatch(required) || supplied != required || prepared.size != required.size ||
-            (state.setupWait != null && !validSetupWait(state, required)) ||
+            state.setupWait != null ||
             (migrating != null && required.none { SensorIdentity.matches(it, migrating.serial) }) ||
             prepared.any { it.nodeId != node || it.routeEpoch != epoch || it.result.get() != true } ||
             required.any { WearRoutingRequest.assignedElsewhere(node, it) }) return null
