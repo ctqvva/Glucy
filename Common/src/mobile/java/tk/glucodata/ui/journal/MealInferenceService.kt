@@ -212,7 +212,7 @@ class MealInferenceService : Service() {
                 }
             }
             val hints = if (mlKitInitialized && images.isNotEmpty()) runBlocking {
-                visualMealHints(images.last()).ifBlank { citrusClues(images.last()) }
+                visualMealHints(applicationContext, images.last())
             } else ""
             if (request.what == NANO_REQUEST) {
                 val result = runBlocking {

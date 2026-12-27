@@ -39,17 +39,14 @@ class MealPhotoDecodeTests {
         assertEquals(upright, upright.mealCrop(Float.NaN))
     }
 
-    @Test fun citrusHintRequiresAnIsolatedPatchAndAnAdditionalVisualCue() {
+    @Test fun unavailableImageEmbedderLeavesTheModelPromptUnchanged() = runBlocking {
         val frame = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
         val paint = android.graphics.Paint().apply { color = android.graphics.Color.rgb(240, 130, 12) }
         val canvas = android.graphics.Canvas(frame)
         canvas.drawCircle(48f, 48f, 24f, paint)
-        assertEquals("", citrusClues(frame))
         paint.color = android.graphics.Color.GREEN
         canvas.drawRect(39f, 16f, 50f, 23f, paint)
-        org.junit.Assert.assertTrue(citrusClues(frame).contains("mandarin"))
-        frame.eraseColor(android.graphics.Color.rgb(240, 130, 12))
-        assertEquals("", citrusClues(frame))
+        assertEquals("", visualMealHints(RuntimeEnvironment.getApplication(), frame))
     }
 
     @Test fun smallJpegKeepsItsDimensions() {

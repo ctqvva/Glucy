@@ -139,12 +139,31 @@ class MealPipelineTests {
         }
     }
 
-    @Test fun visualHintsRankAlternativesAndAbstainOnNonFoodOrInvalidVectors() {
+    @Test fun visualHintsUsePieceNamesAcrossTheBundledCatalog() {
+        val foods = tk.glucodata.data.food.CommonFoods.get(RuntimeEnvironment.getApplication(), java.util.Locale.ENGLISH)
+        val names = foods.pieceNames()
+        assertTrue(names.containsAll(listOf("Pear", "Croissant", "Taco with beef")))
+        assertFalse("Rice, white, cooked" in names)
+    }
+
+    @Test fun visualHintsRequireCompetingMatchesAheadOfNonFoodAndMixedScenes() {
         val v = floatArrayOf(1f, 0f)
-        val options = mapOf("orange fruit" to floatArrayOf(1f, 1f), "mandarin or tangerine" to v)
-        assertEquals(listOf("mandarin or tangerine", "orange fruit"), visualCandidates(v, options))
+        val options = mapOf("Pear" to floatArrayOf(1f, 1f), "Croissant" to v)
+        assertEquals(listOf("Croissant", "Pear"), visualCandidates(v, options))
+        assertEquals(listOf("Pear", "Croissant"), visualCandidates(floatArrayOf(1f, 1f), options))
+        assertTrue(visualCandidates(v, mapOf("Pear" to v)).isEmpty())
+        assertTrue(visualCandidates(v, options + ("mixed meal" to floatArrayOf(1f, 1f))).isEmpty())
+        assertTrue(visualCandidates(v, options + ("mixed meal" to floatArrayOf(Float.NaN, 0f))).isEmpty())
+        assertTrue(visualCandidates(v, options + ("Taco" to v)).isEmpty())
         assertTrue(visualCandidates(floatArrayOf(0f, 0f), options).isEmpty())
-        assertTrue(visualCandidates(v, mapOf("non-food object" to v)).isEmpty())
+        assertTrue(visualCandidates(v, options + ("mixed meal" to floatArrayOf(1f, 0.5f))).isEmpty())
+        assertTrue(visualCandidates(v, mapOf("non-food object" to v, "Pear" to floatArrayOf(1f, 1f),
+            "Croissant" to floatArrayOf(1f, 2f))).isEmpty())
+    }
+
+    @Test fun basePromptDoesNotSuggestAnIdentityOrPortionForTheExamplePhoto() {
+        assertFalse(componentPrompt().contains("mandarin", ignoreCase = true))
+        assertFalse(componentPrompt().contains("orange", ignoreCase = true))
         assertFalse(componentPrompt().contains("131"))
         assertFalse(componentPrompt().contains("88"))
         assertFalse(componentPrompt().contains("100"))

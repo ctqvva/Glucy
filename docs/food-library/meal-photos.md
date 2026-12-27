@@ -24,7 +24,7 @@ With ChatGPT selected, use the manual shutter. Review the photo and tap **Send p
 
 ## Reviewing a meal
 
-When an on-device [ML Kit embedding model](https://developers.google.com/ml-kit/genai/embedding/android) supporting both images and text is already available, the app compares the center crop to a small set of produce labels. It can suggest up to three alternatives to the local model. Without a match, the app can suggest a mandarin for a centered citrus-colored shape with a flattened profile or green near the top. These hints never set a food record or weight. This optional step has a 1.5 second budget and does not download a model.
+When an on-device [ML Kit embedding model](https://developers.google.com/ml-kit/genai/embedding/android) supporting both images and text is already available, the app compares the center crop with names of foods sold by the piece in the bundled library. It can suggest two or three alternatives to the local model. If the embedding model is unavailable, the 1.5 second budget expires, or fewer than two foods outrank the non-food and mixed-meal labels, analysis proceeds without hints. The app does not download an embedding model or use similarity scores to set weights or catalog records.
 
 Nano and Gemma identify ingredients, preparation, vessel and portion weights. Kotlin calculates available carbohydrate, protein, fat and fibre using the [offline catalog](meal-catalog.md). ChatGPT also provides its own estimated range. Editing ingredients removes that range. A missing match or invalid weight hides the combined catalog estimate.
 
