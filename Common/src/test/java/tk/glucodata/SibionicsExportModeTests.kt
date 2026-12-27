@@ -751,6 +751,30 @@ class SibionicsExportModeTests {
     }
 
     @Test
+    fun firstModernStandbyCanStageAdvancingGs1SettingsWithoutWaitingForRefresh() {
+        val registry = SibionicsRegistry
+        val context = Applic.app
+        val start = 1_760_000_000_000L
+        val old = registry.localHandoffSetup(context, sensor)
+        val target = old.copy(sensitivity = 1.44f)
+        val record = "$sensor||test|${old.variant.id}|${old.shortCode}||"
+        registry.prefs(context).edit().putStringSet(registry.HANDOFF_RECORDS_KEY, setOf(record)).commit()
+        registry.saveStartTimeMs(context, sensor, start)
+        registry.saveLastIndex(context, sensor, 12)
+        registry.saveAlgorithmSensitivityOverride(context, sensor, target.sensitivity)
+        val firstStandby = ManagedSensorHandoff.createStandbyPayload(context, sensor, refresh = false)
+        registry.saveAlgorithmSensitivityOverride(context, sensor, old.sensitivity)
+        // Standby is positively Auto even when the backlog flag is false.
+        // Only a genuinely advancing checkpoint can update its idle setup.
+        assertTrue(ManagedSensorHandoff.applyIncoming(context, firstStandby))
+        assertEquals(null, registry.loadPendingHandoffCheckpoint(context, sensor))
+        registry.saveLastIndex(context, sensor, 11)
+        assertTrue(ManagedSensorHandoff.applyIncoming(context, firstStandby))
+        assertEquals(target, registry.loadPendingHandoffCheckpoint(context, sensor)?.setup)
+        assertEquals(old, registry.localHandoffSetup(context, sensor))
+    }
+
+    @Test
     fun newerAutoSetupRefreshCanReplaceOrCancelAnUnconsumedAutoEdit() {
         val registry = SibionicsRegistry
         val context = Applic.app

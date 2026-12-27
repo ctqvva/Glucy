@@ -290,7 +290,7 @@ object ManagedSensorHandoff {
                     // refresh has no request generation, so require advancing source evidence.
                     val fullRecord = (sibiFields[SibionicsRegistry.HANDOFF_RECORDS_KEY] as? Set<*>)?.isNotEmpty() == true
                     val explicit = fullRecord && requireCompatibleCheckpoint
-                    val autoRefresh = fullRecord && !explicit && root.optBoolean("refresh", false)
+                    val autoRefresh = fullRecord && !explicit && (standby || root.optBoolean("refresh", false))
                     val accepted = checkpoint != null && (existingSibi?.stageHandoffCheckpoint(checkpoint, explicit, autoRefresh)
                         ?: SibionicsRegistry.stageHandoffCheckpoint(ctx, sensorId, checkpoint, explicit = explicit, autoRefresh = autoRefresh))
                     if (requireCompatibleCheckpoint && !accepted) return@runCatching false
