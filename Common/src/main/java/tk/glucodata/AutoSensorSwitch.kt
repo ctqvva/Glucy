@@ -187,13 +187,31 @@ object AutoSensorSwitch {
         )
         if (!send || main == null) return
         val refresh = prefs.getString(nodeId, null)?.let { SensorIdentity.matches(it, main) } == true
-        val payload = ManagedSensorHandoff.forSelectedSensor(context, main, refresh)
+        val payload = primarySetupPayload(context, main, refresh, WearProtocol.directSetCapability(nodeId)) ?: run {
+            MessageSender.requestProtocol(nodeId)
+            return
+        }
         if (sender.sendSensorHandoff(nodeId, payload)) {
             recordProvisioned(nodeId, main)
             Log.i(LOG_ID, "sent $main setup to $nodeId for automatic switching")
         } else {
             Log.w(LOG_ID, "could not send $main setup to $nodeId; retrying at the next handshake")
         }
+    }
+
+    /**
+     * The old primary envelope is indistinguishable from an explicit legacy
+     * handover on the receiver. A modern watch must get Medtrum as standby,
+     * even if it is primary, so an Auto refresh cannot overwrite the occupied
+     * singleton slot while a Direct batch is preparing. Don't guess legacy.
+     */
+    internal fun primarySetupPayload(context: Context, sensor: String, refresh: Boolean, modern: Boolean?): ByteArray? {
+        val medtrumId = tk.glucodata.drivers.medtrum.MedtrumPersistence.getSensorId(context)
+        if (medtrumId.isNotBlank() && SensorIdentity.matches(medtrumId, sensor)) {
+            if (modern == null) return null
+            if (modern) return ManagedSensorHandoff.createStandbyPayload(context, sensor, refresh)
+        }
+        return ManagedSensorHandoff.forSelectedSensor(context, sensor, refresh)
     }
 
     /**
