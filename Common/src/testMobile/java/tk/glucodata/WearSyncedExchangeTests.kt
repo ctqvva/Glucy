@@ -84,6 +84,7 @@ class WearSyncedExchangeTests {
     private var now = 0L
 
     @Before fun setup() {
+        WearProtocol.resetForTest()
         oldApp = Applic.app; oldFormat = Notify.pureglucoseformat; oldUnit = Applic.unit
         oldBridge = bridgeField.get(null)
         Applic.app = app
@@ -109,6 +110,7 @@ class WearSyncedExchangeTests {
 
     @After fun reset() {
         flush()
+        WearProtocol.resetForTest()
         bridgeField.set(null, oldBridge)
         NativeInputs.primary = null; NativeInputs.sensors = emptyArray(); NativeInputs.nativeHeadSec = 0L
         ManagedCurrentSensor.invalidate(); SensorIdentity.invalidateCaches()
@@ -123,12 +125,13 @@ class WearSyncedExchangeTests {
             it.getIntExtra("glucodata.Minute.mgdl", 0)) }
 
     private fun receive(id: String, vararg points: Pair<Long, Int>, marker: Boolean = true,
-                        final: Boolean = true, local: Boolean = false) {
+                        final: Boolean = true, local: Boolean = false, node: String? = null,
+                        origin: Long = 0L, repairTicket: Long = 0L) {
         val triples = points.flatMap { (t, value10) -> listOf(t, value10.toLong(), 850L) }.toLongArray()
         val chunk = WearSync2.encodeChunk(id, triples, 0, points.size, final, 0L,
-            false, false, null, null, watchLiveEnd = marker)
+            false, false, null, null, sourceOrigin = origin, watchLiveEnd = marker, repairTicket = repairTicket)
         if (!final && marker) chunk[1] = (chunk[1].toInt() or 16).toByte() // malformed partial marker
-        WearSync2.handleChunkNow(chunk, readsLocallyOverride = local)
+        WearSync2.handleChunkNow(chunk, readsLocallyOverride = local, nodeId = node)
     }
 
     @Test fun secondaryWatchTailStoresBothLanesButOnlySelectedPrimaryReachesExchange() {
@@ -161,6 +164,34 @@ class WearSyncedExchangeTests {
         assertTrue(events().isEmpty()); assertTrue(numdata.isEmpty())
         assertEquals(listOf(111f, 112f, 113f, 114f, 116f), stored(a).map { it.value })
         assertEquals(5, NativeInputs.wakes.size)
+    }
+
+    @Test fun oldWatchWithoutLiveBitPublishesOnlyNewCommittedPrimaryEnd() {
+        WearProtocol.onPeerVersionReport("v:1".toByteArray(), "old")
+        receive(a, now - 240 to 1110, marker = false, node = "old", final = false)
+        receive(a, now - 180 to 1120, marker = false, node = "old", repairTicket = 7)
+        receive(a, now - 120 to 1130, marker = false, node = "old", origin = now - 3600)
+        receive(b, now - 60 to 1140, marker = false, node = "old")
+        receive(a, now - 60 to 1150, marker = false, node = "old")
+        receive(a, now - 60 to 1150, marker = false, node = "old")
+        flush()
+        assertEquals(listOf(Triple(a, now - 60, 115)), events())
+        assertEquals(listOf(a to now - 60), numdata)
+        assertEquals(listOf(111f, 113f, 115f), stored(a).map { it.value })
+        assertEquals(listOf(114f), stored(b).map { it.value })
+        assertNull(WearSync2.watchReadingArrivalMs(a, (now - 60) * 1000L))
+    }
+
+    @Test fun unmarkedModernAndUnknownNodesNeverInheritOldWatchEligibility() {
+        WearProtocol.onPeerVersionReport("v:1".toByteArray(), "old")
+        WearProtocol.onPeerVersionReport("v:1\nhistory-repair:1\napp:1.3.4-Alpha".toByteArray(), "modern")
+        receive(a, now - 180 to 1210, marker = false, node = "modern")
+        receive(a, now - 120 to 1220, marker = false, node = "unknown")
+        WearProtocol.forgetBareV1(setOf("old"))
+        receive(a, now - 60 to 1230, marker = false, node = "old")
+        flush()
+        assertTrue(events().isEmpty()); assertTrue(numdata.isEmpty())
+        assertEquals(listOf(121f, 122f, 123f), stored(a).map { it.value })
     }
 
     @Test fun exactCommittedEndWinsOnceAndAStoredHistoryRowDoesNotBecomeLiveOnReplay() {

@@ -27,9 +27,17 @@ object WearProtocol {
 
     // Optional display metadata. The first line and the repair capability stay
     // intact for older peers. The release name excludes phone/watch suffixes.
-    internal data class Peer(val protocol: Int, val release: String?)
+    internal data class Peer(val protocol: Int, val release: String?, val bareV1: Boolean = false)
     private val reports = MutableStateFlow<Map<String, Peer>>(emptyMap())
     internal val peerReports = reports.asStateFlow()
+    // 1.3.3 sent exactly "v:1"; 1.3.4 already advertised repair + app even
+    // though its numeric protocol version was unchanged. Silence is not a version.
+    internal fun sentBareV1(nodeId: String?): Boolean = nodeId != null && reports.value[nodeId]?.bareV1 == true
+
+    internal fun forgetBareV1(removed: Set<String>) {
+        if (removed.isNotEmpty()) reports.update { peers -> peers.filterNot { (id, peer) -> id in removed && peer.bareV1 } }
+    }
+
     private val releasePattern = Regex("[A-Za-z0-9._+-]{1,64}")
 
     fun handshake(): ByteArray =
@@ -98,7 +106,7 @@ object WearProtocol {
         if (!nodeId.isNullOrBlank()) {
             val release = text.lineSequence().firstOrNull { it.startsWith("app:") }
                 ?.removePrefix("app:")?.takeIf(releasePattern::matches)
-            reports.update { it + (nodeId to Peer(version, release)) }
+            reports.update { it + (nodeId to Peer(version, release, bareV1 = text == "v:1")) }
         }
         peerVersion = version
         if (version != VERSION) {

@@ -1234,8 +1234,12 @@ object WearSync2 {
             }
             // Capture the phone's own lane before native import can move it. Receiving our
             // last local sample back is not a new reading even if Room is still catching up.
+            val markedLive = flags and FLAG_WATCH_LIVE_END != 0
+            // The pre-1.3.4 sender had only the final bit and no trailers. Its
+            // final row may feed exchange, but is not a marked live/ownership receipt.
+            val legacyEnd = flags == 1 && trailerAt == buf.limit() && WearProtocol.sentBareV1(nodeId)
             val liveCandidate = !Applic.isWearable && final && !repair && endDecoded &&
-                flags and FLAG_WATCH_LIVE_END != 0 && isFreshWatchEnd(stamps[written - 1]) &&
+                (markedLive || legacyEnd) && isFreshWatchEnd(stamps[written - 1]) &&
                 advancesPhoneNativeLane(serial, nativeSecs[written - 1])
             var nativeStored = 0
             if (written > 0 && mirrorNative) {
@@ -1263,15 +1267,14 @@ object WearSync2 {
                 val ts = stamps.copyOf(written)
                 val mgdl = values.copyOf(written)
                 val raw = raws.copyOf(written)
-                // 1.3.4 watches mark an exact accepted local end. Unmarked v1 peers,
-                // overlapping history, and recovery have no proof of a new live value.
+                // Both wire formats must advance the same durable phone lane.
                 val advanced = if (liveCandidate) {
                     HistoryRepositoryAccess.storeWatchTailBlocking(serial, ts, mgdl, raw)
                 } else null
                 if (advanced == null) HistorySyncAccess.storeSensorHistoryBatchAsync(serial, ts, mgdl, raw)
                 if (advanced == true && isFreshWatchEnd(ts[newest]) &&
                     !(readsLocallyOverride ?: SensorOwnershipRuntime.readsLocally(serial))) {
-                    watchLiveReceipts.note(serial, ts[newest], System.currentTimeMillis())
+                    if (markedLive) watchLiveReceipts.note(serial, ts[newest], System.currentTimeMillis())
                     emitExchangeOutputsForSyncedReading(serial, ts[newest], mgdl[newest], raw[newest])
                 }
                 // Independent of live eligibility and primary selection: native storage

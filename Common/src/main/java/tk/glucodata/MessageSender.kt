@@ -137,6 +137,7 @@ class MessageSender(val activity: Context):CapabilityClient.OnCapabilityChangedL
         val previousIds = previous.orEmpty().mapTo(HashSet()) { it.id }
         val reachableIds = ns.mapTo(HashSet()) { it.id }
         if (previousIds != reachableIds) {
+            WearProtocol.forgetBareV1(previousIds - reachableIds)
             if (isWearable) {
                 WearSync2.onRepairPeersChanged(reachableIds)
                 // Pull from the last local reading on discovery and reconnect,
