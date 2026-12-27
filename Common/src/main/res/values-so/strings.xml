@@ -3251,6 +3251,8 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="aidex_adaptive_v2_desc">Qiyaas la qabsanaysa calaamadda ceeriin oo leh baaxad suurtagal ah</string>
     <string name="aidex_algorithm_rebuilding">Taariikhda dareemaha ayaa dib loo xisaabinayaa</string>
     <string name="aidex_algorithm_failed">Taariikhda dareemaha dib looma xisaabin karin</string>
+    <string name="voice_sensor_status">Xaaladda dareemaha</string>
+    <string name="voice_sensor_connection_sound">Dhawaaq marka dareemuhu ku xirmo Bluetooth</string>
     <string name="voice_chime_title">Dhawaaq ka hor sonkorta</string>
     <string name="voice_chime_desc">Marka hore cod gaaban, si aad u dhegaysato marka qiimaha la sheegayo</string>
     <string name="voice_speak_twice_title">Laba jeer akhri</string>

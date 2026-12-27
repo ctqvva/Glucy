@@ -403,6 +403,7 @@ private boolean connected=false;
             return;
         }
         if (!acceptConnectionAttemptCallback(bluetoothGatt, newState)) return;
+        connectionSound.onStateChange(this, bluetoothGatt, status, newState);
         long tim = System.currentTimeMillis();
         final var bondstate = bluetoothGatt.getDevice().getBondState();
         if (doLog) {

@@ -162,6 +162,7 @@ public class SiGattCallback extends SuperGattCallback {
          ;
          return;
       }
+      connectionSound.onStateChange(this, bluetoothGatt, status, newState);
       long tim = System.currentTimeMillis();
       if (doLog) {
          final String[] state = { "DISCONNECTED", "CONNECTING", "CONNECTED", "DISCONNECTING" };

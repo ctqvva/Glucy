@@ -107,6 +107,7 @@ public abstract class SuperGattCallback extends BluetoothGattCallback {
     long foundtime = 0L;
     protected volatile BluetoothGatt mBluetoothGatt;
     private volatile BluetoothGatt locallyConnectedGatt;
+    final SensorConnectionSound connectionSound = new SensorConnectionSound(work -> Applic.scheduler.execute(work));
     private volatile boolean connectPending = false;
     private volatile ScheduledFuture<?> pendingConnectFuture = null;
     /** connectGatt() timestamp of the attempt now in flight, cleared by the first callback the
@@ -179,6 +180,7 @@ public abstract class SuperGattCallback extends BluetoothGattCallback {
 
     @Override
     public void onConnectionStateChange(BluetoothGatt gatt, int status, int newState) {
+        connectionSound.onStateChange(this, gatt, status, newState);
         if (newState == android.bluetooth.BluetoothProfile.STATE_CONNECTED) {
             locallyConnectedGatt = gatt;
         } else if (newState == android.bluetooth.BluetoothProfile.STATE_DISCONNECTED

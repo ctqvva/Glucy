@@ -75,6 +75,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -90,6 +92,7 @@ import tk.glucodata.ui.components.IconTile
 import tk.glucodata.MainActivity
 import tk.glucodata.Natives
 import tk.glucodata.R
+import tk.glucodata.SensorConnectionSound
 import tk.glucodata.SpeakSchedule
 import tk.glucodata.Talker
 import tk.glucodata.VoiceAudioBoost
@@ -100,6 +103,7 @@ import tk.glucodata.ui.components.AppScaffold
 import tk.glucodata.ui.components.AppTopBar
 import tk.glucodata.ui.components.scrollsUnderTopBar
 import tk.glucodata.ui.components.CardPosition
+import tk.glucodata.ui.components.SectionLabel
 import tk.glucodata.ui.components.SettingsControlsCard
 import tk.glucodata.ui.components.SettingsItem
 import tk.glucodata.ui.components.SettingsSlider
@@ -561,6 +565,8 @@ fun TalkerSettingsScreen(navController: NavController) {
                 }
             }
 
+            SensorStatusSection()
+
             // Automatic voice announcements when connected to car or Bluetooth audio (#653, #1002).
             VoiceBluetoothAudioCard(
                 state = btAudioState,
@@ -619,6 +625,30 @@ fun TalkerSettingsScreen(navController: NavController) {
                 Text(stringResource(R.string.test))
             }
         }
+    }
+}
+
+@Composable
+internal fun SensorStatusSection() {
+    val context = LocalContext.current
+    var enabled by remember(context) { mutableStateOf(SensorConnectionSound.isEnabled(context)) }
+    Column {
+        SectionLabel(
+            text = stringResource(R.string.voice_sensor_status),
+            topPadding = 8.dp,
+            modifier = Modifier.semantics { heading() }
+        )
+        SettingsSwitchItem(
+            title = stringResource(R.string.voice_sensor_connection_sound),
+            searchAnchor = SettingsSearchAnchors.forRow(R.string.voice_sensor_connection_sound),
+            checked = enabled,
+            onCheckedChange = {
+                SensorConnectionSound.setEnabled(context, it)
+                enabled = it
+            },
+            icon = Symbols.DoorbellFilled,
+            iconTint = MaterialTheme.colorScheme.tertiary
+        )
     }
 }
 

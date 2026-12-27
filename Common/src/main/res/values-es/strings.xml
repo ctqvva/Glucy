@@ -3304,6 +3304,8 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="aidex_adaptive_v2_desc">Estimación adaptativa de la señal bruta con un rango probable</string>
      <string name="aidex_algorithm_rebuilding">Reconstruyendo historial del sensor</string>
      <string name="aidex_algorithm_failed">No se pudo reconstruir el historial del sensor</string>
+    <string name="voice_sensor_status">Estado del sensor</string>
+    <string name="voice_sensor_connection_sound">Reproducir un sonido cuando se conecte un sensor por Bluetooth</string>
      <string name="voice_chime_title">Carillón antes de la glucosa</string>
      <string name="voice_chime_desc">Un tono corto primero, para que estés escuchando cuando se diga el valor</string>
     <string name="voice_speak_twice_title">Leer dos veces</string>
