@@ -1415,6 +1415,7 @@ class SibionicsBleManager(
                 handler.removeCallbacks(chineseDataTimeoutRunnable)
                 phase = Phase.STREAMING
                 noteSessionProgress()
+                armHighPriorityCap()
                 processChineseEntries(result.entries)
                 scheduleChinesePoll()
                 scheduleStreamingTimeout()

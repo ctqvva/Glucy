@@ -76,11 +76,15 @@ class SibionicsPausedDisconnectTest {
         }
         var closes = 0
         var disconnects = 0
+        val priorities = mutableListOf<Int>()
         @Implementation fun getDevice(): BluetoothDevice = peer
         @Implementation fun getService(uuid: UUID): BluetoothGattService? =
             service.takeIf { uuid == it.uuid }
         @Implementation fun discoverServices(): Boolean = true
-        @Implementation fun requestConnectionPriority(priority: Int): Boolean = true
+        @Implementation fun requestConnectionPriority(priority: Int): Boolean {
+            priorities.add(priority)
+            return true
+        }
         @Implementation fun setCharacteristicNotification(ch: BluetoothGattCharacteristic, enabled: Boolean): Boolean = true
         @Implementation fun writeDescriptor(descriptor: BluetoothGattDescriptor): Boolean = true
         @Implementation fun writeCharacteristic(ch: BluetoothGattCharacteristic): Boolean = true
@@ -153,6 +157,15 @@ class SibionicsPausedDisconnectTest {
         driver.disconnect()
         assertEquals(1, Shadow.extract<GattStub>(attempt).disconnects)
         driver.onConnectionStateChange(attempt, BluetoothGatt.GATT_SUCCESS, BluetoothProfile.STATE_DISCONNECTED)
+    }
+
+    @Test fun chineseHistoryWithoutTerminalStillRelaxesHighPriority() {
+        val a = streaming()
+        val radio = Shadow.extract<GattStub>(a)
+        assertTrue(radio.priorities.contains(BluetoothGatt.CONNECTION_PRIORITY_HIGH))
+        shadowOf((field("handler").get(driver) as Handler).looper).idleFor(6, TimeUnit.SECONDS)
+        assertTrue("Chinese streaming data must arm the same priority cap as V120", radio.priorities.contains(BluetoothGatt.CONNECTION_PRIORITY_BALANCED))
+        assertSame(a, gatt())
     }
 
     @Test fun physicalDisconnectWhilePausedClearsFreshStreamingLinkWithoutReconnect() {
