@@ -68,7 +68,9 @@ internal class DirectPeerProofBook {
             // Older timestamped ordinary reports cannot replace a current claim.
             // A real release may clear its receipt (sample=0), so retain a separate
             // watermark even through that report and repeated stand-downs.
-            if (generation == null && report.lastReadingMs > 0L && report.lastReadingMs < highest) return false
+            // Bare GATT is not an accepted reading and cannot erase a known loss.
+            if (generation == null && report.lastReadingMs < highest &&
+                (report.lastReadingMs > 0L || report.owns && previous?.report?.owns == false)) return false
             // Remember the first negative even before we know that the peer had
             // owned the lane. Do not debounce idle peers without that evidence.
             val since = when {

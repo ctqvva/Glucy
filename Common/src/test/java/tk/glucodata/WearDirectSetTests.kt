@@ -717,6 +717,7 @@ class WearDirectSetTests {
             advanceSeconds(1)
             SensorOwnershipRuntime.onPeerReport(peerWire(first.lowercase(), false, 100), node)
             SensorOwnershipRuntime.onPeerReport(peerWire(first, true, 104), node)
+            SensorOwnershipRuntime.onPeerReport(peerWire(first, true, 0), node)
             assertEquals(106L, peerBook().get(node, first)!!.lastReadingMs)
             assertFalse(peerBook().get(node, first)!!.owns)
             // An actual release can clear the receipt; even then the repeated
