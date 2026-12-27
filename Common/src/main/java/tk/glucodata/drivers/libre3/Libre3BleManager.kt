@@ -187,6 +187,10 @@ class Libre3BleManager(sensorId: String) :
     private var backfillDeferred = false
     /** Committed history life count the queued historic request asked up to. */
     private var requestedHistoricCommitted = 0
+    /** True if the active historic request had usable samples filtered out by storage's clock window. */
+    private var historicRejectedByClock = false
+
+    private data class PendingHistoricMark(val lifeCount: Int, val requiredTimestampMs: Long = 0L)
 
     /** Room timestamps written as five-minute fill-ins, which a later minute reading may replace. */
     private val historyFillers: MutableSet<Long> =
@@ -194,6 +198,7 @@ class Libre3BleManager(sensorId: String) :
 
     private val minuteBackfill = ArrayList<VirtualGlucoseSensorBridge.Reading>()
     private val historicBackfill = ArrayList<VirtualGlucoseSensorBridge.Reading>()
+    private val pendingHistoricMarks = ArrayList<PendingHistoricMark>()
 
     @Volatile private var linkUp = false
 
@@ -934,8 +939,8 @@ class Libre3BleManager(sensorId: String) :
         }
         r.historicalMgdl?.let { hist ->
             if (r.historicalLifeCount > 0) {
-                addHistoric(r.historicalLifeCount, hist)
-                markHistoricReceived(r.historicalLifeCount)
+                val time = addHistoric(r.historicalLifeCount, hist)
+                if (time > 0L) pendingHistoricMarks += PendingHistoricMark(r.historicalLifeCount, requiredTimestampMs = time)
             }
         }
         val mgdl = r.currentMgdl
@@ -1090,18 +1095,25 @@ class Libre3BleManager(sensorId: String) :
         if (lifeZeroMs <= 0L) return
         noteControlProgress(ControlKind.HISTORIC, page.startLifeCount)
         highestHistoricSeen = maxOf(highestHistoricSeen, page.lastLifeCount)
-        page.samples().forEach { (life, mgdl) -> addHistoric(life, mgdl) }
         for (i in page.words.indices) {
-            markHistoricReceived(page.startLifeCount + i * Libre3HistoricalPage.INTERVAL_MINUTES)
+            val life = page.startLifeCount + i * Libre3HistoricalPage.INTERVAL_MINUTES
+            val mgdl = Libre3Glucose.usableMgdl(page.words[i])
+            if (mgdl != null && !inWarmup(life)) {
+                val time = addHistoric(life, mgdl)
+                if (time > 0L) pendingHistoricMarks += PendingHistoricMark(life, requiredTimestampMs = time)
+            } else {
+                pendingHistoricMarks += PendingHistoricMark(life)
+            }
         }
         scheduleBackfillFlush()
     }
 
-    private fun addHistoric(lifeCount: Int, mgdl: Int) {
-        if (inWarmup(lifeCount)) return
+    private fun addHistoric(lifeCount: Int, mgdl: Int): Long {
+        if (inWarmup(lifeCount)) return 0L
         val time = lifeCountTimeMs(lifeCount)
-        if (time <= 0L) return
+        if (time <= 0L) return 0L
         historicBackfill += VirtualGlucoseSensorBridge.Reading(timestampMs = time, glucoseMgdl = mgdl.toFloat())
+        return time
     }
 
     /** Advances the contiguous minute mark; minutes past a gap wait until the gap closes. */
@@ -1149,6 +1161,7 @@ class Libre3BleManager(sensorId: String) :
         val s = session ?: return
         val (kind, plaintext) = controlQueue.removeFirstOrNull() ?: return
         controlInFlight = kind
+        if (kind == ControlKind.HISTORIC) historicRejectedByClock = false
         controlProgress.clear()
         armControlTimeout()
         enqueue(GattOp.Write(Libre3Gatt.PATCH_CONTROL, s.encryptControl(plaintext), "control $kind"))
@@ -1191,19 +1204,27 @@ class Libre3BleManager(sensorId: String) :
                     receivedAhead.headSet(lastLifeCount, true).clear()
                     while (receivedAhead.remove(lastLifeCount + 1)) lastLifeCount++
                 }
+                controlInFlight = null
+                flushBackfill()
             }
             // A completed request settles the range it covered even when the sensor had no pages
             // for it; otherwise every patch status would ask for the same empty range again.
+            // Flush first so timestamps filtered out by a rolled-back clock hold the cursor back.
             ControlKind.HISTORIC -> {
-                lastHistoricLifeCount = maxOf(lastHistoricLifeCount, highestHistoricSeen, requestedHistoricCommitted)
-                receivedHistoricAhead.headSet(lastHistoricLifeCount, true).clear()
-                while (receivedHistoricAhead.remove(lastHistoricLifeCount + Libre3HistoricalPage.INTERVAL_MINUTES)) {
-                    lastHistoricLifeCount += Libre3HistoricalPage.INTERVAL_MINUTES
+                flushBackfill()
+                val rejected = historicRejectedByClock
+                historicRejectedByClock = false
+                controlInFlight = null
+                if (!rejected) {
+                    lastHistoricLifeCount = maxOf(lastHistoricLifeCount, highestHistoricSeen, requestedHistoricCommitted)
+                    receivedHistoricAhead.headSet(lastHistoricLifeCount, true).clear()
+                    while (receivedHistoricAhead.remove(lastHistoricLifeCount + Libre3HistoricalPage.INTERVAL_MINUTES)) {
+                        lastHistoricLifeCount += Libre3HistoricalPage.INTERVAL_MINUTES
+                    }
+                    flushBackfill()
                 }
             }
         }
-        controlInFlight = null
-        flushBackfill()
         sendNextControl()
     }
 
@@ -1230,15 +1251,16 @@ class Libre3BleManager(sensorId: String) :
         // The resume path flushes again. Keep the readings and their uncommitted
         // progress together while this callback is paused.
         if (stop) return
-        if (minuteBackfill.isEmpty() && historicBackfill.isEmpty()) {
+        if (minuteBackfill.isEmpty() && historicBackfill.isEmpty() && pendingHistoricMarks.isEmpty()) {
             persistMarks()
             return
         }
         val minutes = ArrayList(minuteBackfill).also { minuteBackfill.clear() }
         val history = ArrayList(historicBackfill).also { historicBackfill.clear() }
+        val historicMarks = ArrayList(pendingHistoricMarks).also { pendingHistoricMarks.clear() }
         // Marks are persisted only after the readings they cover were handed to Room, so a process
         // death between receiving a backfill and storing it re-requests the range instead of losing it.
-        val stored = runCatching { storeBackfill(minutes, history) }
+        val stored = runCatching { storeBackfill(minutes, history, historicMarks) }
             .onFailure { Log.stack(TAG, "$sensorId flushBackfill", it) }
             .getOrDefault(false)
         if (stored) {
@@ -1247,6 +1269,7 @@ class Libre3BleManager(sensorId: String) :
         } else {
             minuteBackfill.addAll(0, minutes)
             historicBackfill.addAll(0, history)
+            pendingHistoricMarks.addAll(0, historicMarks)
             if (!stop) {
                 // Storage that keeps failing (a full disk) must not wake the device every two
                 // seconds. A new frame still tries at once.
@@ -1284,21 +1307,24 @@ class Libre3BleManager(sensorId: String) :
     private fun storeBackfill(
         minutes: List<VirtualGlucoseSensorBridge.Reading>,
         history: List<VirtualGlucoseSensorBridge.Reading>,
+        historicMarks: List<PendingHistoricMark>,
     ): Boolean {
         synchronized(readingLock) {
             if (stop) return false
             ensureNativeWindow()
+            val beforeMs = System.currentTimeMillis()
             // A watch keeps the native record only; the mirror writes below are its storage.
             val hasRoom = HistoryRepositoryAccess.isRegistered()
             var nativeComplete = true
             // Five-minute points that land in a hole (no stored or incoming reading within the
             // duplicate window) are mirrored natively too; the rest would overwrite minute slots.
-            val gapFillers = if (history.isEmpty()) emptyList() else {
-                val from = history.minOf { it.timestampMs } - HISTORY_DUPLICATE_WINDOW_MS
-                val to = history.maxOf { it.timestampMs } + HISTORY_DUPLICATE_WINDOW_MS
+            val usableHistory = history.filter { VirtualGlucoseSensorBridge.isPlausibleTimestamp(it.timestampMs, beforeMs) }
+            val gapFillers = if (usableHistory.isEmpty()) emptyList() else {
+                val from = usableHistory.minOf { it.timestampMs } - HISTORY_DUPLICATE_WINDOW_MS
+                val to = usableHistory.maxOf { it.timestampMs } + HISTORY_DUPLICATE_WINDOW_MS
                 val known = ((storedTimestamps(from, to) ?: return false).toList() +
                     minutes.map { it.timestampMs }).sorted()
-                history.filter { h -> known.none { kotlin.math.abs(it - h.timestampMs) <= HISTORY_DUPLICATE_WINDOW_MS } }
+                usableHistory.filter { h -> known.none { kotlin.math.abs(it - h.timestampMs) <= HISTORY_DUPLICATE_WINDOW_MS } }
             }
             var minuteRows = minutes
             var regularMinutes = minutes
@@ -1378,7 +1404,20 @@ class Libre3BleManager(sensorId: String) :
             if (nightscoutWakeAt > 0L) tk.glucodata.NightscoutUploadWake.afterHistoryNativeWrite(LOG_LABEL, nightscoutWakeAt)
             // With Room the batch is stored; without it the native write is the only copy, so a
             // refused reading keeps the batch and its progress back. Writing it again is harmless.
-            return hasRoom || nativeComplete
+            val complete = hasRoom || nativeComplete
+            if (complete) {
+                val afterMs = System.currentTimeMillis()
+                for (mark in historicMarks) {
+                    val req = mark.requiredTimestampMs
+                    if (req <= 0L || (VirtualGlucoseSensorBridge.isPlausibleTimestamp(req, beforeMs) &&
+                            VirtualGlucoseSensorBridge.isPlausibleTimestamp(req, afterMs))) {
+                        markHistoricReceived(mark.lifeCount)
+                    } else if (controlInFlight == ControlKind.HISTORIC) {
+                        historicRejectedByClock = true
+                    }
+                }
+            }
+            return complete
         }
     }
 
@@ -1477,6 +1516,7 @@ class Libre3BleManager(sensorId: String) :
         glucoseAssembler.reset()
         controlQueue.clear()
         controlInFlight = null
+        historicRejectedByClock = false
         backfillDeferred = false
         if (phase != Phase.ENDED) phase = if (ended) Phase.ENDED else Phase.IDLE
         UiRefreshBus.requestStatusRefresh()
