@@ -99,6 +99,19 @@ class WearProtocolTests {
     }
 
     @Test
+    fun onlyTheExactReleasedLegacyHandshakeGrantsUnmarkedTailCompatibility() {
+        val id = "watch"
+        assertFalse(WearProtocol.sentBareV1(id))
+        WearProtocol.onPeerVersionReport("v:1".toByteArray(), id)
+        assertTrue(WearProtocol.sentBareV1(id))
+        assertFalse(WearProtocol.sentBareV1("other"))
+        for (report in listOf("v:1\nhistory-repair:1", "v:1\napp:bad value", "v:2")) {
+            WearProtocol.onPeerVersionReport(report.toByteArray(), id)
+            assertFalse(WearProtocol.sentBareV1(id))
+        }
+    }
+
+    @Test
     fun releaseMetadataPreservesRepairAndIsScopedToTheReportingWatch() {
         val wire = WearProtocol.handshake()
         assertTrue(WearProtocol.supportsHistoryRepair(wire))
