@@ -175,6 +175,10 @@ class WearHandoffLaneTests {
         val cb = DexGattCallback(serial, 42L)
         SensorBluetooth.gattcallbacks.add(cb)
         try {
+            WearProvisioningShadow.anchored = false
+            assertFalse(DexcomWatchSetup.canSendToWatch(serial))
+            WearProvisioningShadow.anchored = true
+            assertTrue(DexcomWatchSetup.canSendToWatch(serial))
             val root = JSONObject(ManagedSensorHandoff.createStandbyPayload(Applic.app, serial).decodeToString())
             assertEquals(serial, DexcomWatchSetup.incomingSerial(root))
             assertTrue(DexcomWatchSetup.carriesSetup(root))
