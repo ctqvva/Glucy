@@ -19,7 +19,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
-import tk.glucodata.ui.components.StableModalBottomSheet
+import tk.glucodata.ui.components.IconButtonTooltip
+import androidx.compose.ui.draw.clip
 import tk.glucodata.ui.components.AdaptiveButtonRow
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -241,40 +242,44 @@ internal fun MealPhotoViewfinder(
     onReview: () -> Unit = {}, timedOut: Boolean = false, torch: Boolean = false, onTorch: ((Boolean) -> Unit)? = null,
     onCapture: () -> Unit
 ) {
-    StableModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        adaptiveHeight = true
-    ) {
-        Column(Modifier.fillMaxHeight(0.9f), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                AndroidView(factory = { view }, modifier = Modifier.fillMaxSize())
-                Box(Modifier.fillMaxWidth(0.82f).aspectRatio(1f)
-                    .border(2.dp, MaterialTheme.colorScheme.surfaceBright.copy(alpha = 0.65f), RoundedCornerShape(32.dp)))
-                if (onTorch != null) FilledIconToggleButton(
-                    checked = torch, onCheckedChange = onTorch, enabled = ready,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(16.dp),
-                    shapes = IconButtonDefaults.toggleableShapes()
-                ) {
-                    Icon(if (torch) Symbols.FlashOnFilled else Symbols.FlashOffFilled, stringResource(R.string.flash))
-                }
-                Column(Modifier.align(Alignment.BottomCenter).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (processing) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    if (result != null) {
-                        MacroSummary(result.lines, onReview)
-                    } else if (timedOut || (!failed && !processing)) {
-                        Surface(shape = MaterialTheme.shapes.extraLarge) {
-                            Text(stringResource(if (timedOut) R.string.meal_gpu_timeout else R.string.meal_hold),
-                                Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                        }
+    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.weight(1f, fill = false).fillMaxWidth().aspectRatio(3f / 4f)
+            .clip(MaterialTheme.shapes.extraLarge), contentAlignment = Alignment.Center) {
+            AndroidView(factory = { view }, modifier = Modifier.fillMaxSize())
+            Box(Modifier.fillMaxWidth(0.82f).aspectRatio(1f)
+                .border(2.dp, MaterialTheme.colorScheme.surfaceBright.copy(alpha = 0.65f), RoundedCornerShape(32.dp)))
+            if (onTorch != null) Box(Modifier.align(Alignment.TopEnd).padding(12.dp)) {
+                val label = stringResource(R.string.flash)
+                IconButtonTooltip(label) {
+                    FilledIconToggleButton(
+                        checked = torch, onCheckedChange = onTorch, enabled = ready,
+                        shapes = IconButtonDefaults.toggleableShapes()
+                    ) {
+                        Icon(if (torch) Symbols.FlashOnFilled else Symbols.FlashOffFilled, label)
                     }
                 }
             }
-            AdaptiveButtonRow(Modifier.fillMaxWidth().padding(16.dp)) {
-                FilledTonalButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.cancel)) }
-                Button(enabled = ready, onClick = onCapture, shapes = ButtonDefaults.shapes()) {
-                    Text(stringResource(R.string.meal_photo_camera))
+            Column(Modifier.align(Alignment.BottomCenter).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (processing) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (result != null) {
+                    MacroSummary(result.lines, onReview)
+                } else if (timedOut || (!failed && !processing)) {
+                    Surface(shape = MaterialTheme.shapes.extraLarge) {
+                        Text(stringResource(if (timedOut) R.string.meal_gpu_timeout else R.string.meal_hold),
+                            Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                    }
                 }
+            }
+        }
+        AdaptiveButtonRow(Modifier.fillMaxWidth(), lastFills = true) {
+            FilledTonalButton(onClick = onDismiss, shapes = ButtonDefaults.shapes(), modifier = Modifier.heightIn(min = 56.dp)) {
+                Text(stringResource(R.string.cancel))
+            }
+            Button(enabled = ready, onClick = onCapture, shapes = ButtonDefaults.shapes(), modifier = Modifier.heightIn(min = 56.dp)) {
+                Icon(Symbols.PhotoCameraFilled, null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.meal_photo_camera))
             }
         }
     }

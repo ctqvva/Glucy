@@ -68,7 +68,7 @@ internal fun MealDictation(onText: (String) -> Unit) {
         else if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) listen()
         else permission.launch(Manifest.permission.RECORD_AUDIO)
     }, shapes = ButtonDefaults.shapes()) {
-        Text(stringResource(if (recognizer == null) R.string.meal_speak else R.string.cancel))
+        Text(stringResource(if (recognizer == null) R.string.meal_speak else R.string.stop))
     }
     if (error) Text(stringResource(R.string.meal_hint_failed))
 }

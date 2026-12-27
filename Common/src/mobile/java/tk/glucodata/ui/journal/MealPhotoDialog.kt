@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package tk.glucodata.ui.journal
 
@@ -8,11 +8,8 @@ import androidx.compose.material3.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.vector.ImageVector
 import tk.glucodata.ui.symbols.Symbols
-import tk.glucodata.ui.components.SettingsChoice
-import tk.glucodata.ui.components.SettingsControlsCard
-import tk.glucodata.ui.components.SettingsItem
-import tk.glucodata.ui.components.StableModalBottomSheet
-import tk.glucodata.ui.components.CardPosition
+import tk.glucodata.ui.components.IconButtonTooltip
+import tk.glucodata.ui.util.ConnectedButtonGroup
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -39,6 +36,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import tk.glucodata.R
+import tk.glucodata.data.journal.JournalEntryType
 
 private const val GEMMA_SIZE = "2.48 GB"
 internal const val CHAT_GPT = "ChatGPT"
@@ -47,24 +45,56 @@ private const val NANO = "Gemini Nano"
 private const val LOCAL_GPU = "GPU"
 private enum class Provider { NANO, GEMMA, CHATGPT }
 
-@Composable
-internal fun MealPhotoAction(onConfirmed: (String) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    IconButton(onClick = { open = true }, shapes = IconButtonDefaults.shapes()) {
-        Icon(Symbols.PhotoCameraFilled, contentDescription = stringResource(R.string.meal_photo_title))
+/** The editor owns the window. Only its active contents change during capture. */
+internal class MealPhotoState {
+    var draft by mutableStateOf<MealPhotoDraft?>(null)
+        private set
+
+    fun open() {
+        draft = MealPhotoDraft { draft = null }
     }
-    if (open) MealPhotoDialog({ open = false }) {
-        open = false
-        onConfirmed(it)
+
+    fun canHideSheet(): Boolean {
+        val active = draft ?: return true
+        active.close()
+        return false
+    }
+}
+
+internal class MealPhotoDraft(val dismiss: () -> Unit) {
+    var photo by mutableStateOf<Bitmap?>(null)
+    var initial by mutableStateOf<MealResult?>(null)
+    var edited by mutableStateOf<MealResult?>(null)
+    var total by mutableStateOf("")
+    var hint by mutableStateOf("")
+    var discard by mutableStateOf(false)
+
+    fun close() {
+        if (total.isNotBlank() || hint.isNotBlank() || (edited != null && edited != initial)) discard = true
+        else dismiss()
     }
 }
 
 @Composable
-private fun MealPhotoDialog(dismiss: () -> Unit, confirm: (String) -> Unit) {
+internal fun MealPhotoAction(onClick: () -> Unit) {
+    MealIconButton(Symbols.PhotoCameraFilled, R.string.meal_photo_title, onClick)
+}
+
+@Composable
+internal fun MealIconButton(icon: ImageVector, description: Int, onClick: () -> Unit) {
+    val label = stringResource(description)
+    IconButtonTooltip(label) {
+        IconButton(onClick = onClick, shapes = IconButtonDefaults.shapes()) {
+            Icon(icon, contentDescription = label, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+internal fun MealPhotoContent(draft: MealPhotoDraft, confirm: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var photo by remember { mutableStateOf<Bitmap?>(null) }
-    var foods by remember { mutableStateOf<MealResult?>(null) }
+    var photo by draft::photo
     var provider by remember { mutableStateOf(Provider.NANO) }
     val gemma = provider == Provider.GEMMA
     val cloud = provider == Provider.CHATGPT
@@ -133,9 +163,9 @@ private fun MealPhotoDialog(dismiss: () -> Unit, confirm: (String) -> Unit) {
             onReview = { image, answer ->
                 cameraOpen = false
                 photo = image
-                foods = answer
+                draft.initial = answer
             },
-            onDismiss = { cameraOpen = false },
+            onDismiss = draft::close,
             onFailure = {
                 cameraOpen = false
                 error = R.string.meal_photo_read_error
@@ -149,16 +179,9 @@ private fun MealPhotoDialog(dismiss: () -> Unit, confirm: (String) -> Unit) {
         )
         return
     }
-    val result = foods
-    if (result != null) {
-        MealPhotoReview(requireNotNull(photo), result, { foods = null }, confirm)
+    if (draft.initial != null) {
+        MealPhotoReview(requireNotNull(photo), draft, confirm)
         return
-    }
-    fun back() {
-        if (photo != null && !busy) {
-            photo = null
-            error = null
-        } else dismiss()
     }
     if (removeModel) AlertDialog(
         onDismissRequest = { removeModel = false },
@@ -206,79 +229,93 @@ private fun MealPhotoDialog(dismiss: () -> Unit, confirm: (String) -> Unit) {
             }
         }
     )
-    MealScreen(R.string.meal_photo_heading, ::back, dirty = photo != null && !busy) {
+    val bitmap = photo
+    val model = when (provider) {
+        Provider.NANO -> NANO
+        Provider.GEMMA -> GEMMA
+        Provider.CHATGPT -> CHAT_GPT
+    }
+    MealPanel(R.string.meal_photo_heading, if (busy) null else draft::close) {
         Column(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            val bitmap = photo
             val prompt = mealPrompt(context.resources.configuration.locales[0].toLanguageTag())
-            if (bitmap != null) MealPreview(bitmap)
             if (!busy) {
-                val options = Provider.entries.filter { it != Provider.GEMMA || supportsMealModel() }
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    SettingsControlsCard(position = if (gemma) CardPosition.TOP else CardPosition.SINGLE) {
-                        SettingsChoice(
-                            title = when (provider) {
-                                Provider.NANO -> NANO + " · " + stringResource(R.string.meal_local)
-                                Provider.GEMMA -> "$GEMMA · $LOCAL_GPU"
-                                Provider.CHATGPT -> stringResource(if (signedIn) R.string.mq_account_status_signed_in
-                                    else R.string.clarity_not_signed_in)
-                            },
-                            titleTrailingContent = if (cloud) {
-                                {
-                                    IconButton(onClick = { account = true }, shapes = IconButtonDefaults.shapes()) {
-                                        Icon(Symbols.InfoFilled, stringResource(R.string.mq_account_section_credentials))
-                                    }
-                                }
-                            } else null,
-                            maxItemsPerRow = with(androidx.compose.ui.platform.LocalConfiguration.current) {
-                                if (screenWidthDp < 280 * fontScale) 2 else options.size
-                            },
-                            options = options, labels = options.map {
-                                when (it) {
-                                    Provider.NANO -> "Nano"
-                                    Provider.GEMMA -> "Gemma"
-                                    Provider.CHATGPT -> CHAT_GPT
-                                }
-                            }, selectedOption = provider, onOptionSelected = {
-                                provider = it
-                                error = null
-                            }
-                        )
+                ConnectedButtonGroup(
+                    options = Provider.entries.filter { it != Provider.GEMMA || supportsMealModel() },
+                    selectedOption = provider,
+                    onOptionSelected = { provider = it; error = null },
+                    label = {},
+                    labelText = { when (it) {
+                        Provider.NANO -> "Nano"
+                        Provider.GEMMA -> "Gemma"
+                        Provider.CHATGPT -> CHAT_GPT
+                    } },
+                    modifier = Modifier.fillMaxWidth(), itemHeight = 48.dp,
+                    selectedContainerColor = journalTypeSelectedContainerColor(
+                        JournalEntryType.CARBS, MaterialTheme.colorScheme.surfaceContainerHigh),
+                    selectedContentColor = MaterialTheme.colorScheme.onSurface,
+                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (bitmap != null) MealPreview(bitmap, showEntirePhoto = true)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(model, style = MaterialTheme.typography.titleMedium)
+                    val status = when {
+                        busy || cloud && checking -> stringResource(R.string.debug_loading)
+                        cloud -> stringResource(if (signedIn) R.string.mq_account_status_signed_in else R.string.clarity_not_signed_in)
+                        gemma && !modelReady -> "$GEMMA_SIZE · $LOCAL_GPU"
+                        gemma -> stringResource(R.string.meal_local) + " · $LOCAL_GPU · $GEMMA_SIZE"
+                        else -> stringResource(R.string.meal_local)
                     }
-                    if (gemma) SettingsItem(
-                        title = if (modelReady) stringResource(R.string.meal_local) else "$GEMMA · $GEMMA_SIZE",
-                        subtitle = if (modelReady) GEMMA_SIZE else null,
-                        position = CardPosition.BOTTOM,
-                        onClick = { if (modelReady) removeModel = true else offerDownload = true },
-                        trailingContent = {
-                            Icon(if (modelReady) Symbols.DeleteFilled else Symbols.DownloadFilled,
-                                stringResource(if (modelReady) R.string.delete else R.string.app_updates_action_download))
-                        }
-                    )
+                    Text(status, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (cloud && !busy && !checking) {
+                    MealIconButton(Symbols.InfoFilled, R.string.mq_account_section_credentials) { account = true }
+                }
+                if (gemma && modelReady && !busy && bitmap == null) {
+                    MealIconButton(Symbols.DeleteFilled, R.string.delete) { removeModel = true }
+                }
+                if (busy && progress == null) LoadingIndicator()
+                if (bitmap != null && !busy) {
+                    MealIconButton(Symbols.CloseFilled, R.string.remove) { photo = null; error = null }
                 }
             }
             error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
             when {
                 busy -> {
-                    val fraction = progress
-                    if (fraction == null) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    else LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
-                }
-                gemma && !modelReady -> Unit
-                bitmap == null -> {
-                    PhotoButton(stringResource(R.string.meal_photo_camera), Symbols.PhotoCameraFilled, primary = true) {
-                        if (context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-                            cameraOpen = true
-                        } else permission.launch(Manifest.permission.CAMERA)
+                    progress?.let { fraction ->
+                        LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
                     }
-                    PhotoButton(stringResource(R.string.select_gallery_button), Symbols.ImageFilled) {
-                        try {
-                            picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                        } catch (_: Exception) {
-                            error = R.string.meal_photo_read_error
+                    PhotoButton(stringResource(R.string.cancel), onClick = draft::close)
+                }
+                gemma && !modelReady -> {
+                    PhotoButton(stringResource(R.string.app_updates_action_download), Symbols.DownloadFilled, primary = true) {
+                        offerDownload = true
+                    }
+                }
+                bitmap == null -> {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val gallery = stringResource(R.string.select_gallery_button)
+                        IconButtonTooltip(gallery) {
+                            FilledTonalIconButton(modifier = Modifier.size(56.dp), shapes = IconButtonDefaults.shapes(),
+                                onClick = {
+                                    try {
+                                        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                    } catch (_: Exception) {
+                                        error = R.string.meal_photo_read_error
+                                    }
+                                }) { Icon(Symbols.ImageFilled, gallery) }
+                        }
+                        PhotoButton(stringResource(R.string.meal_photo_camera), Symbols.PhotoCameraFilled, primary = true,
+                            modifier = Modifier.weight(1f)) {
+                            if (context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                                cameraOpen = true
+                            } else permission.launch(Manifest.permission.CAMERA)
                         }
                     }
                 }
@@ -290,7 +327,7 @@ private fun MealPhotoDialog(dismiss: () -> Unit, confirm: (String) -> Unit) {
                             val session = if (gemma) MealEngine(context.applicationContext) else null
                             val answer = session.use { analyzeLocal(context, listOf(frame), it, download = download) }
                             download = answer == null
-                            foods = answer
+                            draft.initial = answer
                         }
                     }
                 }
@@ -320,7 +357,7 @@ private fun MealPhotoDialog(dismiss: () -> Unit, confirm: (String) -> Unit) {
                         runTask(R.string.status_connection_failed) {
                             val token = ChatGptSignIn.access(context)
                             kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                            foods = withContext(Dispatchers.IO) {
+                            draft.initial = withContext(Dispatchers.IO) {
                                 val items = withTimeout(90_000) { parseMealEstimate(chatGptEstimate(token, bitmap.mealJpeg(), prompt)) }
                                 val catalog = MealCatalog.get(context)
                                 MealResult("", items.map { catalog.ground(MealIngredient(it.name, "unknown", it.grams)) }, items)
@@ -353,43 +390,31 @@ private fun MealPhotoDialog(dismiss: () -> Unit, confirm: (String) -> Unit) {
                     }
                 )
             }
-            if (busy) TextButton(onClick = dismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.cancel)) }
         }
     }
 }
 
 @Composable
-internal fun MealScreen(
-    title: Int, back: () -> Unit, dirty: Boolean = false, action: @Composable () -> Unit = {},
+internal fun MealPanel(
+    title: Int, back: (() -> Unit)?, action: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val latestBack by androidx.compose.runtime.rememberUpdatedState(back)
-    val protect by androidx.compose.runtime.rememberUpdatedState(dirty)
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { target ->
-        if (target == SheetValue.Hidden && protect) {
-            latestBack()
-            false
-        } else true
-    })
-    StableModalBottomSheet(onDismissRequest = back, sheetState = state, adaptiveHeight = true) {
-        Column(Modifier.fillMaxWidth().imePadding()) {
-            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-                action()
-                IconButton(onClick = back, shapes = IconButtonDefaults.shapes()) {
-                    Icon(Symbols.CloseFilled, stringResource(R.string.close))
-                }
-            }
-            content()
+    Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {
+        Row(Modifier.fillMaxWidth().padding(start = if (back == null) 20.dp else 8.dp, end = 8.dp, bottom = 8.dp)
+            .heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (back != null) MealIconButton(Symbols.ArrowBackFilled, R.string.navigate_back, back)
+            Text(stringResource(title), style = MaterialTheme.typography.headlineSmallEmphasized, modifier = Modifier.weight(1f))
+            action()
         }
+        content()
     }
 }
 
 @Composable
 private fun PhotoButton(
-    label: String, icon: ImageVector? = null, primary: Boolean = false, onClick: () -> Unit
+    label: String, icon: ImageVector? = null, primary: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit
 ) {
-    Button(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+    Button(onClick = onClick, modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
         colors = if (primary) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors(),
         shapes = ButtonDefaults.shapes()) {
         if (icon != null) {

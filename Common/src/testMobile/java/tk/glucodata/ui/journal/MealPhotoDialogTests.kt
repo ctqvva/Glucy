@@ -5,14 +5,19 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Looper
 import androidx.camera.view.PreviewView
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
@@ -57,17 +62,40 @@ class MealPhotoDialogTests {
         }
     }
 
-    @Test fun newFoodEntryOffersPhotoEstimationInTheStandardEditor() {
-        compose.setContent {
-            JugglucoTheme(ThemeMode.DARK) {
-                JournalEntrySheet(
-                    unit = "mmol/L", selectedTimestamp = 1L, insulinPresets = emptyList(),
-                    initialType = JournalEntryType.CARBS, onDismiss = {},
-                    onSave = { error("Opening the picker must not save a meal") },
-                    sensorSerialProvider = { null }
-                )
-            }
+    private val photos = MealPhotoState()
+
+    @Composable
+    private fun FoodEntry() {
+        JournalEntrySheet(
+            unit = "mmol/L", selectedTimestamp = 1L, insulinPresets = emptyList(),
+            initialType = JournalEntryType.CARBS, photoState = photos,
+            onDismiss = { error("Photo dismissed the editor") },
+            onSave = { error("Photo must never save a meal") },
+            sensorSerialProvider = { null }
+        )
+    }
+
+    private fun assertInEditor(label: String) {
+        compose.onAllNodes(isDialog()).assertCountEquals(1)
+        compose.onNode(hasText(label) and hasAnyAncestor(hasTestTag("journal_entry_sheet")), useUnmergedTree = true)
+            .assertExists()
+        compose.onNodeWithText("Search food").assertDoesNotExist()
+    }
+
+    private fun review(bitmap: Bitmap, result: MealResult, mode: ThemeMode = ThemeMode.DARK) {
+        compose.setContent { JugglucoTheme(mode) { FoodEntry() } }
+        compose.onNodeWithContentDescription("Estimate carbs from a photo").performScrollTo().performClick()
+        assertInEditor("Meal photo")
+        compose.runOnIdle {
+            val draft = requireNotNull(photos.draft)
+            draft.photo = bitmap
+            draft.initial = result
         }
+        assertInEditor("Review meal")
+    }
+
+    @Test fun newFoodEntryOffersPhotoEstimationInTheStandardEditor() {
+        compose.setContent { JugglucoTheme(ThemeMode.DARK) { FoodEntry() } }
         compose.mainClock.advanceTimeBy(1500)
         compose.onNodeWithContentDescription("Estimate carbs from a photo").performScrollTo().assertIsDisplayed()
         capture("entry")
@@ -82,14 +110,14 @@ class MealPhotoDialogTests {
         lateinit var context: Context
         compose.setContent {
             context = LocalContext.current
-            JugglucoTheme(ThemeMode.DARK) { MealPhotoAction { error("Unexpected confirmation") } }
+            JugglucoTheme(ThemeMode.DARK) { FoodEntry() }
         }
         val file = File(context.noBackupFilesDir, "meal-chatgpt.json")
         file.writeText("""{"host":"test-host","client":"previous-account","subject":"test-subject"}""")
         assertEquals(ChatGptSignIn.Registration.VERIFIED, runBlocking { ChatGptSignIn.registrationState(context) })
         compose.onNodeWithContentDescription("Estimate carbs from a photo").performClick()
         compose.onNodeWithText("ChatGPT").performScrollTo().performClick()
-        compose.waitForIdle()
+        compose.waitUntil(5000) { compose.onAllNodes(hasText("Continue with ChatGPT")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithContentDescription("Account").performClick()
         compose.waitUntil(5000) { compose.onAllNodes(hasText("Forget")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Forget").performClick()
@@ -101,13 +129,30 @@ class MealPhotoDialogTests {
         assertEquals("""{"host":"test-host"}""", file.readText())
     }
 
+    @Test fun staticPhotoCanBeReplacedInPlaceWithoutUploading() {
+        compose.setContent { JugglucoTheme(ThemeMode.DARK) { FoodEntry() } }
+        compose.onNodeWithContentDescription("Estimate carbs from a photo").performScrollTo().performClick()
+        compose.runOnIdle {
+            requireNotNull(photos.draft).photo = Bitmap.createBitmap(180, 240, Bitmap.Config.ARGB_8888)
+                .apply { eraseColor(android.graphics.Color.GRAY) }
+        }
+        assertInEditor("Analyze photo")
+        compose.onNodeWithText("ChatGPT").performClick()
+        compose.waitUntil(5000) { compose.onAllNodes(hasText("Continue with ChatGPT")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Send photo to ChatGPT").assertDoesNotExist()
+        capture("preview")
+        compose.onNodeWithContentDescription("Remove").performClick()
+        assertInEditor("Take a photo")
+        assertNull(shadowOf(RuntimeEnvironment.getApplication()).peekNextStartedActivity())
+    }
+
     @Test fun rateLimitKeepsLocalOptionsAndDoesNotLaunchBrowser() {
         val app = RuntimeEnvironment.getApplication()
         val file = File(app.noBackupFilesDir, "meal-chatgpt.json")
         val until = System.currentTimeMillis() + 300_000
         file.writeText("""{"host":"test-host","pendingClient":"oaiapp_fixture","retryAt":$until}""")
         compose.setContent {
-            JugglucoTheme(ThemeMode.LIGHT) { MealPhotoAction { error("Unexpected confirmation") } }
+            JugglucoTheme(ThemeMode.LIGHT) { FoodEntry() }
         }
         compose.onNodeWithContentDescription("Estimate carbs from a photo").performClick()
         compose.onNodeWithText("ChatGPT").performScrollTo().performClick()
@@ -125,7 +170,7 @@ class MealPhotoDialogTests {
     @Test fun loginOpensTheSystemBrowserWithoutAPhoto() {
         val app = shadowOf(RuntimeEnvironment.getApplication())
         compose.setContent {
-            JugglucoTheme(ThemeMode.DARK) { MealPhotoAction { error("Unexpected confirmation") } }
+            JugglucoTheme(ThemeMode.DARK) { FoodEntry() }
         }
         compose.onNodeWithContentDescription("Estimate carbs from a photo").performClick()
         compose.onNodeWithText("ChatGPT").performScrollTo().performClick()
@@ -139,9 +184,13 @@ class MealPhotoDialogTests {
         assertEquals("https", url.scheme)
         assertEquals("auth.openai.com", url.host)
         assertEquals("/api/accounts/authorize", url.path)
+        compose.onAllNodes(isDialog()).assertCountEquals(1)
+        capture("waiting")
         compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("Search food").assertExists()
     }
 
+    @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
     @Test fun cameraPreviewHasSpaceAndShutterWaitsForCamera() {
         RuntimeEnvironment.setFontScale(1.3f)
         val ready = mutableStateOf(false)
@@ -153,9 +202,17 @@ class MealPhotoDialogTests {
             val context = LocalContext.current
             view = remember { PreviewView(context) }
             JugglucoTheme(ThemeMode.DARK) {
-                MealPhotoViewfinder(view, ready.value, { cancelled = true }, torch = torch.value, onTorch = { torch.value = it }) { captures++ }
+                tk.glucodata.ui.components.StableModalBottomSheet(onDismissRequest = {}, adaptiveHeight = true,
+                    sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                    dragHandle = { tk.glucodata.ui.components.CompactSheetDragHandle() }) {
+                    MealPhotoViewfinder(view, ready.value, { cancelled = true }, torch = torch.value,
+                        onTorch = { torch.value = it }) { captures++ }
+                }
             }
         }
+        compose.mainClock.advanceTimeBy(1500)
+        capture("camera-opening")
+        compose.onAllNodes(isDialog()).assertCountEquals(1)
         val shutter = compose.onNodeWithText("Take a photo")
         shutter.assertIsDisplayed().assertIsNotEnabled()
         compose.runOnIdle {
@@ -176,7 +233,7 @@ class MealPhotoDialogTests {
         val file = RuntimeEnvironment.getApplication().mealModel()
         file.writeText("fake model")
         compose.setContent {
-            JugglucoTheme(ThemeMode.LIGHT) { MealPhotoAction { error("Unexpected confirmation") } }
+            JugglucoTheme(ThemeMode.LIGHT) { FoodEntry() }
         }
         compose.onNodeWithContentDescription("Estimate carbs from a photo").performClick()
         compose.onNodeWithText("Gemma").performClick()
@@ -187,9 +244,9 @@ class MealPhotoDialogTests {
         compose.onNodeWithText("Delete").performClick()
         compose.waitUntil(5000) { !file.exists() && !part.exists() }
         compose.waitUntil(5000) {
-            compose.onAllNodes(hasText("Gemma 4 E2B · 2.48 GB")).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasText("Download")).fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Gemma 4 E2B · 2.48 GB").performScrollTo().performClick()
+        compose.onNodeWithText("Download").performScrollTo().performClick()
         compose.onNodeWithText("2.48 GB · GPU · Hugging Face").assertIsDisplayed()
         assertTrue(!file.exists())
     }
@@ -199,12 +256,12 @@ class MealPhotoDialogTests {
         val part = RuntimeEnvironment.getApplication().mealModelPart()
         part.writeText("partial download")
         compose.setContent {
-            JugglucoTheme(ThemeMode.LIGHT) { MealPhotoAction { error("Unexpected confirmation") } }
+            JugglucoTheme(ThemeMode.LIGHT) { FoodEntry() }
         }
         compose.onNodeWithContentDescription("Estimate carbs from a photo").performClick()
         compose.waitUntil(5000) { !part.exists() }
         compose.onNodeWithText("Gemma").performClick()
-        compose.onNodeWithText("Gemma 4 E2B · 2.48 GB").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Download").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -216,7 +273,7 @@ class MealPhotoDialogTests {
             androidx.compose.runtime.CompositionLocalProvider(
                 androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl
             ) {
-                JugglucoTheme(ThemeMode.LIGHT) { MealPhotoAction { error("Unexpected confirmation") } }
+                JugglucoTheme(ThemeMode.LIGHT) { FoodEntry() }
             }
         }
         compose.onNodeWithContentDescription(app.getString(tk.glucodata.R.string.meal_photo_title)).performClick()
@@ -226,16 +283,17 @@ class MealPhotoDialogTests {
     }
 
     @Test fun cancelBeforeSelectionNeverChangesTheDraft() {
-        var applied: String? = null
-        compose.setContent {
-            JugglucoTheme(ThemeMode.DARK) { MealPhotoAction { applied = it } }
-        }
-        compose.onNodeWithContentDescription("Estimate carbs from a photo").performClick()
+        compose.setContent { JugglucoTheme(ThemeMode.DARK) { FoodEntry() } }
+        compose.onNodeWithText("Note").performScrollTo().performTextReplacement("Keep my note")
+        compose.onNodeWithContentDescription("Estimate carbs from a photo").performScrollTo().performClick()
+        assertInEditor("Meal photo")
         compose.onNodeWithText("Take a photo").assertExists()
+        compose.onNodeWithContentDescription("Select from Gallery").assertIsDisplayed()
         capture("picker")
-        compose.onNodeWithContentDescription("Close").performClick()
-        compose.onNode(isDialog()).assertDoesNotExist()
-        assertNull(applied)
+        compose.onNodeWithContentDescription("Navigate back").performClick()
+        compose.onAllNodes(isDialog()).assertCountEquals(1)
+        compose.onNodeWithText("Keep my note").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Estimate carbs from a photo").assertExists()
     }
 
     @Test
@@ -244,7 +302,7 @@ class MealPhotoDialogTests {
         val app = RuntimeEnvironment.getApplication()
         app.mealModel().writeText("fixture")
         compose.setContent {
-            JugglucoTheme(ThemeMode.DARK) { MealPhotoAction { error("Unexpected confirmation") } }
+            JugglucoTheme(ThemeMode.DARK) { FoodEntry() }
         }
         compose.onNodeWithContentDescription("Оценить углеводы по фото").performClick()
         compose.onNodeWithText("Gemma").performClick()
@@ -264,9 +322,7 @@ class MealPhotoDialogTests {
                 catalog.ground(MealIngredient(it, "unknown", 100))
             })
         }
-        compose.setContent {
-            JugglucoTheme(ThemeMode.DARK) { MealPhotoReview(bitmap, meal, {}) { error("Unexpected confirmation") } }
-        }
+        review(bitmap, meal)
         compose.onNodeWithText("wooden cutting board").assertDoesNotExist()
         compose.onNodeWithText("SR 168409", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Verified carbs (g)").assertIsDisplayed()
@@ -276,49 +332,93 @@ class MealPhotoDialogTests {
         compose.onNodeWithText("SR 168409", substring = true).assertExists()
     }
 
+    @Test fun tappingOutsideProtectsReviewEditsAndReturnsToFoodAfterDiscard() {
+        val meal = MealResult("plate", listOf(MealLine(MealIngredient("Apple", "raw", 150), emptyList(), null)))
+        review(Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888), meal)
+        compose.onNode(hasSetTextAction()).performTextReplacement("20")
+        compose.onNode(isDialog()).performTouchInput { click(topCenter + androidx.compose.ui.geometry.Offset(0f, 10f)) }
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("20").assertExists()
+        compose.onNodeWithContentDescription("Navigate back").performClick()
+        compose.onNodeWithText("Discard").performClick()
+        compose.onNodeWithText("Search food").assertExists()
+        compose.onAllNodes(isDialog()).assertCountEquals(1)
+    }
+
+    @Test fun draggingThePickerAwayReturnsToTheSameEntry() {
+        compose.setContent { JugglucoTheme(ThemeMode.DARK) { FoodEntry() } }
+        compose.onNodeWithContentDescription("Estimate carbs from a photo").performScrollTo().performClick()
+        assertInEditor("Meal photo")
+        compose.onNodeWithTag("journal_entry_sheet", useUnmergedTree = true)
+            .performTouchInput { swipeDown(startY = 10f, endY = height * 0.95f) }
+        compose.mainClock.advanceTimeBy(1500)
+        compose.onAllNodes(isDialog()).assertCountEquals(1)
+        compose.onNodeWithText("Search food").assertIsDisplayed()
+    }
+
+    @Test fun cancellingADetailLeavesNoHiddenTextAndRestoresVerification() {
+        val meal = MealResult("plate", listOf(MealLine(MealIngredient("Apple", "raw", 150), emptyList(), null)))
+        review(Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888), meal)
+        compose.onNodeWithText("Add a detail").performScrollTo().performClick()
+        compose.onNode(hasSetTextAction()).performTextReplacement("One apple")
+        compose.onNodeWithText("Confirm").assertDoesNotExist()
+        compose.onNodeWithText("Cancel").performScrollTo().performClick()
+        compose.onNodeWithText("Verified carbs (g)").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Navigate back").performClick()
+        compose.onNodeWithText("Search food").assertExists()
+    }
+
+    @Test fun cancellingAnIngredientSearchDoesNotAddFoodOrDirtyTheReview() {
+        val line = MealLine(MealIngredient("Orange", "raw", 131), emptyList(), null)
+        val meal = MealResult("plate", listOf(line))
+        review(Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888), meal)
+        compose.onNodeWithText("Add item").performScrollTo().performClick()
+        compose.onNodeWithText("Food · 100 g").assertDoesNotExist()
+        compose.onNodeWithText("Search food").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Navigate back").performClick()
+        compose.onNodeWithText("Search food").assertExists()
+        compose.onAllNodes(isDialog()).assertCountEquals(1)
+    }
+
     @Test fun portionEditRecomputesCatalogTotalAndClearsPriorConfirmation() {
         val bitmap = Bitmap.createBitmap(320, 160, Bitmap.Config.ARGB_8888)
         val line = runBlocking {
             MealCatalog.get(RuntimeEnvironment.getApplication()).ground(MealIngredient("Penne", "cooked", 150))
         }
-        compose.setContent {
-            JugglucoTheme(ThemeMode.DARK) {
-                MealPhotoReview(bitmap, MealResult("plate", listOf(line)), {}) { error("Unexpected confirmation") }
-            }
-        }
+        review(bitmap, MealResult("plate", listOf(line)))
         compose.onNode(hasSetTextAction()).performTextReplacement("44")
         compose.onNodeWithText("Penne · 150 g").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Increase value").performScrollTo().performClick()
         compose.onNodeWithText("Penne · 175 g").assertExists()
         compose.onNodeWithText("Catalog carbs exclude fibre.").assertExists()
-        compose.onNodeWithText("Confirm").assertIsNotEnabled()
+        compose.onNodeWithText("Confirm").assertDoesNotExist()
         capture("portions")
+        compose.onNodeWithText("Done").performScrollTo().performClick()
+        compose.onNodeWithText("Confirm").assertIsNotEnabled()
     }
 
     @Test fun estimateDoesNotBecomeAConfirmedAmount() {
         RuntimeEnvironment.setFontScale(1.3f)
         val bitmap = Bitmap.createBitmap(320, 160, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.GRAY) }
         val items = listOf(EstimatedFood("Rice", 150, 32, 50), EstimatedFood("Soup", 300, 10, 15))
-        var applied: String? = null
-        compose.setContent {
-            JugglucoTheme(ThemeMode.LIGHT) {
-                Box(Modifier.fillMaxSize()) {
-                    MealPhotoReview(bitmap, MealResult(UNKNOWN_VESSEL, items.map {
-                        MealLine(MealIngredient(it.name, "cooked", it.grams), emptyList(), null)
-                    }, items), {}) { applied = it }
-                }
-            }
-        }
+        review(bitmap, MealResult(UNKNOWN_VESSEL, items.map {
+            MealLine(MealIngredient(it.name, "cooked", it.grams), emptyList(), null)
+        }, items), ThemeMode.LIGHT)
         compose.onNodeWithText(UNKNOWN_VESSEL).assertDoesNotExist()
         compose.onNodeWithText("Estimated carbs 42–65 g").assertExists()
         compose.onNodeWithText("Confirm").assertIsNotEnabled()
+        compose.onNodeWithText("Do not dose", substring = true).assertIsDisplayed()
         capture("review")
         val field = compose.onNode(hasSetTextAction())
         field.performTextReplacement("42–65")
         compose.onNodeWithText("Confirm").assertIsNotEnabled()
         field.performTextReplacement("28,5")
-        assertNull(applied)
+        compose.onNodeWithText("Save").assertDoesNotExist()
         compose.onNodeWithText("Confirm").performClick()
-        assertEquals("28.5", applied)
+        compose.onAllNodes(isDialog()).assertCountEquals(1)
+        compose.onNodeWithText("28.5").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Save").assertExists()
+        compose.onNodeWithContentDescription("Estimate carbs from a photo").assertDoesNotExist()
     }
 }

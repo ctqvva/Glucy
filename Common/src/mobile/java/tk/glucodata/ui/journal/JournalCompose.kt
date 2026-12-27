@@ -77,6 +77,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
@@ -380,7 +381,7 @@ fun JournalQuickDock(
 }
 
 @Composable
-fun JournalEntrySheet(
+internal fun JournalEntrySheet(
     unit: String,
     selectedTimestamp: Long,
     suggestedGlucoseMgDl: Float? = null,
@@ -403,9 +404,13 @@ fun JournalEntrySheet(
     onSave: (JournalEntryInput) -> Unit,
     onSaveEntries: ((List<JournalEntryInput>) -> Unit)? = null,
     onDelete: ((Long) -> Unit)? = null,
+    photoState: MealPhotoState = remember(existingEntry?.id, initialType, selectedTimestamp) { MealPhotoState() },
     sensorSerialProvider: () -> String?
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // Back, scrim and drag dismiss the active task. Keep the same window and Food draft.
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { target ->
+        target != SheetValue.Hidden || photoState.canHideSheet()
+    })
     val context = LocalContext.current
     val activeInsulinPresets = remember(insulinPresets) { insulinPresets.filter { !it.isArchived } }
     val calculationInsulinPresets = remember(activeInsulinPresets) {
@@ -599,7 +604,8 @@ fun JournalEntrySheet(
 
     StableModalBottomSheet(
         modifier = Modifier.testTag("journal_entry_sheet"),
-        onDismissRequest = onDismiss,
+        // Material can also call this after a vetoed system Back.
+        onDismissRequest = { if (sheetState.currentValue == SheetValue.Hidden) onDismiss() },
         sheetState = sheetState,
         dragHandle = { CompactSheetDragHandle() },
         containerColor = MaterialTheme.colorScheme.surface,
@@ -610,6 +616,16 @@ fun JournalEntrySheet(
         val keyboard = WindowInsets.ime
         val density = LocalDensity.current
         val listState = rememberLazyListState()
+        val photoDraft = photoState.draft
+        if (photoDraft != null) {
+            MealPhotoContent(photoDraft) { confirmedGrams ->
+                if (existingEntry == null && draft.acceptsMealPhoto()) {
+                    draft = draft.copy(amountText = confirmedGrams, amountSuggested = false)
+                }
+                photoDraft.dismiss()
+            }
+            return@StableModalBottomSheet
+        }
         val formFocus = remember { JournalFormFocus() }
         FormAboveKeyboardEffect(listState, formFocus) { keyboard.getBottom(density) > 0 }
         LazyColumn(
@@ -783,14 +799,9 @@ fun JournalEntrySheet(
                 }
 
                 JournalEntryType.CARBS -> {
-                    val photo: (@Composable () -> Unit)? = if (existingEntry == null &&
-                        draft.foodItems.isEmpty() && !draft.pairWithDose &&
-                        (draft.amountText.isBlank() || draft.amountSuggested)
-                    ) {
+                    val photo: (@Composable () -> Unit)? = if (existingEntry == null && draft.acceptsMealPhoto()) {
                         {
-                            MealPhotoAction { confirmedGrams ->
-                                draft = draft.copy(amountText = confirmedGrams, amountSuggested = false)
-                            }
+                            MealPhotoAction(photoState::open)
                         }
                     } else null
                     if (!foodLibraryEnabled && photo != null) {
@@ -1275,6 +1286,9 @@ internal fun buildDraft(
         doseGlucoseMgDl = existingEntry.glucoseValueMgDl
     )
 }
+
+private fun JournalEntryDraft.acceptsMealPhoto(): Boolean =
+    type == JournalEntryType.CARBS && foodItems.isEmpty() && !pairWithDose && (amountText.isBlank() || amountSuggested)
 
 /**
  * Puts [suggestion] in an amount nobody has entered, and keeps an earlier suggestion in step with
@@ -2012,8 +2026,10 @@ internal fun JournalTextField(
     singleLine: Boolean = false,
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    isError: Boolean = false,
 ) {
     TextField(
+        isError = isError,
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },
