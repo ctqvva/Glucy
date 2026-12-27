@@ -58,7 +58,10 @@ internal class DirectPeerProofBook {
             // original grace even when the receipt confirms a new route generation.
             if (preserveStandDown && generation != null && previous != null && !previous.report.owns &&
                 previous.report.lastReadingMs >= report.lastReadingMs) {
-                rows[previous.serial] = previous.copy(confirmedGeneration = generation)
+                // The tagged receipt proves the watch had owned this lane even
+                // if its first ordinary report was already negative.
+                rows[previous.serial] = previous.copy(confirmedGeneration = generation,
+                    falseSince = previous.falseSince ?: previous.report.receivedAtMs)
                 return false
             }
             val since = resolvePeerStandDownStart(previous?.report?.owns, report.owns, previous?.falseSince, report.receivedAtMs)

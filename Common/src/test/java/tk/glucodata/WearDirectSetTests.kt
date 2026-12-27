@@ -687,11 +687,17 @@ class WearDirectSetTests {
             assertTrue(book.get(node, first, System.currentTimeMillis())!!.owns)
             // A negative may be the first report received; a still older receipt
             // is then historical evidence, not a reason to restart ownership.
-            SensorOwnershipRuntime.onPeerReport(peerWire(second, false, 103), node)
-            val secondNegative = book.get(node, second, System.currentTimeMillis())!!
+            val secondNegative = SensorOwnershipPolicy.PeerReport(false, 103, System.currentTimeMillis() - 16_000L)
+            book.note(node, second, secondNegative)
             assertTrue(WearDirectSet.acceptActivationProof(node, second, route.generation, 101))
             assertEquals(secondNegative, book.get(node, second, System.currentTimeMillis()))
             assertTrue(WearDirectSet.recordActivationProof(node, WearDirectSet.phoneIntent(node)!!))
+            assertFalse(book.confirmedStandDown(node, second, route.generation, secondNegative.receivedAtMs + 14_000, 15_000, 60_000))
+            // A repeated negative cannot restart the grace. Reconciliation must return both lanes.
+            SensorOwnershipRuntime.onPeerReport(peerWire(second, false, 103), node)
+            reconcileOwnership()
+            assertFalse(WearDirectSet.enabled(node)!!)
+            assertTrue(WearDirectSet.effectiveAssigned(node).orEmpty().isEmpty())
         }
     }
 
