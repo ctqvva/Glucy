@@ -264,12 +264,13 @@ object ManagedSensorHandoff {
             sibiSensor?.let { sensorId ->
                 if (existingSibiId != null) {
                     val checkpoint = SibionicsRegistry.requestedCheckpoint(sensorId, sibiFields)
-                    // A partial/legacy checkpoint cannot reset omitted optional settings. Only
-                    // the explicit, scoped setup carrying this exact sensor record owns edits.
-                    val allowSetupChange = requireCompatibleCheckpoint &&
-                        (sibiFields[SibionicsRegistry.HANDOFF_RECORDS_KEY] as? Set<*>)?.isNotEmpty() == true
-                    val accepted = checkpoint != null && (existingSibi?.stageHandoffCheckpoint(checkpoint, allowSetupChange)
-                        ?: SibionicsRegistry.stageHandoffCheckpoint(ctx, sensorId, checkpoint, allowSetupChange = allowSetupChange))
+                    // A partial payload cannot reset omitted optional settings. Auto
+                    // refresh has no request generation, so require advancing source evidence.
+                    val fullRecord = (sibiFields[SibionicsRegistry.HANDOFF_RECORDS_KEY] as? Set<*>)?.isNotEmpty() == true
+                    val explicit = fullRecord && requireCompatibleCheckpoint
+                    val autoRefresh = fullRecord && !explicit && root.optBoolean("refresh", false)
+                    val accepted = checkpoint != null && (existingSibi?.stageHandoffCheckpoint(checkpoint, explicit, autoRefresh)
+                        ?: SibionicsRegistry.stageHandoffCheckpoint(ctx, sensorId, checkpoint, explicit = explicit, autoRefresh = autoRefresh))
                     if (requireCompatibleCheckpoint && !accepted) return@runCatching false
                     if (accepted && !SibionicsRegistry.learnHandoffProtocol(ctx, sensorId, sibiFields) && requireCompatibleCheckpoint)
                         return@runCatching false

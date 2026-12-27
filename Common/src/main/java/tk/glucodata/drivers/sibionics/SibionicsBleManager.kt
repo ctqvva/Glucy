@@ -549,14 +549,14 @@ class SibionicsBleManager(
         )
 
     @Synchronized
-    internal fun stageHandoffCheckpoint(checkpoint: SibionicsRegistry.HandoffCheckpoint, authoritative: Boolean = false): Boolean {
+    internal fun stageHandoffCheckpoint(checkpoint: SibionicsRegistry.HandoffCheckpoint, explicit: Boolean = false, autoRefresh: Boolean = false): Boolean {
         val context = Applic.app ?: return false
         synchronized(algorithmLock) {
             val local = handoffSetup()
             if (local != SibionicsRegistry.localHandoffSetup(context, SerialNumber)) return false
             val idle = mBluetoothGatt == null && phase == Phase.IDLE && !SensorOwnershipRuntime.readsLocally(SerialNumber)
             return SibionicsRegistry.stageHandoffCheckpoint(context, SerialNumber, checkpoint,
-                startTimeMs, maxOf(lastIndex, startupRecoveryIndex, rehydrationTargetIndex), allowSetupChange = authoritative && idle)
+                startTimeMs, maxOf(lastIndex, startupRecoveryIndex, rehydrationTargetIndex), explicit = explicit && idle, autoRefresh = autoRefresh && idle)
         }
     }
 
