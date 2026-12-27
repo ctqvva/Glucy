@@ -1285,7 +1285,7 @@ object SensorOwnershipRuntime {
                 // connection. Reconnecting only ever happened on the way back
                 // from a release, so a device that was armed while the sensor
                 // was simply not its own sat here doing nothing at all.
-                shouldRead && autoSwitch && !holds -> nudge(serial)
+                shouldRead && (autoSwitch || (Applic.isWearable && WearSensorClaim.prefersSensor(serial))) && !holds -> nudge(serial)
             }
         }
     }
