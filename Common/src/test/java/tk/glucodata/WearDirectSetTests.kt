@@ -659,6 +659,42 @@ class WearDirectSetTests {
         }
     }
 
+    @Test fun retriedAcquisitionProofDoesNotEraseSelectedWatchStandDown() {
+        if (Applic.isWearable) return
+        withOwnershipParked {
+            val node = "cadence-watch"
+            MessageSender.onCompanionEnabledChanged(true)
+            val route = cadenceRoute()
+            assertTrue(WearDirectSet.acknowledge(node, route))
+            // A GATT-only report, lost proof, then disconnect with the accepted sample.
+            SensorOwnershipRuntime.onPeerReport(peerWire(first, true, 0), node)
+            advanceSeconds(1)
+            SensorOwnershipRuntime.onPeerReport(peerWire(first.lowercase(), false, 101), node)
+            val book = peerBook()
+            val negative = book.get(node, first, System.currentTimeMillis())!!
+            advanceSeconds(5)
+            assertTrue(WearDirectSet.acceptActivationProof(node, first, route.generation, 101))
+            assertEquals(101L, WearDirectSet.phoneIntent(node)!!.provedSamples[first])
+            assertTrue(book.confirmed(node, first, route.generation))
+            assertEquals(negative, book.get(node, first, System.currentTimeMillis()))
+            val legacy = SensorOwnershipRuntime::class.java.getDeclaredMethod("peerReportFor", String::class.java)
+                .apply { isAccessible = true }
+            assertEquals(negative, legacy.invoke(SensorOwnershipRuntime, first))
+            assertFalse(book.fresh(node, first, 0, 0, 60_000, android.os.SystemClock.elapsedRealtime(), route.generation))
+            // The original stand-down grace still expires; only a genuinely newer sample can supersede it.
+            assertTrue(book.confirmedStandDown(node, first, route.generation, negative.receivedAtMs + 16_000, 15_000, 60_000))
+            assertTrue(WearDirectSet.acceptActivationProof(node, first, route.generation, 102))
+            assertTrue(book.get(node, first, System.currentTimeMillis())!!.owns)
+            // A negative may be the first report received; a still older receipt
+            // is then historical evidence, not a reason to restart ownership.
+            SensorOwnershipRuntime.onPeerReport(peerWire(second, false, 103), node)
+            val secondNegative = book.get(node, second, System.currentTimeMillis())!!
+            assertTrue(WearDirectSet.acceptActivationProof(node, second, route.generation, 101))
+            assertEquals(secondNegative, book.get(node, second, System.currentTimeMillis()))
+            assertTrue(WearDirectSet.recordActivationProof(node, WearDirectSet.phoneIntent(node)!!))
+        }
+    }
+
     @Test fun completedDirectSilenceResumesPhoneWithoutRevokingAssignment() {
         if (Applic.isWearable) return
         withOwnershipParked {
