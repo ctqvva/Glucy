@@ -75,6 +75,7 @@ internal val WearNodeInfo.sensorStatus: Int
     get() = when {
         // The current global intent overrides stale legacy/native reports.
         globalDirectStatus == WearDirectSet.STATUS_OFF -> R.string.unknown
+        globalDirectStatus == WearDirectSet.STATUS_WARMUP -> R.string.sensor_warming_up
         // A temporary proven local fallback keeps the Direct request enabled.
         globalDirectStatus != WearDirectSet.STATUS_LEGACY && directFallbackOnPhone -> R.string.wear_route_via_phone
         globalDirectStatus == WearDirectSet.STATUS_WATCH -> R.string.wear_claim_state_connected
@@ -135,14 +136,16 @@ fun WearOsConfigScreen(navController: NavController) {
     }
 
     val node = nodes?.firstOrNull { it.id == selectedId }
-    fun runAction(notify: Boolean = false, action: () -> Boolean) {
+    fun runAction(notify: Boolean = false, failureText: () -> String? = { null }, action: () -> Boolean) {
         if (busy || refreshing) return
         busy = true
         scope.launch {
             try {
                 val ok = withContext(Dispatchers.IO) { action() }
                 if (!ok || notify) {
-                    Toast.makeText(context, if (ok) R.string.wear_request_queued else R.string.wentwrong, Toast.LENGTH_SHORT).show()
+                    val message = if (ok) context.getString(R.string.wear_request_queued)
+                                  else failureText() ?: context.getString(R.string.wentwrong)
+                    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                 }
             } finally {
                 refresh++
@@ -184,8 +187,13 @@ fun WearOsConfigScreen(navController: NavController) {
             }
         },
         onDirect = { checked ->
-            if (node != null) runAction {
-                WatchInterop.applyStandaloneSensorMode(node.id, node.isGalaxy, checked, node.enterChecked)
+            if (node != null) {
+                var unprepared: String? = null
+                runAction(failureText = {
+                    unprepared?.let { "${context.getString(R.string.wear_direct_sensor_on_watch)} · $it: ${context.getString(R.string.libre3_managed_identity_none)}" }
+                }) {
+                    WatchInterop.applyStandaloneSensorMode(node.id, node.isGalaxy, checked, node.enterChecked) { unprepared = it }
+                }
             }
         },
         onEnter = { checked ->

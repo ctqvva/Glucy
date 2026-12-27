@@ -40,7 +40,7 @@ object WatchInterop {
     ) {
         /** True while the request is outstanding: asked for, not yet claimed. */
         val directPending: Boolean
-            get() = if (globalDirectStatus != WearDirectSet.STATUS_LEGACY) globalDirectStatus == WearDirectSet.STATUS_PENDING && !directFallbackOnPhone
+            get() = if (globalDirectStatus != WearDirectSet.STATUS_LEGACY) globalDirectStatus == WearDirectSet.STATUS_WARMUP || (globalDirectStatus == WearDirectSet.STATUS_PENDING && !directFallbackOnPhone)
                 else directRequested && !directFallbackOnPhone && claimState != WearSensorClaimState.CONNECTED
     }
 
@@ -233,11 +233,12 @@ object WatchInterop {
 
     @JvmStatic
     @JvmOverloads
-    fun applyWearNodeRouting(nodeId: String, isGalaxy: Boolean, directOnWatch: Boolean, enterOnWatch: Boolean, setupTarget: String? = null): Boolean {
+    fun applyWearNodeRouting(nodeId: String, isGalaxy: Boolean, directOnWatch: Boolean, enterOnWatch: Boolean, setupTarget: String? = null,
+                            onNativeSetupUnavailable: ((String) -> Unit)? = null): Boolean {
         val sender = getWearMessageSender() ?: return false
         return runCatching {
             WearRoutingRequest.applySetupAndRoute(sender, nodeId, directOnWatch, enterOnWatch, setupTarget,
-                netInfo = {
+                onNativeSetupUnavailable = onNativeSetupUnavailable, netInfo = {
                     // This is a request, never proof that the watch is reading.
                     Natives.getmynetinfo(nodeId, true, -1, isGalaxy, if (enterOnWatch) 1 else -1)
                 })
@@ -276,8 +277,11 @@ object WatchInterop {
     }
 
     @JvmStatic
-    fun applyStandaloneSensorMode(nodeId: String, isGalaxy: Boolean, directOnWatch: Boolean, enterOnWatch: Boolean): Boolean {
-        return applyWearNodeRouting(nodeId, isGalaxy, directOnWatch, enterOnWatch)
+    @JvmOverloads
+    fun applyStandaloneSensorMode(nodeId: String, isGalaxy: Boolean, directOnWatch: Boolean, enterOnWatch: Boolean,
+                                  onNativeSetupUnavailable: ((String) -> Unit)? = null): Boolean {
+        return applyWearNodeRouting(nodeId, isGalaxy, directOnWatch, enterOnWatch,
+            onNativeSetupUnavailable = onNativeSetupUnavailable)
     }
 
     /** Return this sensor; if it belongs to global Direct, stop the whole route. */

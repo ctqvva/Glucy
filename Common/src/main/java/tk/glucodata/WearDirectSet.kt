@@ -198,7 +198,8 @@ internal object WearDirectSet {
         return known
     }
     fun apply(sender: MessageSender, node: String, on: Boolean, enter: Boolean, mayApply: () -> Boolean,
-              netInfo: () -> ByteArray?, migrating: WearRouteProtocol.Command? = null, resumeEpoch: Long? = null): Boolean {
+              netInfo: () -> ByteArray?, migrating: WearRouteProtocol.Command? = null, resumeEpoch: Long? = null,
+              onNativeSetupUnavailable: ((String) -> Unit)? = null): Boolean {
         if (!mayApply()) return false
         val info = netInfo()
         if (on && info == null && migrating == null && resumeEpoch == null) return false
@@ -253,7 +254,7 @@ internal object WearDirectSet {
                 // A legacy migration leaves its established route alone and
                 // can retry through its existing handshake after warmup.
                 if (migrating != null) return false
-                return deferSetup(node, epoch, required, remaining)
+                return deferSetup(node, epoch, required, remaining) || fail()
             }
             val context = Applic.app ?: return fail()
             val prepared = ArrayList<WearDirectSetup.Pending>()
@@ -263,6 +264,8 @@ internal object WearDirectSet {
                 try {
                     val payload = ManagedSensorHandoff.forSelectedSensor(context, id)
                     if (!WearDirectSetup.awaitApplication(sender, request, payload, allowNativeLegacy = false)) {
+                        if (onNativeSetupUnavailable != null && request.result.get() == false &&
+                            ManagedSensorHandoff.nativeOnlyLegacyRoute(payload, id)) onNativeSetupUnavailable(id)
                         return fail()
                     }
                     prepared += request
@@ -289,7 +292,7 @@ internal object WearDirectSet {
     private fun setupWaitMillis(required: Set<String>): Long {
         val now = System.currentTimeMillis()
         return SensorBluetooth.mygatts().filter { canonical(it.SerialNumber) in required }
-            .maxOfOrNull { it.watchSetupWaitMillis(now) } ?: 0L
+            .maxOfOrNull { runCatching { it.watchSetupWaitMillis(now) }.getOrDefault(0L) } ?: 0L
     }
 
     internal fun validSetupWait(state: Intent, roster: Set<String>, now: Long = SystemClock.elapsedRealtime()): Boolean =
@@ -602,12 +605,12 @@ internal object WearDirectSet {
         intent?.setupWait?.let { wait ->
             val roster = eligibleLanes().toSet()
             // On process restart the callbacks may not have been built yet.
-            val cold = roster.isEmpty() && SensorBluetooth.blueone?.bluetoothStarted != true
+            val cold = roster != wait.roster && wait.roster.containsAll(roster) && SensorBluetooth.blueone?.bluetoothStarted != true
             val valid = validSetupWait(intent, if (cold) wait.roster else roster)
             val sender = MessageSender.getMessageSender()
             val ready = valid && !cold && sender?.nodes?.any { it.id == node } == true && setupWaitMillis(roster) == 0L
             worker.remove(node)
-            if (!valid) abortGlobal(node, intent.epoch)
+            if (!valid) abortGlobal(node, intent.epoch) { it.setupWait == wait && it.snapshot.lanes.isEmpty() }
             else if (ready && sender != null) MessageSender.scope.launch(Dispatchers.IO) {
                 apply(sender, node, true, WearRoutingRequest.enterRequested(node),
                     mayApply = { MessageSender.outgoingAllowed() && WearProtocol.directSetCapability(node) == true },
@@ -676,9 +679,12 @@ internal object WearDirectSet {
     const val STATUS_OFF = 1
     const val STATUS_WATCH = 2
     const val STATUS_PENDING = 3
+    const val STATUS_WARMUP = 4
     fun status(node: String): Int {
-        val route = phoneIntent(node)?.snapshot ?: return STATUS_LEGACY
+        val intent = phoneIntent(node) ?: return STATUS_LEGACY
+        val route = intent.snapshot
         if (!route.enabled) return STATUS_OFF
+        if (intent.setupWait != null) return STATUS_WARMUP
         return if (route.lanes.keys == eligibleLanes().toSet() && acquisitionCompleted(node, route) &&
             globalAcquired(route, effectiveAssigned(node).orEmpty()) {
                 SensorOwnershipRuntime.confirmedDirectGeneration(node, it, route.generation) &&
