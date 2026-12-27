@@ -178,8 +178,9 @@ internal class CloneJournalRecoveryStore(
             sqlite.execSQL("DROP TABLE IF EXISTS temp.clone_recovery_journal_deletions")
         }
 
-        fun notifyCommittedImport() {
+        suspend fun notifyCommittedImport() {
             if (imported == 0 && mode != CloneRecoveryMode.FULL_HISTORY) return
+            tk.glucodata.Applic.app?.let { LocalMeals(it).prune(dao) }
             if (restoredLocalContent) {
                 OutboundApiJournalSnapshot.journalChanged()
                 NightscoutUploadWake.afterJournalChange()

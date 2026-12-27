@@ -41,4 +41,10 @@
     <string name="meal_excludes_fiber">Эслэг ороогүй</string>
     <string name="meal_total_only">Зөвхөн баталгаажуулсан нийт хэмжээг нэмнэ.</string>
     <string name="meal_eaten">Идсэн хэмжээ</string>
+    <string name="meal_repeat">Хоолыг давтах</string>
+    <string name="meal_keep_local">Зургийг энэ утсанд хадгалах</string>
+    <string name="meal_until_deleted">Устгах хүртэл</string>
+    <string name="meal_history">Хоолны дараах глюкоз · 3 цаг (%1$d)</string>
+    <string name="meal_median">Оргил өсөлтийн медиан +%1$s %2$s (%3$d)</string>
+    <string name="meal_fpu">Өөх тос ба уураг · %1$s FPU</string>
 </resources>

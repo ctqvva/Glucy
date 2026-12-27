@@ -212,8 +212,10 @@ class MealInferenceService : Service() {
                     if (request.what == NANO_REQUEST) throw failure
                 }
             }
-            val hints = if (!label && mlKitInitialized && images.isNotEmpty()) runBlocking {
-                visualMealHints(applicationContext, images.last())
+            val hints = if (mlKitInitialized && images.isNotEmpty()) runBlocking {
+                visualMealHints(applicationContext, images.last(), label) {
+                    response.data.putString("imageKey", it)
+                }
             } else ""
             if (request.what == NANO_REQUEST) {
                 val result = runBlocking {
@@ -364,12 +366,14 @@ internal class MealEngine(
     }
 
     suspend fun run(frames: List<Bitmap>, prompt: String, download: Boolean = false): MealPlate? =
-        generate(frames, prompt, download, label = false)?.let(::readPlate)
+        generate(frames, prompt, download, label = false)?.let { readPlate(requireNotNull(it.getString("result"))) }
 
     suspend fun label(frame: Bitmap, download: Boolean = false): MealPackage? =
-        generate(listOf(frame), LABEL_PROMPT, download, label = true)?.let(::readPackage)
+        generate(listOf(frame), LABEL_PROMPT, download, label = true)?.let {
+            readPackage(requireNotNull(it.getString("result")), it.getString("imageKey"))
+        }
 
-    private suspend fun generate(frames: List<Bitmap>, prompt: String, download: Boolean, label: Boolean): String? {
+    private suspend fun generate(frames: List<Bitmap>, prompt: String, download: Boolean, label: Boolean): android.os.Bundle? {
         if (!gemma && !bound) throw NanoUnavailable()
         check(bound && frames.size <= 2 && active == null)
         val reply = CompletableDeferred<android.os.Bundle>()
@@ -414,7 +418,7 @@ internal class MealEngine(
             if (data.getBoolean("unavailable")) throw NanoUnavailable()
             if (data.getBoolean("download")) return null
             data.getString("failure")?.let { tk.glucodata.Log.w("MealPhoto", "Inference failed (Gemma=$gemma): $it") }
-            return requireNotNull(data.getString("result"))
+            return data
         } finally {
             active = null
             if (gemma) {

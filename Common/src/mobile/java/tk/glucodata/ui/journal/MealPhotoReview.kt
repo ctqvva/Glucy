@@ -140,7 +140,7 @@ private fun IngredientRow(index: Int, count: Int, line: MealLine, original: Esti
     }
     SettingsItem(
         title = label.replaceFirstChar { it.titlecase() } + portion,
-        subtitle = detail,
+        subtitle = if (choice?.personal == null) detail else stringResource(R.string.food_my_foods) + " · " + detail,
         position = foodCardPosition(index, count),
         onClick = if (enabled) onClick else null,
         trailingContent = {

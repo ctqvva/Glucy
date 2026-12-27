@@ -41,4 +41,10 @@
     <string name="meal_excludes_fiber">Carboidrati senza fibre</string>
     <string name="meal_total_only">Verrà aggiunto solo il totale verificato.</string>
     <string name="meal_eaten">Porzione consumata</string>
+    <string name="meal_repeat">Ripeti pasto</string>
+    <string name="meal_keep_local">Conserva la foto su questo telefono</string>
+    <string name="meal_until_deleted">Fino alla cancellazione</string>
+    <string name="meal_history">Glicemia dopo i pasti · 3 h (%1$d)</string>
+    <string name="meal_median">Mediana degli aumenti massimi +%1$s %2$s (%3$d)</string>
+    <string name="meal_fpu">Grassi e proteine · %1$s FPU</string>
 </resources>

@@ -243,6 +243,7 @@ object SettingsExporter {
                 FoodLibrary(database, FoodLibraryDatabase.getInstance(context))
             }
             replaceJournal(database, foodLibrary, journal)
+            tk.glucodata.data.journal.LocalMeals(context).prune(database.journalDao())
         }
         val preferencesSummary = importSharedPreferences(context, replacement.preferences)
         val nativeFileCount = importNativeSettingsFiles(context, replacement.nativeFiles)

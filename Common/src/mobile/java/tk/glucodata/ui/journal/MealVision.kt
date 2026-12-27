@@ -38,7 +38,9 @@ internal fun visualCandidates(image: FloatArray, labels: Map<String, FloatArray>
     return ranked.take(3).map { it.key }
 }
 
-internal suspend fun visualMealHints(context: Context, frame: Bitmap): String = try {
+internal suspend fun visualMealHints(
+    context: Context, frame: Bitmap, packageImage: Boolean = false, onFingerprint: (String) -> Unit = {}
+): String = try {
     withTimeoutOrNull(1500) {
         val models = EmbeddingGeneration.getEmbeddingModels()
         try {
@@ -55,6 +57,10 @@ internal suspend fun visualMealHints(context: Context, frame: Bitmap): String = 
             val crop = Bitmap.createBitmap(frame, (frame.width - edge) / 2, (frame.height - edge) / 2, edge, edge)
             val image = ImagePart(crop).use {
                 model.generateEmbedding(EmbeddingRequest(Content(listOf(it)))).embedding.vector
+            }
+            if (packageImage) {
+                packageFingerprint(key, image)?.let(onFingerprint)
+                return@withTimeoutOrNull ""
             }
             // Only compare against the complete vocabulary. A timeout must not
             // favor the items at the beginning of the table.
@@ -82,4 +88,26 @@ internal suspend fun visualMealHints(context: Context, frame: Bitmap): String = 
 } catch (_: Exception) {
     currentCoroutineContext().ensureActive()
     ""
+}
+
+// Quantize each embedding relative to its largest component. Cosine ordering is
+// independent of this scale. A different model signature is a different vector space.
+internal fun packageFingerprint(model: String, vector: FloatArray): String? {
+    if (model.isBlank() || vector.size !in 1..4096 || vector.any { !it.isFinite() }) return null
+    val scale = vector.maxOf { kotlin.math.abs(it) }
+    if (scale == 0f) return null
+    val bytes = ByteArray(vector.size) { (vector[it] / scale * 127).toInt().toByte() }
+    return model + ":" + android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+}
+
+internal fun packageSimilarity(left: String, right: String): Double? {
+    if (left.substringBeforeLast(':') != right.substringBeforeLast(':')) return null
+    fun bytes(key: String) = android.util.Base64.decode(key.substringAfterLast(':'), android.util.Base64.NO_WRAP)
+    return try {
+        val a = bytes(left)
+        val b = bytes(right)
+        if (a.size != b.size || a.size !in 1..4096) return null
+        fun dot(x: ByteArray, y: ByteArray) = x.indices.sumOf { x[it] * y[it] }.toDouble()
+        (dot(a, b) / sqrt(dot(a, a) * dot(b, b))).takeIf { it.isFinite() && it > 0.0 }
+    } catch (_: IllegalArgumentException) { null }
 }

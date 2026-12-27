@@ -41,4 +41,10 @@
     <string name="meal_excludes_fiber">Karbohaydrayt aan faybar lahayn</string>
     <string name="meal_total_only">Wadarta aad xaqiijisay oo keliya ayaa lagu darayaa.</string>
     <string name="meal_eaten">Inta la cunay</string>
+    <string name="meal_repeat">Ku celi cuntada</string>
+    <string name="meal_keep_local">Ku hay sawirka taleefankan</string>
+    <string name="meal_until_deleted">Ilaa la tirtiro</string>
+    <string name="meal_history">Gulukoosta cuntada ka dib · 3 saac (%1$d)</string>
+    <string name="meal_median">Dhexdhexaadka kororka ugu sarreeya +%1$s %2$s (%3$d)</string>
+    <string name="meal_fpu">Dufan iyo borotiin · %1$s FPU</string>
 </resources>

@@ -98,7 +98,7 @@ internal fun MealIconButton(icon: ImageVector, description: Int, onClick: () -> 
 }
 
 @Composable
-internal fun MealPhotoContent(draft: MealPhotoDraft, foodPicker: FoodPickerState?, confirm: (ReviewedMeal) -> Unit) {
+internal fun MealPhotoContent(draft: MealPhotoDraft, foodPicker: FoodPickerState?, online: Boolean = false, confirm: (ReviewedMeal) -> Unit) {
     MealDiscard(draft)
     var describing by remember { mutableStateOf(false) }
     var readingLabel by remember { mutableStateOf(draft.startWithLabel) }
@@ -238,8 +238,12 @@ internal fun MealPhotoContent(draft: MealPhotoDraft, foodPicker: FoodPickerState
         }
     }
     draft.pack?.let { pack ->
-        MealPackageReview(requireNotNull(photo), pack, draft, onSearch = { query ->
+        MealPackageReview(requireNotNull(photo), pack, draft, foodPicker?.library.orEmpty(), online, onSearch = { query, searchOnline ->
+            foodPicker?.packageAlias = pack.alias
+            foodPicker?.packagePhoto = tk.glucodata.data.journal.MealAttachment(requireNotNull(photo),
+                tk.glucodata.data.journal.PhotoLifetime.NONE, fingerprint = pack.fingerprint)
             foodPicker?.onQueryChange(query)
+            if (searchOnline) foodPicker?.searchOnline()
             draft.dismiss()
         }, confirm = confirm)
         return

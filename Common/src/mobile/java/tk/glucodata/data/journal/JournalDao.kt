@@ -21,6 +21,18 @@ interface JournalDao {
     @Query("SELECT * FROM journal_entries ORDER BY timestamp DESC, id DESC")
     fun observeEntries(): Flow<List<JournalEntryEntity>>
 
+    @Query("SELECT * FROM journal_entries WHERE entryType = :type AND timestamp <= :now ORDER BY timestamp DESC, id DESC LIMIT 100")
+    suspend fun recentMeals(type: String, now: Long): List<JournalEntryEntity>
+
+    @Query("""SELECT * FROM journal_entries WHERE entryType = 'carbs' AND timestamp <= :before
+        AND id != :exclude AND ((:foodId IS NOT NULL AND foodId = :foodId)
+        OR (:foodId IS NULL AND foodId IS NULL AND title = :title COLLATE NOCASE))
+        ORDER BY timestamp DESC, id DESC LIMIT 5""")
+    suspend fun previousMeals(foodId: Long?, title: String, before: Long, exclude: Long): List<JournalEntryEntity>
+
+    @Query("SELECT * FROM journal_entries WHERE id IN (:ids)")
+    suspend fun mealsById(ids: List<Long>): List<JournalEntryEntity>
+
     @Query("SELECT * FROM journal_entries WHERE id = :id LIMIT 1")
     suspend fun getEntryById(id: Long): JournalEntryEntity?
 

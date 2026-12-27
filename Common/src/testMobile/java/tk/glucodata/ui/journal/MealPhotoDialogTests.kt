@@ -569,6 +569,68 @@ class MealPhotoDialogTests {
         compose.onNodeWithContentDescription("Estimate carbs from a photo").assertDoesNotExist()
     }
 
+    @Test fun photoRetentionDefaultsOffAndChangesInsideFood() {
+        val bitmap = Bitmap.createBitmap(320, 160, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.GRAY) }
+        review(bitmap, MealResult(UNKNOWN_VESSEL, listOf(MealLine(MealIngredient("Toast", "dry", 100), emptyList(), null))))
+        compose.onNode(hasSetTextAction() and isEnabled()).performScrollTo().performTextReplacement("28")
+        compose.onNodeWithText("Confirm").performScrollTo().performClick()
+        compose.onNodeWithText("Keep photo on this phone").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Off").performScrollTo().performClick()
+        compose.onNodeWithText("30 days").performClick()
+        compose.onNodeWithText("30 days").performScrollTo().assertIsDisplayed()
+        compose.onAllNodes(isDialog()).assertCountEquals(1)
+        capture("local-photo")
+    }
+
+    @Test
+    @Config(qualifiers = "en-ldrtl-w320dp-h720dp-xhdpi")
+    fun narrowRtlRetentionRemainsSelectableAtLargeFont() {
+        RuntimeEnvironment.setFontScale(1.3f)
+        val bitmap = Bitmap.createBitmap(320, 160, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.GRAY) }
+        val photo = mutableStateOf(tk.glucodata.data.journal.MealAttachment(bitmap, tk.glucodata.data.journal.PhotoLifetime.NONE))
+        compose.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl
+            ) {
+                JugglucoTheme(ThemeMode.LIGHT) {
+                    androidx.compose.ui.window.Dialog(onDismissRequest = {}) {
+                        androidx.compose.material3.Surface {
+                            MealPhotoRetention(photo.value) { photo.value = it }
+                        }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Off").performClick()
+        compose.onNodeWithText("Until deleted").performClick()
+        compose.onNodeWithText("Until deleted").assertIsDisplayed()
+        capture("local-photo-rtl")
+    }
+
+    @Test fun historyShowsMeasuredValuesInDisplayUnits() {
+        RuntimeEnvironment.setFontScale(1.3f)
+        val start = 1_700_000_000_000L
+        val points = (0..180 step 5).map { tk.glucodata.ui.GlucosePoint(
+            180f - kotlin.math.abs(it - 60).coerceAtMost(60) * 1.5f, "", start + it * 60_000L, sensorSerial = "test") }
+            .filterIndexed { index, _ -> index !in 15..18 }
+        val curve = requireNotNull(mealCurve(start, points))
+        compose.setContent {
+            JugglucoTheme(ThemeMode.LIGHT) {
+                androidx.compose.ui.window.Dialog(onDismissRequest = {}) {
+                    androidx.compose.material3.Surface {
+                        androidx.compose.foundation.layout.Column {
+                            MealChart(listOf(curve), "mmol/L")
+                            MealChart(listOf(curve), "mg/dL")
+                        }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("5–10 mmol/L", substring = true).assertExists()
+        compose.onNodeWithText("90–180 mg/dL", substring = true).assertExists()
+        capture("curves")
+    }
+
     @Test fun labelReviewRequiresConventionAndAChangedPortionClearsVerification() {
         RuntimeEnvironment.setFontScale(1.3f)
         compose.setContent { JugglucoTheme(ThemeMode.DARK) { FoodEntry() } }

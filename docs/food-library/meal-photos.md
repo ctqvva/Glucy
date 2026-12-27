@@ -14,9 +14,9 @@ With ChatGPT selected, use the manual shutter. Review the photo and tap **Send p
 
 With Nano or Gemma, select **Describe meal** to type or dictate a description before taking a photo. Use the shutter or gallery to include a picture, or tap **Use description only** to send just the text to the local model. Dictation requires on-device speech recognition. These options pause automatic capture. A matching explicit dry pasta or rice quantity takes precedence over the model’s estimate. Check that the model found the intended ingredient.
 
-With the Food Library enabled, select **Nutrition label** before using the shutter or gallery. The same action is available after a barcode lookup finds no product. This mode uses the local model to transcribe a single package at preview resolution, up to 1024 pixels. It skips visual food suggestions. Text and numbers can be misread or invented.
+With the Food Library enabled, select **Nutrition label** before using the shutter or gallery. The same action is available after a barcode lookup finds no product. This mode uses the local model to transcribe a single package at preview resolution, up to 1024 pixels. It skips the loose-food prompt. Text and numbers can be misread or invented.
 
-- **Front of pack** gives an editable query. Tap **Search** to check personal foods and local tables. Open Food Facts is a separate online action. A package weight alone does not establish a portion or nutrient values.
+- **Front of pack** gives an editable query. Check suggestions from personal foods first, then the offline meal catalog. Tap a suggestion to check its portion, or **Search** to use the normal food picker. **Search Open Food Facts** sends the displayed query online only on request. A package weight alone does not establish a portion or nutrient values.
 - **Nutrition table** uses one printed column per 100 g or per serving with a known gram weight. Compare the name, numbers and basis with the zoomable photo. Check whether the printed carbohydrate figure includes fibre. If it does, the app needs the fibre value to subtract it once. A dash means no value was read. Volume-only tables are unsupported. If the transcription is wrong, close it and use manual entry or take another photo.
 - Choose a serving, half pack, whole pack or weight. Enter independently verified carbs. Only saving the Food entry records the product and portion in the library.
 
@@ -44,7 +44,29 @@ Use **Eaten** to scale the whole plate. The ingredient rows describe the origina
 
 Weights, matches and macros can be wrong, especially with hidden ingredients, mixed dishes or unclear portions. Do not dose from the estimate. Independently verify the food and enter your own total in **Verified carbs (g)**. An ingredient edit clears the verified field. When all ingredients match and the verified total agrees to one decimal place, **Confirm** moves the rows into the normal Food editor. You can edit portions or add a barcode item. If the total differs, a match is missing or the library is off, only the entered amount transfers. Existing dose assistance may apply in the editor.
 
-**Save** records the meal and remembers individual foods in the library. Protein and fat follow the journal macro setting. Fibre stays with the food records. The journal stores a combined title and totals for a multi-item entry, so reopening it does not restore the individual rows. The app does not store a photo or model response with the entry. Camera capture keeps the image in memory.
+**Save** records the meal and remembers individual foods in the library. Protein and fat follow the journal macro setting. Fibre stays with the food records. This phone also keeps the individual amounts, units and food composition for a plate whose rounded carbohydrate total agrees with the entry. Reopen the entry to edit the rows. Changing the aggregate separately can make the breakdown inconsistent, in which case only the entered total is kept. The model response is never saved.
+
+## Repeat a meal
+
+In an empty Food entry, tap the search field and leave it blank. **Repeat a meal** offers up to three recent distinct combinations from the last 100 Food entries. Choose one to copy its portions into an editable plate. Check each amount, add other foods or scan a barcode, then save. Repeating a meal never copies its photo.
+
+Local search considers the product name, brand, recent package aliases (including printed weight), use count, recency and time of day. A saved food can suggest its usual amount. A retained package photo can also contribute a small image fingerprint if a compatible on-device embedding model is available. The app compares fingerprints from the same model and offers similar products as suggestions. Similar wrappers can contain different products. Selecting a suggestion never verifies the carbohydrate field for you.
+
+## Keeping a photo
+
+**Keep photo on this phone** starts at **Off** for each new meal. After confirming the amounts, choose **30 days**, **90 days** or **Until deleted**, then save the Food entry. Only the displayed image is retained, re-encoded as WebP at quality 78 with the longer edge at most 640 pixels and no original metadata. Check the background before saving. Changing a retention period starts it from the new save.
+
+Tap the thumbnail in the saved entry to zoom. Set retention to **Off** and save to remove the image, or delete the entry. Expiry is checked when reading a meal, on dashboard startup and daily while active. Cleanup can wait until the next launch if the app is closed. Removing a photo also removes its fingerprint.
+
+Photos, fingerprints and local plate details are in private backup-excluded storage. They do not travel with a journal export, Clone, Wear or Nightscout, and clearing app data removes them. Normal journal totals and Food Library records follow their existing export rules. The journal write takes priority if the phone cannot store an attachment.
+
+## Glucose after meals
+
+Open **Glucose after meals** to see up to five completed three-hour windows, including the entry being viewed when eligible. Meals match by linked food ID or the same non-generic, untruncated title for unlinked entries. The graphs use the local historical display values used by Statistics. Each graph starts at the meal time. Dots show recorded samples. Breaks separate different sources, different sensors and gaps over ten minutes.
+
+The median peak rise appears only for at least three eligible windows. It uses the highest observed rise above the last measurement at or within ten minutes before the meal, with coverage through at least minute 170, no gap over ten minutes and a single source and sensor. The count beside the median includes only qualifying curves. This is a description of past readings. Other food, insulin and activity can affect them.
+
+With both macro amounts available and macros enabled, the editor shows fat and protein energy in [fat-protein units](https://pmc.ncbi.nlm.nih.gov/articles/PMC10580506/), using 100 kcal per unit (9 kcal per gram of fat and 4 per gram of protein). Neither the energy figure nor the graphs change absorption settings, predictions or insulin calculations. Do not dose from them.
 
 ## Checks on a phone
 

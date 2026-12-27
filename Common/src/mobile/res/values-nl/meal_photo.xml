@@ -41,4 +41,10 @@
     <string name="meal_excludes_fiber">Koolhydraten zonder vezels</string>
     <string name="meal_total_only">Alleen het gecontroleerde totaal wordt toegevoegd.</string>
     <string name="meal_eaten">Gegeten deel</string>
+    <string name="meal_repeat">Maaltijd herhalen</string>
+    <string name="meal_keep_local">Foto op deze telefoon bewaren</string>
+    <string name="meal_until_deleted">Tot verwijdering</string>
+    <string name="meal_history">Glucose na de maaltijd · 3 uur (%1$d)</string>
+    <string name="meal_median">Mediane piekstijging +%1$s %2$s (%3$d)</string>
+    <string name="meal_fpu">Vet en eiwit · %1$s FPU</string>
 </resources>

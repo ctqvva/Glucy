@@ -41,4 +41,10 @@
     <string name="meal_excludes_fiber">Вуглеводи без клітковини</string>
     <string name="meal_total_only">Буде додано лише підтверджену суму.</string>
     <string name="meal_eaten">З’їдено</string>
+    <string name="meal_repeat">Повторити прийом їжі</string>
+    <string name="meal_keep_local">Зберігати фото на цьому телефоні</string>
+    <string name="meal_until_deleted">До видалення</string>
+    <string name="meal_history">Глюкоза після їжі · 3 год (%1$d)</string>
+    <string name="meal_median">Медіана пікового зростання +%1$s %2$s (%3$d)</string>
+    <string name="meal_fpu">Жири й білки · %1$s БЖО</string>
 </resources>

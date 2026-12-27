@@ -132,6 +132,9 @@ data class JournalEntryInput(
     val foodUses: List<JournalFoodUse> = emptyList(),
     /** All meal items, including snapshots/unfinished items excluded from usage recording. */
     val foodItemCount: Int = foodUses.size,
+    val mealItems: List<JournalFoodUse> = emptyList(),
+    val mealPhoto: MealAttachment? = null,
+    val editLocalMeal: Boolean = false,
 )
 
 /**
@@ -166,7 +169,9 @@ data class JournalFood(
     val lastUsedAt: Long = 0L,
     val lastAmount: FoodAmount? = null,
     /** Whether the person set [absorptionMinutes], or it is the estimate made on saving. */
-    val hasOwnAbsorption: Boolean = true
+    val hasOwnAbsorption: Boolean = true,
+    val localAliases: List<String> = emptyList(),
+    val packageImages: List<String> = emptyList(),
 ) {
     fun toFoodItem(): FoodItem = FoodItem(
         key = LIBRARY_KEY_PREFIX + id,
@@ -218,7 +223,8 @@ data class JournalFoodInput(
 /** A food that went into a meal, and how much of it: what the library learns from a save. */
 data class JournalFoodUse(
     val food: FoodItem,
-    val amount: FoodAmount
+    val amount: FoodAmount,
+    val alias: String = "",
 )
 
 /**

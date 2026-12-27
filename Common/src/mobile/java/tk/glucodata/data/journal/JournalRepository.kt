@@ -25,6 +25,9 @@ class JournalRepository {
 
     private val database = HistoryDatabase.getInstance(Applic.app)
     private val dao = database.journalDao()
+    private val meals by lazy { LocalMeals(Applic.app) }
+
+    internal suspend fun pruneMeals() = meals.prune(dao)
     private val prefs = Applic.app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val foodLibrary = FoodLibrary(database, FoodLibraryDatabase.getInstance(Applic.app))
 
@@ -89,7 +92,12 @@ class JournalRepository {
             .onFailure { tk.glucodata.Log.stack("JournalRepository", "noteUses", it) }
             .getOrDefault(emptyList())
         return upsertEntryRow(
-            input.withRememberedFoodIds(foodIds)
+            input.withRememberedFoodIds(foodIds).copy(
+                mealItems = input.mealItems.map { item ->
+                    val id = foodIds.getOrNull(input.foodUses.indexOf(item))
+                    if (id == null) item else item.copy(food = item.food.copy(libraryId = id))
+                }
+            )
         ).first
     }
 
@@ -317,6 +325,11 @@ class JournalRepository {
                 tk.glucodata.Natives.wakebackup()
             }
         }
+        if (input.editLocalMeal) {
+            meals.save(dao, entity.copy(id = id), input)
+        } else if (existing?.entryType == JournalEntryType.CARBS.storageValue && entity.entryType != existing.entryType) {
+            meals.remove(id)
+        }
         return id to if (existing == null) ActivityWrite.INSERTED else ActivityWrite.UPDATED
     }
 
@@ -492,6 +505,7 @@ class JournalRepository {
             }
             dao.deleteEntryById(entryId)
         }
+        if (deletedType == JournalEntryType.CARBS.storageValue) meals.remove(entryId)
         if (cloneDeleteQueued || affectsIob(deletedType)) {
             tk.glucodata.OutboundApiJournalSnapshot.journalChanged()
         }
@@ -519,7 +533,8 @@ class JournalRepository {
      *
      * @return how many entries were deleted
      */
-    internal fun announceDeletion(deleted: DeletedJournalEntries): Int {
+    internal suspend fun announceDeletion(deleted: DeletedJournalEntries): Int {
+        pruneMeals()
         if (deleted.count == 0) return 0
         if (deleted.cloneTombstoned || deleted.affectsIob) {
             tk.glucodata.OutboundApiJournalSnapshot.journalChanged()

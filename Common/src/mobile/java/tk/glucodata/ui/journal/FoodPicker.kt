@@ -103,6 +103,7 @@ data class JournalDraftFoodItem(
     val amount: FoodAmount,
     val amountText: String = formatFoodQuantity(amount.quantity),
     /** False for a saved-meal snapshot whose quantity has no mapping to the library food. */
+    val alias: String = "",
     val rememberUse: Boolean = true
 ) {
     val nutrients: FoodNutrients get() = FoodMath.nutrients(food, amount)
@@ -141,6 +142,8 @@ internal class FoodPickerState(
     }
 ) {
     var library: List<JournalFood> = emptyList()
+    var packageAlias = ""
+    var packagePhoto: tk.glucodata.data.journal.MealAttachment? = null
     var searching by mutableStateOf(false)
     var query by mutableStateOf("")
         private set
@@ -236,6 +239,8 @@ internal class FoodPickerState(
 
     /** Back to the resting field: nothing typed, nothing listed, the camera off. */
     fun close() {
+        packageAlias = ""
+        packagePhoto = null
         searchJob?.cancel()
         onlineJob?.cancel()
         barcodeJob?.cancel()
@@ -282,6 +287,7 @@ internal fun LazyListScope.journalFoodRows(
     photo: (@Composable () -> Unit)? = null,
     closePhoto: (() -> Unit)? = null,
     onReadLabel: (() -> Unit)? = null,
+    repeatMeals: (@Composable () -> Unit)? = null,
     row: (key: String, content: @Composable () -> Unit) -> Unit,
     state: FoodPickerState,
     suggestions: FoodCatalog.Suggestions,
@@ -346,6 +352,7 @@ internal fun LazyListScope.journalFoodRows(
         }
     } else if (state.searching) {
         if (state.query.isBlank()) {
+            if (repeatMeals != null) row("meal_repeat", repeatMeals)
             if (suggestions.recent.isNotEmpty()) {
                 row("food_shelf_recent") {
                     FoodShelf(stringResource(R.string.food_recent), suggestions.recent, macrosEnabled, onAddFood, addAndClose, countInMeal, removeFood, state.library)

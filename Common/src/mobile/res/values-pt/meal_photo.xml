@@ -41,4 +41,10 @@
     <string name="meal_excludes_fiber">Hidratos sem fibra</string>
     <string name="meal_total_only">Só será adicionado o total verificado.</string>
     <string name="meal_eaten">Porção consumida</string>
+    <string name="meal_repeat">Repetir refeição</string>
+    <string name="meal_keep_local">Guardar a foto neste telefone</string>
+    <string name="meal_until_deleted">Até ser eliminada</string>
+    <string name="meal_history">Glicose após refeições · 3 h (%1$d)</string>
+    <string name="meal_median">Mediana do aumento máximo +%1$s %2$s (%3$d)</string>
+    <string name="meal_fpu">Gordura e proteína · %1$s FPU</string>
 </resources>

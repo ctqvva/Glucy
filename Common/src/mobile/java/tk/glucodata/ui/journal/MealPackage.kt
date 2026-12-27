@@ -21,9 +21,10 @@ internal data class MealPackage(
     val brand: String, val product: String, val variant: String,
     val net: Double?, val serving: Double?, val basis: Double?,
     val carbs: Double?, val protein: Double?, val fat: Double?, val fiber: Double?,
-    val includesFiber: Boolean?
+    val includesFiber: Boolean?, val fingerprint: String? = null
 ) {
     val query get() = listOf(brand, product, variant).filter(String::isNotBlank).joinToString(" ")
+    val alias get() = listOfNotNull(query, net?.let { "${it.toBigDecimal().stripTrailingZeros().toPlainString()} g" }).joinToString(" ")
     val name get() = listOf(product, variant).filter(String::isNotBlank).joinToString(" ")
 
     // Preserve the label basis. A serving column is never reinterpreted as per 100 g.
@@ -42,7 +43,7 @@ internal data class MealPackage(
     }
 }
 
-internal fun readPackage(text: String): MealPackage {
+internal fun readPackage(text: String, fingerprint: String? = null): MealPackage {
     require(text.length <= 8192)
     val parser = JSONTokener(text.trim().removeSurrounding("```json", "```").trim())
     val obj = parser.nextValue() as JSONObject
@@ -71,9 +72,9 @@ internal fun readPackage(text: String): MealPackage {
         else -> error("Invalid label convention")
     }
     val pack = MealPackage(field("brand"), field("product"), field("variant"), net, serving, basis,
-        number("carbs"), number("protein"), number("fat"), number("fiber"), total)
+        number("carbs"), number("protein"), number("fat"), number("fiber"), total, fingerprint)
     val nutrients = listOfNotNull(pack.carbs, pack.protein, pack.fat, pack.fiber)
-    if (basis == null) require(nutrients.isEmpty() && pack.query.isNotBlank())
+    if (basis == null) require(nutrients.isEmpty() && (pack.query.isNotBlank() || fingerprint != null))
     else require(pack.carbs != null && nutrients.all { it <= basis } &&
         pack.carbs + (pack.protein ?: 0.0) + (pack.fat ?: 0.0) <= basis * 1.05)
     return pack

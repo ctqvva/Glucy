@@ -41,4 +41,10 @@
     <string name="meal_excludes_fiber">碳水不含膳食纤维</string>
     <string name="meal_total_only">仅添加已核实的总量。</string>
     <string name="meal_eaten">已食用比例</string>
+    <string name="meal_repeat">重复记录餐食</string>
+    <string name="meal_keep_local">将照片保留在此手机上</string>
+    <string name="meal_until_deleted">直到删除</string>
+    <string name="meal_history">餐后血糖 · 3 小时（%1$d）</string>
+    <string name="meal_median">峰值升幅中位数 +%1$s %2$s（%3$d）</string>
+    <string name="meal_fpu">脂肪和蛋白质 · %1$s FPU</string>
 </resources>

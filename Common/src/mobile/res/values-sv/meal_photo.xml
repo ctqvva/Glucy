@@ -41,4 +41,10 @@
     <string name="meal_excludes_fiber">Kolhydrater utan fibrer</string>
     <string name="meal_total_only">Endast den verifierade summan läggs till.</string>
     <string name="meal_eaten">Äten andel</string>
+    <string name="meal_repeat">Upprepa måltid</string>
+    <string name="meal_keep_local">Spara fotot på den här telefonen</string>
+    <string name="meal_until_deleted">Tills det raderas</string>
+    <string name="meal_history">Glukos efter måltid · 3 tim (%1$d)</string>
+    <string name="meal_median">Median för största ökning +%1$s %2$s (%3$d)</string>
+    <string name="meal_fpu">Fett och protein · %1$s FPU</string>
 </resources>

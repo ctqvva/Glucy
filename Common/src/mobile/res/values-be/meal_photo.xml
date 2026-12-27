@@ -41,4 +41,10 @@
     <string name="meal_excludes_fiber">Вугляводы без клятчаткі</string>
     <string name="meal_total_only">Будзе дададзена толькі пацверджаная сума.</string>
     <string name="meal_eaten">З’едзена</string>
+    <string name="meal_repeat">Паўтарыць прыём ежы</string>
+    <string name="meal_keep_local">Захоўваць фота на гэтым тэлефоне</string>
+    <string name="meal_until_deleted">Да выдалення</string>
+    <string name="meal_history">Глюкоза пасля ежы · 3 г (%1$d)</string>
+    <string name="meal_median">Медыяна пікавага росту +%1$s %2$s (%3$d)</string>
+    <string name="meal_fpu">Тлушчы і бялкі · %1$s FPU</string>
 </resources>
