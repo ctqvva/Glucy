@@ -520,7 +520,7 @@ internal object WearDirectSet {
         if (!timely) return false
         // Update current ownership before exposing the durable first-proof bit;
         // otherwise reconciliation could briefly return an actually acquired lane.
-        SensorOwnershipRuntime.onDirectReadingProof(node, id, sample, generation)
+        SensorOwnershipRuntime.onDirectReadingProof(node, id, sample, generation, preserveStandDown = true)
         // A proved lane stays proved; remember its greatest accepted sample so
         // a duplicate or reordered older proof cannot refresh current ownership.
         val next = state.copy(provedSamples = state.provedSamples + (id to sample))

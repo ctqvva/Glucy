@@ -48,11 +48,19 @@ internal class DirectPeerProofBook {
     private data class Entry(val serial: String, val report: SensorOwnershipPolicy.PeerReport, val falseSince: Long?,
         val receivedElapsed: Long, val bound: Bound?, val confirmedGeneration: Long?, val available: Boolean = true)
     private val byNode = ConcurrentHashMap<String, ConcurrentHashMap<String, Entry>>()
-    fun note(node: String, serial: String, report: SensorOwnershipPolicy.PeerReport, elapsed: Long = android.os.SystemClock.elapsedRealtime(), generation: Long? = null) {
-        if (node.isBlank()) return
+    fun note(node: String, serial: String, report: SensorOwnershipPolicy.PeerReport, elapsed: Long = android.os.SystemClock.elapsedRealtime(), generation: Long? = null, preserveStandDown: Boolean = false): Boolean {
+        if (node.isBlank()) return false
         val rows = byNode.computeIfAbsent(node) { ConcurrentHashMap() }
         synchronized(rows) {
             val previous = rows.values.filter { SensorIdentity.matches(it.serial, serial) }.maxByOrNull { it.receivedElapsed }
+            // An acquisition receipt proves that a reading was accepted, not that
+            // the link survived. Preserve a same/newer-sample stand-down and its
+            // original grace even when the receipt confirms a new route generation.
+            if (preserveStandDown && generation != null && previous != null && !previous.report.owns &&
+                previous.report.lastReadingMs >= report.lastReadingMs) {
+                rows[previous.serial] = previous.copy(confirmedGeneration = generation)
+                return false
+            }
             val since = resolvePeerStandDownStart(previous?.report?.owns, report.owns, previous?.falseSince, report.receivedAtMs)
             val bound = when {
                 !report.hasReadingProof -> null
@@ -62,6 +70,7 @@ internal class DirectPeerProofBook {
             // A stand-down invalidates ownership, not the fact this process
             // already observed the route live. Do not reopen restart grace.
             rows[serial] = Entry(serial, report, since, elapsed, bound, generation ?: previous?.confirmedGeneration)
+            return true
         }
     }
     private fun latest(node: String, serial: String) =
@@ -853,30 +862,35 @@ object SensorOwnershipRuntime {
         acceptPeerReport(report, sourceNode, null)
     }
 
-    internal fun onDirectReadingProof(node: String, serial: String, sample: Long, generation: Long) =
-        acceptPeerReport(Triple(serial, true, sample), node, generation)
+    internal fun onDirectReadingProof(node: String, serial: String, sample: Long, generation: Long, preserveStandDown: Boolean = false) =
+        acceptPeerReport(Triple(serial, true, sample), node, generation, preserveStandDown)
 
-    private fun acceptPeerReport(report: Triple<String, Boolean, Long>, sourceNode: String?, generation: Long?) {
+    private fun acceptPeerReport(report: Triple<String, Boolean, Long>, sourceNode: String?, generation: Long?, preserveStandDown: Boolean = false) {
         if (!Applic.isWearable && !MessageSender.outgoingAllowed()) return
         // Hearing from the peer is proof it is there, whatever the last send said.
         peerDeliverable = true
-        val now = System.currentTimeMillis()
-        val id = key(report.first)
-        // Before storing: the previous word may have come under another spelling.
-        val previousOwns = peerReportFor(report.first)?.owns
-        val falseSince = resolvePeerStandDownStart(
-            previousOwns = previousOwns,
-            reportOwns = report.second,
-            currentFalseSinceMs = standDownSinceFor(report.first),
-            nowMs = now,
-        )
-        if (falseSince == null) forgetStandDown(report.first) else peerOwnsFalseSinceMs[id] = falseSince
-        peerSerials[id] = report.first
-        val proof = SensorOwnershipPolicy.PeerReport(owns = report.second, lastReadingMs = report.third, receivedAtMs = now)
-        peerReports[id] = proof
-        sourceNode?.let { directPeerProofs.note(it, report.first, proof, generation = generation) }
-        if (Log.doLog) {
-            Log.i(LOG_ID, "peer holds ${report.first}=${report.second} newest=${report.third}")
+        val falseSince = synchronized(directPeerProofs) {
+            val now = System.currentTimeMillis()
+            val proof = SensorOwnershipPolicy.PeerReport(owns = report.second, lastReadingMs = report.third, receivedAtMs = now)
+            // Serialize receipt and ordinary report ingress across both existing
+            // views; a suppressed receipt must not overwrite the legacy view either.
+            if (!sourceNode.isNullOrBlank() && !directPeerProofs.note(sourceNode, report.first, proof,
+                    generation = generation, preserveStandDown = preserveStandDown)) return@synchronized null
+            val id = key(report.first)
+            val previousOwns = peerReportFor(report.first)?.owns
+            val since = resolvePeerStandDownStart(
+                previousOwns = previousOwns,
+                reportOwns = report.second,
+                currentFalseSinceMs = standDownSinceFor(report.first),
+                nowMs = now,
+            )
+            if (since == null) forgetStandDown(report.first) else peerOwnsFalseSinceMs[id] = since
+            peerSerials[id] = report.first
+            peerReports[id] = proof
+            if (Log.doLog) {
+                Log.i(LOG_ID, "peer holds ${report.first}=${report.second} newest=${report.third}")
+            }
+            since
         }
         executor.execute { runCatching { reconcile() }.onFailure { Log.stack(LOG_ID, "reconcile", it) } }
         if (falseSince != null) {
