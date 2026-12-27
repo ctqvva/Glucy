@@ -199,20 +199,15 @@ object AutoSensorSwitch {
         }
     }
 
-    /**
-     * The old primary envelope is indistinguishable from an explicit legacy
-     * handover on the receiver. A modern watch must get Medtrum as standby,
-     * even if it is primary, so an Auto refresh cannot overwrite the occupied
-     * singleton slot while a Direct batch is preparing. Don't guess legacy.
-     */
-    internal fun primarySetupPayload(context: Context, sensor: String, refresh: Boolean, modern: Boolean?): ByteArray? {
-        val medtrumId = tk.glucodata.drivers.medtrum.MedtrumPersistence.getSensorId(context)
-        if (medtrumId.isNotBlank() && SensorIdentity.matches(medtrumId, sensor)) {
-            if (modern == null) return null
-            if (modern) return ManagedSensorHandoff.createStandbyPayload(context, sensor, refresh)
+    /** All modern Auto setup is standby, independent of display order.
+     * WearPrefsSync already aligns the watch's selected primary. Keep v1 for
+     * known old peers, but do not infer legacy capability from silence. */
+    internal fun primarySetupPayload(context: Context, sensor: String, refresh: Boolean, modern: Boolean?): ByteArray? =
+        when (modern) {
+            true -> ManagedSensorHandoff.createStandbyPayload(context, sensor, refresh)
+            false -> ManagedSensorHandoff.forSelectedSensor(context, sensor, refresh)
+            null -> null
         }
-        return ManagedSensorHandoff.forSelectedSensor(context, sensor, refresh)
-    }
 
     /**
      * Arming is watch-only. The phone's Bluetooth is driven by its own sensors
