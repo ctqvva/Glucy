@@ -672,6 +672,75 @@ class SibionicsExportModeTests {
     }
 
     @Test
+    fun newerAutoSetupRefreshCanReplaceOrCancelAnUnconsumedAutoEdit() {
+        val registry = SibionicsRegistry
+        val context = Applic.app
+        val start = 1_760_000_000_000L
+        val a = registry.localHandoffSetup(context, sensor)
+        val b = a.copy(sensitivity = 1.4f)
+        val c = a.copy(sensitivity = 1.44f)
+        registry.saveStartTimeMs(context, sensor, start)
+        registry.saveLastIndex(context, sensor, 10)
+        val callback = driver().also { it.restoreFromPersistence(context) }
+        val consume = SibionicsBleManager::class.java.getDeclaredMethod("consumeHandoffCheckpoint").apply { isAccessible = true }
+        fun auto(setup: SibionicsRegistry.HandoffSetup, index: Int, anchor: Long = start) =
+            callback.stageHandoffCheckpoint(SibionicsRegistry.HandoffCheckpoint(anchor, index, null, setup), autoRefresh = true)
+        fun pending() = registry.loadPendingHandoffCheckpoint(context, sensor)
+
+        // A -> B -> A before the receiver actually acquires. Equal/old cursor
+        // or a contradictory session cannot cancel the pending edit.
+        assertTrue(auto(b, 11))
+        assertEquals(false, auto(a, 11))
+        assertEquals(false, auto(c, 12, start + 60_000L))
+        assertTrue(auto(a, 12))
+        assertEquals(a, pending()?.setup)
+        assertEquals(null, pending()?.replacing)
+        assertEquals(12, pending()?.nextIndex)
+        consume.invoke(callback)
+        assertEquals(a, registry.localHandoffSetup(context, sensor))
+        assertEquals(12, registry.loadLastIndex(context, sensor))
+
+        // A -> B -> C: keep the original (still active) replacement precondition.
+        assertTrue(auto(b, 13))
+        assertTrue(auto(c, 14))
+        assertEquals(false, auto(b, 14))
+        assertEquals(c, pending()?.setup)
+        assertEquals(a, pending()?.replacing)
+        assertEquals(14, pending()?.nextIndex)
+        consume.invoke(callback)
+        assertEquals(c, registry.localHandoffSetup(context, sensor))
+        assertEquals(14, registry.loadLastIndex(context, sensor))
+    }
+
+    @Test
+    fun anAcknowledgedExplicitSetupStaysProtectedWhenAutoAdvancesItsCursor() {
+        val registry = SibionicsRegistry
+        val context = Applic.app
+        val start = 1_760_000_000_000L
+        val a = registry.localHandoffSetup(context, sensor)
+        val b = a.copy(sensitivity = 1.4f)
+        val c = a.copy(sensitivity = 1.44f)
+        registry.saveStartTimeMs(context, sensor, start)
+        registry.saveLastIndex(context, sensor, 10)
+        val callback = driver().also { it.restoreFromPersistence(context) }
+        fun stage(setup: SibionicsRegistry.HandoffSetup, index: Int, explicit: Boolean = false) =
+            callback.stageHandoffCheckpoint(SibionicsRegistry.HandoffCheckpoint(start, index, null, setup),
+                explicit = explicit, autoRefresh = !explicit)
+        assertTrue(stage(b, 11))
+        assertTrue(stage(b, 10, explicit = true))
+        assertTrue(stage(b, 12))
+        assertEquals(false, stage(a, 13))
+        assertEquals(false, stage(c, 13))
+        val pending = registry.loadPendingHandoffCheckpoint(context, sensor)!!
+        assertEquals(b, pending.setup)
+        assertEquals(a, pending.replacing)
+        assertEquals(12, pending.nextIndex)
+        assertTrue(stage(c, 10, explicit = true))
+        assertEquals(c, registry.loadPendingHandoffCheckpoint(context, sensor)?.setup)
+        assertEquals(12, registry.loadPendingHandoffCheckpoint(context, sensor)?.nextIndex)
+    }
+
+    @Test
     fun rejectedHandoffKeepsPersistedAlgorithmSetupAndSameSensorRecord() {
         val registry = SibionicsRegistry
         val context = Applic.app

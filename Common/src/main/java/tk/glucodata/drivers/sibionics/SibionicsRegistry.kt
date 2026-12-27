@@ -728,6 +728,8 @@ object SibionicsRegistry {
         val setup: HandoffSetup,
         // Receiver-local precondition, not a sender-controlled setting.
         val replacing: HandoffSetup? = null,
+        // Receiver-local provenance; older stages without this field stay protected.
+        val autoSetupEdit: Boolean = false,
     ) {
         fun compatibleSession(localStartMs: Long, localNextIndex: Int, persistedStartMs: Long = localStartMs): Boolean =
             (startMs > 0L && startMs == localStartMs && startMs == persistedStartMs) ||
@@ -862,19 +864,21 @@ object SibionicsRegistry {
         val previous = loadPendingHandoffCheckpoint(context, sensorId)
         if (!checkpoint.setup.sameIdentity(local)) return false
         if (startTimeMs <= 0L && previous != null && previous.startMs > 0L && previous.startMs != checkpoint.startMs) return false
+        val advancingAuto = autoRefresh && checkpoint.nextIndex > maxOf(1, callbackNextIndex, persistedIndex, previous?.nextIndex ?: 0)
+        val explicitEditPending = previous?.let { it.replacing != null && !it.autoSetupEdit } == true
         if (checkpoint.setup != local) {
-            val advancingAuto = autoRefresh && checkpoint.nextIndex > maxOf(1, callbackNextIndex, persistedIndex, previous?.nextIndex ?: 0) &&
-                (previous?.replacing == null || previous.setup == checkpoint.setup)
-            if ((!explicit && !advancingAuto) ||
+            val compatibleAuto = advancingAuto && (!explicitEditPending || previous?.setup == checkpoint.setup)
+            if ((!explicit && !compatibleAuto) ||
                 !checkpoint.compatibleSession(startTimeMs, maxOf(callbackNextIndex, persistedIndex), persistedStart)) return false
             // Do not transplant either algorithm across configuration changes. Retain the
             // furthest staged cursor for this session; the callback rebuilds from source.
             val next = maxOf(checkpoint.nextIndex, previous?.takeIf { it.startMs == checkpoint.startMs }?.nextIndex ?: 0)
-            return savePendingHandoffCheckpoint(context, sensorId, checkpoint.copy(nextIndex = next, state = null, replacing = local))
+            return savePendingHandoffCheckpoint(context, sensorId, checkpoint.copy(nextIndex = next, state = null,
+                replacing = local, autoSetupEdit = !explicit && !explicitEditPending))
         }
-        // A later explicit request can cancel a pending edit. Unordered legacy
-        // refreshes must not undo changes that an acknowledged request staged.
-        if (previous?.replacing != null && !explicit) return false
+        // Auto can cancel its own unconsumed edit with strictly newer evidence,
+        // but cannot undo settings staged by an acknowledged explicit request.
+        if (previous?.replacing != null && !explicit && (explicitEditPending || !advancingAuto)) return false
         if (checkpoint.nextIndex <= 1) {
             if (checkpoint.startMs > 0L && persistedStart > 0L && checkpoint.startMs != persistedStart) return false
         } else if (!checkpoint.compatibleSession(startTimeMs, maxOf(callbackNextIndex, persistedIndex), persistedStart)) return false
@@ -894,6 +898,7 @@ object SibionicsRegistry {
         val encoded = checkpoint.setup.encode().put("start", checkpoint.startMs).put("index", checkpoint.nextIndex)
             .put("state", checkpoint.state?.let { Base64.getEncoder().encodeToString(it) } ?: JSONObject.NULL)
             .put("replacing", checkpoint.replacing?.encode())
+            .put("autoSetupEdit", checkpoint.autoSetupEdit)
         val prefs = prefs(context)
         val key = PREF_PENDING_HANDOFF_PREFIX + sensorId
         val previous = prefs.getString(key, null)
@@ -909,7 +914,7 @@ object SibionicsRegistry {
         val data = JSONObject(raw)
         HandoffCheckpoint(data.getLong("start"), data.getInt("index"),
             if (data.isNull("state")) null else Base64.getDecoder().decode(data.getString("state")), decodeSetup(data),
-            data.optJSONObject("replacing")?.let(::decodeSetup))
+            data.optJSONObject("replacing")?.let(::decodeSetup), data.optBoolean("autoSetupEdit", false))
     }.getOrNull()
 
     internal fun clearPendingHandoffCheckpoint(context: Context, sensorId: String) {
