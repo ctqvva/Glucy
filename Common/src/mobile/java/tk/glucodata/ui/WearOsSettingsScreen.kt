@@ -144,7 +144,7 @@ fun WearOsConfigScreen(navController: NavController) {
             onDismissRequest = { setupError = null },
             title = { Text(stringResource(R.string.wear_direct_sensor_on_watch)) },
             text = { Text(message) },
-            confirmButton = { TextButton(onClick = { setupError = null }) { Text(stringResource(android.R.string.ok)) } },
+            confirmButton = { TextButton(onClick = { setupError = null }, shapes = ButtonDefaults.shapes()) { Text(stringResource(android.R.string.ok)) } },
         )
     }
     fun runAction(notify: Boolean = false, failureText: () -> String? = { null }, action: () -> Boolean) {
