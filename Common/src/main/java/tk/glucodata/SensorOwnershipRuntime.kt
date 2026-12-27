@@ -616,6 +616,7 @@ object SensorOwnershipRuntime {
         val wasStale = previous == null || now - previous.arrivalTimeMs > PER_READING_OWNERSHIP_FRESH_MS ||
             (autoUnassigned && elapsed - previous.arrivalElapsedMs !in 0L until autoCadenceMs(target))
         if (Applic.isWearable) WearDirectSet.readingProof(target, previous?.sampleTimeMs ?: 0L, timestampMs)?.let(WearDirectSet::sendProof)
+        else if (wasStale) AutoSensorSwitch.onReadingReady(target)
         if (wasStale) executor.execute { runCatching { announceAndReconcile() } }
         else if (autoUnassigned && timestampMs > (previous?.sampleTimeMs ?: 0L)) {
             // Correct arbitration cannot depend on the independent chart/history
