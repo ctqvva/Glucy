@@ -965,6 +965,12 @@ class WearDirectSetTests {
         if (Applic.isWearable) return
         withOwnershipParked {
             val node = "cadence-watch"
+            // This pending route has not received peer data yet. A previous
+            // test can leave real fresh proof for these same synthetic IDs in
+            // both ownership views; isolate that fixture, not the policy.
+            val forgetPeer = SensorOwnershipRuntime::class.java.getDeclaredMethod("forgetPeerReport", String::class.java)
+                .apply { isAccessible = true }
+            pair.forEach { forgetPeer.invoke(SensorOwnershipRuntime, it) }
             MessageSender.onCompanionEnabledChanged(true)
             val route = cadenceRoute()
             val started = WearDirectSet.phoneIntent(node)!!.startedElapsed
