@@ -35,7 +35,7 @@ class AutoOwnershipTransportTests {
         companion object {
             val attempts = ConcurrentHashMap<Pair<String, String>, Int>()
             val reports = ConcurrentHashMap<Pair<String, String>, Triple<String, Boolean, Long>>()
-            val stamps = ConcurrentHashMap<Pair<String, String>, OwnershipStamp>()
+            internal val stamps = ConcurrentHashMap<Pair<String, String>, OwnershipStamp>()
             val chunks = java.util.Collections.synchronizedList(mutableListOf<ByteArray>())
             @Volatile var ready = CountDownLatch(4)
             @Volatile var peers = setOf("test-watch")
