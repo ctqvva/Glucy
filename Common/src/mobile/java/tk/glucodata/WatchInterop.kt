@@ -271,8 +271,7 @@ object WatchInterop {
             }
             AutoSensorSwitch.provisionIfNeeded(nodeId)
         }
-        WearToggleSync.push()
-        return true
+        return WearToggleSync.pushAutoChange(nodeId, sender)
     }
 
     @JvmStatic
