@@ -89,7 +89,7 @@ def version():
     return name, code
 
 
-def filename(flavor, build_type, prefix='JugglucoNG'):
+def filename(flavor, build_type, prefix='Glucy'):
     name, _ = version()
     return f"{prefix}-{name}{'-wear' if flavor == 'wear' else ''}{'-dub' if build_type == 'releasedub' else ''}.apk"
 
@@ -276,12 +276,12 @@ def verify_apk(apk, flavor, build_type, expected_certificate=None):
     print(f'Verified production signature, version and JNI payload: {apk.name}', file=sys.stderr)
 
 
-def verify_set(directory, target, expected_certificate=None):
-    expected = {filename(f, b) for f, b in TARGETS[target]}
+def verify_set(directory, target, expected_certificate=None, prefix='Glucy'):
+    expected = {filename(f, b, prefix=prefix) for f, b in TARGETS[target]}
     if {p.name for p in directory.glob('*.apk')} != expected:
         raise ValueError('Distribution APK set mismatch')
     for flavor, build_type in TARGETS[target]:
-        verify_apk(directory / filename(flavor, build_type), flavor, build_type, expected_certificate)
+        verify_apk(directory / filename(flavor, build_type, prefix=prefix), flavor, build_type, expected_certificate)
 
 
 def stage(target):
@@ -301,7 +301,7 @@ def stage(target):
         print(p.relative_to(ROOT))
 
 
-def stage_test_assets(directory, target, sha, pr_number=None, expected_certificate=None):
+def stage_test_assets(directory, target, sha, pr_number=None, expected_certificate=None, prefix='Glucy'):
     """Copy verified APKs with snapshot names, retaining canonical build outputs."""
     if not isinstance(sha, str) or not re.fullmatch(r'[0-9a-f]{40}', sha):
         raise ValueError('Test APKs require a full source SHA')
@@ -309,14 +309,17 @@ def stage_test_assets(directory, target, sha, pr_number=None, expected_certifica
         raise ValueError('Invalid test APK PR number')
     if target not in TARGETS:
         raise ValueError('Invalid test APK target')
-    verify_set(directory, target, expected_certificate=expected_certificate)
+    if prefix == 'Glucy':
+        verify_set(directory, target, expected_certificate=expected_certificate)
+    else:
+        verify_set(directory, target, expected_certificate=expected_certificate, prefix=prefix)
     source = 'main' if pr_number is None else f'pr{pr_number}'
     out = directory.parent / 'test' / target
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
         for flavor, build_type in TARGETS[target]:
             variant = ('phone' if flavor == 'mobile' else 'wear') + ('-dub' if build_type == 'releasedub' else '')
-            original = directory / filename(flavor, build_type)
+            original = directory / filename(flavor, build_type, prefix=prefix)
             copied = Path(tmp) / f'Glucy-test-{source}-{sha[:12]}-{variant}.apk'
             shutil.copyfile(original, copied)
             if digest(original.read_bytes()) != digest(copied.read_bytes()):
@@ -333,7 +336,7 @@ def write_build_info(directory, info):
     (directory / 'build-info.json').write_text(json.dumps(info, indent=2) + '\n')
 
 
-def manifest(directory, prefix='JugglucoNG'):
+def manifest(directory, prefix='Glucy'):
     name, code = version()
     artifacts = []
     for flavor, build_type in TARGETS['phone-all']:

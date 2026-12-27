@@ -419,8 +419,8 @@ if (providers.environmentVariable('PR_NUMBER').getOrElse('') ==~ /[1-9][0-9]*/ &
 }
 
 // APK filenames. The default is "Common-mobile-release.apk" -- module name first,
-// no version. Produce JugglucoNG-<version>[-wear][-<build type>].apk instead, e.g.
-// JugglucoNG-1.0.9-Alpha.apk / JugglucoNG-1.0.9-Alpha-dub.apk.
+// no version. Produce Glucy-<version>[-wear][-<build type>].apk instead, e.g.
+// Glucy-1.0.9-Alpha.apk / Glucy-1.0.9-Alpha-dub.apk.
 androidComponents {
     bundledWatchTypes.each { type ->
         def suffix = type.capitalize()

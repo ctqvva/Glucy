@@ -147,7 +147,7 @@ class ApprovedCheckout(unittest.TestCase):
     def test_independent_verifier_receives_controller_pin_and_writes_provenance(self):
         out = self.source / 'build/dist/phone'
         out.mkdir(parents=True)
-        (out / 'JugglucoNG-1.2.3-Alpha.apk').write_bytes(b'fixture')
+        (out / 'Glucy-1.2.3-Alpha.apk').write_bytes(b'fixture')
         expected = dict(EXPECTED, source_sha=self.sha)
         with patch.dict(os.environ, {'GITHUB_SHA': SHA, 'GITHUB_RUN_ID': '123'}), \
              patch.object(pr_build.dist, 'ROOT', self.control), \
@@ -164,7 +164,21 @@ class ApprovedCheckout(unittest.TestCase):
         self.assertEqual(info['apks'][0]['file'], f'Glucy-test-pr547-{self.sha[:12]}-phone.apk')
         self.assertEqual(info['apks'][0]['sha256'], pr_build.dist.digest(b'fixture'))
         self.assertEqual((staged / info['apks'][0]['file']).read_bytes(), b'fixture')
-        self.assertEqual((out / 'JugglucoNG-1.2.3-Alpha.apk').read_bytes(), b'fixture')
+        self.assertEqual((out / 'Glucy-1.2.3-Alpha.apk').read_bytes(), b'fixture')
+
+    def test_independent_verifier_accepts_pre_rename_pr_apk_set(self):
+        out = self.source / 'build/dist/phone'
+        out.mkdir(parents=True)
+        (out / 'JugglucoNG-1.2.3-Alpha.apk').write_bytes(b'legacy')
+        expected = dict(EXPECTED, source_sha=self.sha)
+        with patch.dict(os.environ, {'GITHUB_SHA': SHA, 'GITHUB_RUN_ID': '123'}), \
+             patch.object(pr_build.dist, 'ROOT', self.control), \
+             patch.object(pr_build.dist, 'version', return_value=('1.2.3-Alpha', 1023)), \
+             patch.object(pr_build.dist, 'verify_set') as verify:
+            pr_build.verify(self.source, expected, 'phone')
+            verify.assert_called_once_with(out, 'phone', expected_certificate=self.cert, prefix='JugglucoNG')
+        staged = self.source / 'build/dist/test/phone'
+        self.assertEqual((staged / f'Glucy-test-pr547-{self.sha[:12]}-phone.apk').read_bytes(), b'legacy')
 
 
 if __name__ == '__main__':

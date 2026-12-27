@@ -101,7 +101,7 @@ def publish_assets(tag, sha, title, prerelease=False, notes_file=None, directory
 
 
 def stage_versioned_release(source, destination):
-    """Rename only the public copies; signed build and Nightly inputs stay canonical."""
+    """Copy verified public release assets and manifest to an isolated upload directory."""
     for flavor, build_type in dist.TARGETS['all']:
         original = source / dist.filename(flavor, build_type)
         apk = destination / dist.filename(flavor, build_type, prefix='Glucy')

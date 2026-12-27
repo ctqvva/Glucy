@@ -364,7 +364,7 @@ class Publication(unittest.TestCase):
         root = Path(tmp.name)
         directory = root / 'build/dist/all'
         directory.mkdir(parents=True)
-        names = ['JugglucoNG-1.2.3-Alpha.apk', 'JugglucoNG-1.2.3-Alpha-dub.apk', 'JugglucoNG-1.2.3-Alpha-wear.apk', 'JugglucoNG-1.2.3-Alpha-wear-dub.apk']
+        names = ['Glucy-1.2.3-Alpha.apk', 'Glucy-1.2.3-Alpha-dub.apk', 'Glucy-1.2.3-Alpha-wear.apk', 'Glucy-1.2.3-Alpha-wear-dub.apk']
         for name in names:
             (directory / name).write_bytes(b'validated APK fixture')
         calls = []
@@ -372,9 +372,7 @@ class Publication(unittest.TestCase):
             calls.append((args, kwargs))
             if args[:3] == ['gh', 'release', 'upload']:
                 upload = Path(args[-1])
-                self.assertEqual({p.name for p in upload.parent.iterdir()}, {
-                    n.replace('JugglucoNG-', 'Glucy-', 1) for n in names
-                } | {'update-manifest.json'})
+                self.assertEqual({p.name for p in upload.parent.iterdir()}, set(names) | {'update-manifest.json'})
                 manifest = json.loads(upload.read_text())
                 self.assertEqual({a['applicationId']: a['file'] for a in manifest['artifacts']}, {
                     'tk.glucodata.ng': 'Glucy-1.2.3-Alpha.apk',
@@ -384,8 +382,7 @@ class Publication(unittest.TestCase):
                     self.assertEqual(artifact['sha256'], dist.digest(b'validated APK fixture'))
                 for name in names:
                     self.assertEqual((directory / name).read_bytes(), b'validated APK fixture')
-                    self.assertEqual((upload.parent / name.replace('JugglucoNG-', 'Glucy-', 1)).read_bytes(),
-                                     b'validated APK fixture')
+                    self.assertEqual((upload.parent / name).read_bytes(), b'validated APK fixture')
             if (fail_tag and args[:2] == ['gh', 'api']) or (fail_upload and args[:3] == ['gh', 'release', 'upload']):
                 raise subprocess.CalledProcessError(1, args)
         with patch.object(dist, 'ROOT', root), patch.object(dist, 'version', return_value=('1.2.3-Alpha', 1023)), \

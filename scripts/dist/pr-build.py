@@ -90,8 +90,12 @@ def verify(source, expected, target):
     dist.ROOT = source
     if dist.abis() != dist.ARM_ABIS:
         raise ValueError('Remote PR APKs require both ARM ABIs')
-    out = dist.stage_test_assets(source / 'build/dist' / target, target, expected['source_sha'],
-                                 pr_number=expected['pr_number'], expected_certificate=cert)
+    staged_dir = source / 'build/dist' / target
+    legacy = {dist.filename(f, b, prefix='JugglucoNG') for f, b in dist.TARGETS[target]}
+    prefix = 'JugglucoNG' if staged_dir.is_dir() and {p.name for p in staged_dir.glob('*.apk')} == legacy else 'Glucy'
+    out = dist.stage_test_assets(staged_dir, target, expected['source_sha'],
+                                 pr_number=expected['pr_number'], expected_certificate=cert,
+                                 prefix=prefix)
     info = dict(expected, target=target, controller_sha=os.environ['GITHUB_SHA'],
                 certificate_sha256=cert, abis=dist.ARM_ABIS, source_kind='owner-approved-pr-head',
                 run_url=f'https://github.com/{official_repo.name()}/actions/runs/{os.environ["GITHUB_RUN_ID"]}')
