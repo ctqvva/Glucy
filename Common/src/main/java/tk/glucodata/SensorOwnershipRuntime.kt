@@ -621,6 +621,7 @@ object SensorOwnershipRuntime {
         // changes what we would announce, so say so now rather than at the tick.
         val wasStale = previous == null || now - previous.arrivalTimeMs > PER_READING_OWNERSHIP_FRESH_MS
         if (Applic.isWearable) WearDirectSet.readingProof(target, previous?.sampleTimeMs ?: 0L, timestampMs)?.let(WearDirectSet::sendProof)
+        else if (wasStale) AutoSensorSwitch.onReadingReady(target)
         if (wasStale) executor.execute { runCatching { announceAndReconcile() } }
     }
 

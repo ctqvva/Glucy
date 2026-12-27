@@ -127,6 +127,16 @@ object ManagedSensorHandoff {
         return root.toString().toByteArray(StandardCharsets.UTF_8)
     }
 
+    internal fun carriesAutoSetup(payload: ByteArray, target: String): Boolean = runCatching {
+        val root = JSONObject(payload.decodeToString())
+        val managed = root.optString("managedSensorId", "")
+        val entries = root.optJSONArray("entries") ?: JSONArray()
+        val carriesManaged = SensorIdentity.matches(managed, target) &&
+            ((0 until entries.length()).any { entries.optJSONObject(it)?.optString("key") != KEY_MANAGED_CURRENT } ||
+                (root.optJSONArray("libre3")?.length() ?: 0) > 0)
+        carriesManaged || (SensorIdentity.matches(DexcomWatchSetup.incomingSerial(root), target) && DexcomWatchSetup.carriesSetup(root))
+    }.getOrDefault(false)
+
     @JvmStatic
     fun applyIncoming(context: Context? = Applic.app, data: ByteArray?): Boolean =
         applyIncomingInternal(context, data, directTarget = null)

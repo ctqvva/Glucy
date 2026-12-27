@@ -136,13 +136,17 @@ class MessageReceiver: WearableListenerService() {
                 // Each side advertises its protocol version on the handshake; a mismatch is logged
                 // here instead of the peers silently disagreeing about message shapes.
                 val knownRouteCapability = WearProtocol.supportsRouteControl(messageEvent.sourceNodeId)
-                WearProtocol.onPeerVersionReport(data, messageEvent.sourceNodeId)
+                val reportedVersion = WearProtocol.onPeerVersionReport(data, messageEvent.sourceNodeId)
                 if (isWearable) {
                     WearSync2.onPhoneProtocol(messageEvent.sourceNodeId, data)
                     WearSensorClaim.onRoutePeerAvailable(messageEvent.sourceNodeId)
                 } else {
                     WearRoutingRequest.onPeerAvailable(messageEvent.sourceNodeId,
                         reconnected = WearProtocol.supportsRouteControl(messageEvent.sourceNodeId) == true || knownRouteCapability == null)
+                    // A first Auto setup may have waited for this reply. The
+                    // normal provisioner rechecks owner, readiness and send cache.
+                    if (reportedVersion != null && WearProtocol.directSetCapability(messageEvent.sourceNodeId) != null)
+                        AutoSensorSwitch.provisionIfNeeded(messageEvent.sourceNodeId)
                 }
                 if (WearProtocol.shouldReplyToHandshake(data, isWearable)) MessageSender.sendProtocol(messageEvent.sourceNodeId)
                 WearAlertSync.pushTo(messageEvent.sourceNodeId)
