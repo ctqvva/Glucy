@@ -394,6 +394,25 @@ class Libre3GattSessionSimulationTest {
         assertEquals(140, Libre3Persistence.getLastHistoricLifeCount(context, sensorId))
     }
 
+    @Test fun failedFinalHistoricWriteSettlesGapOnRetry() {
+        field("lastLifeCount").setInt(manager, life - 1)
+        sim.answerControls = false
+        connect()
+        onRoomStore = { error("Room unavailable during completion") }
+        sim.sendHistory(65)
+        sim.completeControl()
+        settle()
+        onRoomStore = null
+        assertEquals(0, Libre3Persistence.getLastHistoricLifeCount(context, sensorId))
+
+        advance(2_500)
+        assertTrue(roomWrites.contains(lifeTime(65)))
+        assertEquals((life - 16) / 5 * 5, Libre3Persistence.getLastHistoricLifeCount(context, sensorId))
+        sim.sendStatus()
+        settle()
+        assertEquals(1, sim.controls.size)
+    }
+
     @Test fun clinicalProgressExtendsOnlyItsOwnDeadlineAndStillAllowsHistory() {
         sim.answerControls = false
         val gatt = connect()

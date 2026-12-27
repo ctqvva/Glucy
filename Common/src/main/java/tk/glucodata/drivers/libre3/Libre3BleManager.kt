@@ -187,6 +187,8 @@ class Libre3BleManager(sensorId: String) :
     private var backfillDeferred = false
     /** Committed history life count the queued historic request asked up to. */
     private var requestedHistoricCommitted = 0
+    /** Completed historic range waiting for the pending batch to store before settling. */
+    private var pendingHistoricSettlement = 0
     /** A slot outside the storage clock window prevents completion from skipping that gap. */
     private var historicRejectedByClock = false
 
@@ -1188,8 +1190,11 @@ class Libre3BleManager(sensorId: String) :
             receivedAhead.headSet(lastLifeCount, true).clear()
             while (receivedAhead.remove(lastLifeCount + 1)) lastLifeCount++
         }
+        if (settled == ControlKind.HISTORIC && !historicRejectedByClock) {
+            pendingHistoricSettlement = maxOf(pendingHistoricSettlement, highestHistoricSeen, requestedHistoricCommitted)
+        }
         controlInFlight = null
-        flushBackfill(historyComplete = settled == ControlKind.HISTORIC)
+        flushBackfill()
         sendNextControl()
     }
 
@@ -1207,9 +1212,7 @@ class Libre3BleManager(sensorId: String) :
     }
 
     /** Runs on the driver thread: the Room import blocks. */
-    private fun flushBackfill() = flushBackfill(historyComplete = false)
-
-    private fun flushBackfill(historyComplete: Boolean) {
+    private fun flushBackfill() {
         val beforeMs = System.currentTimeMillis()
         fun persistMarks() {
             // Life counts increase with time on the fixed sensor grid. Drop the future tail
@@ -1222,8 +1225,10 @@ class Libre3BleManager(sensorId: String) :
                 historicRejectedByClock = true
             }
             // Completion settles gaps the sensor did not replay, never a clock rejection.
-            if (historyComplete && !historicRejectedByClock) {
-                lastHistoricLifeCount = maxOf(lastHistoricLifeCount, highestHistoricSeen, requestedHistoricCommitted)
+            val settlement = pendingHistoricSettlement
+            pendingHistoricSettlement = 0
+            if (settlement > 0 && !historicRejectedByClock) {
+                lastHistoricLifeCount = maxOf(lastHistoricLifeCount, settlement)
                 receivedHistoricAhead.headSet(lastHistoricLifeCount, true).clear()
             }
             while (receivedHistoricAhead.remove(lastHistoricLifeCount + Libre3HistoricalPage.INTERVAL_MINUTES)) {
@@ -1361,10 +1366,10 @@ class Libre3BleManager(sensorId: String) :
                         .maxOfOrNull { it.timestampMs } ?: 0L
                 }
             }
-            if (history.isNotEmpty()) {
+            if (usableHistory.isNotEmpty()) {
                 // Only the previously identified holes may be mirrored with smoothed values.
                 if (hasRoom) VirtualGlucoseSensorBridge.importHistory(
-                    sensorId, history, "$LOG_LABEL history",
+                    sensorId, usableHistory, "$LOG_LABEL history",
                     backfill = true,
                     nearDuplicateWindowMs = HISTORY_DUPLICATE_WINDOW_MS,
                     mirrorToNative = false,
@@ -1382,7 +1387,7 @@ class Libre3BleManager(sensorId: String) :
                 }
             }
             // Backfill can arrive after the live export cursor has passed these slots.
-            if (minutes.isNotEmpty() || history.isNotEmpty()) exportHistoryToHealthConnect()
+            if (minutes.isNotEmpty() || usableHistory.isNotEmpty()) exportHistoryToHealthConnect()
             if (nightscoutWakeAt > 0L) tk.glucodata.NightscoutUploadWake.afterHistoryNativeWrite(LOG_LABEL, nightscoutWakeAt)
             // With Room the batch is stored; without it the native write is the only copy, so a
             // refused reading keeps the batch and its progress back. Writing it again is harmless.
