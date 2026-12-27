@@ -659,6 +659,43 @@ class WearDirectSetTests {
         }
     }
 
+    @Test fun delayedDirectRouteDeliveryAfterTransportTimeoutStillUsesOriginalAckDeadline() {
+        if (Applic.isWearable) return
+        withOwnershipParked {
+            val node = "cadence-watch"
+            MessageSender.onCompanionEnabledChanged(true)
+            val route = cadenceRoute()
+            val started = WearDirectSet.phoneIntent(node)!!.startedElapsed
+            val sent = mutableListOf<WearDirectSet.Snapshot?>()
+            // Tasks.await can time out even though the Data Layer delivers ON later.
+            assertNotNull(WearDirectSet.sendPreparedRoute(node, route) {
+                sent += WearDirectSet.decode(it)
+                false
+            })
+            assertEquals(listOf(route), sent)
+            assertEquals(route, WearDirectSet.phoneIntent(node)!!.snapshot)
+            assertTrue(WearDirectSet.effectiveAssigned(node).orEmpty().isEmpty())
+            reconcileOwnership()
+            pair.forEach { assertFalse(SensorOwnershipRuntime.hasStoodDown(it)) }
+            advanceSeconds(8)
+            assertTrue(WearDirectSet.acknowledge(node, route))
+            assertEquals(started, WearDirectSet.phoneIntent(node)!!.startedElapsed)
+            reconcileOwnership()
+            pair.forEach { assertTrue(SensorOwnershipRuntime.hasStoodDown(it)) }
+            assertEquals(pair, WearDirectSet.effectiveAssigned(node))
+        }
+        withOwnershipParked {
+            val node = "cadence-watch"
+            WearDirectSet.begin(node, false)
+            val route = cadenceRoute()
+            assertNotNull(WearDirectSet.sendPreparedRoute(node, route) { false })
+            advanceSeconds(DirectAcquisitionBudget.ACK_MS / 1000L)
+            assertTrue(WearDirectSet.acquisitionExpired(WearDirectSet.phoneIntent(node)!!))
+            assertFalse(WearDirectSet.acknowledge(node, route))
+            assertTrue(WearDirectSet.effectiveAssigned(node).orEmpty().isEmpty())
+        }
+    }
+
     @Test fun retriedAcquisitionProofDoesNotEraseSelectedWatchStandDown() {
         if (Applic.isWearable) return
         withOwnershipParked {
