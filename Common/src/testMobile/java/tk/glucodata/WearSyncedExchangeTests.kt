@@ -167,19 +167,24 @@ class WearSyncedExchangeTests {
     }
 
     @Test fun oldWatchWithoutLiveBitPublishesOnlyNewCommittedPrimaryEnd() {
+        // The animation receipt book is process-lived; use a different lane
+        // from the tests that intentionally record marked receipts at this minute.
+        val owner = "TESTLEGACYOWNER"
+        NativeInputs.primary = owner; NativeInputs.sensors = arrayOf(owner, b)
+        ManagedCurrentSensor.invalidate(); SensorIdentity.invalidateCaches()
         WearProtocol.onPeerVersionReport("v:1".toByteArray(), "old")
-        receive(a, now - 240 to 1110, marker = false, node = "old", final = false)
-        receive(a, now - 180 to 1120, marker = false, node = "old", repairTicket = 7)
-        receive(a, now - 120 to 1130, marker = false, node = "old", origin = now - 3600)
+        receive(owner, now - 240 to 1110, marker = false, node = "old", final = false)
+        receive(owner, now - 180 to 1120, marker = false, node = "old", repairTicket = 7)
+        receive(owner, now - 120 to 1130, marker = false, node = "old", origin = now - 3600)
         receive(b, now - 60 to 1140, marker = false, node = "old")
-        receive(a, now - 60 to 1150, marker = false, node = "old")
-        receive(a, now - 60 to 1150, marker = false, node = "old")
+        receive(owner, now - 60 to 1150, marker = false, node = "old")
+        receive(owner, now - 60 to 1150, marker = false, node = "old")
         flush()
-        assertEquals(listOf(Triple(a, now - 60, 115)), events())
-        assertEquals(listOf(a to now - 60), numdata)
-        assertEquals(listOf(111f, 113f, 115f), stored(a).map { it.value })
+        assertEquals(listOf(Triple(owner, now - 60, 115)), events())
+        assertEquals(listOf(owner to now - 60), numdata)
+        assertEquals(listOf(111f, 113f, 115f), stored(owner).map { it.value })
         assertEquals(listOf(114f), stored(b).map { it.value })
-        assertNull(WearSync2.watchReadingArrivalMs(a, (now - 60) * 1000L))
+        assertNull(WearSync2.watchReadingArrivalMs(owner, (now - 60) * 1000L))
     }
 
     @Test fun unmarkedModernAndUnknownNodesNeverInheritOldWatchEligibility() {
