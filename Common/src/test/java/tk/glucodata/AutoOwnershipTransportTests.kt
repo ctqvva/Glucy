@@ -35,6 +35,7 @@ class AutoOwnershipTransportTests {
         companion object {
             val attempts = ConcurrentHashMap<Pair<String, String>, Int>()
             val reports = ConcurrentHashMap<Pair<String, String>, Triple<String, Boolean, Long>>()
+            val stamps = ConcurrentHashMap<Pair<String, String>, OwnershipStamp>()
             val chunks = java.util.Collections.synchronizedList(mutableListOf<ByteArray>())
             @Volatile var ready = CountDownLatch(4)
             @Volatile var peers = setOf("test-watch")
@@ -42,6 +43,7 @@ class AutoOwnershipTransportTests {
             fun capture(node: String, data: ByteArray): Boolean {
                 val report = SensorOwnershipRuntime.decode(data) ?: return false
                 reports[node to report.first] = report
+                SensorOwnershipRuntime.decodeOwnershipStamp(data)?.let { stamps[node to report.first] = it }
                 val count = attempts.merge(node to report.first, 1, Int::plus)!!
                 ready.countDown()
                 return !failures || count > 1
@@ -72,6 +74,7 @@ class AutoOwnershipTransportTests {
         SensorIdentity.invalidateCaches()
         Transport.attempts.clear()
         Transport.reports.clear()
+        Transport.stamps.clear()
         WearProtocol.resetForTest()
         Transport.ready = CountDownLatch(4)
         Transport.peers = setOf("test-watch")
@@ -153,6 +156,7 @@ class AutoOwnershipTransportTests {
         }
         val driver = Driver()
         SensorBluetooth.gattcallbacks.add(driver)
+        android.provider.Settings.Global.putInt(Applic.app.contentResolver, android.provider.Settings.Global.BOOT_COUNT, 7)
         var sample = System.currentTimeMillis()
         executor.submit {
             driver.connectForTest()
@@ -165,17 +169,21 @@ class AutoOwnershipTransportTests {
         // No chart/history transfer at all. The real accepted-reading callback
         // alone must renew a capable peer's lease; neither an old peer nor a
         // duplicate callback should incur an extra radio wake.
-        sample += 1000L
+        val firstReceipt = Transport.stamps[capable to serial]!!.receiptMs
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(1))
+        sample -= 1000L // real next accepted receipt, despite clock correction
         Transport.ready = CountDownLatch(1)
         executor.submit { driver.accept(sample) }.get(5, TimeUnit.SECONDS)
         assertTrue("accepted sample should reach the ownership plane", Transport.ready.await(4, TimeUnit.SECONDS))
         assertEquals(sample, Transport.reports[capable to serial]?.third)
+        assertTrue(Transport.stamps[capable to serial]!!.receiptMs > firstReceipt)
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(1))
         executor.submit { driver.accept(sample); announce() }.get(5, TimeUnit.SECONDS)
         assertEquals(2, Transport.attempts[capable to serial])
         assertEquals(1, Transport.attempts[legacy to serial])
         // Sender still has the same accepted timestamp and connected GATT;
         // elapsed time, not its retained data/clock, invalidates the lease.
-        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(121))
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(181))
         Transport.ready = CountDownLatch(1)
         executor.submit {
             assertTrue("the real companion gate must remain enabled past its cache TTL", MessageSender.outgoingAllowed())

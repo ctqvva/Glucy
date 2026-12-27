@@ -50,7 +50,7 @@ internal object WearDirectSet {
         val restoreUntil: Long = -1L, val restoreBoot: String = "", val setupWait: SetupWait? = null)
     internal data class Return(val sensor: String, val token: Long)
     internal data class ReadingProof(val node: String, val generation: Long, val sensor: String, val sample: Long,
-        val watchBoot: String = "")
+        val watchBoot: String = "", val order: OwnershipStamp? = null)
     private val worker = ConcurrentHashMap.newKeySet<String>()
     private val retries = ConcurrentHashMap.newKeySet<String>()
     private val returnRetries = ConcurrentHashMap.newKeySet<String>()
@@ -571,7 +571,7 @@ internal object WearDirectSet {
 
     /** Called only for a generation-tagged accepted local Watch sample. Do
      * not promote a history-only/old report to a proof or latch a late packet. */
-    @Synchronized internal fun acceptActivationProof(node: String, id: String, generation: Long, sample: Long): Boolean {
+    @Synchronized internal fun acceptActivationProof(node: String, id: String, generation: Long, sample: Long, order: OwnershipStamp? = null): Boolean {
         val state = phoneIntent(node) ?: return false
         val now = SystemClock.elapsedRealtime()
         if (state.snapshot.lanes[id] != generation || state.boot != bootMarker() ||
@@ -585,7 +585,7 @@ internal object WearDirectSet {
         if (!timely) return false
         // Update current ownership before exposing the durable first-proof bit;
         // otherwise reconciliation could briefly return an actually acquired lane.
-        SensorOwnershipRuntime.onDirectReadingProof(node, id, sample, generation, preserveStandDown = true)
+        SensorOwnershipRuntime.onDirectReadingProof(node, id, sample, generation, preserveStandDown = true, stamp = order)
         // A proved lane stays proved; remember its greatest accepted sample so
         // a duplicate or reordered older proof cannot refresh current ownership.
         val next = state.copy(provedSamples = state.provedSamples + (id to sample))
@@ -654,7 +654,7 @@ internal object WearDirectSet {
     }
     /** Capture the watch route at local acceptance, never later when the IO task runs.
      * A retained sample, ordinary heartbeat, or delayed previous-generation report is not proof. */
-    @Synchronized internal fun readingProof(serial: String, previous: Long, sample: Long): ReadingProof? {
+    @Synchronized internal fun readingProof(serial: String, previous: Long, sample: Long, acceptedElapsed: Long = SystemClock.elapsedRealtime()): ReadingProof? {
         val shared = prefs() ?: return null
         if (sample <= previous) return null
         val node = watchNode() ?: return null
@@ -663,10 +663,12 @@ internal object WearDirectSet {
         val boot = refreshWatchProofClock(node, route) ?: return null
         if (!DirectAcquisitionBudget.validElapsed(shared.getLong("watch.startElapsed", -1L),
                 SystemClock.elapsedRealtime(), DirectAcquisitionBudget.WATCH_PROOF_MS)) return null
-        return ReadingProof(node, route.generation, lane, sample, boot)
+        return ReadingProof(node, route.generation, lane, sample, boot, OwnershipStamp.capture(acceptedElapsed))
     }
     internal fun proofFrame(p: ReadingProof): ByteArray = wire(0, JSONObject().put("kind", "proof")
-        .put("generation", p.generation).put("sensor", p.sensor).put("sample", p.sample))
+        .put("generation", p.generation).put("sensor", p.sensor).put("sample", p.sample).apply {
+            p.order?.let { put("orderBoot", it.boot).put("orderSent", it.sentNanos).put("orderReceipt", it.receiptMs) }
+        })
     internal suspend fun deliverProof(p: ReadingProof,
         localFresh: () -> Boolean = { SensorOwnershipRuntime.canRetryLocalReadingProof(p.sensor, p.sample) },
         send: (ByteArray) -> Boolean, wait: suspend () -> Unit) {
@@ -845,7 +847,9 @@ internal object WearDirectSet {
                 }
             }
             "proof" -> {
-                acceptActivationProof(node, root.optString("sensor"), root.optLong("generation"), root.optLong("sample"))
+                val order = OwnershipStamp(root.optLong("orderBoot", -1L), root.optLong("orderSent", -1L),
+                    root.optLong("orderReceipt", -1L)).takeIf { it.valid }
+                acceptActivationProof(node, root.optString("sensor"), root.optLong("generation"), root.optLong("sample"), order)
             }
             "return" -> {
                 val id = root.optString("sensor")

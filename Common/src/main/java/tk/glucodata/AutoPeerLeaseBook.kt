@@ -19,6 +19,9 @@ internal class AutoPeerLeaseBook {
         val active: Boolean = false,
         val provisional: Boolean = false,
         val negativeSince: Long? = null,
+        val stamp: OwnershipStamp? = null,
+        val receiptHigh: Long = -1L,
+        val ordered: Boolean = false,
     )
 
     private val entries = mutableListOf<Entry>()
@@ -36,13 +39,38 @@ internal class AutoPeerLeaseBook {
     }
 
     @Synchronized
-    fun noteReport(node: String?, serial: String, report: SensorOwnershipPolicy.PeerReport, elapsed: Long) =
+    fun noteReport(node: String?, serial: String, report: SensorOwnershipPolicy.PeerReport, elapsed: Long,
+        stamp: OwnershipStamp? = null, legacyOrderMs: Long = 11 * 60_000L) =
         update(node, serial) { current ->
-            val rawSince = resolvePeerStandDownStart(
-                current.raw?.owns, report.owns, current.rawNegativeSince, elapsed,
-            )
-            val next = current.copy(raw = report, rawElapsed = elapsed, rawNegativeSince = rawSince)
+            if (stamp != null && current.stamp?.let { !stamp.newerThan(it) } == true) return@update current
+            val newBoot = stamp != null && stamp.boot != current.stamp?.boot
+            val previous = if (newBoot) current.retired().copy(highestSample = 0L, receiptHigh = -1L)
+                else current
+            val rawSince = resolvePeerStandDownStart(previous.raw?.owns, report.owns, previous.rawNegativeSince, elapsed)
+            val next = previous.copy(raw = report, rawElapsed = elapsed, rawNegativeSince = rawSince,
+                stamp = stamp ?: previous.stamp, ordered = stamp != null)
             val sample = report.lastReadingMs / 1000L * 1000L
+            if (stamp != null) {
+                val advanced = stamp.receiptMs > previous.receiptHigh
+                val updated = next.copy(receiptHigh = maxOf(previous.receiptHigh, stamp.receiptMs))
+                // The sender's age at report creation can shorten a lease, not
+                // give a retained old reading a new full window on cold receipt.
+                return@update when {
+                    !report.owns -> updated.copy(negativeSince = if (updated.active || updated.provisional)
+                        updated.negativeSince ?: elapsed else updated.negativeSince)
+                    advanced && sample > 0L -> updated.copy(highestSample = sample, advancedAt = elapsed - stamp.receiptAgeMs,
+                        active = true, provisional = false, negativeSince = null)
+                    sample == 0L && updated.receiptHigh < 0L && updated.negativeSince == null ->
+                        updated.copy(active = false, provisional = true, advancedAt = elapsed)
+                    else -> updated
+                }
+            }
+            // Legacy peers cannot order a backward-clock sample. Allow a new
+            // lower timeline only after the previous advancing lease expires.
+            if (sample > 0L && sample < next.highestSample && elapsed - next.advancedAt >= legacyOrderMs) {
+                return@update next.copy(highestSample = sample, active = report.owns, provisional = false,
+                    advancedAt = elapsed, negativeSince = if (report.owns) null else next.negativeSince ?: elapsed)
+            }
             when {
                 // An older timestamped negative can be a reordered delivery
                 // from before a new accepted source sample. A zero-sample
@@ -68,7 +96,10 @@ internal class AutoPeerLeaseBook {
     fun noteLiveEnd(node: String, serial: String, sampleMs: Long, elapsed: Long) =
         update(node, serial) { current ->
             val sample = sampleMs / 1000L * 1000L
-            if (sample <= current.highestSample) current
+            // Once ordered OWN is available, a tail carries no independent
+            // source ordinal. It must not resurrect a confirmed loss or renew
+            // the same receipt. Ordered OWN is sent/retried for each acceptance.
+            if (current.ordered || sample <= current.highestSample) current
             else current.copy(highestSample = sample, advancedAt = elapsed, active = true,
                 provisional = false, negativeSince = null)
         }
@@ -127,6 +158,6 @@ internal class AutoPeerLeaseBook {
         // as Direct acquisition), one missed reading plus 60 seconds of slack.
         // An unknown cadence is conservatively treated as a five-minute lane.
         fun durationMs(minutes: Int) =
-            (minutes.takeIf { it in 1..5 } ?: DirectAcquisitionBudget.UNKNOWN_MINUTES) * 60_000L + 60_000L
+            (2L * (minutes.takeIf { it in 1..5 } ?: DirectAcquisitionBudget.UNKNOWN_MINUTES) + 1L) * 60_000L
     }
 }

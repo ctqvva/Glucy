@@ -151,7 +151,7 @@ class AutoAcquisitionOwnershipTests {
                     11 * 60_000L, 15_000L, established = true) { true }
                 val accepted = SensorOwnershipPolicy.PeerReport(true, first, first)
                 book.noteReport(source, lane, accepted, first)
-                val deadline = (minutes + 1L) * 60_000L
+                val deadline = (2L * minutes + 1L) * 60_000L
                 book.noteReport(source, lane, accepted, first + deadline - 1)
                 assertNotNull(proof(deadline - 1))
                 assertNull(proof(deadline)) // silence or a repeated heartbeat cannot renew
@@ -161,6 +161,49 @@ class AutoAcquisitionOwnershipTests {
         } finally {
             medtrum.close()
             aiDex.destroy()
+        }
+    }
+
+    @Test fun stampedOwnershipClockRollbackAndRebootDoNotHideLossOrRenewOldReceipt() {
+        park {
+            capable()
+            val cb = add(lane, 2)
+            val sample = System.currentTimeMillis()
+            fun stamped(owns: Boolean, measurement: Long, boot: Long, sent: Long, receipt: Long) {
+                val order = OwnershipStamp(boot, sent * 1_000_000L, receipt)
+                val payload = SensorOwnershipRuntime.encode(lane, owns, measurement, order)
+                assertEquals(Triple(lane, owns, measurement), SensorOwnershipRuntime.decode(payload))
+                assertEquals(order, SensorOwnershipRuntime.decodeOwnershipStamp(payload))
+                SensorOwnershipRuntime.onPeerReport(payload, source)
+            }
+            stamped(true, sample, 9L, 1000L, 1000L)
+            reconcile(); assertTrue(cb.pauseRequested())
+            // Clock moved backward; actual next receipt advances independently.
+            advance(120)
+            val corrected = sample - 120_000L
+            stamped(true, corrected, 9L, 121000L, 121000L)
+            reconcile(); assertTrue(cb.pauseRequested())
+            @Suppress("UNCHECKED_CAST")
+            val deadlines = SensorOwnershipRuntime::class.java.getDeclaredField("scheduledReconcileDeadlines")
+                .apply { isAccessible = true }.get(SensorOwnershipRuntime) as Map<String, Long>
+            val key = "auto:" + lane.lowercase()
+            val expiry = deadlines[key]
+            assertEquals(android.os.SystemClock.elapsedRealtime() + 300_000L, expiry)
+            advance(30)
+            stamped(true, corrected, 9L, 151000L, 121000L) // heartbeat, same receipt
+            stamped(false, sample, 9L, 1001L, 1000L) // stale older clock packet
+            reconcile(); assertEquals(expiry, deadlines[key]); assertTrue(cb.pauseRequested())
+            stamped(false, corrected, 9L, 151001L, 121000L) // actual loss despite lower timestamp
+            advance(14); reconcile(); assertTrue(cb.pauseRequested())
+            stamped(true, sample, 9L, 1002L, 1000L) // delayed pre-rollback positive
+            SensorOwnershipRuntime.noteAutoPeerLiveEnd(source, lane, sample) // unordered pre-loss tail
+            advance(1); reconcile(); assertFalse(cb.pauseRequested())
+            // Device reboot restarts elapsed receipt sequence; old-boot frames
+            // never overwrite a new owner's report even if the sample was larger.
+            stamped(true, corrected - 60_000L, 10L, 20L, 20L)
+            stamped(false, sample, 9L, 999999L, 121000L)
+            reconcile(); assertTrue(cb.pauseRequested())
+            advance(300); reconcile(); assertFalse(cb.pauseRequested())
         }
     }
 
@@ -178,16 +221,16 @@ class AutoAcquisitionOwnershipTests {
                 .apply { isAccessible = true }.get(SensorOwnershipRuntime) as Map<String, Long>
             val threeKey = "auto:" + sibling.lowercase()
             val threeDeadline = deadlines[threeKey]
-            assertEquals(android.os.SystemClock.elapsedRealtime() + 240_000L, threeDeadline)
+            assertEquals(android.os.SystemClock.elapsedRealtime() + 420_000L, threeDeadline)
             // Advertised peer still reachable but no actual later reading. A
             // repeated old ownership heartbeat must not extend either lease.
-            advance(121)
+            advance(181)
             report(lane, true, sample); report(sibling, true, sample)
             reconcile()
             assertFalse("one-minute peer proof cannot hide a missing reading for 11 minutes", one.pauseRequested())
             assertTrue("three-minute sensor's next reading is not even due yet", three.pauseRequested())
             assertEquals("duplicate status cannot reschedule the advancing deadline", threeDeadline, deadlines[threeKey])
-            advance(120); reconcile()
+            advance(240); reconcile()
             assertFalse("three-minute lane must eventually be released too", three.pauseRequested())
         }
     }
@@ -217,7 +260,7 @@ class AutoAcquisitionOwnershipTests {
             WearSync2.handleChunkNow(tail(newest, true), readsLocallyOverride = true, nodeId = source)
             WearSync2.handleChunkNow(tail(sample + 120_000L, false), readsLocallyOverride = true, nodeId = source)
             WearSync2.handleChunkNow(tail(sample + 120_000L, true, final = false), readsLocallyOverride = true, nodeId = source)
-            advance(61); reconcile()
+            advance(121); reconcile()
             assertFalse("history or replay cannot renew the current source lease", cb.pauseRequested())
         }
     }
@@ -234,7 +277,7 @@ class AutoAcquisitionOwnershipTests {
             advance(16); reconcile()
             assertTrue("unrelated peer must not overwrite live source", cb.pauseRequested())
             assertTrue(legacy.pauseRequested())
-            advance(110); reconcile()
+            advance(165); reconcile()
             assertFalse(cb.pauseRequested())
             assertTrue("old peer's sparse ownership heartbeat cannot be treated as per-reading proof", legacy.pauseRequested())
         }
