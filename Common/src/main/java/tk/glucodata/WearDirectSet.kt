@@ -58,6 +58,9 @@ internal object WearDirectSet {
     // A first ACK may arrive during a cold callback restore. Retain the exact
     // receipt only in this process, without publishing any effective lanes.
     private val deferredFirstAcks = ConcurrentHashMap<String, Snapshot>()
+    // A deliberate setup can use a complete records-only roster even if BLE
+    // is off. Only a snapshot prepared in this live process has that evidence.
+    private val preparedWhileUnarmed = ConcurrentHashMap<String, Snapshot>()
     private val restoreWorkers = ConcurrentHashMap.newKeySet<Pair<String, Long>>()
     private data class RestoreProbe(val generation: Long, val nonce: String, val startedElapsed: Long)
     private val restoreProbes = ConcurrentHashMap<String, RestoreProbe>()
@@ -167,7 +170,10 @@ internal object WearDirectSet {
         // a new attempt, and the phone cannot release before this commit.
         val saved = prefs()?.edit()?.putString(phoneKey(node), phoneFrame(next))?.putLong("ack.$node", snapshot.generation)
             ?.putString("ack.snapshot.$node", frame(snapshot).toString())?.commit() == true
-        if (saved) deferredFirstAcks.remove(node, snapshot)
+        if (saved) {
+            deferredFirstAcks.remove(node, snapshot)
+            preparedWhileUnarmed.remove(node, snapshot)
+        }
         return saved
     }
 
@@ -182,7 +188,10 @@ internal object WearDirectSet {
     private fun savePhone(node: String, state: Intent): Boolean =
         (prefs()?.edit()?.putString(phoneKey(node), phoneFrame(state))?.remove("ack.$node")
             ?.remove("ack.snapshot.$node")?.remove("acquired.$node")?.commit() == true).also { saved ->
-            if (saved) deferredFirstAcks[node]?.takeIf { it != state.snapshot }?.let { deferredFirstAcks.remove(node, it) }
+            if (saved) {
+                deferredFirstAcks[node]?.takeIf { it != state.snapshot }?.let { deferredFirstAcks.remove(node, it) }
+                preparedWhileUnarmed[node]?.takeIf { it != state.snapshot }?.let { preparedWhileUnarmed.remove(node, it) }
+            }
         }
     private fun next(s: Snapshot?, now: Long = System.currentTimeMillis()) = WearRouteProtocol.nextGeneration(s?.generation ?: 0L, now)
     internal fun begin(node: String, enabled: Boolean): Intent? = synchronized(WearRoutingRequest) { synchronized(this) {
@@ -363,9 +372,12 @@ internal object WearDirectSet {
         val budgets = required.associateWith { id -> DirectAcquisitionBudget.laneMs(runCatching {
             SensorBluetooth.mygatts().firstOrNull { SensorIdentity.matches(it.SerialNumber, id) }?.readingIntervalMinutes ?: 0
         }.getOrDefault(0)) }
+        val unarmed = SensorBluetooth.blueone?.bluetoothStarted != true
         state.copy(snapshot = snapshot, startedElapsed = SystemClock.elapsedRealtime(), boot = bootMarker(), budgets = budgets, setupWait = null,
             firstProofBaselines = required.associateWith { baselines[it]?.coerceAtLeast(0L) ?: 0L })
-            .takeIf { savePhone(node, it) }?.snapshot
+            .takeIf { savePhone(node, it) }?.snapshot?.also { committed ->
+                if (unarmed) preparedWhileUnarmed[node] = committed
+            }
     } }
 
     /** Abort only the still-current global activation, without parking or
@@ -460,9 +472,8 @@ internal object WearDirectSet {
     /** Missing callbacks are provisional only during initialization, and only
      * while the original same-boot first-ACK window remains. An extra lane
      * or an initialized mismatch is a real roster change. */
-    private fun coldFirstAckRoster(state: Intent, roster: Set<String>): Boolean =
-        state.ackElapsed < 0L && state.snapshot.lanes.isNotEmpty() &&
-            SensorBluetooth.blueone?.bluetoothStarted != true &&
+    private fun coldFirstAckRoster(state: Intent, roster: Set<String>, initialized: Boolean): Boolean =
+        state.ackElapsed < 0L && state.snapshot.lanes.isNotEmpty() && !initialized &&
             state.snapshot.lanes.keys.containsAll(roster) && !acquisitionExpired(state)
 
     /** Discovery can precede Bluetooth.start(), which only sets bluetoothStarted
@@ -473,7 +484,12 @@ internal object WearDirectSet {
     @Synchronized private fun waitForColdRoster(node: String, snapshot: Snapshot): Boolean {
         if (SensorBluetooth.blueone?.bluetoothStarted == true) return false
         val state = phoneIntent(node)?.takeIf { it.snapshot == snapshot } ?: return false
-        if (state.ackElapsed < 0L) return coldFirstAckRoster(state, eligibleLanes().toSet())
+        if (state.ackElapsed < 0L) {
+            // A mismatch observed during callback initialization invalidates
+            // any earlier same-process records-only roster evidence.
+            preparedWhileUnarmed.remove(node, snapshot)
+            return coldFirstAckRoster(state, eligibleLanes().toSet(), initialized = false)
+        }
         if (acquisitionCompleted(node, snapshot)) return true
         val proven = state.provedSamples.keys
         // A cold process may have acknowledged the route without receiving
@@ -618,6 +634,15 @@ internal object WearDirectSet {
         return true
     }
 
+    /** Callback restoration can finish between a partial roster snapshot and
+     * the readiness check. Re-read readiness before the final roster comparison
+     * under the exact route's abort guard. */
+    private fun abortRosterMismatch(node: String, intent: Intent): Boolean =
+        abortGlobal(node, intent.epoch) { state ->
+            state.snapshot == intent.snapshot && !waitForColdRoster(node, state.snapshot) &&
+                (state.snapshot.lanes.isEmpty() || state.snapshot.lanes.keys != eligibleLanes().toSet())
+        }
+
     /** Same bounded acquisition window as before, but success is all-or-none.
      * A stale receipt from before this attempt cannot establish ownership. */
     private fun monitorGlobal(node: String, intent: Intent) {
@@ -629,7 +654,10 @@ internal object WearDirectSet {
                     if (!MessageSender.outgoingAllowed()) { abortGlobal(node, epoch); break }
                     if (snapshot.lanes.keys != eligibleLanes().toSet()) {
                         if (waitForColdRoster(node, snapshot)) { delay(1_000); continue }
-                        abortGlobal(node, epoch); break
+                        if (abortRosterMismatch(node, intent) || phoneIntent(node)?.snapshot != snapshot) break
+                        // The roster may have completed while checking the
+                        // mismatch. Keep this same monitor, not a new deadline.
+                        if (snapshot.lanes.keys != eligibleLanes().toSet()) { delay(1_000); continue }
                     }
                     recheckDeferredFirstAck(node)
                     if (recordActivationProof(node, intent)) break
@@ -671,7 +699,12 @@ internal object WearDirectSet {
                 // Use the ordinary one-second acquisition monitor even before
                 // the first ACK; the discovery retry alone can miss the deadline.
                 if (waiting && intent.ackElapsed < 0L) { monitorGlobal(node, intent); return }
-                if (!waiting) abortGlobal(node, intent.epoch)
+                if (!waiting && !abortRosterMismatch(node, intent) &&
+                    phoneIntent(node)?.snapshot == intent.snapshot && intent.snapshot.lanes.isNotEmpty()) {
+                    recheckDeferredFirstAck(node)
+                    monitorGlobal(node, intent)
+                    return
+                }
             }
             worker.remove(node)
             return
@@ -786,6 +819,7 @@ internal object WearDirectSet {
         WearDirectSetup.cancel(node)
         if (prefs()?.edit()?.remove(phoneKey(node))?.remove("ack.$node")?.remove("ack.snapshot.$node")?.remove("acquired.$node")?.commit() != true) return
         deferredFirstAcks.remove(node, previous.snapshot)
+        preparedWhileUnarmed.remove(node, previous.snapshot)
         // The older wire cannot express the global route. Return all lanes;
         // a new deliberate legacy request uses the existing legacy path.
         WearRoutingRequest.record(node, false, WearRoutingRequest.enterRequested(node), null)
@@ -857,7 +891,9 @@ internal object WearDirectSet {
     private fun recheckDeferredFirstAck(node: String) {
         val pending = deferredFirstAcks[node] ?: return
         if (phoneIntent(node)?.snapshot != pending) { deferredFirstAcks.remove(node, pending); return }
-        if (pending.lanes.keys == eligibleLanes().toSet() && acknowledgeCurrentRoster(node, pending))
+        // A transient prefix can equal the saved route before additional
+        // callbacks arrive. A deferred receipt needs the completion marker.
+        if (SensorBluetooth.blueone?.bluetoothStarted == true && acknowledgeCurrentRoster(node, pending))
             SensorOwnershipRuntime.onDirectRouteChangedSet(acceptedOnPhone = pending.lanes.keys)
     }
 
@@ -866,9 +902,15 @@ internal object WearDirectSet {
         val mismatchedEpoch = synchronized(this) {
             val state = phoneIntent(node)?.takeIf { it.snapshot == snapshot } ?: return false
             if (!snapshot.enabled || state.ackElapsed >= 0L) return acknowledge(node, snapshot)
+            val initialized = SensorBluetooth.blueone?.bluetoothStarted == true
             val roster = eligibleLanes().toSet()
-            if (snapshot.lanes.keys == roster) return acknowledge(node, snapshot)
-            if (coldFirstAckRoster(state, roster)) {
+            // Read initialization before the roster, so true means that the
+            // callback restore has completed. Only an explicit local setup of
+            // the exact records-only roster can bypass the radio marker.
+            if (snapshot.lanes.keys == roster && (initialized || preparedWhileUnarmed[node] == snapshot))
+                return acknowledge(node, snapshot)
+            if (coldFirstAckRoster(state, roster, initialized)) {
+                preparedWhileUnarmed.remove(node, snapshot)
                 deferredFirstAcks[node] = snapshot
                 if (worker.add(node)) monitorGlobal(node, state)
                 return false
@@ -878,9 +920,10 @@ internal object WearDirectSet {
         // Same lock order as normal abort. Do not revoke a replacement route
         // or infer a new failure if the roster became complete in the meantime.
         abortGlobal(node, mismatchedEpoch) { state ->
+            val initialized = SensorBluetooth.blueone?.bluetoothStarted == true
             val roster = eligibleLanes().toSet()
-            state.snapshot == snapshot && state.ackElapsed < 0L && snapshot.lanes.keys != roster &&
-                !coldFirstAckRoster(state, roster)
+            state.snapshot == snapshot && state.ackElapsed < 0L &&
+                (acquisitionExpired(state) || (snapshot.lanes.keys != roster && !coldFirstAckRoster(state, roster, initialized)))
         }
         return false
     }

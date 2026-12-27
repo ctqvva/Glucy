@@ -724,7 +724,10 @@ class WearDirectSetTests {
                 advanceSeconds(4)
                 // No subsequent wire ACK; recheck the original exact receipt.
                 SensorBluetooth.gattcallbacks.addAll(callbacks.drop(1))
-                SensorBluetooth.blueone = SensorBluetooth().apply { bluetoothStarted = true }
+                SensorBluetooth.blueone = SensorBluetooth()
+                WearDirectSet.ensurePrepared(node)
+                assertTrue(WearDirectSet.effectiveAssigned(node)!!.isEmpty())
+                SensorBluetooth.blueone.bluetoothStarted = true
                 WearDirectSet.ensurePrepared(node)
                 assertEquals(pair, WearDirectSet.effectiveAssigned(node))
                 assertEquals(original.startedElapsed, WearDirectSet.phoneIntent(node)!!.startedElapsed)
@@ -765,6 +768,88 @@ class WearDirectSetTests {
                 SensorBluetooth.gattcallbacks.addAll(callbacks)
                 WearDirectSet.ensurePrepared(node)
                 assertTrue(WearDirectSet.effectiveAssigned(node)!!.isEmpty())
+            } finally { SensorBluetooth.blueone = oldBluetooth }
+        }
+    }
+
+    @Test fun coldRosterCompletesBetweenMismatchObservationAndAbort() {
+        if (Applic.isWearable) return
+        withOwnershipParked {
+            val node = "cold-roster-race"
+            MessageSender.onCompanionEnabledChanged(true)
+            val route = cadenceRoute(node)
+            val callbacks = SensorBluetooth.mygatts()
+            val oldBluetooth = SensorBluetooth.blueone
+            val bluetooth = SensorBluetooth()
+            SensorBluetooth.blueone = bluetooth
+            SensorBluetooth.gattcallbacks.clear()
+            // The first eligibleLanes snapshot contains only this callback.
+            // While iterating it, the real COW roster finishes initialization.
+            val complete = java.util.concurrent.atomic.AtomicBoolean(false)
+            SensorBluetooth.gattcallbacks.add(object : SuperGattCallback(first, 0L, 0) {
+                override fun usesBluetoothDiscovery(): Boolean {
+                    if (complete.compareAndSet(false, true)) {
+                        SensorBluetooth.gattcallbacks.add(callbacks.single { it.SerialNumber == second })
+                        bluetooth.bluetoothStarted = true
+                    }
+                    return true
+                }
+            })
+            try {
+                WearProtocol.onPeerVersionReport(WearProtocol.handshake(), node)
+                WearDirectSet.ensurePrepared(node)
+                assertTrue(complete.get())
+                assertEquals(pair, WearDirectSet.eligibleLanes().toSet())
+                assertEquals(route, WearDirectSet.phoneIntent(node)!!.snapshot)
+                assertTrue(WearDirectSet.onPhoneReply(node, WearDirectSet.ack(route)))
+                assertEquals(pair, WearDirectSet.effectiveAssigned(node))
+            } finally { SensorBluetooth.blueone = oldBluetooth }
+        }
+    }
+
+    @Test fun deliberateRecordsOnlyDirectStillAcceptsExactPreparedRoster() {
+        if (Applic.isWearable) return
+        val node = "unarmed-deliberate-direct"
+        val oldBluetooth = SensorBluetooth.blueone
+        SensorBluetooth.blueone = SensorBluetooth() // records-only, BLE intentionally unarmed
+        try {
+            MessageSender.onCompanionEnabledChanged(true)
+            val route = cadenceRoute(node)
+            assertFalse(SensorBluetooth.blueone.bluetoothStarted)
+            assertTrue(WearDirectSet.onPhoneReply(node, WearDirectSet.ack(route)))
+            assertEquals(pair, WearDirectSet.effectiveAssigned(node))
+        } finally { SensorBluetooth.blueone = oldBluetooth }
+    }
+
+    @Test fun restoredExactPrefixIsNotACompleteRosterBeforeInitialization() {
+        if (Applic.isWearable) return
+        withOwnershipParked {
+            val preparedNode = "prefix-local-preparation"
+            val restoredNode = "prefix-restored-process"
+            MessageSender.onCompanionEnabledChanged(true)
+            val route = cadenceRoute(preparedNode)
+            // A persisted committed snapshot without this process's preparation
+            // evidence, exactly as if an old process authored it before death.
+            val shared = Applic.app.getSharedPreferences("wear_direct_set", Context.MODE_PRIVATE)
+            shared.edit().putString("phone.$restoredNode", shared.getString("phone.$preparedNode", null))
+                .remove("phone.$preparedNode").commit()
+            val oldBluetooth = SensorBluetooth.blueone
+            val bluetooth = SensorBluetooth()
+            SensorBluetooth.blueone = bluetooth
+            try {
+                WearProtocol.onPeerVersionReport(WearProtocol.handshake(), restoredNode)
+                assertEquals(pair, WearDirectSet.eligibleLanes().toSet()) // apparent exact prefix
+                assertTrue(WearDirectSet.onPhoneReply(restoredNode, WearDirectSet.ack(route)))
+                assertTrue(WearDirectSet.effectiveAssigned(restoredNode)!!.isEmpty())
+                WearDirectSet.ensurePrepared(restoredNode)
+                assertTrue(WearDirectSet.effectiveAssigned(restoredNode)!!.isEmpty())
+                // Another restored callback makes the authoritative roster
+                // different. The pending ACK must never authorize the prefix.
+                SensorBluetooth.gattcallbacks.add(object : SuperGattCallback(third, 0L, 0) {})
+                bluetooth.bluetoothStarted = true
+                assertTrue(WearDirectSet.onPhoneReply(restoredNode, WearDirectSet.ack(route)))
+                assertFalse(WearDirectSet.enabled(restoredNode)!!)
+                assertTrue(WearDirectSet.effectiveAssigned(restoredNode)!!.isEmpty())
             } finally { SensorBluetooth.blueone = oldBluetooth }
         }
     }
