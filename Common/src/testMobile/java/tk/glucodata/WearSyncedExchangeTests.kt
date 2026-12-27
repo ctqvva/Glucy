@@ -134,6 +134,109 @@ class WearSyncedExchangeTests {
         WearSync2.handleChunkNow(chunk, readsLocallyOverride = local, nodeId = node)
     }
 
+    @Test fun secondaryPhoneLiveTailWaitsForItsActualRoomCommitWithoutAnotherReading() {
+        val serial = b
+        val sample = now * 1000L
+        val older = sample - 60_000L
+        val elapsed = 120_000L
+        val interval = 45_000L
+        val fresh = Notify.glucosetimeout
+        val queue = WearTailPushCoalescer(interval)
+        val key = serial.lowercase()
+        val receiptsField = SensorOwnershipRuntime::class.java.getDeclaredField("localReadingSeenAt").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        val receipts = receiptsField.get(SensorOwnershipRuntime) as java.util.concurrent.ConcurrentHashMap<String, SensorOwnershipRuntime.LocalReadingReceipt>
+        val callback = object : SuperGattCallback(serial, 0L, 0) {
+            override fun connectsPerReading() = true
+        }
+        val previous = receipts.put(key, SensorOwnershipRuntime.LocalReadingReceipt(sample, System.currentTimeMillis()))
+        SensorBluetooth.gattcallbacks.add(callback)
+        SensorIdentity.invalidateCaches()
+        val delays = mutableListOf<Long>()
+        fun points(at: Long) = WearSync2.phoneLiveTailForSend(
+            serial, now - 600L, queue, System.currentTimeMillis(), at, { delays += it },
+        )
+        fun commit(time: Long, value: Float) = runBlocking(Dispatchers.IO) {
+            HistoryRepository().storeReading(time, value, value - 1f, 0f, serial)
+        }
+        try {
+            // Real phone Room still ends at the earlier sample although the native lane
+            // already contains the accepted secondary. Delay the real live Room commit.
+            commit(older, 111f)
+            NativeInputs.nativeHistory = longArrayOf(older / 1000L, 1110, 1100, now, 1230, 1220)
+            assertTrue(SensorOwnershipRuntime.readsLocally(serial))
+            assertEquals(0L, queue.offer(key, sample, System.currentTimeMillis(), elapsed, fresh))
+            assertTrue(queue.wake(elapsed).send)
+            assertEquals(listOf(older), points(elapsed)!!.map { it.timestamp })
+            assertEquals(listOf(interval), delays)
+            // While the write is still pending the retry doesn't re-send the old tail,
+            // or send a different (already covered) lane.
+            assertTrue(queue.wake(elapsed + interval).send)
+            assertNull(points(elapsed + interval))
+            assertNull(WearSync2.phoneLiveTailForSend(
+                a, now - 600L, queue, System.currentTimeMillis(), elapsed + interval, { delays += it },
+            ))
+            assertEquals(listOf(interval, interval), delays)
+
+            // Actual Room commit: the same accepted callback remains deduplicated.
+            commit(sample, 123f)
+            assertNull(queue.offer(key, sample, System.currentTimeMillis(), elapsed + interval, fresh))
+            assertTrue(queue.wake(elapsed + 2 * interval).send)
+            assertEquals(listOf(older, sample), points(elapsed + 2 * interval)!!.map { it.timestamp })
+            assertEquals(listOf(interval, interval), delays)
+            assertNull(queue.awaitingEnd(key, elapsed + 2 * interval))
+            assertFalse(queue.wake(elapsed + 3 * interval).send)
+        } finally {
+            SensorBluetooth.gattcallbacks.remove(callback)
+            if (previous == null) receipts.remove(key) else receipts[key] = previous
+            SensorIdentity.invalidateCaches()
+        }
+    }
+
+    @Test fun normalizedRoomHistoryIsNotWithheldOrPromotedAndRetryStopsWhenOwnershipEnds() {
+        val serial = b
+        val key = serial.lowercase()
+        val sample = now * 1000L
+        val normalized = sample - 10_000L
+        val older = sample - 120_000L
+        val elapsed = 120_000L
+        val interval = 45_000L
+        val queue = WearTailPushCoalescer(interval)
+        val f = SensorOwnershipRuntime::class.java.getDeclaredField("localReadingSeenAt").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        val receipts = f.get(SensorOwnershipRuntime) as java.util.concurrent.ConcurrentHashMap<String, SensorOwnershipRuntime.LocalReadingReceipt>
+        val original = receipts.put(key, SensorOwnershipRuntime.LocalReadingReceipt(sample, System.currentTimeMillis()))
+        val callback = object : SuperGattCallback(serial, 0L, 0) {
+            override fun connectsPerReading() = true
+        }
+        SensorBluetooth.gattcallbacks.add(callback)
+        SensorIdentity.invalidateCaches()
+        val delays = mutableListOf<Long>()
+        fun points(at: Long) = WearSync2.phoneLiveTailForSend(
+            serial, now - 600L, queue, System.currentTimeMillis(), at, { delays += it },
+        )
+        try {
+            runBlocking(Dispatchers.IO) { HistoryRepository().storeReading(older, 100f, 99f, 0f, serial) }
+            queue.offer(key, sample, System.currentTimeMillis(), elapsed, Notify.glucosetimeout)
+            assertTrue(queue.wake(elapsed).send)
+            assertEquals(older, points(elapsed)!!.last().timestamp)
+            runBlocking(Dispatchers.IO) { HistoryRepository().storeReading(normalized, 123f, 122f, 0f, serial) }
+            assertTrue(queue.wake(elapsed + interval).send)
+            assertEquals(normalized, points(elapsed + interval)!!.last().timestamp)
+            assertFalse(SensorOwnershipRuntime.hasRecentLocalReadingAtWireTime(serial, normalized / 1000L, Notify.glucosetimeout))
+            assertEquals(listOf(interval, interval), delays)
+            SensorBluetooth.gattcallbacks.remove(callback)
+            assertTrue(queue.wake(elapsed + 2 * interval).send)
+            assertNull(points(elapsed + 2 * interval))
+            assertEquals(listOf(interval, interval), delays)
+            assertNull(queue.awaitingEnd(key, elapsed + 2 * interval))
+        } finally {
+            SensorBluetooth.gattcallbacks.remove(callback)
+            if (original == null) receipts.remove(key) else receipts[key] = original
+            SensorIdentity.invalidateCaches()
+        }
+    }
+
     @Test fun secondaryWatchTailStoresBothLanesButOnlySelectedPrimaryReachesExchange() {
         NativeInputs.nativeHeadSec = now - 5 * 60 // old local current must not replace the committed event
         receive(b, now - 240L to 1010)

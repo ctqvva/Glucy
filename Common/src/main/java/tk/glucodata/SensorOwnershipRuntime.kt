@@ -83,11 +83,16 @@ internal class DirectPeerProofBook {
         val highestAt: Long = 0L, val highestReceipt: Long = -1L)
     private val byNode = ConcurrentHashMap<String, ConcurrentHashMap<String, Entry>>()
     fun note(node: String, serial: String, report: SensorOwnershipPolicy.PeerReport, elapsed: Long = android.os.SystemClock.elapsedRealtime(), generation: Long? = null, preserveStandDown: Boolean = false, stamp: OwnershipStamp? = null,
-        legacyOrderMs: Long = 11 * 60_000L): Boolean {
+        legacyOrderMs: Long = 11 * 60_000L, restoreProbeStartedElapsed: Long? = null): Boolean {
         if (node.isBlank()) return false
         val rows = byNode.computeIfAbsent(node) { ConcurrentHashMap() }
         synchronized(rows) {
             val previous = rows.values.filter { SensorIdentity.matches(it.serial, serial) }.maxByOrNull { it.receivedElapsed }
+            // A refresh ACK carries a nonce, not a source report ordinal. If a
+            // negative arrived during this probe, it may be newer than the ACK.
+            // Do not renew ownership from that ambiguous positive snapshot.
+            if (restoreProbeStartedElapsed != null && previous != null && !previous.report.owns &&
+                previous.receivedElapsed >= restoreProbeStartedElapsed) return false
             val previousStamp = previous?.stamp
             val stampedOlder = stamp != null && previousStamp != null && !stamp.newerThan(previousStamp)
             val stampedRecent = previousStamp != null && elapsed - (previous?.stampSeen ?: 0L) in 0 until legacyOrderMs
@@ -132,11 +137,15 @@ internal class DirectPeerProofBook {
             // A stand-down invalidates ownership, not the fact this process
             // already observed the route live. Do not reopen restart grace.
             val identity = previous?.serial ?: serial
-            val nextHighest = if (stamp != null) report.lastReadingMs else maxOf(highest, report.lastReadingMs)
+            // The matching current challenge also establishes a new legacy
+            // measurement baseline; retain the durable acquisition proof separately.
+            val nextHighest = if (stamp != null || restoreProbeStartedElapsed != null) report.lastReadingMs
+                else maxOf(highest, report.lastReadingMs)
             rows[identity] = Entry(identity, report, since, debounce, elapsed, nextHighest,
                 bound, generation ?: previous?.confirmedGeneration, stamp = stamp ?: previousStamp,
                 stampSeen = if (stamp != null) elapsed else previous?.stampSeen ?: 0L,
-                highestAt = if (stamp != null || report.lastReadingMs > highest) elapsed else previous?.highestAt ?: elapsed,
+                highestAt = if (stamp != null || restoreProbeStartedElapsed != null || report.lastReadingMs > highest) elapsed
+                    else previous?.highestAt ?: elapsed,
                 highestReceipt = maxOf(highestReceipt, stamp?.receiptMs ?: -1L))
             return true
         }
@@ -975,10 +984,12 @@ object SensorOwnershipRuntime {
         acceptPeerReport(report, sourceNode, null, stamp = stamp)
     }
 
-    internal fun onDirectReadingProof(node: String, serial: String, sample: Long, generation: Long, preserveStandDown: Boolean = false, stamp: OwnershipStamp? = null) =
-        acceptPeerReport(Triple(serial, true, sample), node, generation, preserveStandDown, stamp)
+    internal fun onDirectReadingProof(node: String, serial: String, sample: Long, generation: Long, preserveStandDown: Boolean = false, stamp: OwnershipStamp? = null,
+        restoreProbeStartedElapsed: Long? = null) =
+        acceptPeerReport(Triple(serial, true, sample), node, generation, preserveStandDown, stamp, restoreProbeStartedElapsed)
 
-    private fun acceptPeerReport(report: Triple<String, Boolean, Long>, sourceNode: String?, generation: Long?, preserveStandDown: Boolean = false, stamp: OwnershipStamp? = null) {
+    private fun acceptPeerReport(report: Triple<String, Boolean, Long>, sourceNode: String?, generation: Long?, preserveStandDown: Boolean = false, stamp: OwnershipStamp? = null,
+        restoreProbeStartedElapsed: Long? = null) {
         if (!Applic.isWearable && !MessageSender.outgoingAllowed()) return
         synchronized(directPeerProofs) {
             val now = System.currentTimeMillis()
@@ -987,7 +998,8 @@ object SensorOwnershipRuntime {
             // views; a suppressed receipt must not overwrite the legacy view either.
             if (!sourceNode.isNullOrBlank() && !directPeerProofs.note(sourceNode, report.first, proof,
                     generation = generation, preserveStandDown = preserveStandDown, stamp = stamp,
-                    legacyOrderMs = if (autoSwitchEnabled()) AUTO_SWITCH_PEER_SILENT_AFTER_MS else PEER_SILENT_AFTER_MS)) return@synchronized
+                    legacyOrderMs = if (autoSwitchEnabled()) AUTO_SWITCH_PEER_SILENT_AFTER_MS else PEER_SILENT_AFTER_MS,
+                    restoreProbeStartedElapsed = restoreProbeStartedElapsed)) return@synchronized
             val id = key(report.first)
             val previousOwns = peerReportFor(report.first)?.owns
             val since = resolvePeerStandDownStart(
