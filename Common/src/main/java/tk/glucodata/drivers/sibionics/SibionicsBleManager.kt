@@ -1041,7 +1041,6 @@ class SibionicsBleManager(
                 phase = Phase.DISCOVERING
                 armSetupStageTimeout()
                 publishStatus()
-                runCatching { gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH) }
                 handler.postDelayed({ runCatching { gatt.discoverServices() } }, 250L)
                 UiRefreshBus.requestStatusRefresh()
             }
@@ -1133,6 +1132,10 @@ class SibionicsBleManager(
         }
         phase = Phase.ENABLING_NOTIFY
         armSetupStageTimeout()
+        // Android already applies aggressive parameters during service discovery.
+        // Request history throughput only after discovery completes and releases
+        // the stack's connection-parameter lock.
+        runCatching { gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH) }
         enableNotify(gatt, notifyChar!!)
     }
 
