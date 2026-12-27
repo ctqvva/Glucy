@@ -157,12 +157,12 @@ object WearRoutingRequest {
     internal fun applySetupAndRoute(
         sender: MessageSender, nodeId: String, direct: Boolean, enter: Boolean,
         setupTarget: String? = null, forceSend: Boolean = false,
-        mayApply: () -> Boolean = { true }, onNativeSetupUnavailable: ((String) -> Unit)? = null, netInfo: () -> ByteArray?,
+        mayApply: () -> Boolean = { true }, onSetupRejected: ((String) -> Unit)? = null, netInfo: () -> ByteArray?,
     ): Boolean {
         if (Applic.isWearable || !MessageSender.outgoingAllowed()) return false
         val setCapability = if (!direct && WearDirectSet.phoneIntent(nodeId) != null) true else WearDirectSet.negotiate(nodeId)
         if (setCapability == true) return WearDirectSet.apply(sender, nodeId, direct, enter, mayApply, netInfo,
-            onNativeSetupUnavailable = onNativeSetupUnavailable)
+            onSetupRejected = onSetupRejected)
         if (setCapability == null && direct) return false
         // The older wire names one target only. Never silently turn a global
         // multi-sensor request into a partial route; a single eligible sensor

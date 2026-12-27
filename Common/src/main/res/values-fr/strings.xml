@@ -1485,6 +1485,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="wear_auto_sensor_switch_on_desc">Le téléphone et la montre se passent le capteur d\'eux-mêmes : celui qui est à portée le lit.</string>
     <string name="wear_auto_sensor_switch_off_desc">Seul l\'appareil que vous choisissez lit le capteur.</string>
     <string name="wear_direct_sensor_on_watch">Capteur direct sur la montre</string>
+    <string name="wear_sensor_setup_rejected">Impossible de préparer le capteur %1$s. Vérifiez qu’il est configuré sur la montre, puis réessayez.</string>
+    <string name="wear_medtrum_setup_rejected">Impossible de préparer Medtrum %1$s. La montre ne permet de configurer qu’un seul Medtrum. Si vous n’utilisez plus l’ancien transmetteur, faites un appui long sur celui-ci dans Capteurs sur la montre et choisissez Oublier. Ses mesures seront aussi supprimées de la montre. Réessayez ensuite.</string>
     <string name="wear_direct_sensor_watch_desc">La montre recherche le capteur et prend le contrôle du Bluetooth après la première mesure acceptée.</string>
     <string name="wear_direct_sensor_phone_desc">Mode compagnon : le téléphone scanne et envoie les valeurs.</string>
     <string name="wear_claim_state_phone_owns">Le téléphone contrôle le capteur</string>

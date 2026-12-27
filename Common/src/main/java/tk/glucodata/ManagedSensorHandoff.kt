@@ -169,6 +169,15 @@ object ManagedSensorHandoff {
                 if (represented.isEmpty()) return@runCatching nativeOnlyReceiverReady(root, directTarget).also {
                     if (!it) Log.w(LOG_ID, "Direct setup needs a locally provisioned native sensor on this watch")
                 }
+                // A singleton Medtrum slot cannot be replaced in uncommitted
+                // setup. A later lane may decline, or the phone may cancel.
+                val incomingMedtrum = incomingMedtrumSensorId(root.optJSONArray("entries") ?: return@runCatching false)
+                val existingMedtrum = MedtrumPersistence.getSensorId(ctx)
+                if (incomingMedtrum != null && existingMedtrum.isNotBlank() &&
+                    !SensorIdentity.matches(existingMedtrum, incomingMedtrum)) {
+                    Log.w(LOG_ID, "Direct setup needs an available Medtrum slot on the watch; existing setup retained")
+                    return@runCatching false
+                }
                 // A proven local stream already has its setup. A connected
                 // GATT without a fresh receipt isn't enough for that shortcut.
                 if (SensorOwnershipRuntime.hasFreshLocalReadingProof(directTarget)) return@runCatching sibionicsCheckpointReady(ctx, managedSensor ?: directTarget, root.optJSONArray("entries"))
@@ -189,7 +198,7 @@ object ManagedSensorHandoff {
             val applyMedtrum = incomingMedtrumId != null && shouldApplyMedtrumHandoff(
                 localMedtrumId = localMedtrumId,
                 incomingMedtrumId = incomingMedtrumId,
-                standby = standby,
+                standby = standby || directTarget != null,
                 readsHere = { SensorOwnershipRuntime.readsLocally(it) },
             )
             if (directTarget != null && incomingMedtrumId != null && !applyMedtrum) return@runCatching false
@@ -419,6 +428,8 @@ object ManagedSensorHandoff {
     internal fun directReceiptReady(context: Context, data: ByteArray, target: String): Boolean {
         val root = runCatching { JSONObject(data.toString(Charsets.UTF_8)) }.getOrNull() ?: return false
         val managed = root.optString("managedSensorId", "").trim()
+        val incomingMedtrum = incomingMedtrumSensorId(root.optJSONArray("entries") ?: return false)
+        if (incomingMedtrum != null && !SensorIdentity.matches(MedtrumPersistence.getSensorId(context), incomingMedtrum)) return false
         return if ((managed.isEmpty() || managed == "null") && DexcomWatchSetup.incomingSerial(root) == null)
             nativeOnlyReceiverReady(root, target)
         else directSetupReady(context, target) && sibionicsCheckpointReady(context, managed, root.optJSONArray("entries"))

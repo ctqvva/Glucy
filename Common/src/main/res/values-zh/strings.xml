@@ -1494,6 +1494,8 @@
     <string name="wear_auto_sensor_switch_on_desc">手机和手表会自行交接传感器，哪台设备在范围内就由哪台读取。</string>
     <string name="wear_auto_sensor_switch_off_desc">只有你选择的设备读取传感器。</string>
     <string name="wear_direct_sensor_on_watch">手表直接连接传感器</string>
+    <string name="wear_sensor_setup_rejected">无法准备传感器 %1$s。请确认已在手表上设置该传感器，然后重试。</string>
+    <string name="wear_medtrum_setup_rejected">无法准备 Medtrum %1$s。手表只能保存一个 Medtrum 配置。如果不再使用旧发射器，请在手表的传感器列表中长按它并选择忘记。它的读数也会从手表中删除。然后重试。</string>
     <string name="wear_direct_sensor_watch_desc">手表搜索传感器，并在接受第一个读数后接管蓝牙。</string>
     <string name="wear_direct_sensor_phone_desc">伴侣模式：手机扫描并发送读数。</string>
     <string name="wear_claim_state_phone_owns">手机持有传感器</string>

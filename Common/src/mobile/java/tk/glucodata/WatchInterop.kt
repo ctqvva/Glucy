@@ -234,11 +234,11 @@ object WatchInterop {
     @JvmStatic
     @JvmOverloads
     fun applyWearNodeRouting(nodeId: String, isGalaxy: Boolean, directOnWatch: Boolean, enterOnWatch: Boolean, setupTarget: String? = null,
-                            onNativeSetupUnavailable: ((String) -> Unit)? = null): Boolean {
+                            onSetupRejected: ((String) -> Unit)? = null): Boolean {
         val sender = getWearMessageSender() ?: return false
         return runCatching {
             WearRoutingRequest.applySetupAndRoute(sender, nodeId, directOnWatch, enterOnWatch, setupTarget,
-                onNativeSetupUnavailable = onNativeSetupUnavailable, netInfo = {
+                onSetupRejected = onSetupRejected, netInfo = {
                     // This is a request, never proof that the watch is reading.
                     Natives.getmynetinfo(nodeId, true, -1, isGalaxy, if (enterOnWatch) 1 else -1)
                 })
@@ -267,9 +267,9 @@ object WatchInterop {
     @JvmStatic
     @JvmOverloads
     fun applyStandaloneSensorMode(nodeId: String, isGalaxy: Boolean, directOnWatch: Boolean, enterOnWatch: Boolean,
-                                  onNativeSetupUnavailable: ((String) -> Unit)? = null): Boolean {
+                                  onSetupRejected: ((String) -> Unit)? = null): Boolean {
         return applyWearNodeRouting(nodeId, isGalaxy, directOnWatch, enterOnWatch,
-            onNativeSetupUnavailable = onNativeSetupUnavailable)
+            onSetupRejected = onSetupRejected)
     }
 
     /** Return this sensor; if it belongs to global Direct, stop the whole route. */

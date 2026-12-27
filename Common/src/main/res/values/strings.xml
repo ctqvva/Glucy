@@ -2034,6 +2034,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="wear_auto_sensor_switch_on_desc">Phone and watch hand the sensor over on their own, so whichever one is in range of it reads it.</string>
     <string name="wear_auto_sensor_switch_off_desc">Only the device you choose reads the sensor.</string>
     <string name="wear_direct_sensor_on_watch">Direct sensor on watch</string>
+    <string name="wear_sensor_setup_rejected">Sensor %1$s could not be prepared. Make sure it is set up on the watch, then try again.</string>
+    <string name="wear_medtrum_setup_rejected">Could not prepare Medtrum %1$s. The watch supports only one Medtrum setup. If the old transmitter is no longer used, long-press it in Sensors on the watch and choose Forget. This also removes its readings from the watch. Then try again.</string>
     <string name="wear_direct_sensor_watch_desc">The watch scans the sensor and takes over Bluetooth after its first accepted reading.</string>
     <string name="wear_direct_sensor_phone_desc">Companion mode: phone scans and sends readings.</string>
     <string name="wear_claim_state_phone_owns">Phone owns sensor</string>

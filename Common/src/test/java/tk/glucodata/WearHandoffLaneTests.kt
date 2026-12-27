@@ -135,7 +135,7 @@ class WearHandoffLaneTests {
         }
     }
 
-    @Test fun explicitMedtrumReplacementUsesTheIdleSlotButStandbyLeavesItAlone() {
+    @Test fun directPreparationNeverReplacesADifferentMedtrumSetupBeforeCommit() {
         val ctx = Applic.app
         val med = tk.glucodata.drivers.medtrum.MedtrumPersistence
         val old = "177195435"
@@ -146,10 +146,32 @@ class WearHandoffLaneTests {
             val direct = ManagedSensorHandoff.forSelectedSensor(ctx, next)
             val standby = ManagedSensorHandoff.createStandbyPayload(ctx, next)
             med.setSerialNumber(ctx, old.toLong()); med.setSensorId(ctx, old)
+            med.setSensorStartMs(ctx, 1_700_000_000_000L)
+            med.setPendingArchive(ctx, "123456789", 1_700_001_000_000L)
+            val oldSetup = storage.all.toMap()
             ManagedSensorHandoff.applyIncoming(ctx, standby)
-            assertEquals(old, med.getSensorId(ctx))
-            assertTrue(ManagedSensorHandoff.applyIncomingForDirect(ctx, direct, next))
+            assertEquals(oldSetup, storage.all)
+            // Connected proof is absent; the existing transmitter may simply
+            // be between readings. A negative setup receipt must change nothing.
+            assertFalse(SensorOwnershipRuntime.readsLocally(old))
+            fun apply(ticket: WearDirectSetup.Ticket) =
+                WearDirectSetup.applyReceived(ctx, "medtrum-watch-test", direct, ticket,
+                    ready = { ManagedSensorHandoff.directReceiptReady(ctx, direct, next) }) {
+                    ManagedSensorHandoff.applyIncomingForDirect(ctx, direct, next)
+                }
+            val rejected = WearDirectSetup.Ticket(120, next)
+            assertEquals(false, apply(rejected)?.applied)
+            assertEquals(false, apply(rejected)?.applied)
+            assertEquals(oldSetup, storage.all)
+            // The user explicitly cleared the obsolete local configuration.
+            med.clear(ctx)
+            assertEquals(false, apply(rejected)?.applied) // cannot revive a failed ticket
+            val accepted = WearDirectSetup.Ticket(121, next)
+            assertEquals(true, apply(accepted)?.applied)
             assertEquals(next, med.getSensorId(ctx))
+            assertEquals(true, apply(accepted)?.applied)
+            med.setSensorId(ctx, old)
+            assertEquals(false, apply(accepted)?.applied) // receipt is no longer ready
         } finally { storage.edit().clear().commit() }
     }
 
@@ -157,6 +179,7 @@ class WearHandoffLaneTests {
     fun dexcomWaitsForItsOwnFirstSampleNotAnInventedAnchorOrOtherSensorsSample() {
         val start = 1_700_000_000_000L
         val cb = DexGattCallback("SYNTHETICDEX", 42L)
+        WearProvisioningShadow.expectedDriverLock = cb
         WearProvisioningShadow.anchored = false
         try {
             val left = cb.watchSetupWaitMillis(start + 10 * 60_000)
@@ -164,7 +187,10 @@ class WearHandoffLaneTests {
             assertEquals(0L, cb.watchSetupWaitMillis(start + 36 * 60_000))
             WearProvisioningShadow.anchored = true
             assertEquals(0L, cb.watchSetupWaitMillis(start + 10 * 60_000))
-        } finally { WearProvisioningShadow.anchored = true }
+        } finally {
+            WearProvisioningShadow.anchored = true
+            WearProvisioningShadow.expectedDriverLock = null
+        }
     }
 
     @Test @Config(shadows = [WearProvisioningShadow::class])
@@ -174,6 +200,7 @@ class WearHandoffLaneTests {
         val serial = "SYNTHETICDEX"
         val cb = DexGattCallback(serial, 42L)
         SensorBluetooth.gattcallbacks.add(cb)
+        WearProvisioningShadow.expectedDriverLock = cb
         try {
             WearProvisioningShadow.anchored = false
             assertFalse(DexcomWatchSetup.canSendToWatch(serial))
@@ -183,7 +210,11 @@ class WearHandoffLaneTests {
             assertEquals(serial, DexcomWatchSetup.incomingSerial(root))
             assertTrue(DexcomWatchSetup.carriesSetup(root))
             assertTrue(root.isNull("managedSensorId"))
-        } finally { SensorBluetooth.gattcallbacks.remove(cb) }
+        } finally {
+            WearProvisioningShadow.expectedDriverLock = null
+            WearProvisioningShadow.anchored = true
+            SensorBluetooth.gattcallbacks.remove(cb)
+        }
     }
 
     @Test fun standbyCarriesOnlyItsOwnRosterAndNeverChangesSelection() {
@@ -606,12 +637,27 @@ class WearProvisioningShadow {
     companion object {
         var active = emptyArray<String>()
         var kind = 0
-        @JvmStatic @Implementation fun dexScanPayload(pointer: Long) = "SYNTHETIC TEST SCAN"
+        var expectedDriverLock: DexGattCallback? = null
+        private fun assertDriverLocked() {
+            expectedDriverLock?.let { assertTrue("native setup read must hold driver lifetime lock", Thread.holdsLock(it)) }
+        }
+        @JvmStatic @Implementation fun dexScanPayload(pointer: Long): String {
+            assertDriverLocked()
+            return "SYNTHETIC TEST SCAN"
+        }
         var anchored = true
-        @JvmStatic @Implementation fun getSensorStartmsec(pointer: Long) = 1_700_000_000_000L
-        @JvmStatic @Implementation fun getSensorWarmupMinutes(pointer: Long) = 30
-        @JvmStatic @Implementation fun dexPeerAnchor(pointer: Long): LongArray? =
-            if (anchored) longArrayOf(1234L, 1L, 1534L, 110L, 0L, 0L) else null
+        @JvmStatic @Implementation fun getSensorStartmsec(pointer: Long): Long {
+            assertDriverLocked()
+            return 1_700_000_000_000L
+        }
+        @JvmStatic @Implementation fun getSensorWarmupMinutes(pointer: Long): Int {
+            assertDriverLocked()
+            return 30
+        }
+        @JvmStatic @Implementation fun dexPeerAnchor(pointer: Long): LongArray? {
+            assertDriverLocked()
+            return if (anchored) longArrayOf(1234L, 1L, 1534L, 110L, 0L, 0L) else null
+        }
         @JvmStatic @Implementation fun __staticInitializer__() {}
         @JvmStatic @Implementation fun activeSensors() = active
         @JvmStatic @Implementation fun wearNativeSetupKind(id: String): Int =
