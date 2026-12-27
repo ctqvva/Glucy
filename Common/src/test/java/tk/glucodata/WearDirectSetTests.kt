@@ -746,7 +746,10 @@ class WearDirectSetTests {
             val key = "stand-down:" + first.lowercase()
             assertEquals(firstLoss + 15_000L, deadlines[key])
             advanceSeconds(3)
-            assertTrue(WearDirectSet.acceptActivationProof(node, first, route.generation, 105))
+            // Duplicate tagged proof is discarded at ingress; another, newer proof
+            // covered by the same negative must also leave its deadline untouched.
+            assertFalse(WearDirectSet.acceptActivationProof(node, first, route.generation, 105))
+            assertTrue(WearDirectSet.acceptActivationProof(node, first, route.generation, 106))
             reconcileOwnership()
             assertEquals(firstLoss + 15_000L, deadlines[key])
             assertTrue(WearDirectSet.enabled(node)!!)
