@@ -9,6 +9,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import org.robolectric.annotation.Config
 
 /** Exercise the real standby wire encoder/receiver with two synthetic driver records. */
@@ -44,7 +46,10 @@ class WearHandoffLaneTests {
         SensorIdentity.invalidateCaches()
     }
 
-    @Test fun nativeOnlyRouteRetainsBoundedLegacyTransportWithoutClaimingAppliedSetup() {
+    @Test @Config(shadows = [WearProvisioningShadow::class])
+    fun nativeOnlyRouteRetainsBoundedLegacyTransportWithoutClaimingAppliedSetup() {
+        WearProvisioningShadow.active = emptyArray()
+        WearProvisioningShadow.kind = 0
         val sensor = "TESTLIBRE2"
         val wire = ManagedSensorHandoff.forSelectedSensor(Applic.app, sensor)
         assertFalse(ManagedSensorHandoff.nativeOnlyLegacyRoute(wire, sensor))
@@ -52,6 +57,9 @@ class WearHandoffLaneTests {
         val callback = Libre2GattCallback(sensor, 42L)
         SensorBluetooth.gattcallbacks.add(callback)
         try {
+            // A plain history store takes this same concrete callback on a watch.
+            assertFalse(ManagedSensorHandoff.applyIncomingForDirect(Applic.app, wire, sensor))
+            WearProvisioningShadow.kind = SensorSourceResolver.SENSOR_KIND_LIBRE2
             assertTrue(ManagedSensorHandoff.nativeOnlyLegacyRoute(wire, sensor))
             assertFalse(ManagedSensorHandoff.nativeOnlyLegacyRoute(wire, "OTHERLIBRE2"))
             assertTrue(ManagedSensorHandoff.applyIncomingForDirect(Applic.app, wire, sensor))
@@ -92,8 +100,10 @@ class WearHandoffLaneTests {
     }
 
     @Test
-    @Config(shadows = [CareSensNativeShadow::class])
-    fun nativeBackedCareSensNeedsExactConcreteCallbackOnBothEndpoints() {
+    @Config(shadows = [WearProvisioningShadow::class])
+    fun nativeBackedCareSensCanPrepareAnActiveProvisionedRecordBeforeRadioStartup() {
+        WearProvisioningShadow.active = emptyArray()
+        WearProvisioningShadow.kind = SensorSourceResolver.SENSOR_KIND_CARESENS_AIR
         val sensor = "SYNTHETIC123"
         val wire = ManagedSensorHandoff.forSelectedSensor(Applic.app, sensor)
         fun ready() = ManagedSensorHandoff.applyIncomingForDirect(Applic.app, wire, sensor)
@@ -114,9 +124,33 @@ class WearHandoffLaneTests {
             assertTrue(ManagedSensorHandoff.directReceiptReady(Applic.app, wire, sensor))
             SensorBluetooth.gattcallbacks.remove(exact)
             assertFalse(ManagedSensorHandoff.directReceiptReady(Applic.app, wire, sensor))
+            WearProvisioningShadow.active = arrayOf(sensor)
+            assertTrue(ready()) // records-only/BT off; no callback, no radio startup
+            assertTrue(ManagedSensorHandoff.directReceiptReady(Applic.app, wire, sensor))
+            assertFalse(legacy()) // sender legacy bypass still requires its own live callback
+            WearProvisioningShadow.kind = 0
+            assertFalse(ready()) // active mirrored history alone is insufficient
         } finally {
             SensorBluetooth.gattcallbacks.removeAll(listOf(unrelated, noPointer, exact))
         }
+    }
+
+    @Test fun explicitMedtrumReplacementUsesTheIdleSlotButStandbyLeavesItAlone() {
+        val ctx = Applic.app
+        val med = tk.glucodata.drivers.medtrum.MedtrumPersistence
+        val old = "177195435"
+        val next = "493008040"
+        val storage = ctx.getSharedPreferences(med.PREFS_NAME, Context.MODE_PRIVATE)
+        try {
+            med.setSerialNumber(ctx, next.toLong()); med.setSensorId(ctx, next)
+            val direct = ManagedSensorHandoff.forSelectedSensor(ctx, next)
+            val standby = ManagedSensorHandoff.createStandbyPayload(ctx, next)
+            med.setSerialNumber(ctx, old.toLong()); med.setSensorId(ctx, old)
+            ManagedSensorHandoff.applyIncoming(ctx, standby)
+            assertEquals(old, med.getSensorId(ctx))
+            assertTrue(ManagedSensorHandoff.applyIncomingForDirect(ctx, direct, next))
+            assertEquals(next, med.getSensorId(ctx))
+        } finally { storage.edit().clear().commit() }
     }
 
     @Test fun standbyCarriesOnlyItsOwnRosterAndNeverChangesSelection() {
@@ -531,5 +565,17 @@ class WearHandoffLaneTests {
         assertTrue(WearRoutingRequest.revokeFromWatch("watch-a", returned))
         assertFalse(WearRoutingRequest.directRequested("watch-a"))
         assertTrue(WearRoutingRequest.enterRequested("watch-a"))
+    }
+}
+
+@Implements(value = Natives::class, callThroughByDefault = false)
+class WearProvisioningShadow {
+    companion object {
+        var active = emptyArray<String>()
+        var kind = 0
+        @JvmStatic @Implementation fun __staticInitializer__() {}
+        @JvmStatic @Implementation fun activeSensors() = active
+        @JvmStatic @Implementation fun wearNativeSetupKind(id: String): Int =
+            if (id == "SYNTHETIC123" || id == "TESTLIBRE2") kind else 0
     }
 }
