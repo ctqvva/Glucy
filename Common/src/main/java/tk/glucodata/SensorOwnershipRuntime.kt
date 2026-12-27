@@ -91,8 +91,12 @@ internal class DirectPeerProofBook {
             val highest = if (recentWatermark) previous!!.highestSample else 0L
             // Delayed acquisition receipts can confirm the route, but cannot
             // replace newer source status. Older peers only supply sample times.
+            // The tag may be constructed just after a concurrent stand-down;
+            // its actual acceptance event still predates that source status.
+            val lossAfterReceipt = stamp != null && previousStamp != null && previous?.report?.owns == false &&
+                stamp.boot == previousStamp.boot && stamp.receiptMs <= previousStamp.sentNanos / 1_000_000L
             if (preserveStandDown && generation != null && previous != null &&
-                (stampedOlder || stamp == null && (stampedRecent || report.lastReadingMs < highest ||
+                (stampedOlder || lossAfterReceipt || stamp == null && (stampedRecent || report.lastReadingMs < highest ||
                     !previous.report.owns && report.lastReadingMs <= highest))) {
                 rows[previous.serial] = previous.copy(confirmedGeneration = generation,
                     debounceNegative = !previous.report.owns,

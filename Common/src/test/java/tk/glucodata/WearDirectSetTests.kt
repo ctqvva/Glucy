@@ -804,8 +804,10 @@ class WearDirectSetTests {
             advanceSeconds(3)
             stamped(false, 101, 2001, 1000) // reordered old-epoch sample
             stamped(false, 100, 4001, 3000) // duplicate loss, same receipt
+            // Capture raced the ordinary loss frame; real accepted receipt
+            // is still older even though the tagged packet was constructed later.
             val delayed = WearDirectSet.ReadingProof(node, route.generation, first, 106,
-                order = OwnershipStamp(7, 1000_000_000L, 1000))
+                order = OwnershipStamp(7, 5000_000_000L, 1000))
             assertTrue(WearDirectSet.onPhoneReply(node, WearDirectSet.proofFrame(delayed)))
             assertEquals(106L, WearDirectSet.phoneIntent(node)!!.provedSamples[first])
             assertTrue(WearDirectSet.acceptActivationProof(node, second, route.generation, 101))
