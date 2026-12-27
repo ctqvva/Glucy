@@ -659,6 +659,44 @@ class WearDirectSetTests {
         }
     }
 
+    @Test fun delayedFirstProofSchedulesOnlyTheUnspentStandDownGrace() {
+        if (Applic.isWearable) return
+        withOwnershipParked {
+            val node = "cadence-watch"
+            MessageSender.onCompanionEnabledChanged(true)
+            val route = cadenceRoute()
+            assertTrue(WearDirectSet.acknowledge(node, route))
+            SensorOwnershipRuntime.onPeerReport(peerWire(first, false, 100), node)
+            advanceSeconds(2)
+            val firstLoss = android.os.SystemClock.elapsedRealtime() // watch collected again in between
+            SensorOwnershipRuntime.onPeerReport(peerWire(first, false, 106), node)
+            advanceSeconds(3)
+            SensorOwnershipRuntime.onPeerReport(peerWire(first, false, 106), node)
+            advanceSeconds(6)
+            assertTrue(WearDirectSet.acceptActivationProof(node, first, route.generation, 105))
+            assertTrue(WearDirectSet.acceptActivationProof(node, second, route.generation, 101))
+            assertTrue(WearDirectSet.recordActivationProof(node, WearDirectSet.phoneIntent(node)!!))
+            reconcileOwnership()
+            @Suppress("UNCHECKED_CAST")
+            val deadlines = SensorOwnershipRuntime::class.java.getDeclaredField("scheduledReconcileDeadlines")
+                .apply { isAccessible = true }.get(SensorOwnershipRuntime) as Map<String, Long>
+            val key = "stand-down:" + first.lowercase()
+            assertEquals(firstLoss + 15_000L, deadlines[key])
+            advanceSeconds(3)
+            // Duplicate tagged proof is discarded at ingress; another, newer proof
+            // covered by the same negative must also leave its deadline untouched.
+            assertFalse(WearDirectSet.acceptActivationProof(node, first, route.generation, 105))
+            assertTrue(WearDirectSet.acceptActivationProof(node, first, route.generation, 106))
+            reconcileOwnership()
+            assertEquals(firstLoss + 15_000L, deadlines[key])
+            assertTrue(WearDirectSet.enabled(node)!!)
+            // No new packet or heartbeat is needed after the scheduled wake.
+            advanceSeconds(3)
+            reconcileOwnership()
+            assertFalse(WearDirectSet.enabled(node)!!)
+        }
+    }
+
     @Test fun retriedAcquisitionProofDoesNotEraseSelectedWatchStandDown() {
         if (Applic.isWearable) return
         withOwnershipParked {
@@ -671,7 +709,8 @@ class WearDirectSetTests {
             advanceSeconds(1)
             SensorOwnershipRuntime.onPeerReport(peerWire(first.lowercase(), false, 101), node)
             val book = peerBook()
-            val negative = book.get(node, first, System.currentTimeMillis())!!
+            val negativeElapsed = android.os.SystemClock.elapsedRealtime()
+            val negative = book.get(node, first)!!
             advanceSeconds(5)
             assertTrue(WearDirectSet.acceptActivationProof(node, first, route.generation, 101))
             assertEquals(101L, WearDirectSet.phoneIntent(node)!!.provedSamples[first])
@@ -682,17 +721,18 @@ class WearDirectSetTests {
             assertEquals(negative, legacy.invoke(SensorOwnershipRuntime, first))
             assertFalse(book.fresh(node, first, 0, 0, 60_000, android.os.SystemClock.elapsedRealtime(), route.generation))
             // The original stand-down grace still expires; only a genuinely newer sample can supersede it.
-            assertTrue(book.confirmedStandDown(node, first, route.generation, negative.receivedAtMs + 16_000, 15_000, 60_000))
+            assertTrue(book.confirmedStandDown(node, first, route.generation, negativeElapsed + 16_000, 15_000, 60_000))
             assertTrue(WearDirectSet.acceptActivationProof(node, first, route.generation, 102))
             assertTrue(book.get(node, first, System.currentTimeMillis())!!.owns)
             // A negative may be the first report received; a still older receipt
             // is then historical evidence, not a reason to restart ownership.
             val secondNegative = SensorOwnershipPolicy.PeerReport(false, 103, System.currentTimeMillis() - 16_000L)
-            book.note(node, second, secondNegative)
+            val secondNegativeElapsed = android.os.SystemClock.elapsedRealtime() - 16_000L
+            book.note(node, second, secondNegative, secondNegativeElapsed)
             assertTrue(WearDirectSet.acceptActivationProof(node, second, route.generation, 101))
             assertEquals(secondNegative, book.get(node, second, System.currentTimeMillis()))
             assertTrue(WearDirectSet.recordActivationProof(node, WearDirectSet.phoneIntent(node)!!))
-            assertFalse(book.confirmedStandDown(node, second, route.generation, secondNegative.receivedAtMs + 14_000, 15_000, 60_000))
+            assertFalse(book.confirmedStandDown(node, second, route.generation, secondNegativeElapsed + 14_000, 15_000, 60_000))
             // A repeated negative cannot restart the grace. Reconciliation must return both lanes.
             SensorOwnershipRuntime.onPeerReport(peerWire(second, false, 103), node)
             reconcileOwnership()
@@ -731,7 +771,8 @@ class WearDirectSetTests {
             assertEquals(route, WearDirectSet.phoneIntent(node)!!.snapshot) // brief disconnect, grace not spent
             SensorOwnershipRuntime.onPeerReport(peerWire(first, true, 103), node)
             // Confirmed selected-watch stand-down after the existing grace.
-            book.note(node, first, SensorOwnershipPolicy.PeerReport(false, 103, System.currentTimeMillis() - 16_000L))
+            book.note(node, first, SensorOwnershipPolicy.PeerReport(false, 103, System.currentTimeMillis()))
+            advanceSeconds(16)
             reconcileOwnership()
             assertFalse(WearDirectSet.enabled(node)!!)
         }
@@ -861,10 +902,8 @@ class WearDirectSetTests {
             SensorOwnershipRuntime.onPeerReport(ordinary(first, false, 101), node)
             assertFalse(book.get(node, first, System.currentTimeMillis())!!.owns)
             assertNull(WearDirectSet.pendingLaneRemaining(node, first, route.generation))
-            // The existing ordinary stand-down confirmation uses wall time;
-            // exercise its deadline without depending on the JVM wall clock.
             val confirmedAt = System.currentTimeMillis() + 16_000L
-            val stopped = book.get(node, first, confirmedAt, 15_000L)
+            val stopped = book.get(node, first, android.os.SystemClock.elapsedRealtime() + 16_000L, 15_000L)
             val read = SensorOwnershipPolicy.shouldReadLocally(true, SensorOwnershipPolicy.Intent.YIELD,
                 false, 0L, stopped, confirmedAt, 11 * 60_000L)
             assertTrue(read)
