@@ -28,11 +28,31 @@ import tk.glucodata.drivers.medtrum.MedtrumPersistence
 class SensorBluetoothColdActivationTests {
     private lateinit var app: Applic
     private lateinit var manager: BluetoothManager
+    private var previousApp: Applic? = null
+    private var previousBlue: SensorBluetooth? = null
+    private var previousAlarms: GlucoseAlarmHandler? = null
+    private var previousRoster = emptyList<SuperGattCallback>()
+    private var previousHardware = emptyList<Pair<java.lang.reflect.Field, Any?>>()
     private val nativeNames = arrayOf("SYNTHDEXCOM", "SYNTHACCUCK", "SYNTHCARESENS")
     private val medtrumId = "493008040"
     private val address = "02:00:00:00:00:42"
 
     @Before fun init() {
+        // The real init path populates static Android service references.
+        // Restore them to avoid leaking this sandbox's Bluetooth shadow into
+        // tests that use a custom manager shadow.
+        previousApp = Applic.app
+        previousBlue = SensorBluetooth.blueone
+        previousAlarms = SuperGattCallback.glucosealarms
+        previousRoster = SensorBluetooth.mygatts()
+        previousHardware = listOf("mBluetoothManager", "mBluetoothAdapter").map { name ->
+            SensorBluetooth::class.java.getDeclaredField(name).let { field ->
+                field.isAccessible = true
+                val previous = field.get(null)
+                field.set(null, null)
+                field to previous
+            }
+        }
         app = RuntimeEnvironment.getApplication() as Applic
         Applic.app = app
         shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_SCAN,
@@ -57,10 +77,14 @@ class SensorBluetoothColdActivationTests {
     @After fun finish() {
         SensorBluetooth.destructor()
         SensorBluetooth.gattcallbacks.clear()
-        SuperGattCallback.glucosealarms = null
         MedtrumPersistence.clear(app)
         ScanRetryOwnershipShadow.blockedSerials.clear()
         ColdActivationNatives.active = emptyArray()
+        previousHardware.forEach { (field, value) -> field.set(null, value) }
+        SensorBluetooth.blueone = previousBlue
+        SensorBluetooth.gattcallbacks.addAll(previousRoster)
+        SuperGattCallback.glucosealarms = previousAlarms
+        Applic.app = previousApp
         SensorIdentity.invalidateCaches()
     }
 
