@@ -50,16 +50,20 @@ internal data class OwnershipStamp(val boot: Long, val sentNanos: Long, val rece
     companion object {
         private var knownBoot: Long? = null
         private var lastSent = -1L
+        private var lastRaw = -1L
         // The process cannot survive a device reboot. Retain the last readable
         // boot count through a transient Settings read failure; if never known,
         // send the legacy word instead of inventing a boot identity.
         @Synchronized fun capture(receiptMs: Long): OwnershipStamp? {
+            val now = android.os.SystemClock.elapsedRealtimeNanos()
+            // Process-local cache is only meaningful in the same elapsed epoch.
+            if (now < lastRaw) { knownBoot = null; lastSent = -1L }
             val boot = runCatching { android.provider.Settings.Global.getInt(requireNotNull(Applic.app).contentResolver,
                 android.provider.Settings.Global.BOOT_COUNT).toLong() }.getOrNull()?.takeIf { it >= 0L }
                 ?: knownBoot ?: return null
-            val now = android.os.SystemClock.elapsedRealtimeNanos()
             val ordinal = if (boot == knownBoot) maxOf(now, lastSent + 1L) else now
             knownBoot = boot
+            lastRaw = now
             lastSent = ordinal
             // Tie-break reports captured in the same clock tick by one ns; the
             // rounded source age and acceptance timestamp remain monotonic.

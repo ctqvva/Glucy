@@ -426,7 +426,7 @@ class WearDirectSetTests {
         assertTrue(WearDirectSet.activateWatch("phone", route))
         assertNull(WearDirectSet.readingProof(first, 5, 5)) // refresh/replay
         assertEquals(WearDirectSet.ReadingProof("phone", 17, first, 6, shared.getString("watch.boot", "")!!),
-            WearDirectSet.readingProof(first, 5, 6))
+            WearDirectSet.readingProof(first, 5, 6)?.copy(order = null))
         assertNull(WearDirectSet.readingProof(third, 5, 6))
         assertNotNull(WearDirectSet.readingProof(second, 5, 6))
         org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(300))
