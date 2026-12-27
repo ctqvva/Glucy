@@ -54,6 +54,10 @@ internal object WearDirectSet {
     private val worker = ConcurrentHashMap.newKeySet<String>()
     private val retries = ConcurrentHashMap.newKeySet<String>()
     private val returnRetries = ConcurrentHashMap.newKeySet<String>()
+    private val watchAckRetries = ConcurrentHashMap.newKeySet<Pair<String, Long>>()
+    // A first ACK may arrive during a cold callback restore. Retain the exact
+    // receipt only in this process, without publishing any effective lanes.
+    private val deferredFirstAcks = ConcurrentHashMap<String, Snapshot>()
     private val restoreWorkers = ConcurrentHashMap.newKeySet<Pair<String, Long>>()
     private data class RestoreProbe(val generation: Long, val nonce: String, val startedElapsed: Long)
     private val restoreProbes = ConcurrentHashMap<String, RestoreProbe>()
@@ -161,8 +165,10 @@ internal object WearDirectSet {
         } else state
         // The first complete ACK opens the acquisition budget. A repeat is not
         // a new attempt, and the phone cannot release before this commit.
-        return prefs()?.edit()?.putString(phoneKey(node), phoneFrame(next))?.putLong("ack.$node", snapshot.generation)
+        val saved = prefs()?.edit()?.putString(phoneKey(node), phoneFrame(next))?.putLong("ack.$node", snapshot.generation)
             ?.putString("ack.snapshot.$node", frame(snapshot).toString())?.commit() == true
+        if (saved) deferredFirstAcks.remove(node, snapshot)
+        return saved
     }
 
     private fun phoneFrame(state: Intent): String = frame(state.snapshot).put("epoch", state.epoch)
@@ -173,9 +179,11 @@ internal object WearDirectSet {
             state.setupWait?.let { put("setupRoster", JSONArray(it.roster)).put("setupUntilElapsed", it.untilElapsed) }
         }.toString()
 
-    private fun savePhone(node: String, state: Intent): Boolean = prefs()?.edit()?.putString(phoneKey(node), phoneFrame(state))
-        ?.remove("ack.$node")?.remove("ack.snapshot.$node")
-        ?.remove("acquired.$node")?.commit() == true
+    private fun savePhone(node: String, state: Intent): Boolean =
+        (prefs()?.edit()?.putString(phoneKey(node), phoneFrame(state))?.remove("ack.$node")
+            ?.remove("ack.snapshot.$node")?.remove("acquired.$node")?.commit() == true).also { saved ->
+            if (saved) deferredFirstAcks[node]?.takeIf { it != state.snapshot }?.let { deferredFirstAcks.remove(node, it) }
+        }
     private fun next(s: Snapshot?, now: Long = System.currentTimeMillis()) = WearRouteProtocol.nextGeneration(s?.generation ?: 0L, now)
     internal fun begin(node: String, enabled: Boolean): Intent? = synchronized(WearRoutingRequest) { synchronized(this) {
         val previous = phoneIntent(node)
@@ -449,6 +457,14 @@ internal object WearDirectSet {
         return next.takeIf { prefs()?.edit()?.putString(phoneKey(node), phoneFrame(it))?.commit() == true }
     }
 
+    /** Missing callbacks are provisional only during initialization, and only
+     * while the original same-boot first-ACK window remains. An extra lane
+     * or an initialized mismatch is a real roster change. */
+    private fun coldFirstAckRoster(state: Intent, roster: Set<String>): Boolean =
+        state.ackElapsed < 0L && state.snapshot.lanes.isNotEmpty() &&
+            SensorBluetooth.blueone?.bluetoothStarted != true &&
+            state.snapshot.lanes.keys.containsAll(roster) && !acquisitionExpired(state)
+
     /** Discovery can precede Bluetooth.start(), which only sets bluetoothStarted
      * after restoring callbacks. A completed assignment cannot infer removal
      * from an uninitialized roster, even after fallback. This does not open a
@@ -457,6 +473,7 @@ internal object WearDirectSet {
     @Synchronized private fun waitForColdRoster(node: String, snapshot: Snapshot): Boolean {
         if (SensorBluetooth.blueone?.bluetoothStarted == true) return false
         val state = phoneIntent(node)?.takeIf { it.snapshot == snapshot } ?: return false
+        if (state.ackElapsed < 0L) return coldFirstAckRoster(state, eligibleLanes().toSet())
         if (acquisitionCompleted(node, snapshot)) return true
         val proven = state.provedSamples.keys
         // A cold process may have acknowledged the route without receiving
@@ -614,6 +631,7 @@ internal object WearDirectSet {
                         if (waitForColdRoster(node, snapshot)) { delay(1_000); continue }
                         abortGlobal(node, epoch); break
                     }
+                    recheckDeferredFirstAck(node)
                     if (recordActivationProof(node, intent)) break
                     if (phoneIntent(node)?.snapshot != snapshot) break
                     if (acquisitionExpired(node, snapshot)) { abortGlobal(node, epoch); break }
@@ -627,7 +645,9 @@ internal object WearDirectSet {
      * Either the exact complete set is proven or the global request ends. */
     fun ensurePrepared(node: String) {
         if (Applic.isWearable || !MessageSender.outgoingAllowed() || WearProtocol.directSetCapability(node) != true ||
-            enabled(node) != true || !worker.add(node)) return
+            enabled(node) != true) return
+        recheckDeferredFirstAck(node)
+        if (!worker.add(node)) return
         val intent = phoneIntent(node)
         intent?.setupWait?.let { wait ->
             val roster = eligibleLanes().toSet()
@@ -646,7 +666,13 @@ internal object WearDirectSet {
             return
         }
         if (intent == null || intent.snapshot.lanes.keys != eligibleLanes().toSet() || intent.snapshot.lanes.isEmpty()) {
-            if (intent != null && !waitForColdRoster(node, intent.snapshot)) abortGlobal(node, intent.epoch)
+            if (intent != null) {
+                val waiting = waitForColdRoster(node, intent.snapshot)
+                // Use the ordinary one-second acquisition monitor even before
+                // the first ACK; the discovery retry alone can miss the deadline.
+                if (waiting && intent.ackElapsed < 0L) { monitorGlobal(node, intent); return }
+                if (!waiting) abortGlobal(node, intent.epoch)
+            }
             worker.remove(node)
             return
         }
@@ -759,6 +785,7 @@ internal object WearDirectSet {
         val previous = phoneIntent(node) ?: return
         WearDirectSetup.cancel(node)
         if (prefs()?.edit()?.remove(phoneKey(node))?.remove("ack.$node")?.remove("ack.snapshot.$node")?.remove("acquired.$node")?.commit() != true) return
+        deferredFirstAcks.remove(node, previous.snapshot)
         // The older wire cannot express the global route. Return all lanes;
         // a new deliberate legacy request uses the existing legacy path.
         WearRoutingRequest.record(node, false, WearRoutingRequest.enterRequested(node), null)
@@ -824,20 +851,36 @@ internal object WearDirectSet {
             }
         }
     }
-    /** A route may have been prepared for a different roster than the one
-     * present when its first ACK arrives. Never expose that stale assignment
-     * to ownership reconciliation, even between monitor ticks. */
+    /** A first ACK is not discarded merely because the phone is cold.
+     * The same acquisition worker rechecks the exact receipt when the full
+     * roster appears; it never reopens the original ACK deadline. */
+    private fun recheckDeferredFirstAck(node: String) {
+        val pending = deferredFirstAcks[node] ?: return
+        if (phoneIntent(node)?.snapshot != pending) { deferredFirstAcks.remove(node, pending); return }
+        if (pending.lanes.keys == eligibleLanes().toSet() && acknowledgeCurrentRoster(node, pending))
+            SensorOwnershipRuntime.onDirectRouteChangedSet(acceptedOnPhone = pending.lanes.keys)
+    }
+
+    /** Never authorize a stale prepared roster, even between monitor ticks. */
     private fun acknowledgeCurrentRoster(node: String, snapshot: Snapshot): Boolean {
         val mismatchedEpoch = synchronized(this) {
             val state = phoneIntent(node)?.takeIf { it.snapshot == snapshot } ?: return false
-            if (!snapshot.enabled || state.ackElapsed >= 0L || snapshot.lanes.keys == eligibleLanes().toSet())
-                return acknowledge(node, snapshot)
+            if (!snapshot.enabled || state.ackElapsed >= 0L) return acknowledge(node, snapshot)
+            val roster = eligibleLanes().toSet()
+            if (snapshot.lanes.keys == roster) return acknowledge(node, snapshot)
+            if (coldFirstAckRoster(state, roster)) {
+                deferredFirstAcks[node] = snapshot
+                if (worker.add(node)) monitorGlobal(node, state)
+                return false
+            }
             state.epoch
         }
         // Same lock order as normal abort. Do not revoke a replacement route
         // or infer a new failure if the roster became complete in the meantime.
         abortGlobal(node, mismatchedEpoch) { state ->
-            state.snapshot == snapshot && state.ackElapsed < 0L && snapshot.lanes.keys != eligibleLanes().toSet()
+            val roster = eligibleLanes().toSet()
+            state.snapshot == snapshot && state.ackElapsed < 0L && snapshot.lanes.keys != roster &&
+                !coldFirstAckRoster(state, roster)
         }
         return false
     }
@@ -930,6 +973,9 @@ internal object WearDirectSet {
                 }.toSet()
                 if (!shared.edit().putString("watch.node", node).putString("watch.snapshot", frame(incoming).toString())
                         .putLong(seenKey(node), incoming.generation).putStringSet(pendingKey(node), pending)
+                        // Before activation this clock bounds the exact received
+                        // route's ACK attempts. Duplicates never reset it.
+                        .putString("watch.boot", bootMarker()).putLong("watch.startElapsed", SystemClock.elapsedRealtime())
                         .remove("watch.active").commit()) return false
             }
         }
@@ -955,19 +1001,60 @@ internal object WearDirectSet {
         return ack(incoming, refresh, samples)
     }
 
+    @Synchronized private fun watchAckRemaining(node: String, snapshot: Snapshot): Long {
+        val shared = prefs() ?: return 0L
+        if (watchNode() != node || watchSnapshot() != snapshot || !snapshot.enabled ||
+            watchActivated(snapshot) || shared.getString("watch.boot", "") != bootMarker()) return 0L
+        val start = shared.getLong("watch.startElapsed", -1L)
+        val now = SystemClock.elapsedRealtime()
+        // An uncertain ACK might already have started the phone's shortest
+        // acquisition budget. Never keep trying beyond that existing bound.
+        val budget = minOf(DirectAcquisitionBudget.ACK_MS, DirectAcquisitionBudget.MIN_MS)
+        return if (DirectAcquisitionBudget.validElapsed(start, now, budget)) budget - (now - start) else 0L
+    }
+
+    internal suspend fun deliverWatchAck(node: String, incoming: Snapshot, refresh: String?,
+        send: (ByteArray) -> Boolean?, wait: suspend (Long) -> Unit): Boolean {
+        while (true) {
+            val reply = watchAckFrame(node, incoming, refresh) ?: return false
+            val pending = incoming.enabled && !watchActivated(incoming)
+            if (pending && watchAckRemaining(node, incoming) == 0L) return false
+            // A transport timeout is uncertain delivery. Reuse this exact ACK;
+            // the phone may already have released collection after receiving it.
+            if (send(reply) ?: return false)
+                return watchNode() == node && watchSnapshot() == incoming &&
+                    (!pending || watchActivated(incoming) || watchAckRemaining(node, incoming) > 0L)
+            if (!pending) return false
+            val remaining = watchAckRemaining(node, incoming)
+            if (remaining == 0L) return false
+            wait(minOf(5_000L, remaining))
+        }
+    }
+
+    @Synchronized internal fun activateDeliveredWatchAck(node: String, snapshot: Snapshot): Boolean {
+        // The native slot might not run until after the last send's deadline.
+        if (!watchActivated(snapshot) && watchAckRemaining(node, snapshot) == 0L) return false
+        return activateWatch(node, snapshot)
+    }
+
     private fun sendWatchAck(node: String, incoming: Snapshot, removed: Set<String> = emptySet(), refresh: String? = null) {
+        val key = (node to incoming.generation).takeIf { incoming.enabled && !watchActivated(incoming) }
+        if (key != null && !watchAckRetries.add(key)) return
         MessageSender.scope.launch(Dispatchers.IO) {
-            val reply = watchAckFrame(node, incoming, refresh) ?: return@launch
-            if (MessageSender.getMessageSender()?.sendDirectSetReply(node, reply) != true || !incoming.enabled) return@launch
-            MessageReceiver.runNativeOp("activate global Direct set") {
-                // The native slot is serialized with route messages. A later
-                // OFF/replacement supersedes this exact pending activation.
-                if (activateWatch(node, incoming)) {
-                    SensorOwnershipRuntime.onDirectRouteChangedSet(removed)
-                    AutoSensorSwitch.keepWatchRadioArmed("direct route set")
-                    UiRefreshBus.requestStatusRefresh()
+            try {
+                if (!deliverWatchAck(node, incoming, refresh,
+                        send = { MessageSender.getMessageSender()?.sendDirectSetReply(node, it) },
+                        wait = { delay(it) }) || !incoming.enabled) return@launch
+                MessageReceiver.runNativeOp("activate global Direct set") {
+                    // The native slot is serialized with route messages. A later
+                    // OFF/replacement supersedes this exact pending activation.
+                    if (activateDeliveredWatchAck(node, incoming)) {
+                        SensorOwnershipRuntime.onDirectRouteChangedSet(removed)
+                        AutoSensorSwitch.keepWatchRadioArmed("direct route set")
+                        UiRefreshBus.requestStatusRefresh()
+                    }
                 }
-            }
+            } finally { key?.let { watchAckRetries.remove(it) } }
         }
     }
     fun returnWatch(serial: String): Boolean {
