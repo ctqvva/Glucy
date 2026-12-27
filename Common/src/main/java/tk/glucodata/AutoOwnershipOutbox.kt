@@ -11,7 +11,7 @@ internal class AutoOwnershipOutbox(
     private val send: (node: String, data: ByteArray) -> Boolean,
 ) {
     private data class Target(val node: String, val lane: String)
-    private class Pending(val state: Pair<Boolean, Boolean>, var payload: ByteArray) {
+    private class Pending(val state: Pair<Boolean, Boolean>, val sample: Long, var payload: ByteArray) {
         var attempts = 0
         var running = true
         var deliveredAt: Long? = null
@@ -29,15 +29,15 @@ internal class AutoOwnershipOutbox(
 
     @Synchronized fun clear() { entries.clear() }
 
-    @Synchronized fun offer(node: String, lane: String, state: Pair<Boolean, Boolean>, payload: ByteArray, heartbeatMs: Long) {
+    @Synchronized fun offer(node: String, lane: String, state: Pair<Boolean, Boolean>, payload: ByteArray, heartbeatMs: Long, sample: Long = 0L) {
         val target = Target(node, lane)
         val previous = entries[target]
-        if (previous?.state == state) {
+        if (previous?.state == state && sample <= previous.sample) {
             // Retry the latest timestamp even if the boolean did not change.
-            previous.payload = payload
+            if (sample == previous.sample) previous.payload = payload
             if (previous.running || previous.deliveredAt?.let { now() - it in 0 until heartbeatMs } == true) return
         }
-        val pending = Pending(state, payload)
+        val pending = Pending(state, sample, payload)
         entries[target] = pending
         schedule(0) { deliver(target, pending) }
     }

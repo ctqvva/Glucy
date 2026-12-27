@@ -153,7 +153,7 @@ class AutoOwnershipTransportTests {
         }
         val driver = Driver()
         SensorBluetooth.gattcallbacks.add(driver)
-        val sample = System.currentTimeMillis()
+        var sample = System.currentTimeMillis()
         executor.submit {
             driver.connectForTest()
             driver.accept(sample)
@@ -162,6 +162,17 @@ class AutoOwnershipTransportTests {
         assertTrue(Transport.ready.await(4, TimeUnit.SECONDS))
         assertEquals(true, Transport.reports[capable to serial]?.second)
         assertEquals(true, Transport.reports[legacy to serial]?.second)
+        // No chart/history transfer at all. The real accepted-reading callback
+        // alone must renew a capable peer's lease; neither an old peer nor a
+        // duplicate callback should incur an extra radio wake.
+        sample += 1000L
+        Transport.ready = CountDownLatch(1)
+        executor.submit { driver.accept(sample) }.get(5, TimeUnit.SECONDS)
+        assertTrue("accepted sample should reach the ownership plane", Transport.ready.await(4, TimeUnit.SECONDS))
+        assertEquals(sample, Transport.reports[capable to serial]?.third)
+        executor.submit { driver.accept(sample); announce() }.get(5, TimeUnit.SECONDS)
+        assertEquals(2, Transport.attempts[capable to serial])
+        assertEquals(1, Transport.attempts[legacy to serial])
         // Sender still has the same accepted timestamp and connected GATT;
         // elapsed time, not its retained data/clock, invalidates the lease.
         org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(121))
