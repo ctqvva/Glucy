@@ -6,6 +6,7 @@ import android.provider.Settings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
 import java.util.UUID
@@ -39,11 +40,14 @@ internal object WearDirectSet {
     private const val MAX_LANES = 16
     private const val RETRY_MS = 60_000L
     internal data class Snapshot(val generation: Long, val enabled: Boolean, val lanes: Map<String, Long>)
+    /** Local preparation only. No lane is assigned, paused, or sent to the
+     * watch until the captured roster has actual transferable setup. */
+    internal data class SetupWait(val roster: Set<String>, val untilElapsed: Long)
     internal data class Intent(val snapshot: Snapshot, val epoch: Long = snapshot.generation, val firstProofBaselines: Map<String, Long> = emptyMap(),
         val startedElapsed: Long = -1L, val ackElapsed: Long = -1L,
         val boot: String = "", val budgets: Map<String, Long> = emptyMap(),
         val provedSamples: Map<String, Long> = emptyMap(),
-        val restoreUntil: Long = -1L, val restoreBoot: String = "")
+        val restoreUntil: Long = -1L, val restoreBoot: String = "", val setupWait: SetupWait? = null)
     internal data class Return(val sensor: String, val token: Long)
     internal data class ReadingProof(val node: String, val generation: Long, val sensor: String, val sample: Long,
         val watchBoot: String = "")
@@ -118,7 +122,9 @@ internal object WearDirectSet {
         }.toMap()
         Intent(snapshot, root.optLong("epoch", snapshot.generation), baselines, root.optLong("startedElapsed", -1L),
             root.optLong("ackElapsed", -1L), root.optString("boot"), budgets, proved,
-            root.optLong("restoreUntil", -1L), root.optString("restoreBoot"))
+            root.optLong("restoreUntil", -1L), root.optString("restoreBoot"), root.optJSONArray("setupRoster")?.let { roster ->
+                SetupWait((0 until roster.length()).map { roster.getString(it) }.toSet(), root.getLong("setupUntilElapsed"))
+            })
     }.getOrNull()
     internal fun phoneNodes(): Set<String> = prefs()?.all?.keys.orEmpty().filter { it.startsWith("phone.") }
         .map { it.removePrefix("phone.") }.toSet()
@@ -163,7 +169,9 @@ internal object WearDirectSet {
         .put("startedElapsed", state.startedElapsed).put("ackElapsed", state.ackElapsed).put("boot", state.boot)
         .put("firstProofBaselines", JSONObject(state.firstProofBaselines)).put("budgets", JSONObject(state.budgets))
         .put("provedSamples", JSONObject(state.provedSamples))
-        .put("restoreUntil", state.restoreUntil).put("restoreBoot", state.restoreBoot).toString()
+        .put("restoreUntil", state.restoreUntil).put("restoreBoot", state.restoreBoot).apply {
+            state.setupWait?.let { put("setupRoster", JSONArray(it.roster)).put("setupUntilElapsed", it.untilElapsed) }
+        }.toString()
 
     private fun savePhone(node: String, state: Intent): Boolean = prefs()?.edit()?.putString(phoneKey(node), phoneFrame(state))
         ?.remove("ack.$node")?.remove("ack.snapshot.$node")
@@ -190,10 +198,10 @@ internal object WearDirectSet {
         return known
     }
     fun apply(sender: MessageSender, node: String, on: Boolean, enter: Boolean, mayApply: () -> Boolean,
-              netInfo: () -> ByteArray?, migrating: WearRouteProtocol.Command? = null): Boolean {
+              netInfo: () -> ByteArray?, migrating: WearRouteProtocol.Command? = null, resumeEpoch: Long? = null): Boolean {
         if (!mayApply()) return false
         val info = netInfo()
-        if (on && info == null && migrating == null) return false
+        if (on && info == null && migrating == null && resumeEpoch == null) return false
         if (!mayApply()) return false
         val previous = phoneIntent(node)
         val legacy = WearRoutingRequest.legacyAssignedIfDirect(node)
@@ -212,7 +220,13 @@ internal object WearDirectSet {
         var attemptEpoch: Long? = null
         try {
             // Preserve the legacy route until the entire replacement batch is ready.
-            val intent = (if (migrating != null) migrationIntent(node, migrating) else begin(node, true)) ?: return false
+            val intent = when {
+                migrating != null -> migrationIntent(node, migrating)
+                resumeEpoch != null -> phoneIntent(node)?.takeIf {
+                    it.snapshot.enabled && it.epoch == resumeEpoch && it.setupWait != null
+                } // Never call begin() for a retry: an intervening OFF must win.
+                else -> begin(node, true)
+            } ?: return false
             val epoch = intent.epoch
             if (migrating == null) attemptEpoch = epoch
             fun current() = mayApply() && (if (migrating != null) migrationIntent(node, migrating) != null else phoneIntent(node)?.epoch == epoch)
@@ -231,6 +245,15 @@ internal object WearDirectSet {
                 val sent = sender.sendDirectSetRoute(node, encode(existing))
                 scheduleRetry(node)
                 return sent
+            }
+            val wait = intent.setupWait
+            if (wait != null && !validSetupWait(intent, required)) return fail()
+            val remaining = setupWaitMillis(required)
+            if (remaining > 0) {
+                // A legacy migration leaves its established route alone and
+                // can retry through its existing handshake after warmup.
+                if (migrating != null) return false
+                return deferSetup(node, epoch, required, remaining)
             }
             val context = Applic.app ?: return fail()
             val prepared = ArrayList<WearDirectSetup.Pending>()
@@ -271,6 +294,24 @@ internal object WearDirectSet {
         return phoneIntent(node)?.takeIf { it.snapshot == snapshot }
     }
 
+    private fun setupWaitMillis(required: Set<String>): Long {
+        val now = System.currentTimeMillis()
+        return SensorBluetooth.mygatts().filter { canonical(it.SerialNumber) in required }
+            .maxOfOrNull { it.watchSetupWaitMillis(now) } ?: 0L
+    }
+
+    internal fun validSetupWait(state: Intent, roster: Set<String>, now: Long = SystemClock.elapsedRealtime()): Boolean =
+        state.setupWait?.let { state.boot == bootMarker() && now in 0 until it.untilElapsed && it.roster == roster } == true
+
+    @Synchronized internal fun deferSetup(node: String, epoch: Long, roster: Set<String>, remaining: Long): Boolean {
+        val state = phoneIntent(node)?.takeIf { it.epoch == epoch && it.snapshot.enabled && it.snapshot.lanes.isEmpty() }
+            ?: return false
+        if (!validBatch(roster) || remaining <= 0) return false
+        if (state.setupWait != null) return validSetupWait(state, roster) // never extend the original window
+        return savePhone(node, state.copy(boot = bootMarker(),
+            setupWait = SetupWait(roster, SystemClock.elapsedRealtime() + remaining + RETRY_MS))) // allow one ownership tick
+    }
+
     private fun migrationIntent(node: String, command: WearRouteProtocol.Command): Intent? =
         if (command.direct && phoneIntent(node) == null && WearRoutingRequest.currentCommand(node) == command)
             Intent(Snapshot(command.generation, true, emptyMap())) else null
@@ -288,6 +329,7 @@ internal object WearDirectSet {
         val supplied = prepared.map { it.ticket.sensor }.toSet()
         if (!state.snapshot.enabled || state.epoch != epoch || state.snapshot.lanes.isNotEmpty() ||
             !validBatch(required) || supplied != required || prepared.size != required.size ||
+            (state.setupWait != null && !validSetupWait(state, required)) ||
             (migrating != null && required.none { SensorIdentity.matches(it, migrating.serial) }) ||
             prepared.any { it.nodeId != node || it.routeEpoch != epoch || it.result.get() != true } ||
             required.any { WearRoutingRequest.assignedElsewhere(node, it) }) return null
@@ -298,7 +340,7 @@ internal object WearDirectSet {
         val budgets = required.associateWith { id -> DirectAcquisitionBudget.laneMs(runCatching {
             SensorBluetooth.mygatts().firstOrNull { SensorIdentity.matches(it.SerialNumber, id) }?.readingIntervalMinutes ?: 0
         }.getOrDefault(0)) }
-        state.copy(snapshot = snapshot, startedElapsed = SystemClock.elapsedRealtime(), boot = bootMarker(), budgets = budgets,
+        state.copy(snapshot = snapshot, startedElapsed = SystemClock.elapsedRealtime(), boot = bootMarker(), budgets = budgets, setupWait = null,
             firstProofBaselines = required.associateWith { baselines[it]?.coerceAtLeast(0L) ?: 0L })
             .takeIf { savePhone(node, it) }?.snapshot
     } }
@@ -565,6 +607,22 @@ internal object WearDirectSet {
         if (Applic.isWearable || !MessageSender.outgoingAllowed() || WearProtocol.directSetCapability(node) != true ||
             enabled(node) != true || !worker.add(node)) return
         val intent = phoneIntent(node)
+        intent?.setupWait?.let { wait ->
+            val roster = eligibleLanes().toSet()
+            // On process restart the callbacks may not have been built yet.
+            val cold = roster.isEmpty() && SensorBluetooth.blueone?.bluetoothStarted != true
+            val valid = validSetupWait(intent, if (cold) wait.roster else roster)
+            val sender = MessageSender.getMessageSender()
+            val ready = valid && !cold && sender?.nodes?.any { it.id == node } == true && setupWaitMillis(roster) == 0L
+            worker.remove(node)
+            if (!valid) abortGlobal(node, intent.epoch)
+            else if (ready && sender != null) MessageSender.scope.launch(Dispatchers.IO) {
+                apply(sender, node, true, WearRoutingRequest.enterRequested(node),
+                    mayApply = { MessageSender.outgoingAllowed() && WearProtocol.directSetCapability(node) == true },
+                    netInfo = { null }, resumeEpoch = intent.epoch)
+            }
+            return
+        }
         if (intent == null || intent.snapshot.lanes.keys != eligibleLanes().toSet() || intent.snapshot.lanes.isEmpty()) {
             if (intent != null && !waitForColdRoster(node, intent.snapshot)) abortGlobal(node, intent.epoch)
             worker.remove(node)
