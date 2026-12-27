@@ -762,6 +762,28 @@ class WearDirectSetTests {
         }
     }
 
+    @Test fun ownershipTrailerUsesZeroBootAndStrictReportOrdinalAndRejectsPartialFrame() {
+        android.provider.Settings.Global.putInt(Applic.app.contentResolver, android.provider.Settings.Global.BOOT_COUNT, 0)
+        val elapsed = android.os.SystemClock.elapsedRealtime()
+        val one = OwnershipStamp.capture(elapsed)!!
+        val two = OwnershipStamp.capture(elapsed)!!
+        assertEquals(0L, one.boot)
+        assertTrue(two.newerThan(one)) // no clock advance in between
+        assertEquals(one.receiptMs, two.receiptMs)
+        val plain = SensorOwnershipRuntime.encode(first, true, 100)
+        val ordered = SensorOwnershipRuntime.encode(first, true, 100, two)
+        assertTrue(plain.contentEquals(ordered.copyOf(plain.size))) // both released parsers read only this prefix
+        assertEquals(Triple(first, true, 100L), SensorOwnershipRuntime.decode(ordered))
+        assertNull(SensorOwnershipRuntime.decodeOwnershipStamp(plain))
+        assertEquals(two, SensorOwnershipRuntime.decodeOwnershipStamp(ordered))
+        MessageSender.onCompanionEnabledChanged(true)
+        val node = "partial-order-watch"
+        SensorOwnershipRuntime.onPeerReport(ordered.copyOf(ordered.size - 1), node)
+        assertNull(peerBook().get(node, first))
+        SensorOwnershipRuntime.onPeerReport(ordered, node)
+        assertEquals(100L, peerBook().get(node, first)!!.lastReadingMs)
+    }
+
     @Test fun stampedDirectLossSurvivesEarlierTaggedReceiptWithHigherMeasurementClock() {
         if (Applic.isWearable) return
         withOwnershipParked {
@@ -782,8 +804,10 @@ class WearDirectSetTests {
             advanceSeconds(3)
             stamped(false, 101, 2001, 1000) // reordered old-epoch sample
             stamped(false, 100, 4001, 3000) // duplicate loss, same receipt
-            assertTrue(WearDirectSet.acceptActivationProof(node, first, route.generation, 106,
-                OwnershipStamp(7, 1000_000_000L, 1000)))
+            val delayed = WearDirectSet.ReadingProof(node, route.generation, first, 106,
+                order = OwnershipStamp(7, 1000_000_000L, 1000))
+            assertTrue(WearDirectSet.onPhoneReply(node, WearDirectSet.proofFrame(delayed)))
+            assertEquals(106L, WearDirectSet.phoneIntent(node)!!.provedSamples[first])
             assertTrue(WearDirectSet.acceptActivationProof(node, second, route.generation, 101))
             assertTrue(WearDirectSet.recordActivationProof(node, WearDirectSet.phoneIntent(node)!!))
             reconcileOwnership()

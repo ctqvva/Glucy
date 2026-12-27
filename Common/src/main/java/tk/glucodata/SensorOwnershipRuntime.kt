@@ -45,14 +45,26 @@ internal fun resolveSensorHandoffUiState(
  * monotonic coordinates, never another device's wall clock or a glucose time. */
 internal data class OwnershipStamp(val boot: Long, val sentNanos: Long, val receiptMs: Long) {
     fun newerThan(other: OwnershipStamp) = boot > other.boot || boot == other.boot && sentNanos > other.sentNanos
-    val valid get() = boot >= 0L && sentNanos >= 0L && receiptMs in -1L..(sentNanos / 1_000_000L)
+    val valid get() = boot in 0L..Int.MAX_VALUE.toLong() && sentNanos >= 0L && receiptMs in -1L..(sentNanos / 1_000_000L)
     val receiptAgeMs get() = sentNanos / 1_000_000L - receiptMs
     companion object {
-        fun capture(receiptMs: Long): OwnershipStamp? = runCatching {
-            val boot = android.provider.Settings.Global.getInt(requireNotNull(Applic.app).contentResolver,
-                android.provider.Settings.Global.BOOT_COUNT).toLong()
-            OwnershipStamp(boot, android.os.SystemClock.elapsedRealtimeNanos(), receiptMs).takeIf { it.valid }
-        }.getOrNull()
+        private var knownBoot: Long? = null
+        private var lastSent = -1L
+        // The process cannot survive a device reboot. Retain the last readable
+        // boot count through a transient Settings read failure; if never known,
+        // send the legacy word instead of inventing a boot identity.
+        @Synchronized fun capture(receiptMs: Long): OwnershipStamp? {
+            val boot = runCatching { android.provider.Settings.Global.getInt(requireNotNull(Applic.app).contentResolver,
+                android.provider.Settings.Global.BOOT_COUNT).toLong() }.getOrNull()?.takeIf { it >= 0L }
+                ?: knownBoot ?: return null
+            val now = android.os.SystemClock.elapsedRealtimeNanos()
+            val ordinal = if (boot == knownBoot) maxOf(now, lastSent + 1L) else now
+            knownBoot = boot
+            lastSent = ordinal
+            // Tie-break reports captured in the same clock tick by one ns; the
+            // rounded source age and acceptance timestamp remain monotonic.
+            return OwnershipStamp(boot, ordinal, receiptMs).takeIf { it.valid }
+        }
     }
 }
 
@@ -923,7 +935,10 @@ object SensorOwnershipRuntime {
     @JvmStatic @JvmOverloads
     fun onPeerReport(data: ByteArray?, sourceNode: String? = null) {
         val report = decode(data) ?: return
-        acceptPeerReport(report, sourceNode, null, stamp = decodeOwnershipStamp(data))
+        val stamp = decodeOwnershipStamp(data)
+        // A truncated/invalid extension is not a legacy ownership message.
+        if (stamp == null && data!!.size != 11 + (data[2].toInt() and 0xFF)) return
+        acceptPeerReport(report, sourceNode, null, stamp = stamp)
     }
 
     internal fun onDirectReadingProof(node: String, serial: String, sample: Long, generation: Long, preserveStandDown: Boolean = false, stamp: OwnershipStamp? = null) =
