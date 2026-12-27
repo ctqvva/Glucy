@@ -309,6 +309,30 @@ class Libre3GattSessionSimulationTest {
         assertTrue(reconnectScheduled())
     }
 
+    @Test fun earlyQualityFailureSurvivesSubscriptionAndClearsOnValidGlucose() {
+        sim.reconnect(life, 0x8001)
+        sim.glucoseBeforeFinalAck = true
+        connect()
+        fun snapshot() = manager.getManagedUiSnapshot(sensorId)!!
+        assertTrue(manager.isConnected())
+        assertNull(manager.getManagedCurrentSnapshot(0L))
+        assertEquals(context.getString(tk.glucodata.R.string.libre3_status_data_quality), snapshot().subtitleStatus)
+        assertTrue(snapshot().keepSubtitleWhenQuiet)
+
+        sim.sendGlucose(life + 1, 101)
+        settle()
+        assertEquals("", snapshot().subtitleStatus)
+        assertFalse(snapshot().keepSubtitleWhenQuiet)
+        val accepted = manager.getManagedCurrentSnapshot(0L)!!
+        sim.sendGlucose(life + 2, 0x8001)
+        settle()
+        assertTrue(snapshot().keepSubtitleWhenQuiet)
+        assertEquals(accepted, manager.getManagedCurrentSnapshot(0L))
+        sim.sendGlucose(life + 3, 0)
+        settle()
+        assertFalse(snapshot().keepSubtitleWhenQuiet)
+    }
+
     @Test fun firstPairStreamsBackfillsAndReconnectsWithCachedAuthorization() {
         val gatt = connect()
 
@@ -823,6 +847,7 @@ class SimulatedLibre3Sensor(private val appStaticPub: ByteArray, private val pin
     private val kEnc = ByteArray(16) { (0x10 + it).toByte() }
     private val ivEnc = ByteArray(8) { (0x30 + it).toByte() }
     private val session = Libre3DataPlaneSession(kEnc, ivEnc)
+    var glucoseBeforeFinalAck = false
     private var liveMgdl = 98
     var disconnectAtChallengeCommand: Int? = null
     var kAuth: ByteArray? = null
@@ -904,10 +929,11 @@ class SimulatedLibre3Sensor(private val appStaticPub: ByteArray, private val pin
 
     fun onCccd(id: UUID, gattDescriptor: BluetoothGattDescriptor) {
         cccds += id
+        if (id == Libre3Gatt.PATCH_STATUS && glucoseBeforeFinalAck) sendGlucose(life, liveMgdl)
         events += { driver.onDescriptorWrite(gatt, gattDescriptor, BluetoothGatt.GATT_SUCCESS) }
         // The sensor streams once the last data CCCD is freshly enabled.
         if (id == Libre3Gatt.PATCH_STATUS) {
-            sendGlucose(life, liveMgdl)
+            if (!glucoseBeforeFinalAck) sendGlucose(life, liveMgdl)
             sendStatus()
         }
     }

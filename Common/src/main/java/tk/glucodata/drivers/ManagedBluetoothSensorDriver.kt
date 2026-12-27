@@ -112,6 +112,8 @@ data class ManagedSensorUiSnapshot(
     val readsOverBluetooth: Boolean = true,
     /** Optional guidance that remains useful while the connection status changes. */
     val recoveryHint: String = "",
+    /** The subtitle explains why a linked sensor has no recent reading. */
+    val keepSubtitleWhenQuiet: Boolean = false,
 )
 
 /**

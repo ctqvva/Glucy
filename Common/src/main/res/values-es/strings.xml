@@ -3823,6 +3823,7 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
     <string name="libre3_managed_identity_missing">Para configurar las credenciales de conexión, abre Sensores → Añadir sensor → Libre → Libre 3.</string>
     <string name="libre3_status_services_missing">Faltan servicios del sensor; reintentando</string>
     <string name="libre3_status_certificate_rejected">No se reconoce el certificado del sensor; vuelve a escanearlo</string>
+    <string name="libre3_status_data_quality">Sin lectura (calidad de los datos)</string>
     <string name="libre3_status_identity_missing">No se ha importado ninguna identidad de aplicación para Libre 3</string>
     <string name="libre3_status_lingo_identity_missing">No se ha importado ninguna identidad de la aplicación Lingo</string>
     <string name="libre3_status_identity_rejected">El sensor no ha aceptado la identidad de la aplicación</string>

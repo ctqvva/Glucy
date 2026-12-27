@@ -3687,6 +3687,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="libre3_lingo_identity_missing">В разделе «Датчики» откройте «Добавить датчик → Libre → Libre 3», чтобы импортировать файл идентификации Lingo перед сканированием.</string>
     <string name="libre3_lingo_version_unsupported">Этот сенсор Lingo использует неподдерживаемую версию протокола безопасности.</string>
     <string name="libre3_status_certificate_rejected">Сертификат сенсора не распознан; отсканируйте сенсор снова</string>
+    <string name="libre3_status_data_quality">Нет показаний (качество данных)</string>
     <string name="libre3_status_identity_missing">Ключи приложения Libre 3 не импортированы</string>
     <string name="libre3_status_lingo_identity_missing">Ключи приложения Lingo не импортированы</string>
     <string name="libre3_status_identity_rejected">Сенсор не принял ключи приложения</string>

@@ -509,6 +509,13 @@ private fun SensorDetailList(modifier: Modifier = Modifier, content: @Composable
 @Composable
 private fun sensorQuietButtonContainer(): Color = MaterialTheme.colorScheme.surfaceDim.copy(alpha = 0.5f)
 
+internal fun sensorCardStatus(
+    status: String?,
+    quiet: Boolean,
+    keepSubtitleWhenQuiet: Boolean,
+    waiting: String,
+): String? = if (quiet && (!keepSubtitleWhenQuiet || status.isNullOrBlank())) waiting else status
+
 private enum class SensorLinkState { UP, WAITING, SEARCHING, DOWN }
 
 /**
@@ -2560,7 +2567,12 @@ fun SensorCard(
                                     iconSize = 18.dp,
                                 )
                             }
-                            (if (quiet) stringResource(R.string.sensor_waiting_for_reading) else sensorStatusText)?.let { status ->
+                            sensorCardStatus(
+                                status = sensorStatusText,
+                                quiet = quiet,
+                                keepSubtitleWhenQuiet = sensor.keepSubtitleWhenQuiet && isLocallyEnabled && !isHandedOff,
+                                waiting = stringResource(R.string.sensor_waiting_for_reading),
+                            )?.let { status ->
                                 SensorStatusText(
                                     status = status,
                                     color = if (sensor.isCloneSource && !cloneHasRecentData) {

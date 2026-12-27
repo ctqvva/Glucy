@@ -3625,6 +3625,7 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="libre3_lingo_identity_missing">Az Érzékelők lapon nyisd meg az Érzékelő hozzáadása → Libre → Libre 3 menüt a Lingo-azonosítófájl beolvasás előtti importálásához.</string>
     <string name="libre3_lingo_version_unsupported">Ez a Lingo szenzor a biztonsági protokoll nem támogatott verzióját használja.</string>
     <string name="libre3_status_certificate_rejected">A szenzor tanúsítványa nem ismerhető fel; olvassa be újra</string>
+    <string name="libre3_status_data_quality">Nincs mérési érték (adatminőség)</string>
     <string name="libre3_status_identity_missing">Nincs importált Libre 3 alkalmazásazonosság</string>
     <string name="libre3_status_lingo_identity_missing">Nincs importált Lingo alkalmazásazonosság</string>
     <string name="libre3_status_identity_rejected">A szenzor nem fogadta el az alkalmazásazonosságot</string>

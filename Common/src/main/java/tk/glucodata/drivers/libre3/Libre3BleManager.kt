@@ -257,6 +257,8 @@ class Libre3BleManager(sensorId: String) :
     @Volatile private var lastRate = Float.NaN
     @Volatile private var challengeDrops = 0
     @Volatile private var lastNote: String = ""
+    private data class LiveNote(val text: String = "", val dataQualityError: Boolean = false)
+    @Volatile private var liveNote = LiveNote()
 
     private val readingLock = Any()
 
@@ -330,9 +332,12 @@ class Libre3BleManager(sensorId: String) :
         val end = if (start > 0L && rec.wearMinutes > 0) start + rec.wearMinutes * 60_000L else 0L
         val status = lastStatus
         val attention = status?.attention ?: Libre3PatchStatus.Attention.NONE
+        val note = liveNote
+        val streaming = phase == Phase.STREAMING
         val subtitle = when {
             attention != Libre3PatchStatus.Attention.NONE -> attentionText(status!!)
-            lastNote.isNotBlank() && phase == Phase.STREAMING -> lastNote
+            streaming && note.dataQualityError -> text(tk.glucodata.R.string.libre3_status_data_quality)
+            streaming -> note.text
             else -> ""
         }
         return ManagedSensorUiSnapshot(
@@ -346,6 +351,7 @@ class Libre3BleManager(sensorId: String) :
                 text(tk.glucodata.R.string.libre3_status_rescan_nfc)
             } else "",
             subtitleStatus = subtitle,
+            keepSubtitleWhenQuiet = streaming && note.dataQualityError,
             startTimeMs = start,
             officialEndMs = end,
             expectedEndMs = end,
@@ -832,6 +838,8 @@ class Libre3BleManager(sensorId: String) :
                 return
             }
         }
+        // The first glucose notification can precede the final subscription acknowledgement.
+        liveNote = LiveNote()
         phase = Phase.STARTING_DATA
         UiRefreshBus.requestStatusRefresh()
         Libre3Gatt.DATA_NOTIFY_ORDER.forEach { enqueue(GattOp.Notify(it)) }
@@ -932,25 +940,26 @@ class Libre3BleManager(sensorId: String) :
         when {
             inWarmup(r.lifeCount) -> {
                 markMinuteReceived(r.lifeCount)
-                lastNote = "Warming up (${(record?.warmupMinutes ?: 60) - r.lifeCount} min left)"
+                liveNote = LiveNote("Warming up (${(record?.warmupMinutes ?: 60) - r.lifeCount} min left)")
                 noteLiveFrameWithoutReading(now)
             }
             mgdl == null -> {
                 markMinuteReceived(r.lifeCount)
-                lastNote = when {
+                val reason = when {
                     r.dataQualityError -> "No reading (data quality)"
                     r.sensorCondition != 0 -> "No reading (sensor condition ${r.sensorCondition})"
                     (r.currentWord and 0x1FFF) in 1 until Libre3Glucose.MIN_DISPLAY_MGDL -> "Below ${Libre3Glucose.MIN_DISPLAY_MGDL} mg/dL"
                     (r.currentWord and 0x1FFF) > Libre3Glucose.MAX_DISPLAY_MGDL -> "Above ${Libre3Glucose.MAX_DISPLAY_MGDL} mg/dL"
                     else -> "No reading"
                 }
+                liveNote = LiveNote(reason, dataQualityError = r.dataQualityError)
                 noteLiveFrameWithoutReading(now)
-                Log.i(TAG, "$sensorId: life ${r.lifeCount} word=%04x: $lastNote".format(r.currentWord))
+                Log.i(TAG, "$sensorId: life ${r.lifeCount} word=%04x: $reason".format(r.currentWord))
             }
             else -> {
                 // No wear-duration cut-off: like the legacy native driver, a value the sensor still
                 // marks valid after its nominal wear time is published; the sensor decides when it stops.
-                lastNote = if (pastWear(r.lifeCount)) "Past nominal wear time" else ""
+                liveNote = if (pastWear(r.lifeCount)) LiveNote("Past nominal wear time") else LiveNote()
                 val sampleTime = lifeCountTimeMs(r.lifeCount)
                 tk.glucodata.ReadingPipelineTrace.live(sensorId, r.lifeCount, now, sampleTime)
                 if (sampleTime > 0L) publishCurrent(sampleTime, mgdl.toFloat(), r.rateMgdlPerMinute, r.trendClass, r.lifeCount)
