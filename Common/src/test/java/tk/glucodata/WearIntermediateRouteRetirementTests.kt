@@ -142,6 +142,33 @@ class WearIntermediateRouteRetirementTests {
         assertFalse(claims.getBoolean("direct_requested", true))
     }
 
+    @Test fun delayedLegacyOnCannotStartDirectAfterModernHandshakeBeforeSnapshot() {
+        assumeTrue(Applic.isWearable)
+        claims.edit().putBoolean("direct_requested", false).putString("target_sensor", legacy).commit()
+        WearProtocol.onPeerVersionReport(WearProtocol.handshake(), "phone")
+        assertNull(WearDirectSet.watchSnapshot())
+        // An in-flight old one-byte ON must not choose the watch's old target
+        // merely because the complete replacement set has not arrived yet.
+        assertNull(WearSensorClaim.onRouteMessage("phone", byteArrayOf(1)))
+        assertFalse(WearSensorClaim.isDirectRequested())
+        assertEquals(legacy, claims.getString("target_sensor", null))
+
+        // Real release peers (including a silent, initialized 1.3.3 peer)
+        // retain their one-byte control. An upgraded phone may still safely
+        // release a legacy assignment before its first modern snapshot.
+        for (report in listOf(null, "v:1".toByteArray())) {
+            WearProtocol.resetForTest()
+            report?.let { WearProtocol.onPeerVersionReport(it, "phone") }
+            claims.edit().putString("target_sensor", legacy).commit()
+            assertEquals(true, WearSensorClaim.onRouteMessage("phone", byteArrayOf(1)))
+            assertEquals(legacy, WearSensorClaim.legacyTargetIfDirect())
+            WearProtocol.onPeerVersionReport(WearProtocol.handshake(), "phone")
+            assertEquals(false, WearSensorClaim.onRouteMessage("phone", byteArrayOf(0)))
+            assertFalse(WearSensorClaim.isDirectRequested())
+        }
+        assertNull(WearDirectSet.watchSnapshot())
+    }
+
     @Test fun modernWatchSnapshotSurvivesTestRetirementAndMalformedLegacyTraffic() {
         assumeTrue(Applic.isWearable)
         oldTestWatch()

@@ -167,6 +167,9 @@ object WearSensorClaim {
         if (!Applic.isWearable || nodeId.isBlank()) return null
         if (WearDirectSet.isFrame(data)) { WearDirectSet.watchApply(nodeId, data); return null }
         val legacy = WearRouteProtocol.decodeLegacyCommand(data) ?: return null
+        // A delayed bare ON cannot select a sensor for a known modern peer,
+        // even before the first scoped route arrives. Keep legacy safety OFF.
+        if (legacy && WearProtocol.directSetCapability(nodeId) == true) return null
         if (WearDirectSet.watchSnapshot() != null) {
             if (WearDirectSet.watchNode() != nodeId || WearProtocol.directSetCapability(nodeId) != false) return null
             WearDirectSet.clearWatchForLegacy(nodeId)
