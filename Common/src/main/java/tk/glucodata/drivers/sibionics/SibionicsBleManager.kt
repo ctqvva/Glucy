@@ -550,28 +550,9 @@ class SibionicsBleManager(
     internal fun stageHandoffCheckpoint(checkpoint: SibionicsRegistry.HandoffCheckpoint): Boolean {
         val context = Applic.app ?: return false
         synchronized(algorithmLock) {
-            val persistedStart = SibionicsRegistry.loadStartTimeMs(context, SerialNumber)
-            val persistedIndex = SibionicsRegistry.loadLastIndex(context, SerialNumber)
-            val localIndex = maxOf(lastIndex, startupRecoveryIndex, rehydrationTargetIndex, persistedIndex)
-            if (checkpoint.nextIndex <= 1 || !checkpoint.compatibleSession(startTimeMs, localIndex, persistedStart) ||
-                checkpoint.setup != handoffSetup() ||
-                checkpoint.setup != SibionicsRegistry.localHandoffSetup(context, SerialNumber)) return false
-            // Only already-persisted continuation can make staging a no-op.
-            // A newer but not yet saved local cursor may be lost on restart;
-            // preserve the peer checkpoint then, without rewinding the live one.
-            if (checkpoint.nextIndex <= maxOf(1, persistedIndex)) {
-                // Commit waits for any earlier async write of the existing pair.
-                return SibionicsRegistry.prefs(context).edit().commit()
-            }
-            val previous = SibionicsRegistry.loadPendingHandoffCheckpoint(context, SerialNumber)
-            // Until the anchor is adopted, the acknowledged stage is the only
-            // durable session identity. A contradictory anchor cannot replace it.
-            if (startTimeMs <= 0L && previous != null && previous.startMs != checkpoint.startMs) return false
-            val pending = previous?.takeIf { it.startMs == checkpoint.startMs && it.setup == checkpoint.setup &&
-                it.nextIndex >= checkpoint.nextIndex } ?: checkpoint
-            // Still commit a repeat: SharedPreferences can expose an earlier
-            // failed commit in memory, but it is not sufficient for an ACK.
-            return SibionicsRegistry.savePendingHandoffCheckpoint(context, SerialNumber, pending)
+            if (checkpoint.setup != handoffSetup()) return false
+            return SibionicsRegistry.stageHandoffCheckpoint(context, SerialNumber, checkpoint,
+                startTimeMs, maxOf(lastIndex, startupRecoveryIndex, rehydrationTargetIndex))
         }
     }
 

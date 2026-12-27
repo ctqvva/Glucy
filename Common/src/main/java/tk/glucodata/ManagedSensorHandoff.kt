@@ -10,6 +10,7 @@ import org.json.JSONObject
 import tk.glucodata.drivers.ManagedSensorIdentityRegistry
 import tk.glucodata.drivers.medtrum.MedtrumPersistence
 import tk.glucodata.drivers.medtrum.MedtrumRegistry
+import tk.glucodata.drivers.sibionics.SibionicsConstants
 import tk.glucodata.drivers.sibionics.SibionicsRegistry
 import tk.glucodata.drivers.sibionics.SibionicsBleManager
 
@@ -173,9 +174,15 @@ object ManagedSensorHandoff {
                     ?.firstOrNull { it.SerialNumber == sensorId }
             }
             val sibiSensor = existingSibi?.SerialNumber ?: managedSensor?.takeIf { parts.managed }
+            // A stopped radio has no callback, but its saved GS1 session is still authoritative.
+            val existingSibiId = existingSibi?.SerialNumber ?: sibiSensor?.takeIf { id ->
+                id.startsWith(SibionicsConstants.MANAGED_PREFIX, ignoreCase = true) &&
+                    SibionicsRegistry.persistedRecords(ctx).any { it.sensorId == id &&
+                        !it.variant.usesGs1ProProtocol && !it.variant.usesGs3Protocol }
+            }
             val sibiKeys = sibiSensor?.let(SibionicsRegistry::handoffCheckpointKeys).orEmpty()
-            val sibiFields = sibiSensor?.let { sibionicsCheckpointFields(it, entries, includeRoster = existingSibi != null) }.orEmpty()
-            val deferredImports = if (requireCompatibleCheckpoint && existingSibi != null) ArrayList<JSONObject>() else null
+            val sibiFields = sibiSensor?.let { sibionicsCheckpointFields(it, entries, includeRoster = existingSibiId != null) }.orEmpty()
+            val deferredImports = if (requireCompatibleCheckpoint && existingSibiId != null) ArrayList<JSONObject>() else null
             fun applyEntry(entry: JSONObject): Boolean {
                 if (deferredImports != null) {
                     deferredImports.add(entry)
@@ -195,26 +202,27 @@ object ManagedSensorHandoff {
                         continue
                     }
                 }
-                if (existingSibi != null && entry.optString("prefs") == MAIN_PREFS &&
+                if (existingSibiId != null && entry.optString("prefs") == MAIN_PREFS &&
                     entry.optString("key") == SibionicsRegistry.HANDOFF_RECORDS_KEY
                 ) {
                     val array = entry.optJSONArray("value") ?: continue
                     val records = (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotEmpty) }
-                    val unrelated = records.filterNot { SibionicsRegistry.isHandoffRecordFor(existingSibi.SerialNumber, it) }
-                    // Do not merge competing versions of this callback's setup record.
+                    val unrelated = records.filterNot { SibionicsRegistry.isHandoffRecordFor(existingSibiId, it) }
+                    // Do not merge competing versions of the existing setup record.
                     // Preserve the usual import behavior for any unrelated records.
                     if (unrelated.isNotEmpty() && !applyEntry(JSONObject(entry.toString()).put("value", JSONArray(unrelated))))
                         return@runCatching false
                     continue
                 }
-                if (existingSibi != null && entry.optString("prefs") == MAIN_PREFS && entry.optString("key") in sibiKeys) continue
+                if (existingSibiId != null && entry.optString("prefs") == MAIN_PREFS && entry.optString("key") in sibiKeys) continue
                 if (!applyEntry(entry)) return@runCatching false
             }
             sibiSensor?.let { sensorId ->
                 val checkpoint = SibionicsRegistry.incomingCheckpoint(sensorId, sibiFields)
-                if (existingSibi != null) {
-                    val accepted = checkpoint?.let(existingSibi::stageHandoffCheckpoint)
-                        ?: (!requireCompatibleCheckpoint || SibionicsRegistry.compatibleInitialHandoff(ctx, sensorId, sibiFields))
+                if (existingSibiId != null) {
+                    val accepted = checkpoint?.let {
+                        existingSibi?.stageHandoffCheckpoint(it) ?: SibionicsRegistry.stageHandoffCheckpoint(ctx, sensorId, it)
+                    } ?: (!requireCompatibleCheckpoint || SibionicsRegistry.compatibleInitialHandoff(ctx, sensorId, sibiFields))
                     if (requireCompatibleCheckpoint && !accepted) return@runCatching false
                 } else if (checkpoint != null) SibionicsRegistry.noteProvisionedPeerCheckpoint(sensorId, checkpoint)
             }
