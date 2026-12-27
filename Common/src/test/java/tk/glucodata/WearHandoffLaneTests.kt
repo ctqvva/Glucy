@@ -267,6 +267,14 @@ class WearHandoffLaneTests {
             assertSame(converted, SensorBluetooth.mygatts()[1])
             assertEquals(listOf(42L), WearProvisioningShadow.freed)
             assertFalse(SensorBluetooth.scanActiveOrPending())
+            // Even a persisted Bluetooth-ON flag must not start a cold
+            // Direct-only radio before the route has actually activated.
+            assertFalse(AutoSensorSwitch.isEnabled())
+            SensorBluetooth.gattcallbacks.clear()
+            SensorBluetooth.blueone = null
+            assertEquals(DexcomWatchSetup.Result.SET_UP, DexcomWatchSetup.applyOnWatch(root))
+            assertNull(SensorBluetooth.blueone)
+            assertFalse(SensorBluetooth.scanActiveOrPending())
         } finally {
             WearProvisioningShadow.nativeDexcomConversion = false
             WearProvisioningShadow.freed.clear()
