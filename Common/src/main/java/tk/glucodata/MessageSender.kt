@@ -350,6 +350,9 @@ private fun nodeSendmessage(node:Node,messagePath: WearMessagePath,data:ByteArra
     public fun sendToggleState(nodeName:String,data:ByteArray) {
         nameSendMessage(nodeName,WearMessagePath.TOGGLES,data)
      }
+    internal fun sendToggleStateChecked(nodeId: String, payload: ByteArray): Boolean =
+        nameSendMessageResult(nodeId, WearMessagePath.TOGGLES, payload, timeoutSeconds = 5L)
+
     /** Phone: mirrors full built-in alert configs (thresholds, sound/delivery, evaluation). */
     public fun sendAlertConfig(data:ByteArray) {
         sendmessage(WearMessagePath.ALERT_CONFIG,data)
