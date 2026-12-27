@@ -158,20 +158,18 @@ object AutoSensorSwitch {
     private fun provisionNow(nodeId: String) {
         val context = Applic.app ?: return
         val main = SensorIdentity.resolveMainSensor()
-        val canTravel = main != null && (
-            ManagedSensorIdentityRegistry.persistedSensorIds(context).any { SensorIdentity.matches(it, main) } ||
-                DexcomWatchSetup.canSendToWatch(main)
-            )
+        val managed = ManagedSensorIdentityRegistry.persistedSensorIds(context)
+        fun canTravel(id: String): Boolean =
+            managed.any { SensorIdentity.matches(it, id) } || DexcomWatchSetup.canSendToWatch(id)
         val prefs = context.getSharedPreferences(PROVISION_PREFS, Context.MODE_PRIVATE)
         // The primary can be native-only or already provisioned while a second
         // live managed BLE lane needs its first setup. Do not copy archived or
         // user-paused sensors, or refresh from a follower's stale state.
         val sender = MessageSender.getMessageSender() ?: return
-        SensorBluetooth.mygatts()?.filterIsInstance<tk.glucodata.drivers.ManagedBluetoothSensorDriver>()
-            ?.mapNotNull { (it as? SuperGattCallback)?.SerialNumber }?.distinct()?.forEach { serial ->
+        WearDirectSet.eligibleLanes().forEach { serial ->
                 if (!isEnabled() || !SensorIdentity.isUsableSensorId(serial) ||
                     (main != null && SensorIdentity.matches(serial, main)) ||
-                    !SensorOwnershipRuntime.readsLocally(serial) || SensorOwnershipRuntime.peerReportsOwning(serial)
+                    !SensorOwnershipRuntime.readsLocally(serial) || SensorOwnershipRuntime.peerReportsOwning(serial) || !canTravel(serial)
                 ) return@forEach
                 val key = "standby.$nodeId." + (SensorIdentity.canonicalSensorId(serial) ?: serial)
                 val now = System.currentTimeMillis()
@@ -184,7 +182,7 @@ object AutoSensorSwitch {
         val send = shouldProvisionWatch(
             enabled = isEnabled(),
             mainSensor = main,
-            mainCanTravel = canTravel,
+            mainCanTravel = main != null && canTravel(main),
             lastProvisioned = prefs.getString(nodeId, null),
             lastProvisionedAtMs = prefs.getLong(nodeId + PROVISIONED_AT_SUFFIX, 0L),
             peerReadsMain = SensorOwnershipRuntime.peerReportsOwning(main),

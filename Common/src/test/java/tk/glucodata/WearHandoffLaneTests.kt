@@ -153,6 +153,21 @@ class WearHandoffLaneTests {
         } finally { storage.edit().clear().commit() }
     }
 
+    @Test @Config(shadows = [WearProvisioningShadow::class])
+    fun secondaryDexcomSetupTravelsInNonSelectingStandbyEnvelope() {
+        // The sender creates the actual wire in the Mobile flavor.
+        org.junit.Assume.assumeFalse(Applic.isWearable)
+        val serial = "SYNTHETICDEX"
+        val cb = DexGattCallback(serial, 42L)
+        SensorBluetooth.gattcallbacks.add(cb)
+        try {
+            val root = JSONObject(ManagedSensorHandoff.createStandbyPayload(Applic.app, serial).decodeToString())
+            assertEquals(serial, DexcomWatchSetup.incomingSerial(root))
+            assertTrue(DexcomWatchSetup.carriesSetup(root))
+            assertTrue(root.isNull("managedSensorId"))
+        } finally { SensorBluetooth.gattcallbacks.remove(cb) }
+    }
+
     @Test fun standbyCarriesOnlyItsOwnRosterAndNeverChangesSelection() {
         prefs.edit().putStringSet("sibionics_managed_sensors", setOf(record(first), record(second)))
             .putLong("sibionics_test_cursor_$first", 12L)
@@ -573,6 +588,8 @@ class WearProvisioningShadow {
     companion object {
         var active = emptyArray<String>()
         var kind = 0
+        @JvmStatic @Implementation fun dexScanPayload(pointer: Long) = "SYNTHETIC TEST SCAN"
+        @JvmStatic @Implementation fun dexPeerAnchor(pointer: Long) = longArrayOf(1234L, 1L, 1534L, 110L, 0L, 0L)
         @JvmStatic @Implementation fun __staticInitializer__() {}
         @JvmStatic @Implementation fun activeSensors() = active
         @JvmStatic @Implementation fun wearNativeSetupKind(id: String): Int =

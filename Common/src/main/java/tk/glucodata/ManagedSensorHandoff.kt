@@ -116,7 +116,7 @@ object ManagedSensorHandoff {
             if (libre3.length() > 0) root.put("libre3", libre3)
         }
         // A Dexcom has no preferences to carry; its setup is the scan it came from.
-        if (!standby && target != null) DexcomWatchSetup.attach(root, target)
+        if (target != null) DexcomWatchSetup.attach(root, target)
         // Which namespaces actually travelled is otherwise invisible: a receiver that comes up
         // with no auth material looks exactly like one that was never sent any.
         run {
@@ -158,8 +158,9 @@ object ManagedSensorHandoff {
             // its own.
             val managedSensor = root.optString("managedSensorId", "").trim()
                 .takeIf { it.isNotEmpty() && it != "null" }
-            if (standby && managedSensor == null) return@runCatching false
-            val dexcomSerial = if (standby) null else DexcomWatchSetup.incomingSerial(root)
+            val dexcomSerial = DexcomWatchSetup.incomingSerial(root)
+            // A standby envelope provisions exactly one secondary without changing selection.
+            if (standby && listOfNotNull(managedSensor, dexcomSerial).size != 1) return@runCatching false
             if (directTarget != null) {
                 val represented = listOfNotNull(managedSensor, dexcomSerial)
                 if (standby || represented.any { !SensorIdentity.matches(it, directTarget) } ||
@@ -317,19 +318,21 @@ object ManagedSensorHandoff {
             if (dexcomSetup && directTarget != null) {
                 // We are already on nativeOps: application must finish before
                 // the receipt, not be queued behind it.
-                if (!DexcomWatchSetup.applyOnWatch(root)) return@runCatching false
+                val setup = DexcomWatchSetup.applyOnWatch(root) ?: return@runCatching false
                 SensorIdentity.invalidateCaches()
-                requestBacklog(root, mirrorDiscarded = true)
+                requestBacklog(root, mirrorDiscarded = setup == DexcomWatchSetup.Result.SET_UP)
             } else if (dexcomSetup) {
                 // Builds a native record and the driver roster, like the netinfo
                 // and start handlers, which run one at a time on this slot; run
                 // beside them it could overlap a netinfo rebuild. The backlog is
                 // asked for after it, so it lands in the record this makes.
                 MessageReceiver.runNativeOp("Dexcom setup") {
-                    runCatching { DexcomWatchSetup.applyOnWatch(root) }
-                        .onFailure { Log.stack(LOG_ID, "Dexcom setup", it) }
-                    SensorIdentity.invalidateCaches()
-                    requestBacklog(root, mirrorDiscarded = true)
+                    val setup = runCatching { DexcomWatchSetup.applyOnWatch(root) }
+                        .onFailure { Log.stack(LOG_ID, "Dexcom setup", it) }.getOrNull()
+                    if (setup != null) {
+                        SensorIdentity.invalidateCaches()
+                        requestBacklog(root, mirrorDiscarded = setup == DexcomWatchSetup.Result.SET_UP)
+                    }
                 }
             }
             SensorIdentity.invalidateCaches()
@@ -531,7 +534,7 @@ object ManagedSensorHandoff {
         // is what makes them true here. Zeroing it instead made the receiver re-fetch a
         // full history over BLE that sync had just delivered.
         // A refresh of setup this device already had needs no backlog.
-        if (root.optBoolean("refresh", false)) return
+        if (root.optBoolean("refresh", false) && !mirrorDiscarded) return
         runCatching { WearSync2.requestSync(deep = true, force = mirrorDiscarded) }
             .onFailure { Log.stack(LOG_ID, "handoff deep sync request", it) }
     }
