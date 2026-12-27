@@ -1901,6 +1901,8 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="wear_auto_sensor_switch_on_desc">El teléfono y el reloj entregan el sensor por su cuenta, así que el que esté al alcance lo lee.</string>
      <string name="wear_auto_sensor_switch_off_desc">Solo el dispositivo que elijas lee el sensor.</string>
      <string name="wear_direct_sensor_on_watch">Sensor directo en el reloj</string>
+    <string name="wear_sensor_setup_rejected">No se pudo preparar el sensor %1$s. Comprueba que esté configurado en el reloj y vuelve a intentarlo.</string>
+    <string name="wear_medtrum_setup_rejected">No se pudo preparar Medtrum %1$s. El reloj solo admite una configuración de Medtrum. Si ya no utilizas el transmisor anterior, mantenlo pulsado en Sensores en el reloj y elige Olvidar. También se eliminarán sus lecturas del reloj. Vuelve a intentarlo.</string>
      <string name="wear_direct_sensor_watch_desc">El reloj escanea el sensor y toma el control del Bluetooth tras la primera lectura aceptada.</string>
      <string name="wear_direct_sensor_phone_desc">Modo compañero: el teléfono escanea y envía lecturas.</string>
      <string name="wear_claim_state_phone_owns">El teléfono posee el sensor</string>

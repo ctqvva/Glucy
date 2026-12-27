@@ -33,21 +33,24 @@ object DexcomWatchSetup {
     fun phoneSetupFor(sensorId: String?): JSONObject? {
         if (Applic.isWearable || sensorId.isNullOrBlank()) return null
         val callback = dexcomCallbackFor(sensorId) ?: return null
-        val dataptr = callback.dataptr.takeIf { it != 0L } ?: return null
-        val scan = runCatching { Natives.dexScanPayload(dataptr) }.getOrNull()
-            ?.takeIf { it.isNotEmpty() } ?: return null
-        // Every slot is counted from the sensor's start, which only a reading
-        // establishes. Until the phone has one the watch would count from the
-        // moment it was handed the sensor, and the phone's readings it is then
-        // sent would land on other slots than its own. The newest reading and
-        // its slot travel too: they pin the grid the copies are placed on.
-        val anchor = runCatching { Natives.dexPeerAnchor(dataptr) }.getOrNull()
-            ?.takeIf { it.size >= ANCHOR_SIZE && it[0] > 0L } ?: return null
-        return JSONObject()
-            .put(KEY_SCAN, scan)
-            .put(KEY_ANCHOR, JSONArray().apply { anchor.forEach { put(it) } })
-            .put(KEY_SERIAL, callback.SerialNumber)
-            .put(KEY_PHONE_SLOT, DexcomBluetoothSlot.forSensor(callback.SerialNumber))
+        // free() and discard() use this same driver monitor.
+        return synchronized(callback) {
+            val dataptr = callback.dataptr.takeIf { it != 0L } ?: return null
+            val scan = runCatching { Natives.dexScanPayload(dataptr) }.getOrNull()
+                ?.takeIf { it.isNotEmpty() } ?: return null
+            // Every slot is counted from the sensor's start, which only a reading
+            // establishes. Until the phone has one the watch would count from the
+            // moment it was handed the sensor, and the phone's readings it is then
+            // sent would land on other slots than its own. The newest reading and
+            // its slot travel too: they pin the grid the copies are placed on.
+            val anchor = runCatching { Natives.dexPeerAnchor(dataptr) }.getOrNull()
+                ?.takeIf { it.size >= ANCHOR_SIZE && it[0] > 0L } ?: return null
+            JSONObject()
+                .put(KEY_SCAN, scan)
+                .put(KEY_ANCHOR, JSONArray().apply { anchor.forEach { put(it) } })
+                .put(KEY_SERIAL, callback.SerialNumber)
+                .put(KEY_PHONE_SLOT, DexcomBluetoothSlot.forSensor(callback.SerialNumber))
+        }
     }
 
     /** Phone: whether [sensorId] is a Dexcom whose setup can be sent to the watch. */

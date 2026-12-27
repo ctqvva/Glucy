@@ -1518,6 +1518,8 @@ OK дарснаар энэ утсан дээр холболт үүсч, өөр A
     <string name="wear_auto_sensor_switch_on_desc">Утас, цаг хоёр мэдрэгчээ өөрсдөө дамжуулж, хүрээнд нь байгаа төхөөрөмж нь уншина.</string>
     <string name="wear_auto_sensor_switch_off_desc">Зөвхөн таны сонгосон төхөөрөмж мэдрэгчийг уншина.</string>
     <string name="wear_direct_sensor_on_watch">Мэдрэгчийг цаг дээр шууд холбох</string>
+    <string name="wear_sensor_setup_rejected">%1$s мэдрэгчийг бэлтгэж чадсангүй. Цаг дээр тохируулсан эсэхийг шалгаад дахин оролдоно уу.</string>
+    <string name="wear_medtrum_setup_rejected">Medtrum %1$s-ийг бэлтгэж чадсангүй. Цаг дээр нэг л Medtrum тохиргоо хадгална. Хуучин дамжуулагчийг ашиглахаа больсон бол цагийн Мэдрэгч хэсэгт удаан дараад мартах сонголтыг сонгоно уу. Ингэснээр тухайн дамжуулагчийн хэмжилтүүд ч цагнаас устах болно. Дараа нь дахин оролдоно уу.</string>
     <string name="wear_direct_sensor_watch_desc">Цаг мэдрэгчийг хайж, эхний зөвшөөрөгдсөн уншилтын дараа Bluetooth-г шилжүүлэн авна.</string>
     <string name="wear_direct_sensor_phone_desc">Дагалдах горим: утас уншиж, хэмжилтийг илгээнэ.</string>
     <string name="wear_claim_state_phone_owns">Утас мэдрэгчийг удирдаж байна</string>

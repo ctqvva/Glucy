@@ -1480,6 +1480,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="wear_auto_sensor_switch_on_desc">O telemóvel e o relógio passam o sensor entre si, para que o leia aquele que estiver ao alcance.</string>
     <string name="wear_auto_sensor_switch_off_desc">Só o dispositivo que escolher lê o sensor.</string>
     <string name="wear_direct_sensor_on_watch">Sensor direto no relógio</string>
+    <string name="wear_sensor_setup_rejected">Não foi possível preparar o sensor %1$s. Verifica se está configurado no relógio e tenta novamente.</string>
+    <string name="wear_medtrum_setup_rejected">Não foi possível preparar o Medtrum %1$s. O relógio só permite uma configuração Medtrum. Se já não utilizas o transmissor anterior, mantém-no premido em Sensores no relógio e escolhe Esquecer. As respetivas leituras também serão removidas do relógio. Tenta novamente.</string>
     <string name="wear_direct_sensor_watch_desc">O relógio procura o sensor e assume o Bluetooth após a primeira leitura aceite.</string>
     <string name="wear_direct_sensor_phone_desc">Modo companheiro: o telemóvel lê e envia leituras.</string>
     <string name="wear_claim_state_phone_owns">O telemóvel controla o sensor</string>
