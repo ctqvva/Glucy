@@ -178,6 +178,12 @@ class SibionicsPeerTimelineTest {
         assertArrayEquals(legacy, current.copyOf(legacy.size))
         assertNull(decode(legacy))
         assertEquals(batch, decode(current))
+        // Following optional fields do not invalidate SPT2; known fields after it still decode.
+        val followed = current + ByteBuffer.allocate(12).putInt(0x4F524731).putLong(123L).array()
+        val decoded = WearSync2.decodeTrailers(ByteBuffer.wrap(followed), 5 + serial.length + 3 * 16, 3)
+        assertEquals(batch, decoded.sibionicsTimes)
+        assertEquals(123L, decoded.sourceOrigin)
+        assertEquals(batch, decode(current + byteArrayOf(0x41, 0x42, 0x43, 0x44)))
         assertNull(decode(current.copyOf(current.size - 1)))
         val preview = current.clone()
         ByteBuffer.wrap(preview).putInt(legacy.size, 0x53505431) // unsupported older draft tag
