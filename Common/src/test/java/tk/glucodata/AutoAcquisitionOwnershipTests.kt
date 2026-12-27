@@ -135,6 +135,35 @@ class AutoAcquisitionOwnershipTests {
 
     private fun advance(seconds: Long) = ShadowSystemClock.advanceBy(Duration.ofSeconds(seconds))
 
+    @Test fun driverCadenceControlsTheLeaseWithoutCountingKeepalivesAsReadings() {
+        val aiDex = tk.glucodata.drivers.aidex.native.ble.AiDexBleManager("X-AUTO-CADENCE", 0L, 4)
+        val medtrum = tk.glucodata.drivers.medtrum.MedtrumBleManager("2329895446", 0L)
+        try {
+            val legacySi = SiGattCallback("SIBI:CADENCE", 0L)
+            assertEquals(1, aiDex.readingIntervalMinutes)
+            assertEquals(2, medtrum.readingIntervalMinutes)
+            assertEquals(1, legacySi.readingIntervalMinutes)
+            for (minutes in listOf(aiDex.readingIntervalMinutes, medtrum.readingIntervalMinutes, 3, 5)) {
+                val lease = AutoPeerLeaseBook.durationMs(minutes)
+                val book = AutoPeerLeaseBook()
+                val first = 100_000L
+                fun proof(age: Long) = book.proof(lane, first + age, first + age, lease,
+                    11 * 60_000L, 15_000L, established = true) { true }
+                val accepted = SensorOwnershipPolicy.PeerReport(true, first, first)
+                book.noteReport(source, lane, accepted, first)
+                val deadline = (minutes + 1L) * 60_000L
+                book.noteReport(source, lane, accepted, first + deadline - 1)
+                assertNotNull(proof(deadline - 1))
+                assertNull(proof(deadline)) // silence or a repeated heartbeat cannot renew
+                book.noteLiveEnd(source, lane, first + deadline, first + deadline)
+                assertNotNull(proof(deadline))
+            }
+        } finally {
+            medtrum.close()
+            aiDex.destroy()
+        }
+    }
+
     @Test fun noAdvancingReportExpiresOnlyEachDeclaredCadenceWhilePeerRemainsReachable() {
         park {
             capable()
