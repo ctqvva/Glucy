@@ -1417,7 +1417,7 @@ public class SensorBluetooth {
      * so an ID-only roster refresh cannot reuse it. Rebind this exact native
      * record by its sensor index; no global scan/connection restart.
      */
-    synchronized boolean prepareDexcomCallback(String name) {
+    boolean prepareDexcomCallback(String name) {
         synchronized (gattcallbacks) {
             if (blueone != this) return false;
             final long ptr = Natives.getdataptr(name);
