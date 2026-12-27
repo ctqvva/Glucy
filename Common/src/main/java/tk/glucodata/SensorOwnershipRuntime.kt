@@ -66,7 +66,13 @@ internal class DirectPeerProofBook {
             }
             // Remember the first negative even before we know that the peer had
             // owned the lane. Do not debounce idle peers without that evidence.
-            val since = if (report.owns) null else previous?.firstNegativeElapsed ?: elapsed
+            val since = when {
+                report.owns -> null
+                // A later reading means the watch collected again in between.
+                // Its new loss cannot predate that reading's first negative.
+                previous != null && report.lastReadingMs > previous.report.lastReadingMs -> elapsed
+                else -> previous?.firstNegativeElapsed ?: elapsed
+            }
             val debounce = !report.owns && (previous?.report?.owns == true || previous?.debounceNegative == true)
             val bound = when {
                 !report.hasReadingProof -> null

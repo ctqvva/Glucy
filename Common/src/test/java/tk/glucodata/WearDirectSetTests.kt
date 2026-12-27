@@ -703,7 +703,9 @@ class WearDirectSetTests {
             MessageSender.onCompanionEnabledChanged(true)
             val route = cadenceRoute()
             assertTrue(WearDirectSet.acknowledge(node, route))
-            val firstLoss = android.os.SystemClock.elapsedRealtime()
+            SensorOwnershipRuntime.onPeerReport(peerWire(first, false, 100), node)
+            advanceSeconds(2)
+            val firstLoss = android.os.SystemClock.elapsedRealtime() // watch collected again in between
             SensorOwnershipRuntime.onPeerReport(peerWire(first, false, 106), node)
             advanceSeconds(3)
             SensorOwnershipRuntime.onPeerReport(peerWire(first, false, 106), node)
