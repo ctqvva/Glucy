@@ -1943,22 +1943,23 @@ internal fun CustomCalendarIcon(
     modifier: Modifier = Modifier,
     currentDay: Int = 0
 ) {
-    // 1. Subtle Idle "Breathing" Flip (0 -> -6 -> 0)
-    val infiniteTransition = rememberInfiniteTransition(label = "CalendarFlip")
-    val subtleFlip = infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(
-            animation = androidx.compose.animation.core.keyframes {
-                durationMillis = 8000 // Occasional flip
-                0f at 0
-                -8f at 200 using androidx.compose.animation.core.EaseOut // Flip up
-                0f at 500 using androidx.compose.animation.core.EaseIn   // Settle
-                0f at 8000
-            }
-        ),
-        label = "CalendarPageFlip"
-    )
+    // 1. Subtle Idle "Breathing" Flip (0 -> -8 -> 0 every 8s).
+    // Sleep with delay() between flips instead of rememberInfiniteTransition so Choreographer
+    // can go idle for the 7.5s flat interval instead of waking up every vsync.
+    val subtleFlip = remember { androidx.compose.animation.core.Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        while (true) {
+            subtleFlip.animateTo(
+                targetValue = -8f,
+                animationSpec = tween(200, easing = androidx.compose.animation.core.EaseOut)
+            )
+            subtleFlip.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(300, easing = androidx.compose.animation.core.EaseIn)
+            )
+            kotlinx.coroutines.delay(7500L)
+        }
+    }
 
     // 2. Prominent "Day Change" Flip (Triggered by currentDay or hero scroll-back reveal)
     // 0 -> -25 -> 0 (Big Nod)
