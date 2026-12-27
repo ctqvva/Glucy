@@ -96,6 +96,50 @@ internal object JournalChipDensity {
         return leaders
     }
 
+    /**
+     * Returns the `[start, endExclusive)` index range in time-sorted [timestamps] needed to
+     * compute exact pile leaders for every entry in `[windowStart, windowEnd]`.
+     *
+     * Because [leaders] evicts any open host once its horizontal distance exceeds `width + gap`,
+     * no entry before a time gap of at least [maxFoldMillis] can remain open when later entries
+     * are processed. Walking backwards stops at the first such gap (bounded by [maxLookback] for
+     * pathologically dense logs).
+     */
+    fun windowSliceRange(
+        timestamps: LongArray,
+        windowStart: Long,
+        windowEnd: Long,
+        maxFoldMillis: Long,
+        maxLookback: Int = 512,
+    ): IntRange {
+        val size = timestamps.size
+        if (size == 0 || windowEnd < windowStart) return IntRange.EMPTY
+        var lo = 0
+        var hi = size
+        while (lo < hi) {
+            val mid = (lo + hi) ushr 1
+            if (timestamps[mid] < windowStart) lo = mid + 1 else hi = mid
+        }
+        val firstInWindow = lo
+        lo = firstInWindow
+        hi = size
+        while (lo < hi) {
+            val mid = (lo + hi) ushr 1
+            if (timestamps[mid] <= windowEnd) lo = mid + 1 else hi = mid
+        }
+        val endExclusive = lo
+        if (firstInWindow >= endExclusive) return IntRange.EMPTY
+
+        val foldGap = maxFoldMillis.coerceAtLeast(1L)
+        var sliceStart = firstInWindow
+        val minStart = (firstInWindow - maxLookback).coerceAtLeast(0)
+        while (sliceStart > minStart) {
+            if (timestamps[sliceStart] - timestamps[sliceStart - 1] >= foldGap) break
+            sliceStart--
+        }
+        return sliceStart until endExclusive
+    }
+
     /** Keep the first visible member independent when the original leader has scrolled away. */
     fun foldInViewport(pileKeys: List<Long>, anchorXs: List<Float>, foldInto: Array<Int?>) {
         pileKeys.indices.groupBy { pileKeys[it] }.values.forEach { group ->

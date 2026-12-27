@@ -167,4 +167,84 @@ class JournalChipDensityTests {
         }, JournalChipLayout.Spec(26f, 10f, 30f, 12f, 4f, 0f, 360f, 8f, 210f, repeatReach = 100f))
         assertTrue(placed.all { it.tuck == null })
     }
+
+    @Test fun windowSliceRangeMatchesFullHistoryLeadersAcrossBoundariesAndGaps() {
+        val durationMillis = 3L * hour
+        val chartWidth = 360f
+        val chipHeight = 26f
+        val gap = 4f
+        val maxChipWidth = 100f
+        val maxFoldMillis = kotlin.math.ceil(
+            (maxChipWidth + gap).toDouble() * durationMillis / chartWidth
+        ).toLong().coerceAtLeast(1L)
+
+        // 200 days x 10 entries/day (2,000 entries) with dense meal/bolus clusters separated by gaps.
+        val entries = ArrayList<JournalChipDensity.Entry>(2000)
+        val ids = LongArray(2000)
+        var nextId = 1L
+        for (day in 0 until 200) {
+            val baseMin = day * 24L * 60L
+            val offsets = longArrayOf(480, 485, 495, 510, 750, 755, 1080, 1090, 1105, 1120)
+            offsets.forEachIndexed { idx, offsetMin ->
+                val isMeal = idx % 2 == 0
+                val key = if (isMeal) "carbs" else if (idx % 4 == 1) "rapid" else "basal"
+                val w = if (isMeal) 88f else 72f
+                entries.add(
+                    JournalChipDensity.Entry(
+                        timestamp = (baseMin + offsetMin) * 60_000L,
+                        width = w,
+                        mergeKey = key,
+                        top = if (isMeal) 100f else 220f,
+                        height = if (isMeal) 38f else 26f,
+                        isMeal = isMeal,
+                    )
+                )
+                ids[entries.lastIndex] = nextId++
+            }
+        }
+        val timestamps = LongArray(entries.size) { entries[it].timestamp }
+        val fullLeaders = JournalChipDensity.leaders(entries, durationMillis, chartWidth, chipHeight, gap)
+
+        // Check 20 windows cutting directly through dense clusters across the whole history.
+        for (probeDay in listOf(0, 1, 17, 50, 99, 145, 199)) {
+            for (startMin in listOf(486L, 496L, 752L, 1092L)) {
+                val winStart = (probeDay * 24L * 60L + startMin) * 60_000L
+                val winEnd = winStart + durationMillis
+                val range = JournalChipDensity.windowSliceRange(timestamps, winStart, winEnd, maxFoldMillis)
+                assertTrue("slice should stay bounded (${range.count()})", range.count() < 40)
+                val slice = entries.subList(range.first, range.last + 1)
+                val sliceLeaders = JournalChipDensity.leaders(slice, durationMillis, chartWidth, chipHeight, gap)
+                for (localIdx in slice.indices) {
+                    val globalIdx = range.first + localIdx
+                    if (timestamps[globalIdx] in winStart..winEnd) {
+                        assertEquals(
+                            "mismatch at day=$probeDay globalIdx=$globalIdx",
+                            ids[fullLeaders[globalIdx]],
+                            ids[range.first + sliceLeaders[localIdx]],
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun windowSliceRangeRespectsLookbackCapAndHandlesEmptyWindows() {
+        val timestamps = LongArray(2000) { it * 60_000L } // 1 entry every minute, zero gaps
+        val capped = JournalChipDensity.windowSliceRange(
+            timestamps = timestamps,
+            windowStart = 1500L * 60_000L,
+            windowEnd = 1510L * 60_000L,
+            maxFoldMillis = 24L * hour,
+            maxLookback = 128,
+        )
+        assertEquals(1500 - 128, capped.first)
+        assertEquals(1510, capped.last)
+
+        assertTrue(
+            JournalChipDensity.windowSliceRange(timestamps, 5000L * 60_000L, 5100L * 60_000L, hour).isEmpty()
+        )
+        assertTrue(
+            JournalChipDensity.windowSliceRange(LongArray(0), 0L, hour, hour).isEmpty()
+        )
+    }
 }

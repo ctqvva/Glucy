@@ -16,14 +16,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 
-/** The date keeps its existing position; all top-of-plot labels follow its text baseline. */
+/** Static baseline offset inside the 32 dp date chip, independent of [backdropAlpha]. */
 @Composable
-internal fun chartHeaderTextBaseline(date: String, backdropAlpha: Float): Float {
+internal fun chartHeaderTextBaselineOffset(date: String): Float {
     val density = LocalDensity.current
     val heightPx = with(density) { 32.dp.roundToPx() }
     val style = MaterialTheme.typography.labelLarge
     val textMeasurer = rememberTextMeasurer()
-    val baselineOffsetPx = remember(date, style, heightPx, textMeasurer) {
+    return remember(date, style, heightPx, textMeasurer) {
         val text = textMeasurer.measure(
             text = date,
             style = style,
@@ -33,6 +33,13 @@ internal fun chartHeaderTextBaseline(date: String, backdropAlpha: Float): Float 
         )
         (heightPx - text.size.height) / 2f + text.firstBaseline
     }
+}
+
+/** The date keeps its existing position; all top-of-plot labels follow its text baseline. */
+@Composable
+internal fun chartHeaderTextBaseline(date: String, backdropAlpha: Float): Float {
+    val density = LocalDensity.current
+    val baselineOffsetPx = chartHeaderTextBaselineOffset(date)
     return with(density) { lerp(16.dp, 0.dp, backdropAlpha).toPx() } + baselineOffsetPx
 }
 
@@ -42,6 +49,15 @@ internal fun Modifier.chartHeaderBaseline(baselinePx: Int): Modifier = layout { 
     val firstBaseline = placeable[FirstBaseline]
     layout(placeable.width, placeable.height) {
         placeable.placeRelative(0, baselinePx - firstBaseline)
+    }
+}
+
+/** Layout-phase variant so scroll-driven baseline shifts never recompose header pills. */
+internal fun Modifier.chartHeaderBaseline(baselinePx: () -> Int): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val firstBaseline = placeable[FirstBaseline]
+    layout(placeable.width, placeable.height) {
+        placeable.placeRelative(0, baselinePx() - firstBaseline)
     }
 }
 
