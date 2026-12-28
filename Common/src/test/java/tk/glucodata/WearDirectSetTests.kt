@@ -419,6 +419,108 @@ class WearDirectSetTests {
         }
     }
 
+    @Test fun autoOwnerCompletesInitialDirectAfterClockRollbackUsingNewSourceReceipt() {
+        if (Applic.isWearable) return
+        withOwnershipParked {
+            val node = "auto-before-direct"
+            MessageSender.onCompanionEnabledChanged(true)
+            val preferences = Applic.app.getSharedPreferences("tk.glucodata_preferences", Context.MODE_PRIVATE)
+            val autoBefore = preferences.getBoolean(AutoSensorSwitch.PREF_KEY, false)
+            preferences.edit().putBoolean(AutoSensorSwitch.PREF_KEY, true).commit()
+            try {
+                WearProtocol.onPeerVersionReport(WearProtocol.handshake(), node)
+                SensorBluetooth.gattcallbacks.add(object : SuperGattCallback(first, 0L, 0) {
+                    override fun getReadingIntervalMinutes() = 1
+                })
+                SensorBluetooth.gattcallbacks.add(DexGattCallback(second, 0L))
+                val previous = System.currentTimeMillis()
+                val corrected = previous - 60 * 60_000L // much more than either acquisition budget
+                val autoOrder = OwnershipStamp(37L, 1000_000_000L, 1000L)
+                pair.forEach { id -> SensorOwnershipRuntime.onPeerReport(
+                    SensorOwnershipRuntime.encode(id, true, previous, autoOrder), node) }
+                reconcileOwnership()
+                pair.forEach { assertTrue("actual Auto peer proof must yield the phone", SensorOwnershipRuntime.hasStoodDown(it)) }
+                val pending = WearDirectSet.begin(node, true)!!
+                val baselines = pair.associateWith { SensorOwnershipRuntime.peerReadingProofSample(it, node) }
+                val route = WearDirectSet.commitPreparedAll(node, pending.epoch,
+                    pair.map { prepare(node, it, pending.epoch) }, baselines) { pair }!!
+                assertEquals(pair.associateWith { previous }, WearDirectSet.phoneIntent(node)!!.firstProofBaselines)
+                assertEquals(pair.associateWith { autoOrder }, WearDirectSet.phoneIntent(node)!!.proofOrders)
+                WearSensorClaimStatus.onRemoteStatus(node, WearDirectSet.ack(route))
+                val ack = WearDirectSet.phoneIntent(node)!!.ackElapsed
+                assertTrue(ack >= 0L)
+                fun tagged(id: String, order: OwnershipStamp?, sample: Long = corrected,
+                    generation: Long = route.generation, from: String = node) {
+                    WearSensorClaimStatus.onRemoteStatus(from, WearDirectSet.proofFrame(
+                        WearDirectSet.ReadingProof("phone", generation, id, sample, order = order)))
+                }
+                // Neither a legacy backward sample nor the pre-activation receipt
+                // in a newly constructed report can count as a fresh acquisition.
+                tagged(first, null)
+                tagged(first, autoOrder.copy(sentNanos = 1001_000_000L))
+                tagged(first, OwnershipStamp(37, 2000_000_000L, 2000), generation = route.generation - 1)
+                tagged(first, OwnershipStamp(37, 2000_000_000L, 2000), from = "other-watch")
+                assertTrue(WearDirectSet.phoneIntent(node)!!.provedSamples.isEmpty())
+                advanceSeconds(1)
+                val accepted = OwnershipStamp(37, 2000_000_000L, 2000)
+                tagged(first, accepted)
+                // phoneIntent re-decodes persisted metadata; do not discard the
+                // proof merely because its actual measurement is below baseline.
+                assertEquals(corrected, WearDirectSet.phoneIntent(node)!!.provedSamples[first])
+                assertEquals(accepted, WearDirectSet.phoneIntent(node)!!.proofOrders[first])
+                assertEquals(corrected, peerBook().get(node, first)!!.lastReadingMs)
+                tagged(first, accepted.copy(sentNanos = 9000_000_000L), sample = previous + 1)
+                assertEquals(corrected, WearDirectSet.phoneIntent(node)!!.provedSamples[first])
+                assertEquals(corrected, peerBook().get(node, first)!!.lastReadingMs)
+                // A new boot is source-wide, not just for the lane that reported
+                // it. An in-flight old-boot first proof cannot authorize another lane.
+                SensorOwnershipRuntime.onPeerReport(SensorOwnershipRuntime.encode(first, false, 0,
+                    OwnershipStamp(38, 1_000_000L, -1)), node)
+                tagged(second, OwnershipStamp(37, 3000_000_000L, 3000))
+                assertFalse(second in WearDirectSet.phoneIntent(node)!!.provedSamples)
+                val newBoot = OwnershipStamp(38, 5_000_000L, 5)
+                tagged(first, newBoot, corrected - 60_000L)
+                assertEquals(newBoot, WearDirectSet.phoneIntent(node)!!.proofOrders[first])
+                assertEquals(corrected - 60_000L, peerBook().get(node, first)!!.lastReadingMs)
+                // The already witnessed source boot is also durable across a
+                // phone-process restart, including as-yet unproved lanes.
+                peerBook().clear()
+                tagged(second, OwnershipStamp(37, 4000_000_000L, 4000))
+                assertFalse(second in WearDirectSet.phoneIntent(node)!!.provedSamples)
+                tagged(second, newBoot)
+                assertTrue(WearDirectSet.recordActivationProof(node, WearDirectSet.phoneIntent(node)!!))
+                assertEquals(ack, WearDirectSet.phoneIntent(node)!!.ackElapsed)
+                assertTrue(WearDirectSet.acquisitionCompleted(node, route))
+                // Previously proved lanes still require current-process refresh
+                // before accepting any delayed activation after phone restart.
+                peerBook().clear()
+                tagged(first, OwnershipStamp(38, 6_000_000L, 6), corrected - 120_000L)
+                assertEquals(newBoot, WearDirectSet.phoneIntent(node)!!.proofOrders[first])
+            } finally { preferences.edit().putBoolean(AutoSensorSwitch.PREF_KEY, autoBefore).commit() }
+        }
+    }
+
+    @Test fun watchInitialProofUsesActualAcceptedEventAfterAckDespiteBackwardMeasurement() {
+        android.provider.Settings.Global.putInt(Applic.app.contentResolver, android.provider.Settings.Global.BOOT_COUNT, 7)
+        val route = WearDirectSet.Snapshot(17, true, pair.associateWith { 17L })
+        val shared = Applic.app.getSharedPreferences("wear_direct_set", Context.MODE_PRIVATE)
+        val bytes = WearDirectSet.encode(route)
+        shared.edit().putString("watch.node", "phone").putString("watch.snapshot",
+            bytes.copyOfRange(1, bytes.size).toString(Charsets.UTF_8)).commit()
+        val preAckReceipt = android.os.SystemClock.elapsedRealtime()
+        advanceSeconds(1)
+        assertTrue(WearDirectSet.activateWatch("phone", route))
+        assertNull(WearDirectSet.readingProof(first, 100, 99, preAckReceipt))
+        advanceSeconds(1)
+        val actualReceipt = android.os.SystemClock.elapsedRealtime()
+        val proof = WearDirectSet.readingProof(first, 100, 99, actualReceipt)!!
+        assertEquals(99L, proof.sample)
+        assertEquals(17L, proof.generation)
+        assertEquals(7L, proof.order!!.boot)
+        assertEquals(actualReceipt, proof.order!!.receiptMs)
+        assertNull(WearDirectSet.readingProof(first, 99, 99)) // retained sample is not another receipt
+    }
+
     @Test fun alreadyReadingWatchReportsAdvancesOnlyForActiveSetAndOnlyDuringAcquisition() {
         val route = WearDirectSet.Snapshot(17, true, pair.associateWith { 17L })
         val bytes = WearDirectSet.encode(route)

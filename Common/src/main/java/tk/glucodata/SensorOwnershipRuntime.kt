@@ -45,6 +45,8 @@ internal fun resolveSensorHandoffUiState(
  * monotonic coordinates, never another device's wall clock or a glucose time. */
 internal data class OwnershipStamp(val boot: Long, val sentNanos: Long, val receiptMs: Long) {
     fun newerThan(other: OwnershipStamp) = boot > other.boot || boot == other.boot && sentNanos > other.sentNanos
+    // Acceptance identity is independent of the report's construction time.
+    fun receiptNewerThan(other: OwnershipStamp) = boot > other.boot || boot == other.boot && receiptMs > other.receiptMs
     val valid get() = boot in 0L..Int.MAX_VALUE.toLong() && sentNanos >= 0L && receiptMs in -1L..(sentNanos / 1_000_000L)
     val receiptAgeMs get() = sentNanos / 1_000_000L - receiptMs
     companion object {
@@ -159,6 +161,11 @@ internal class DirectPeerProofBook {
         if (generation == null) return valid(entry.report.lastReadingMs, entry.receivedElapsed)
         return entry.bound?.let { it.generation == generation && valid(it.sample, it.elapsed) } == true
     }
+
+    fun acceptanceOrder(node: String, serial: String): OwnershipStamp? = latest(node, serial)?.let { entry ->
+        entry.stamp?.copy(receiptMs = entry.highestReceipt)?.takeIf { it.valid }
+    }
+    fun sourceBoot(node: String): Long? = byNode[node]?.values?.mapNotNull { it.stamp?.boot }?.maxOrNull()
 
     fun confirmed(node: String, serial: String, generation: Long): Boolean =
         latest(node, serial)?.confirmedGeneration == generation
@@ -943,6 +950,11 @@ object SensorOwnershipRuntime {
 
     internal fun peerReadingProofSample(serial: String, node: String? = null): Long =
         (if (node == null) peerReportFor(serial) else directPeerProofs.get(node, serial))?.lastReadingMs ?: 0L
+
+    internal fun peerAcceptanceOrder(node: String, serial: String): OwnershipStamp? =
+        directPeerProofs.acceptanceOrder(node, serial)
+
+    internal fun peerSourceBoot(node: String): Long? = directPeerProofs.sourceBoot(node)
 
     /** A phone-side return for an automatically acquired lane has no Direct
      * preference to revoke. Yield this sensor only, never the watch's radio. */

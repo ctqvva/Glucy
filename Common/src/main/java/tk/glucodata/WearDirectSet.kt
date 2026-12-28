@@ -47,7 +47,10 @@ internal object WearDirectSet {
         val startedElapsed: Long = -1L, val ackElapsed: Long = -1L,
         val boot: String = "", val budgets: Map<String, Long> = emptyMap(),
         val provedSamples: Map<String, Long> = emptyMap(),
-        val restoreUntil: Long = -1L, val restoreBoot: String = "", val setupWait: SetupWait? = null)
+        val restoreUntil: Long = -1L, val restoreBoot: String = "", val setupWait: SetupWait? = null,
+        // Local metadata: pre-activation receipt boundary, then last accepted
+        // tagged receipt for this exact route. Never a measurement timestamp.
+        val proofOrders: Map<String, OwnershipStamp> = emptyMap())
     internal data class Return(val sensor: String, val token: Long)
     internal data class ReadingProof(val node: String, val generation: Long, val sensor: String, val sample: Long,
         val watchBoot: String = "", val order: OwnershipStamp? = null)
@@ -123,15 +126,22 @@ internal object WearDirectSet {
                 it in DirectAcquisitionBudget.MIN_MS..DirectAcquisitionBudget.MAX_MS
             } ?: DirectAcquisitionBudget.MAX_MS
         }
+        val savedOrders = root.optJSONObject("proofOrders")
+        val orders = snapshot.lanes.keys.mapNotNull { id ->
+            savedOrders?.optJSONArray(id)?.takeIf { it.length() == 3 }?.let {
+                OwnershipStamp(it.optLong(0, -1), it.optLong(1, -1), it.optLong(2, -2)).takeIf { order -> order.valid }
+            }?.let { id to it }
+        }.toMap()
         val proof = root.optJSONObject("provedSamples")
         val proved = snapshot.lanes.keys.mapNotNull { id ->
-            proof?.optLong(id, 0L)?.takeIf { it > baselines.getValue(id) }?.let { id to it }
+            proof?.optLong(id, 0L)?.takeIf { it > 0L && (it > baselines.getValue(id) ||
+                orders[id]?.receiptMs?.let { receipt -> receipt >= 0L } == true) }?.let { id to it }
         }.toMap()
         Intent(snapshot, root.optLong("epoch", snapshot.generation), baselines, root.optLong("startedElapsed", -1L),
             root.optLong("ackElapsed", -1L), root.optString("boot"), budgets, proved,
             root.optLong("restoreUntil", -1L), root.optString("restoreBoot"), root.optJSONArray("setupRoster")?.let { roster ->
                 SetupWait((0 until roster.length()).map { roster.getString(it) }.toSet(), root.getLong("setupUntilElapsed"))
-            })
+            }, orders)
     }.getOrNull()
     internal fun phoneNodes(): Set<String> = prefs()?.all?.keys.orEmpty().filter { it.startsWith("phone.") }
         .map { it.removePrefix("phone.") }.toSet()
@@ -180,7 +190,9 @@ internal object WearDirectSet {
     private fun phoneFrame(state: Intent): String = frame(state.snapshot).put("epoch", state.epoch)
         .put("startedElapsed", state.startedElapsed).put("ackElapsed", state.ackElapsed).put("boot", state.boot)
         .put("firstProofBaselines", JSONObject(state.firstProofBaselines)).put("budgets", JSONObject(state.budgets))
-        .put("provedSamples", JSONObject(state.provedSamples))
+        .put("provedSamples", JSONObject(state.provedSamples)).put("proofOrders", JSONObject().apply {
+            state.proofOrders.forEach { (id, order) -> put(id, JSONArray(listOf(order.boot, order.sentNanos, order.receiptMs))) }
+        })
         .put("restoreUntil", state.restoreUntil).put("restoreBoot", state.restoreBoot).apply {
             state.setupWait?.let { put("setupRoster", JSONArray(it.roster)).put("setupUntilElapsed", it.untilElapsed) }
         }.toString()
@@ -374,7 +386,8 @@ internal object WearDirectSet {
         }.getOrDefault(0)) }
         val unarmed = SensorBluetooth.blueone?.bluetoothStarted != true
         state.copy(snapshot = snapshot, startedElapsed = SystemClock.elapsedRealtime(), boot = bootMarker(), budgets = budgets, setupWait = null,
-            firstProofBaselines = required.associateWith { baselines[it]?.coerceAtLeast(0L) ?: 0L })
+            firstProofBaselines = required.associateWith { baselines[it]?.coerceAtLeast(0L) ?: 0L },
+            proofOrders = required.mapNotNull { id -> SensorOwnershipRuntime.peerAcceptanceOrder(node, id)?.let { id to it } }.toMap())
             .takeIf { savePhone(node, it) }?.snapshot?.also { committed ->
                 if (unarmed) preparedWhileUnarmed[node] = committed
             }
@@ -614,8 +627,18 @@ internal object WearDirectSet {
     @Synchronized internal fun acceptActivationProof(node: String, id: String, generation: Long, sample: Long, order: OwnershipStamp? = null): Boolean {
         val state = phoneIntent(node) ?: return false
         val now = SystemClock.elapsedRealtime()
-        if (state.snapshot.lanes[id] != generation || state.boot != bootMarker() ||
-            sample <= (state.firstProofBaselines[id] ?: 0L) || sample <= (state.provedSamples[id] ?: 0L)) return false
+        if (state.snapshot.lanes[id] != generation || state.boot != bootMarker() || sample <= 0L) return false
+        val boundary = state.proofOrders[id]
+        if (order != null) {
+            if (!order.valid || order.receiptMs < 0L || boundary?.let { !order.receiptNewerThan(it) } == true ||
+                state.proofOrders.values.any { order.boot < it.boot } ||
+                SensorOwnershipRuntime.peerSourceBoot(node)?.let { order.boot < it } == true) return false
+        } else {
+            // Legacy proof still needs the old measurement boundary. Once a
+            // stamped lane has proved, unordered retries cannot renew it.
+            if (sample <= (state.firstProofBaselines[id] ?: 0L) || sample <= (state.provedSamples[id] ?: 0L) ||
+                boundary != null && id in state.provedSamples) return false
+        }
         // A delayed packet from before a phone restart is not a response to
         // this process. An already-proved lane must refresh its current state.
         if ((id in state.provedSamples || acquisitionCompleted(node, state.snapshot)) &&
@@ -626,9 +649,10 @@ internal object WearDirectSet {
         // Update current ownership before exposing the durable first-proof bit;
         // otherwise reconciliation could briefly return an actually acquired lane.
         SensorOwnershipRuntime.onDirectReadingProof(node, id, sample, generation, preserveStandDown = true, stamp = order)
-        // A proved lane stays proved; remember its greatest accepted sample so
-        // a duplicate or reordered older proof cannot refresh current ownership.
-        val next = state.copy(provedSamples = state.provedSamples + (id to sample))
+        // Preserve the actual measurement and historical maximum; source order
+        // is the replay boundary even when the watch clock moved backward.
+        val next = state.copy(provedSamples = state.provedSamples + (id to maxOf(state.provedSamples[id] ?: 0L, sample)),
+            proofOrders = if (order != null) state.proofOrders + (id to order) else state.proofOrders)
         if (prefs()?.edit()?.putString(phoneKey(node), phoneFrame(next))?.commit() != true) return false
         clearRestoreIfConfirmed(node, next)
         return true
@@ -722,14 +746,21 @@ internal object WearDirectSet {
      * A retained sample, ordinary heartbeat, or delayed previous-generation report is not proof. */
     @Synchronized internal fun readingProof(serial: String, previous: Long, sample: Long, acceptedElapsed: Long = SystemClock.elapsedRealtime()): ReadingProof? {
         val shared = prefs() ?: return null
-        if (sample <= previous) return null
+        if (sample <= 0L || sample == previous) return null
+        val now = SystemClock.elapsedRealtime()
+        if (acceptedElapsed !in 0L..now) return null
         val node = watchNode() ?: return null
         val route = watchSnapshot()?.takeIf(::watchActivated) ?: return null
         val lane = route.lanes.keys.firstOrNull { SensorIdentity.matches(it, serial) } ?: return null
-        val boot = refreshWatchProofClock(node, route) ?: return null
-        if (!DirectAcquisitionBudget.validElapsed(shared.getLong("watch.startElapsed", -1L),
-                SystemClock.elapsedRealtime(), DirectAcquisitionBudget.WATCH_PROOF_MS)) return null
-        return ReadingProof(node, route.generation, lane, sample, boot, OwnershipStamp.capture(acceptedElapsed))
+        val boot = refreshWatchProofClock(node, route, acceptedElapsed) ?: return null
+        val start = shared.getLong("watch.startElapsed", -1L)
+        // A callback captured before the delivered ACK is not acquisition even
+        // if its proof construction raced with activation.
+        if (!DirectAcquisitionBudget.validElapsed(start, now, DirectAcquisitionBudget.WATCH_PROOF_MS) ||
+            !DirectAcquisitionBudget.validElapsed(start, acceptedElapsed, DirectAcquisitionBudget.WATCH_PROOF_MS)) return null
+        val order = OwnershipStamp.capture(acceptedElapsed)
+        if (sample < previous && order == null) return null // legacy sender must advance measurement time
+        return ReadingProof(node, route.generation, lane, sample, boot, order)
     }
     internal fun proofFrame(p: ReadingProof): ByteArray = wire(0, JSONObject().put("kind", "proof")
         .put("generation", p.generation).put("sensor", p.sensor).put("sample", p.sample).apply {
@@ -943,7 +974,8 @@ internal object WearDirectSet {
             }
             "proof" -> {
                 val order = OwnershipStamp(root.optLong("orderBoot", -1L), root.optLong("orderSent", -1L),
-                    root.optLong("orderReceipt", -1L)).takeIf { it.valid }
+                    root.optLong("orderReceipt", -1L)).takeIf { it.valid && it.receiptMs >= 0L }
+                if (order == null && (root.has("orderBoot") || root.has("orderSent") || root.has("orderReceipt"))) return true
                 acceptActivationProof(node, root.optString("sensor"), root.optLong("generation"), root.optLong("sample"), order)
             }
             "return" -> {
@@ -979,12 +1011,13 @@ internal object WearDirectSet {
     /** The persisted, delivered ACK remains authorization across reboot, even
      * when the phone is unavailable. Rebase only the watch-local emission
      * window, never the phone's acquisition deadline or the route revision. */
-    @Synchronized private fun refreshWatchProofClock(node: String, snapshot: Snapshot): String? {
+    @Synchronized private fun refreshWatchProofClock(node: String, snapshot: Snapshot,
+        bootStartElapsed: Long = SystemClock.elapsedRealtime()): String? {
         val shared = prefs() ?: return null
         if (watchNode() != node || !watchActivated(snapshot)) return null
         val boot = bootMarker()
         if (shared.getString("watch.boot", "") != boot &&
-            !shared.edit().putString("watch.boot", boot).putLong("watch.startElapsed", SystemClock.elapsedRealtime()).commit()) return null
+            !shared.edit().putString("watch.boot", boot).putLong("watch.startElapsed", bootStartElapsed).commit()) return null
         return boot
     }
 
