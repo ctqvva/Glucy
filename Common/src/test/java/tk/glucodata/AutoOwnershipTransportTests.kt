@@ -187,9 +187,11 @@ class AutoOwnershipTransportTests {
         addReceiver.invoke(holder)
         try {
             val sample = System.currentTimeMillis()
+            var acceptedElapsed = -1L
             Transport.ready = CountDownLatch(2)
             executor.submit {
                 intermittent.connectForTest(); connected.connectForTest()
+                acceptedElapsed = android.os.SystemClock.elapsedRealtime()
                 intermittent.accept(sample)
                 // A five-minute driver hanging up between readings is NOT radio loss.
                 intermittent.ordinaryDisconnect()
@@ -203,6 +205,8 @@ class AutoOwnershipTransportTests {
             val acceptedAt = SensorOwnershipRuntime.localReadingArrivalMs(periodic, sample)
             assertNotNull(acceptedAt)
             assertTrue(SensorOwnershipRuntime.canRetryLocalReadingProof(periodic, sample))
+            assertTrue(SensorOwnershipRuntime.canRetryLocalReadingProof(periodic, sample, acceptedElapsed))
+            assertFalse(SensorOwnershipRuntime.canRetryLocalReadingProof(periodic, sample, acceptedElapsed + 1L))
             assertTrue(SensorOwnershipRuntime.hasRecentLocalReadingAtWireTime(periodic, sample / 1000L, 120_000L))
             // Exercise the actual registered OS radio receiver, not an ordinary GATT callback.
             started.setBoolean(SensorOwnershipRuntime, true)
@@ -216,6 +220,7 @@ class AutoOwnershipTransportTests {
             assertEquals(acceptedAt, SensorOwnershipRuntime.localReadingArrivalMs(periodic, sample))
             assertNull(SensorOwnershipRuntime.freshLocalReadingSample(periodic))
             assertFalse(SensorOwnershipRuntime.canRetryLocalReadingProof(periodic, sample))
+            assertFalse(SensorOwnershipRuntime.canRetryLocalReadingProof(periodic, sample, acceptedElapsed))
             assertFalse("queued tail cannot mark old receipt as live after adapter OFF",
                 SensorOwnershipRuntime.hasRecentLocalReadingAtWireTime(periodic, sample / 1000L, 120_000L))
             // Wear transport remains reachable (e.g. Wi-Fi). A newly discovered
