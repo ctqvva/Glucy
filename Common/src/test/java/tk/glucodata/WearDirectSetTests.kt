@@ -1530,18 +1530,37 @@ class WearDirectSetTests {
             SensorOwnershipRuntime.onPeerReport(peerWire(second, true, 102), node)
             reconcile.invoke(SensorOwnershipRuntime)
             assertFalse(SensorOwnershipRuntime.hasStoodDown(second))
-            // A real negative received before a newly issued challenge does not
-            // permanently fence recovery. The watch now answers the new nonce.
-            SensorOwnershipRuntime.onPeerReport(peerWire(second, false, 102), node)
-            advanceSeconds(1)
-            val newFrame = WearDirectSet.restoreFrame(node, route)!!
-            val fresh = org.json.JSONObject(newFrame.copyOfRange(1, newFrame.size).toString(Charsets.UTF_8)).getString("refresh")
-            assertNotEquals(nonce, fresh)
-            assertEquals(deadline, WearDirectSet.phoneIntent(node)!!.restoreUntil) // no renewed wait
-            WearSensorClaimStatus.onRemoteStatus(node, WearDirectSet.ack(route, nonce, mapOf(second to 102L)))
-            assertEquals(0L, WearDirectSet.pendingLaneRemaining(node, second, route.generation))
-            WearSensorClaimStatus.onRemoteStatus(node, WearDirectSet.ack(route, fresh, mapOf(second to 99L)))
-            assertNull(WearDirectSet.pendingLaneRemaining(node, second, route.generation))
+            // The refresh IO worker is independent of the parked ownership executor.
+            // Hold the real route monitor while exercising both exact orderings:
+            // a new challenge issued before a negative, and one issued after it.
+            synchronized(WearDirectSet) {
+                fun probeNonce(): String = org.json.JSONObject(WearDirectSet.restoreFrame(node, route)!!
+                    .let { it.copyOfRange(1, it.size) }.toString(Charsets.UTF_8)).getString("refresh")
+                val overlapping = probeNonce()
+                assertNotEquals(nonce, overlapping)
+                SensorOwnershipRuntime.onPeerReport(peerWire(second, false, 102), node)
+                advanceSeconds(1)
+                assertEquals(overlapping, probeNonce())
+                WearSensorClaimStatus.onRemoteStatus(node, WearDirectSet.ack(route, nonce, mapOf(second to 102L)))
+                assertEquals(0L, WearDirectSet.pendingLaneRemaining(node, second, route.generation))
+                // A nonce-only positive overlapping a newer negative is ambiguous.
+                WearSensorClaimStatus.onRemoteStatus(node, WearDirectSet.ack(route, overlapping, mapOf(second to 99L)))
+                assertEquals(0L, WearDirectSet.pendingLaneRemaining(node, second, route.generation))
+                assertFalse(book.get(node, second)!!.owns)
+                reconcile.invoke(SensorOwnershipRuntime)
+                assertFalse(SensorOwnershipRuntime.hasStoodDown(second))
+
+                // Expire the overlapping probe, then issue one strictly after the
+                // negative. It may report a different measurement clock without
+                // extending the original fallback deadline or erasing history proof.
+                advanceSeconds(DirectAcquisitionBudget.RESTORE_MS / 1000L)
+                MessageSender.onCompanionEnabledChanged(true)
+                val fresh = probeNonce()
+                assertNotEquals(overlapping, fresh)
+                assertEquals(deadline, WearDirectSet.phoneIntent(node)!!.restoreUntil)
+                WearSensorClaimStatus.onRemoteStatus(node, WearDirectSet.ack(route, fresh, mapOf(second to 99L)))
+                assertNull(WearDirectSet.pendingLaneRemaining(node, second, route.generation))
+            }
             assertEquals(99L, book.get(node, second)!!.lastReadingMs)
             assertEquals(101L, WearDirectSet.phoneIntent(node)!!.provedSamples[second])
             reconcile.invoke(SensorOwnershipRuntime)
