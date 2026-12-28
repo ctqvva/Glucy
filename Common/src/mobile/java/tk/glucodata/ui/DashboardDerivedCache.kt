@@ -38,17 +38,25 @@ internal class DashboardDerivedCache {
     private var smoothedPoints: List<GlucosePoint>? = null
     private var smoothedWindow: Int = Int.MIN_VALUE
     private var smoothedCollapse: Int = Int.MIN_VALUE
+    private var smoothedCollapseBucket: Long = Long.MIN_VALUE
     private var smoothedResult: List<GlucosePoint>? = null
 
     fun smoothedConsumerHistory(
         points: List<GlucosePoint>,
         evaluationSmoothingMinutes: Int,
         evaluationCollapseMinutes: Int,
+        nowMillis: Long = System.currentTimeMillis(),
         compute: () -> List<GlucosePoint>,
     ): List<GlucosePoint> {
+        val collapseBucket = if (evaluationCollapseMinutes > 0) {
+            nowMillis / (evaluationCollapseMinutes * 60_000L)
+        } else {
+            Long.MIN_VALUE
+        }
         if (smoothedPoints === points &&
             smoothedWindow == evaluationSmoothingMinutes &&
-            smoothedCollapse == evaluationCollapseMinutes
+            smoothedCollapse == evaluationCollapseMinutes &&
+            smoothedCollapseBucket == collapseBucket
         ) {
             smoothedResult?.let { return it }
         }
@@ -56,6 +64,7 @@ internal class DashboardDerivedCache {
         smoothedPoints = points
         smoothedWindow = evaluationSmoothingMinutes
         smoothedCollapse = evaluationCollapseMinutes
+        smoothedCollapseBucket = collapseBucket
         smoothedResult = computed
         return computed
     }

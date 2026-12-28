@@ -660,15 +660,23 @@ fun DashboardScreen(
             adaptive = predictionAdaptiveEnabled
         )
     }
+    val consumerCollapseNowMs = if (evaluationCollapseMinutes > 0) System.currentTimeMillis() else 0L
+    val consumerCollapseBucket = if (evaluationCollapseMinutes > 0) {
+        consumerCollapseNowMs / (evaluationCollapseMinutes * 60_000L)
+    } else {
+        Long.MIN_VALUE
+    }
     val consumerHistory = remember(
         glucoseHistory,
         evaluationSmoothingMinutes,
-        evaluationCollapseMinutes
+        evaluationCollapseMinutes,
+        consumerCollapseBucket,
     ) {
         viewModel.derivedCache.smoothedConsumerHistory(
             points = glucoseHistory,
             evaluationSmoothingMinutes = evaluationSmoothingMinutes,
             evaluationCollapseMinutes = evaluationCollapseMinutes,
+            nowMillis = consumerCollapseNowMs,
         ) {
             buildSmoothedConsumerHistory(
                 points = glucoseHistory,

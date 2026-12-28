@@ -63,12 +63,16 @@ class ChartResolutionCacheTests {
         assertEquals(1, firstVisible.size)
 
         var smoothCalls = 0
-        val s1 = cache.smoothedConsumerHistory(points, 5, 0) { smoothCalls++; points.take(1) }
-        val s2 = cache.smoothedConsumerHistory(points, 5, 0) { smoothCalls++; points.take(1) }
+        val bucketMs = 5 * 60_000L
+        val s1 = cache.smoothedConsumerHistory(points, 5, 5, nowMillis = bucketMs + 10_000L) { smoothCalls++; points.take(1) }
+        val s2 = cache.smoothedConsumerHistory(points, 5, 5, nowMillis = bucketMs + 20_000L) { smoothCalls++; points.take(1) }
         assertSame(s1, s2)
         assertEquals(1, smoothCalls)
-        cache.smoothedConsumerHistory(points, 10, 0) { smoothCalls++; points.take(1) }
+        // Crossing into the next collapse bucket invalidates the cache so newly closed readings appear.
+        cache.smoothedConsumerHistory(points, 5, 5, nowMillis = bucketMs * 2 + 1_000L) { smoothCalls++; points }
         assertEquals(2, smoothCalls)
+        cache.smoothedConsumerHistory(points, 10, 0) { smoothCalls++; points.take(1) }
+        assertEquals(3, smoothCalls)
 
         var predCalls = 0
         val settings = PredictiveSimulationSettings(enabled = true, trendMomentumEnabled = true)
