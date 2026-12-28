@@ -716,7 +716,7 @@ object SensorOwnershipRuntime {
 
     /** Wear's wire drops milliseconds; do not identify a different row in the same minute. */
     internal fun hasRecentLocalReadingAtWireTime(serial: String, sampleSec: Long, maxAgeMs: Long): Boolean {
-        val receipt = localReadingSeenAt[key(serial)] ?: return false
+        val receipt = localReadingSeenAt[key(serial)]?.takeIf(::currentRadioReceipt) ?: return false
         return receipt.sampleTimeMs / 1000L == sampleSec &&
             System.currentTimeMillis() - receipt.arrivalTimeMs in 0L..maxAgeMs
     }

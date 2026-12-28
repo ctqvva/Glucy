@@ -203,6 +203,7 @@ class AutoOwnershipTransportTests {
             val acceptedAt = SensorOwnershipRuntime.localReadingArrivalMs(periodic, sample)
             assertNotNull(acceptedAt)
             assertTrue(SensorOwnershipRuntime.canRetryLocalReadingProof(periodic, sample))
+            assertTrue(SensorOwnershipRuntime.hasRecentLocalReadingAtWireTime(periodic, sample / 1000L, 120_000L))
             // Exercise the actual registered OS radio receiver, not an ordinary GATT callback.
             started.setBoolean(SensorOwnershipRuntime, true)
             Transport.ready = CountDownLatch(2)
@@ -215,6 +216,8 @@ class AutoOwnershipTransportTests {
             assertEquals(acceptedAt, SensorOwnershipRuntime.localReadingArrivalMs(periodic, sample))
             assertNull(SensorOwnershipRuntime.freshLocalReadingSample(periodic))
             assertFalse(SensorOwnershipRuntime.canRetryLocalReadingProof(periodic, sample))
+            assertFalse("queued tail cannot mark old receipt as live after adapter OFF",
+                SensorOwnershipRuntime.hasRecentLocalReadingAtWireTime(periodic, sample / 1000L, 120_000L))
             // Wear transport remains reachable (e.g. Wi-Fi). A newly discovered
             // peer must hear OFF, not a retained positive sample from a radio
             // which is known to be unavailable for reading the sensor.
@@ -233,6 +236,7 @@ class AutoOwnershipTransportTests {
             executor.submit { intermittent.accept(queued) }.get(5, TimeUnit.SECONDS)
             assertNotNull(SensorOwnershipRuntime.localReadingArrivalMs(periodic, queued))
             assertNull(SensorOwnershipRuntime.freshLocalReadingSample(periodic))
+            assertFalse(SensorOwnershipRuntime.hasRecentLocalReadingAtWireTime(periodic, queued / 1000L, 120_000L))
             radio(true)
             assertTrue(adapter.isEnabled)
             assertNull(SensorOwnershipRuntime.freshLocalReadingSample(periodic))
@@ -245,6 +249,7 @@ class AutoOwnershipTransportTests {
             }.get(5, TimeUnit.SECONDS)
             assertTrue(Transport.ready.await(4, TimeUnit.SECONDS))
             assertEquals(false, Transport.reports[restoredPeer to periodic]?.second)
+            assertFalse(SensorOwnershipRuntime.hasRecentLocalReadingAtWireTime(periodic, queued / 1000L, 120_000L))
             org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(1))
             val newSample = System.currentTimeMillis()
             Transport.ready = CountDownLatch(1)
@@ -255,6 +260,7 @@ class AutoOwnershipTransportTests {
             assertEquals(true, Transport.reports[restoredPeer to periodic]?.second)
             assertEquals(newSample, Transport.reports[restoredPeer to periodic]?.third)
             assertEquals(newSample, SensorOwnershipRuntime.freshLocalReadingSample(periodic))
+            assertTrue(SensorOwnershipRuntime.hasRecentLocalReadingAtWireTime(periodic, newSample / 1000L, 120_000L))
         } finally {
             removeReceiver.invoke(holder)
             started.setBoolean(SensorOwnershipRuntime, wasStarted)
