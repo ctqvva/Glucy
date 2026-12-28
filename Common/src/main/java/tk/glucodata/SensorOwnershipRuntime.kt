@@ -783,8 +783,12 @@ object SensorOwnershipRuntime {
         // The global watch policy forbids every unassigned lane with Auto off.
         // Enforce it even before reconciliation marks the release (cold or
         // newly materialized callbacks, or a GATT already queued at route OFF).
-        // A null preference is legacy standalone, not a modern OFF route.
-        return Applic.isWearable && !autoSwitchEnabled() && WearDirectSet.watchPrefers(target) == false
+        if (!Applic.isWearable || autoSwitchEnabled()) return false
+        WearDirectSet.watchPrefers(target)?.let { return !it }
+        // The first setup can arrive before any modern route. Only a lane
+        // actually prepared by the phone is standby; standalone legacy sensors
+        // still collect, and an explicit legacy Direct preference remains valid.
+        return WearDirectSetup.isPreparedLane(target) && !WearSensorClaim.prefersSensor(target)
     }
 
     /** Phone-side status only: the requested watch lane is back on the phone.
@@ -1416,7 +1420,8 @@ object SensorOwnershipRuntime {
             val holds = holdsSensor(serial, now)
             val intent = if (returnUntil != null) SensorOwnershipPolicy.Intent.YIELD
                          else if (!Applic.isWearable) phoneReturnIntent(ordinaryIntent, phoneReturnUntil[id], now)
-                         else if (directSet != null) globalSetWatchIntent(ordinaryIntent, autoSwitch)
+                         else if (directSet != null || (ordinaryIntent == SensorOwnershipPolicy.Intent.TAKE && WearDirectSetup.isPreparedLane(serial)))
+                             globalSetWatchIntent(ordinaryIntent, autoSwitch)
                          else if (ordinaryIntent == SensorOwnershipPolicy.Intent.PREFER) {
                              // Retain the legacy single-lane lease only for older peers. An available phone gets
                              // a genuine recovery window even before its first sample.

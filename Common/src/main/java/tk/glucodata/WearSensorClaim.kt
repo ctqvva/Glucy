@@ -482,6 +482,7 @@ object WearSensorClaim {
     @JvmStatic
     fun restoreOnStart() {
         if (!Applic.isWearable) return
+        WearDirectSetup.prunePreparedLanesOnRestore()
         if (WearDirectSet.watchSnapshot() != null) {
             WearDirectSet.watchNode()?.let { WearDirectSet.onPeerAvailable(it) }
             AutoSensorSwitch.keepWatchRadioArmed("restore direct set")

@@ -153,6 +153,7 @@ object ManagedSensorHandoff {
         val requireCompatibleCheckpoint = directTarget != null
         val ctx = context ?: Applic.app ?: return false
         if (data == null) return false
+        var newlyPrepared: String? = null
         return runCatching {
             val root = JSONObject(String(data, StandardCharsets.UTF_8))
             val version = root.optInt("version", 0)
@@ -212,6 +213,17 @@ object ManagedSensorHandoff {
                 readsHere = { SensorOwnershipRuntime.readsLocally(it) },
             )
             if (directTarget != null && incomingMedtrumId != null && !applyMedtrum) return@runCatching false
+            // A new managed record provisioned from the phone is standby until
+            // the route or Auto permits BLE. Do not mark an already-local setup
+            // just because a refresh or an unsuccessful request named it.
+            if (Applic.isWearable && directTarget != null && parts.managed && managedSensor != null &&
+                ManagedSensorIdentityRegistry.resolvePersistedFamily(managedSensor) == null &&
+                SensorBluetooth.mygatts().none { it is tk.glucodata.drivers.ManagedBluetoothSensorDriver &&
+                    SensorIdentity.matches(it.SerialNumber, managedSensor) }) {
+                // Before import: callback materialization (even on restart) must see the provenance.
+                if (!WearDirectSetup.rememberPreparedLane(ctx, managedSensor)) return@runCatching false
+                newlyPrepared = managedSensor
+            }
             if (incomingMedtrumId != null && !applyMedtrum) {
                 Log.i(LOG_ID, "handoff skipped Medtrum entries: already reading ${localMedtrumId ?: incomingMedtrumId} here")
             }
@@ -366,6 +378,10 @@ object ManagedSensorHandoff {
         }.getOrElse { th ->
             Log.stack(LOG_ID, "applyIncoming", th)
             false
+        }.also {
+            // If preparation failed before creating a record, nothing was imported.
+            newlyPrepared?.takeIf { id -> ManagedSensorIdentityRegistry.resolvePersistedFamily(id) == null }
+                ?.let { id -> WearDirectSetup.forgetPreparedLane(ctx, id) }
         }
     }
 

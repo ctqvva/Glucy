@@ -129,6 +129,7 @@ object ManagedSensorIdentityRegistry {
                 )
             }
         }
+        tk.glucodata.WearDirectSetup.forgetPreparedLane(context, sensorId)
         ManagedSensorViewModeStore.clear(context, sensorId)
         SensorIdentity.invalidateCaches()
         // Removals never propagated to the watch: its handoff-synced record

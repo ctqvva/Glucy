@@ -31,6 +31,46 @@ internal object WearDirectSetup {
     private val pending = ConcurrentHashMap<String, Pending>()
     private fun prefs() = Applic.app?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    // Setup can precede the first route by several lanes, or survive a restart
+    // after preparation failed. Retain the identity of each imported standby
+    // lane, not just the last receipt for a node; it is not permission to dial.
+    private const val PREPARED_LANES = "prepared.lanes"
+    private val preparedLock = Any()
+
+    internal fun rememberPreparedLane(context: Context, serial: String): Boolean {
+        if (!Applic.isWearable) return true
+        val id = SensorIdentity.canonicalSensorId(serial)?.takeIf(SensorIdentity::isUsableSensorId) ?: return false
+        val shared = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return synchronized(preparedLock) {
+            val lanes = shared.getStringSet(PREPARED_LANES, emptySet()).orEmpty()
+            id in lanes || shared.edit().putStringSet(PREPARED_LANES, lanes + id).commit()
+        }
+    }
+
+    internal fun isPreparedLane(serial: String): Boolean =
+        prefs()?.getStringSet(PREPARED_LANES, emptySet()).orEmpty().any { SensorIdentity.matches(it, serial) }
+
+    /** A process may have died after marking but before importing its record.
+     * Drop only absent records, on the serialized native operation queue. */
+    internal fun prunePreparedLanesOnRestore() {
+        val context = Applic.app ?: return
+        MessageReceiver.runNativeOp("restore prepared lanes") {
+            prefs()?.getStringSet(PREPARED_LANES, emptySet()).orEmpty()
+                .filter { tk.glucodata.drivers.ManagedSensorIdentityRegistry.resolvePersistedFamily(it) == null }
+                .forEach { forgetPreparedLane(context, it) }
+        }
+    }
+
+    internal fun forgetPreparedLane(context: Context, serial: String?) {
+        if (!Applic.isWearable || serial == null) return
+        val shared = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        synchronized(preparedLock) {
+            val lanes = shared.getStringSet(PREPARED_LANES, emptySet()).orEmpty()
+            val kept = lanes.filterNot { SensorIdentity.matches(it, serial) }.toSet()
+            if (kept != lanes) shared.edit().putStringSet(PREPARED_LANES, kept).commit()
+        }
+    }
+
     /** Called under the route monitor, before starting any transfer. */
     @Synchronized
     fun begin(nodeId: String, serial: String, routeEpoch: Long? = null): Pending? {
