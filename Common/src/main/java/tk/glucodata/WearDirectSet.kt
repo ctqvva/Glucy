@@ -767,7 +767,7 @@ internal object WearDirectSet {
             p.order?.let { put("orderBoot", it.boot).put("orderSent", it.sentNanos).put("orderReceipt", it.receiptMs) }
         })
     internal suspend fun deliverProof(p: ReadingProof,
-        localFresh: () -> Boolean = { SensorOwnershipRuntime.canRetryLocalReadingProof(p.sensor, p.sample) },
+        localFresh: () -> Boolean = { SensorOwnershipRuntime.canRetryLocalReadingProof(p.sensor, p.sample, p.order?.receiptMs) },
         send: (ByteArray) -> Boolean, wait: suspend () -> Unit) {
         val payload = proofFrame(p)
         while (watchNode() == p.node && watchSnapshot()?.let { route ->

@@ -1665,6 +1665,7 @@ class WearDirectSetTests {
 
     @Test fun continuousProofRetriesAcrossARealGattDisconnect() = kotlinx.coroutines.runBlocking {
         if (!Applic.isWearable) return@runBlocking
+        android.provider.Settings.Global.putInt(Applic.app.contentResolver, android.provider.Settings.Global.BOOT_COUNT, 7)
         val id = "SIBI:RETRYCONNECTED"
         val route = WearDirectSet.Snapshot(74, true, mapOf(id to 74L))
         assertTrue(WearDirectSet.watchApply("phone", WearDirectSet.encode(route)))
@@ -1694,7 +1695,13 @@ class WearDirectSetTests {
         callback.accepted(sample + 1)
         WearDirectSet.deliverProof(proof, send = { sent.add(it); true }, wait = { error("obsolete proof") })
         assertEquals(2, sent.size)
-        val next = WearDirectSet.readingProof(id, sample, sample + 1)!!
+        // The corrected clock can revisit the original timestamp. Only the
+        // new acceptance receipt may be retried, not the superseded tag.
+        advanceSeconds(1)
+        callback.accepted(sample)
+        WearDirectSet.deliverProof(proof, send = { sent.add(it); true }, wait = { error("obsolete receipt") })
+        assertEquals(2, sent.size)
+        val next = WearDirectSet.readingProof(id, sample + 1, sample)!!
         SensorOwnershipRuntime::class.java.getDeclaredMethod("release", String::class.java)
             .apply { isAccessible = true }.invoke(SensorOwnershipRuntime, id)
         WearDirectSet.deliverProof(next, send = { sent.add(it); true }, wait = { error("released proof") })

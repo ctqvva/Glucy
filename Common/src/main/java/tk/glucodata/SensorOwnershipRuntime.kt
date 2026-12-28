@@ -720,8 +720,10 @@ object SensorOwnershipRuntime {
     /** Acquisition proof was captured on the accepted-reading callback. A
      * transient GATT disconnect cannot erase that fact; the route's original
      * deadline bounds retries. A release or any superseding receipt invalidates it. */
-    internal fun canRetryLocalReadingProof(serial: String, sample: Long): Boolean =
-        sample > 0L && !releaseState.isReleased(serial) && localReadingSeenAt[key(serial)]?.sampleTimeMs == sample
+    internal fun canRetryLocalReadingProof(serial: String, sample: Long, receiptMs: Long? = null): Boolean =
+        sample > 0L && !releaseState.isReleased(serial) && localReadingSeenAt[key(serial)]?.let {
+            it.sampleTimeMs == sample && (receiptMs == null || it.arrivalElapsedMs == receiptMs)
+        } == true
 
     /** Receipt for the same reading, allowing Room's minute-aligned timestamp. */
     internal fun localReadingArrivalMs(serial: String?, sampleTimeMs: Long): Long? {
