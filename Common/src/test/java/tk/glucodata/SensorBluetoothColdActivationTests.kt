@@ -10,6 +10,7 @@ import android.content.IntentFilter
 import android.os.Looper
 import org.junit.After
 import org.junit.Assert.*
+import org.junit.Assume.assumeFalse
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -19,6 +20,8 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import tk.glucodata.drivers.medtrum.MedtrumBleManager
 import tk.glucodata.drivers.medtrum.MedtrumPersistence
 
@@ -33,6 +36,7 @@ class SensorBluetoothColdActivationTests {
     private var previousBlue: SensorBluetooth? = null
     private var previousAlarms: GlucoseAlarmHandler? = null
     private var previousRoster = emptyList<SuperGattCallback>()
+    private var previousKeepRunning = false
     private var previousHardware = emptyList<Pair<java.lang.reflect.Field, Any?>>()
     private val nativeNames = arrayOf("SYNTHDEXCOM", "SYNTHACCUCK", "SYNTHCARESENS")
     private val medtrumId = "493008040"
@@ -46,6 +50,8 @@ class SensorBluetoothColdActivationTests {
         previousBlue = SensorBluetooth.blueone
         previousAlarms = SuperGattCallback.glucosealarms
         previousRoster = SensorBluetooth.mygatts()
+        previousKeepRunning = keeprunning.started
+        keeprunning.started = true
         previousHardware = listOf("mBluetoothManager", "mBluetoothAdapter").map { name ->
             SensorBluetooth::class.java.getDeclaredField(name).let { field ->
                 field.isAccessible = true
@@ -64,7 +70,15 @@ class SensorBluetoothColdActivationTests {
         SensorBluetooth.blueone = null
         SensorBluetooth.gattcallbacks.clear()
         ColdActivationNatives.active = emptyArray()
+        ColdActivationNatives.useBluetooth = false
+        ColdActivationNatives.radioChanges = 0
         ColdActivationNatives.nativeLookups.clear()
+        listOf("wear_direct_set", "wear_direct_setup", "wear_routing_request").forEach {
+            app.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().commit()
+        }
+        WearDirectSetup.cancelAll()
+        app.getSharedPreferences("tk.glucodata_preferences", Context.MODE_PRIVATE).edit()
+            .putBoolean(AutoSensorSwitch.PREF_KEY, false).commit()
         ScanRetryOwnershipShadow.blockedSerials.clear()
         SuperGattCallback.glucosealarms = object : GlucoseAlarmHandler {
             override fun setLossAlarm() = Unit
@@ -77,6 +91,9 @@ class SensorBluetoothColdActivationTests {
 
     @After fun finish() {
         SensorBluetooth.destructor()
+        WearDirectSetup.cancelAll()
+        WearProtocol.resetForTest()
+        keeprunning.started = previousKeepRunning
         SensorBluetooth.gattcallbacks.clear()
         MedtrumPersistence.clear(app)
         ScanRetryOwnershipShadow.blockedSerials.clear()
@@ -108,6 +125,7 @@ class SensorBluetoothColdActivationTests {
         var pairings = 0
         var startedWithReceivers = false
         var startedWithRequiredReceivers = false
+        val started = CountDownLatch(1)
         init { mActiveDeviceAddress = address }
         override fun connectDevice(delayMillis: Long): Boolean {
             connects++
@@ -115,10 +133,108 @@ class SensorBluetoothColdActivationTests {
             val registered = blue?.let(::receivers).orEmpty()
             startedWithReceivers = blue?.bluetoothStarted == true && registered.all { it != null }
             startedWithRequiredReceivers = blue?.bluetoothStarted == true && registered.take(2).all { it != null }
+            if (startedWithRequiredReceivers) started.countDown()
             return true
         }
         override fun bonded() { bonds++ }
         override fun pairingRequest(): Boolean { pairings++; return false }
+    }
+
+    /** Actual records-only native roster and completed per-lane provisioning. */
+    private fun preparedReturn(node: String): Pair<SensorBluetooth, RecordingLink> {
+        ColdActivationNatives.active = arrayOf(nativeNames.first())
+        assertTrue(SensorBluetooth.syncNativeDevicesNoBluetooth())
+        val holder = SensorBluetooth.blueone!!
+        val link = RecordingLink()
+        SensorBluetooth.gattcallbacks.add(link)
+        ScanRetryOwnershipShadow.blockedSerials.add(nativeNames.first())
+        val roster = setOf(nativeNames.first(), link.SerialNumber)
+        val intent = WearDirectSet.begin(node, true)!!
+        val tickets = roster.map { serial ->
+            val pending = WearDirectSetup.begin(node, serial, intent.epoch)!!
+            assertTrue(WearDirectSetup.acceptReceipt(node, WearDirectSetup.Receipt(pending.ticket, true)))
+            WearDirectSetup.finish(pending)
+            pending
+        }
+        val route = WearDirectSet.commitPreparedAll(node, intent.epoch, tickets, eligible = { roster })!!
+        assertTrue(WearDirectSet.acknowledge(node, route))
+        assertFalse(holder.bluetoothStarted)
+        assertFalse(Natives.getusebluetooth())
+        assertTrue(receivers(holder).all { it == null })
+        return holder to link
+    }
+
+    private fun assertPhoneRearmed(holder: SensorBluetooth, link: RecordingLink, node: String) {
+        assertFalse(WearDirectSet.enabled(node)!!)
+        assertTrue("actual radio startup must connect through required receivers", link.started.await(5, TimeUnit.SECONDS))
+        drainNativeSlot()
+        assertTrue(Natives.getusebluetooth())
+        assertSame(holder, SensorBluetooth.blueone)
+        assertTrue(holder.bluetoothStarted)
+        assertTrue(receivers(holder).take(2).all { it != null })
+        assertEquals(1, ColdActivationNatives.radioChanges)
+    }
+
+    private fun drainNativeSlot() {
+        val barrier = CountDownLatch(1)
+        MessageReceiver.runNativeOp("test Direct return barrier") { barrier.countDown() }
+        assertTrue(barrier.await(5, TimeUnit.SECONDS))
+    }
+
+    @Test fun modernSettingsOffRearmsRecordsOnlyPhoneWithAutoDisabled() {
+        assumeFalse(Applic.isWearable)
+        val node = "modern-off-cold"
+        val (holder, link) = preparedReturn(node)
+        // The real settings entry point persists OFF even with unavailable transport.
+        WearDirectSet.apply(MessageSender(app), node, false, false, { true }, { null })
+        assertPhoneRearmed(holder, link, node)
+        // Repeated OFF with a live phone is a no-op; never restart another active lane.
+        val existing = receivers(holder)
+        WearDirectSet.apply(MessageSender(app), node, false, true, { true }, { null })
+        drainNativeSlot()
+        assertEquals(existing, receivers(holder))
+        assertEquals(1, ColdActivationNatives.radioChanges)
+    }
+
+    @Test fun globalAcquisitionAbortRearmsRecordsOnlyPhoneWithAutoDisabled() {
+        assumeFalse(Applic.isWearable)
+        val node = "modern-abort-cold"
+        val (holder, link) = preparedReturn(node)
+        val epoch = WearDirectSet.phoneIntent(node)!!.epoch
+        ColdActivationNatives.useBluetooth = true // enabled preference alone does not arm a records-only holder
+        assertTrue(WearDirectSet.abortGlobal(node, epoch))
+        assertPhoneRearmed(holder, link, node)
+        assertFalse(WearDirectSet.abortGlobal(node, epoch))
+        assertEquals(1, ColdActivationNatives.radioChanges)
+    }
+
+    @Test fun companionStopPayloadRearmsUnarmedPhoneButRepeatedOffDoesNotOverrideRadioPreference() {
+        assumeFalse(Applic.isWearable)
+        val node = "modern-stop-cold"
+        val (holder, link) = preparedReturn(node)
+        assertNotNull(WearDirectSet.stopPayload(node))
+        assertPhoneRearmed(holder, link, node)
+        // User deliberately turns the local controller off after the real return.
+        ColdActivationNatives.useBluetooth = false
+        SensorBluetooth.destructor()
+        assertNotNull(WearDirectSet.stopPayload(node))
+        drainNativeSlot()
+        assertFalse(Natives.getusebluetooth())
+        assertEquals(1, ColdActivationNatives.radioChanges)
+    }
+
+    @Test fun abortWithAlreadyArmedPhoneDoesNotRestartRadio() {
+        assumeFalse(Applic.isWearable)
+        val node = "modern-abort-armed"
+        val (holder, link) = preparedReturn(node)
+        ColdActivationNatives.useBluetooth = true
+        SensorBluetooth.start(true)
+        assertTrue(link.startedWithRequiredReceivers)
+        val existing = receivers(holder)
+        assertTrue(WearDirectSet.abortGlobal(node, WearDirectSet.phoneIntent(node)!!.epoch))
+        drainNativeSlot()
+        assertEquals(existing, receivers(holder))
+        assertEquals(0, ColdActivationNatives.radioChanges)
     }
 
     @Test fun recordsOnlyNativeAndManagedRosterArmsBondingExactlyOnceAtActivation() {
@@ -252,6 +368,10 @@ class PairingDeniedTestApplication : Applic() {
 class ColdActivationNatives {
     companion object {
         var active = emptyArray<String>()
+        @Volatile var useBluetooth = false
+        @Volatile var radioChanges = 0
+        @JvmStatic @Implementation fun getusebluetooth() = useBluetooth
+        @JvmStatic @Implementation fun setusebluetooth(on: Boolean) { useBluetooth = on; radioChanges++ }
         val nativeLookups = mutableListOf<String>()
         @JvmStatic @Implementation fun __staticInitializer__() {}
         @JvmStatic @Implementation fun activeSensors() = active

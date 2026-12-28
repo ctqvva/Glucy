@@ -239,7 +239,8 @@ internal object WearDirectSet {
             val state = begin(node, false) ?: return false
             WearRoutingRequest.recordEnterOnly(node, enter)
             info?.let { sender.sendnetinfo(node, it) }
-            (previous?.snapshot?.lanes?.keys.orEmpty() + listOfNotNull(legacy)).forEach { SensorOwnershipRuntime.requestPhoneOwnership(it, true) }
+            returnLanesToPhone(node, previous?.snapshot?.lanes?.keys.orEmpty() + listOfNotNull(legacy),
+                previous?.snapshot?.enabled ?: (legacy != null))
             val sent = sender.sendDirectSetRoute(node, encode(state.snapshot))
             scheduleRetry(node)
             SensorOwnershipRuntime.onDirectRouteChangedSet()
@@ -393,6 +394,22 @@ internal object WearDirectSet {
             }
     } }
 
+    /** A records-only phone needs its controller and receivers armed on a real
+     * Direct return, not just its individual callbacks resumed. Use the same
+     * native slot as other hand-back operations, outside the route locks. */
+    private fun returnLanesToPhone(node: String, lanes: Set<String>, rearm: Boolean) {
+        lanes.forEach { SensorOwnershipRuntime.requestPhoneOwnership(it, true) }
+        if (!rearm || Applic.isWearable) return
+        MessageReceiver.runNativeOp("restore phone radio for Direct return") {
+            // A replacement request wins over a queued OFF. Do not disturb
+            // an already armed phone, including unrelated collecting lanes.
+            if (!WearRoutingRequest.directRequested(node) &&
+                (!Natives.getusebluetooth() || SensorBluetooth.blueone?.bluetoothStarted != true)) {
+                Applic.app?.let { Applic.setbluetooth(it, true) }
+            }
+        }
+    }
+
     /** Abort only the still-current global activation, without parking or
      * excluding the sensor that failed. The OFF tombstone supersedes every lane. */
     internal fun abortGlobal(node: String, epoch: Long, stillFailed: (Intent) -> Boolean = { true }): Boolean {
@@ -402,7 +419,7 @@ internal object WearDirectSet {
             begin(node, false) ?: return false
             state.snapshot.lanes.keys
         } }
-        lanes.forEach { SensorOwnershipRuntime.requestPhoneOwnership(it, true) }
+        returnLanesToPhone(node, lanes, true)
         Log.w("WearDirectSet", "global Direct acquisition/return ended; returning all sensors to phone")
         sendCurrent(node)
         SensorOwnershipRuntime.onDirectRouteChangedSet()
@@ -838,7 +855,7 @@ internal object WearDirectSet {
         if (WearProtocol.directSetCapability(node) == false) { dropForLegacy(node); return null }
         val previous = phoneIntent(node) ?: return null
         val state = begin(node, false) ?: return null
-        previous.snapshot.lanes.keys.forEach { SensorOwnershipRuntime.requestPhoneOwnership(it, true) }
+        returnLanesToPhone(node, previous.snapshot.lanes.keys, previous.snapshot.enabled)
         SensorOwnershipRuntime.onDirectRouteChangedSet()
         return encode(state.snapshot)
     }
@@ -854,7 +871,7 @@ internal object WearDirectSet {
         // The older wire cannot express the global route. Return all lanes;
         // a new deliberate legacy request uses the existing legacy path.
         WearRoutingRequest.record(node, false, WearRoutingRequest.enterRequested(node), null)
-        previous.snapshot.lanes.keys.forEach { SensorOwnershipRuntime.requestPhoneOwnership(it, true) }
+        returnLanesToPhone(node, previous.snapshot.lanes.keys, previous.snapshot.enabled)
     } }
 
     fun onPeerAvailable(node: String) {
