@@ -283,6 +283,155 @@ class AutoAcquisitionOwnershipTests {
         }
     }
 
+    /** Update the actual discovery snapshot and invoke its ownership boundary,
+     * without performing unrelated Data Layer handshakes in JVM tests. */
+    private fun withDiscovery(action: ((Set<String>) -> Unit) -> Unit) {
+        val senderField = MessageSender::class.java.getDeclaredField("messagesender").apply { isAccessible = true }
+        val sinceField = SensorOwnershipRuntime::class.java.getDeclaredField("peerUndiscoverableSince").apply { isAccessible = true }
+        val oldSender = senderField.get(null)
+        val oldSince = sinceField.getLong(SensorOwnershipRuntime)
+        val sender = MessageSender(Applic.app)
+        senderField.set(null, sender)
+        var previous = emptySet<String>()
+        val seen = mutableSetOf<String>()
+        try {
+            action { ids ->
+                seen.addAll(ids)
+                sender.nodes = ids.map { id ->
+                    object : com.google.android.gms.wearable.Node {
+                        override fun getId() = id
+                        override fun getDisplayName() = id
+                        override fun isNearby() = true
+                    }
+                }.toSet()
+                if (previous.isEmpty() != ids.isEmpty()) SensorOwnershipRuntime.onPeerReachabilityChanged(ids.isNotEmpty())
+                SensorOwnershipRuntime.onOwnershipPeersChanged(previous - ids, ids - previous)
+                previous = ids
+            }
+        } finally {
+            senderField.set(null, oldSender)
+            sinceField.setLong(SensorOwnershipRuntime, oldSince)
+            SensorOwnershipRuntime.onOwnershipPeersChanged(emptySet(), seen)
+        }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun autoDeadline(serial: String): Long? =
+        (SensorOwnershipRuntime::class.java.getDeclaredField("scheduledReconcileDeadlines")
+            .apply { isAccessible = true }.get(SensorOwnershipRuntime) as Map<String, Long>)["auto:" + serial.lowercase()]
+
+    @Test fun departingCollectorExpiresOnlyItsOwnLaneAfterDiscoveryGrace() = withDiscovery { discover ->
+        val collector = "collector-$suffix"
+        val other = "other-$suffix"
+        val sample = System.currentTimeMillis() / 1000L * 1000L
+        lateinit var one: Driver
+        lateinit var two: Driver
+        park {
+            capable(collector); capable(other)
+            discover(setOf(collector, other))
+            one = add(lane, 5); two = add(sibling, 5)
+            report(lane, true, sample, collector); report(sibling, true, sample, other)
+            reconcile()
+            assertTrue(one.pauseRequested()); assertTrue(two.pauseRequested())
+        }
+        idle()
+        val otherDeadline = autoDeadline(sibling)
+        val departedAt = android.os.SystemClock.elapsedRealtime()
+        val started = SensorOwnershipRuntime::class.java.getDeclaredField("started").apply { isAccessible = true }
+        val wasStarted = started.getBoolean(SensorOwnershipRuntime)
+        started.setBoolean(SensorOwnershipRuntime, true)
+        try {
+            discover(setOf(other))
+            idle() // the real event must recheck without waiting for a minute tick
+        } finally { started.setBoolean(SensorOwnershipRuntime, wasStarted) }
+        assertFalse(MessageSender.peerUnreachable())
+        assertEquals(departedAt + 30_000L, autoDeadline(lane))
+        assertEquals(otherDeadline, autoDeadline(sibling))
+        assertTrue(one.pauseRequested()); assertTrue(two.pauseRequested())
+        park {
+            advance(29)
+            report(lane, true, sample + 1_000L, collector) // late advancing report cannot extend discovery grace
+            reconcile()
+            assertTrue(one.pauseRequested())
+            assertEquals(departedAt + 30_000L, autoDeadline(lane))
+            advance(1); reconcile()
+            assertFalse(one.pauseRequested()); assertTrue(two.pauseRequested())
+            assertTrue(one.starts > 0); assertEquals(0, two.starts)
+            assertEquals(otherDeadline, autoDeadline(sibling))
+            // Both report and marked tail can arrive late from an absent node.
+            report(lane, true, sample + 2_000L, collector)
+            SensorOwnershipRuntime.noteAutoPeerLiveEnd(collector, lane, sample + 3_000L)
+            reconcile(); assertFalse(one.pauseRequested())
+            discover(setOf(collector, other))
+            reconcile(); assertFalse(one.pauseRequested())
+            report(lane, true, sample + 3_000L, collector)
+            reconcile(); assertFalse("cached/replayed pre-rejoin receipt cannot reclaim the lane", one.pauseRequested())
+            report(lane, true, sample + 4_000L, collector)
+            reconcile(); assertTrue(one.pauseRequested()); assertTrue(two.pauseRequested())
+            // A genuine independent owner for the same lane must also survive
+            // retirement of the first source, not just an unrelated sensor.
+            report(lane, true, sample + 5_000L, other)
+            discover(setOf(other)); advance(30); reconcile()
+            assertTrue(one.pauseRequested()); assertTrue(two.pauseRequested())
+            assertTrue(WearDirectSet.phoneNodes().isEmpty())
+        }
+    }
+
+    @Test fun singleLegacyPeerBlinkKeepsClaimButLateRejoinCannotRestoreCachedClaim() = withDiscovery { discover ->
+        park {
+            val peer = "legacy-$suffix"
+            val cb = add(lane, 5)
+            val sample = System.currentTimeMillis()
+            discover(setOf(peer))
+            report(lane, true, sample, peer)
+            reconcile(); assertTrue(cb.pauseRequested())
+            val original = autoDeadline(lane)
+            discover(emptySet())
+            reconcile(); assertTrue(cb.pauseRequested())
+            advance(20)
+            discover(setOf(peer))
+            reconcile()
+            assertEquals(original, autoDeadline(lane))
+            advance(11); reconcile()
+            assertTrue("brief discovery blink must not release a healthy collector", cb.pauseRequested())
+            assertEquals(0, cb.starts)
+            // Rejoin after a confirmed absence but before the timer has run.
+            discover(emptySet())
+            advance(31)
+            discover(setOf(peer))
+            reconcile()
+            assertFalse("rejoin cannot resurrect the departed peer's cached claim", cb.pauseRequested())
+            // Old peers have no receipt ordinal: a new actual legacy report
+            // keeps its previous compatibility rather than requiring a modern marker.
+            report(lane, true, sample, peer)
+            reconcile(); assertTrue(cb.pauseRequested())
+        }
+    }
+
+    @Test fun departedAutoPeerDoesNotRevokeAcquiredDirectRoute() = withDiscovery { discover ->
+        if (Applic.isWearable) return@withDiscovery
+        park {
+            val selected = "direct-$suffix"
+            val other = "other-$suffix"
+            WearProtocol.onPeerVersionReport(WearProtocol.handshake(), selected)
+            capable(other)
+            discover(setOf(selected, other))
+            add(lane)
+            val pending = WearDirectSet.begin(selected, true)!!
+            val setup = WearDirectSetup.begin(selected, lane, pending.epoch)!!
+            assertTrue(WearDirectSetup.acceptReceipt(selected, WearDirectSetup.Receipt(setup.ticket, true)))
+            WearDirectSetup.finish(setup)
+            val route = WearDirectSet.commitPreparedAll(selected, pending.epoch, listOf(setup)) { setOf(setup.ticket.sensor) }!!
+            assertTrue(WearDirectSet.acknowledge(selected, route))
+            assertTrue(WearDirectSet.acceptActivationProof(selected, setup.ticket.sensor, route.generation, System.currentTimeMillis()))
+            assertTrue(WearDirectSet.recordActivationProof(selected, WearDirectSet.phoneIntent(selected)!!))
+            reconcile()
+            discover(setOf(other)); advance(31); reconcile()
+            assertEquals(route, WearDirectSet.phoneIntent(selected)!!.snapshot)
+            assertTrue(WearDirectSet.acquisitionCompleted(selected, route))
+        }
+    }
+
     @Test fun olderDuplicatePositiveCannotUndoExplicitSourceStandDown() {
         park {
             capable()

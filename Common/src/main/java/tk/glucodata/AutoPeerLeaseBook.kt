@@ -25,15 +25,40 @@ internal class AutoPeerLeaseBook {
     )
 
     private val entries = mutableListOf<Entry>()
+    // Discovery is per source: another reachable watch does not prove that
+    // this collector is reachable. Keep a monotonic grace across brief blinks.
+    private val missingUntil = mutableMapOf<String, Long>()
+
+    private fun disappearanceRemaining(node: String?, elapsed: Long): Long =
+        node?.let(missingUntil::get)?.let { (it - elapsed).coerceAtLeast(0L) } ?: Long.MAX_VALUE
+
+    private fun retireDeparted(elapsed: Long) {
+        if (missingUntil.isNotEmpty()) entries.replaceAll {
+            if (disappearanceRemaining(it.node, elapsed) == 0L && (it.raw != null || it.active || it.provisional))
+                it.retired() else it
+        }
+    }
+
+    @Synchronized
+    fun peersChanged(removed: Set<String>, added: Set<String>, elapsed: Long, graceMs: Long) {
+        // If discovery rejoins after the grace but before its scheduled
+        // arbitration, retire the old claim before clearing the departure.
+        retireDeparted(elapsed)
+        removed.forEach { node -> missingUntil.putIfAbsent(node, elapsed + graceMs) }
+        added.forEach { missingUntil.remove(it) }
+    }
 
     private fun find(node: String?, serial: String) = entries.indexOfFirst {
         it.node == node && SensorIdentity.matches(it.serial, serial)
     }
 
-    private fun update(node: String?, serial: String, transform: (Entry) -> Entry): Boolean {
+    private fun update(node: String?, serial: String, elapsed: Long, transform: (Entry) -> Entry): Boolean {
         val index = find(node, serial)
         val current = entries.getOrNull(index) ?: Entry(node, serial, null, 0L, null)
-        val updated = transform(current)
+        // Retain order/receipt watermarks from late packets, but never let
+        // them renew ownership after the source's confirmed departure.
+        val next = transform(current)
+        val updated = if (disappearanceRemaining(node, elapsed) == 0L) next.retired() else next
         if (index >= 0) entries[index] = updated else entries.add(updated)
         return current != updated
     }
@@ -41,7 +66,7 @@ internal class AutoPeerLeaseBook {
     @Synchronized
     fun noteReport(node: String?, serial: String, report: SensorOwnershipPolicy.PeerReport, elapsed: Long,
         stamp: OwnershipStamp? = null, legacyOrderMs: Long = 11 * 60_000L) =
-        update(node, serial) { current ->
+        update(node, serial, elapsed) { current ->
             if (stamp != null && current.stamp?.let { !stamp.newerThan(it) } == true) return@update current
             val newBoot = stamp != null && stamp.boot != current.stamp?.boot
             val previous = if (newBoot) current.retired().copy(highestSample = 0L, receiptHigh = -1L)
@@ -94,7 +119,7 @@ internal class AutoPeerLeaseBook {
 
     @Synchronized
     fun noteLiveEnd(node: String, serial: String, sampleMs: Long, elapsed: Long) =
-        update(node, serial) { current ->
+        update(node, serial, elapsed) { current ->
             val sample = sampleMs / 1000L * 1000L
             // Once ordered OWN is available, a tail carries no independent
             // source ordinal. It must not resurrect a confirmed loss or renew
@@ -108,30 +133,34 @@ internal class AutoPeerLeaseBook {
     fun proof(
         serial: String, nowMs: Long, elapsed: Long, cadenceMs: Long, legacyTimeout: Long,
         standDownGrace: Long, established: Boolean, capable: (String) -> Boolean,
-    ): Proof? = entries.asSequence().filter { SensorIdentity.matches(it.serial, serial) }
-        .mapNotNull { entry ->
-            val advancing = entry.node?.let(capable) == true
-            val negativeSince = if (advancing) entry.negativeSince else entry.rawNegativeSince
-            val graceRemaining = negativeSince?.let { standDownGrace - (elapsed - it) } ?: Long.MAX_VALUE
-            if (graceRemaining <= 0L) return@mapNotNull null
-            val (sample, seen, timeout) = if (advancing) {
-                if (!entry.active && (!entry.provisional || established)) return@mapNotNull null
-                Triple(if (entry.active) entry.highestSample else 0L, entry.advancedAt,
-                    if (entry.active) cadenceMs else legacyTimeout)
-            } else {
-                val report = entry.raw ?: return@mapNotNull null
-                if (!report.owns && negativeSince == null) return@mapNotNull null
-                if (report.owns && !report.hasReadingProof && established) return@mapNotNull null
-                Triple(report.lastReadingMs, entry.rawElapsed, legacyTimeout)
+    ): Proof? {
+        retireDeparted(elapsed)
+        return entries.asSequence().filter { SensorIdentity.matches(it.serial, serial) }
+            .mapNotNull { entry ->
+                val advancing = entry.node?.let(capable) == true
+                val negativeSince = if (advancing) entry.negativeSince else entry.rawNegativeSince
+                val graceRemaining = minOf(negativeSince?.let { standDownGrace - (elapsed - it) } ?: Long.MAX_VALUE,
+                    disappearanceRemaining(entry.node, elapsed))
+                if (graceRemaining <= 0L) return@mapNotNull null
+                val (sample, seen, timeout) = if (advancing) {
+                    if (!entry.active && (!entry.provisional || established)) return@mapNotNull null
+                    Triple(if (entry.active) entry.highestSample else 0L, entry.advancedAt,
+                        if (entry.active) cadenceMs else legacyTimeout)
+                } else {
+                    val report = entry.raw ?: return@mapNotNull null
+                    if (!report.owns && negativeSince == null) return@mapNotNull null
+                    if (report.owns && !report.hasReadingProof && established) return@mapNotNull null
+                    Triple(report.lastReadingMs, entry.rawElapsed, legacyTimeout)
+                }
+                val age = elapsed - seen
+                if (age < 0L || age >= timeout) return@mapNotNull null
+                // Expose local receipt time to the common policy. Never use another
+                // device's wall clock to decide how long the lease has been alive.
+                Proof(SensorOwnershipPolicy.PeerReport(true, sample, nowMs - age), advancing,
+                    minOf(timeout - age, graceRemaining))
             }
-            val age = elapsed - seen
-            if (age < 0L || age >= timeout) return@mapNotNull null
-            // Expose local receipt time to the common policy. Never use another
-            // device's wall clock to decide how long the lease has been alive.
-            Proof(SensorOwnershipPolicy.PeerReport(true, sample, nowMs - age), advancing,
-                minOf(timeout - age, graceRemaining))
-        }
-        .maxWithOrNull(compareBy<Proof> { it.report.lastReadingMs }.thenBy { it.report.receivedAtMs })
+            .maxWithOrNull(compareBy<Proof> { it.report.lastReadingMs }.thenBy { it.report.receivedAtMs })
+    }
 
     /** A confirmed transport loss cannot later restore a paused lane from the
      * cached pre-gap claim. Keep the high-water mark to reject stale repeats. */
@@ -151,7 +180,7 @@ internal class AutoPeerLeaseBook {
     }
 
     @Synchronized
-    fun clear() { entries.clear() }
+    fun clear() { entries.clear(); missingUntil.clear() }
 
     companion object {
         // Use the driver's declared cadence (same validated 1..5 minute range

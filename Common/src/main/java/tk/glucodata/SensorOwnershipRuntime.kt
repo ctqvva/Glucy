@@ -1279,8 +1279,14 @@ object SensorOwnershipRuntime {
      * send from before the gap. This does not alter any Direct route. */
     internal fun onOwnershipPeersChanged(removed: Set<String>, added: Set<String>) {
         autoOwnershipOutbox.forgetNodes(removed + added)
-        if (added.isNotEmpty() && started && autoSwitchEnabled()) executor.execute {
-            runCatching { announce() }.onFailure { Log.stack(LOG_ID, "ownership rejoin", it) }
+        autoPeerLeases.peersChanged(removed, added, android.os.SystemClock.elapsedRealtime(), PEER_UNDISCOVERABLE_GRACE_MS)
+        if ((removed.isNotEmpty() || added.isNotEmpty()) && started && autoSwitchEnabled()) executor.execute {
+            runCatching {
+                // A source departure shortens only its current lease. The
+                // existing per-lane reconcileAt schedules the grace deadline.
+                reconcile()
+                if (added.isNotEmpty()) announce()
+            }.onFailure { Log.stack(LOG_ID, "ownership peers changed", it) }
         }
     }
 
