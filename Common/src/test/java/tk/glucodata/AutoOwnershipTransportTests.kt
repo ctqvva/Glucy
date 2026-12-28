@@ -137,6 +137,82 @@ class AutoOwnershipTransportTests {
             assertEquals(2, Transport.attempts["second-watch" to sibling])
         } finally { started.setBoolean(SensorOwnershipRuntime, old) }
     }
+    @Test fun explicitAdapterOffRevokesPerReadingClaimUnlikeOrdinaryDisconnect() {
+        val periodic = "DEXCOMADAPTERTEST"
+        val warmup = "SIBI:ADAPTERWARMUP"
+        val normalPeer = "ordinary-rejoin"
+        val coldPeer = "adapter-off-rejoin"
+        val holder = SensorBluetooth.blueone!!
+        val adapter = (Applic.app.getSystemService(Context.BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager).adapter
+        org.robolectric.Shadows.shadowOf(adapter).setEnabled(true)
+        val addReceiver = SensorBluetooth::class.java.getDeclaredMethod("addBluetoothStateReceiver").apply { isAccessible = true }
+        val removeReceiver = SensorBluetooth::class.java.getDeclaredMethod("removeBluetoothStateReceiver").apply { isAccessible = true }
+        class Driver(serial: String, private val perReadingDriver: Boolean) : SuperGattCallback(serial, 0L, 0) {
+            override fun connectsPerReading() = perReadingDriver
+            override fun getReadingIntervalMinutes() = if (perReadingDriver) 5 else 1
+            fun connectForTest() {
+                val gatt = org.robolectric.shadow.api.Shadow.newInstanceOf(android.bluetooth.BluetoothGatt::class.java)
+                mBluetoothGatt = gatt
+                onConnectionStateChange(gatt, 0, android.bluetooth.BluetoothProfile.STATE_CONNECTED)
+            }
+            fun ordinaryDisconnect() {
+                val gatt = mBluetoothGatt
+                onConnectionStateChange(gatt, 0, android.bluetooth.BluetoothProfile.STATE_DISCONNECTED)
+                mBluetoothGatt = null
+            }
+            fun accept(sample: Long) = markLocalReadingAccepted(sample)
+        }
+        val intermittent = Driver(periodic, true)
+        val connected = Driver(warmup, false)
+        SensorBluetooth.gattcallbacks.add(intermittent)
+        SensorBluetooth.gattcallbacks.add(connected)
+        Transport.failures = false
+        Transport.peers = setOf(normalPeer)
+        WearProtocol.onPeerVersionReport("v:1\nauto-reading-lease-1".toByteArray(), normalPeer)
+        android.provider.Settings.Global.putInt(Applic.app.contentResolver, android.provider.Settings.Global.BOOT_COUNT, 7)
+        addReceiver.invoke(holder)
+        try {
+            val sample = System.currentTimeMillis()
+            Transport.ready = CountDownLatch(2)
+            executor.submit {
+                intermittent.connectForTest(); connected.connectForTest()
+                intermittent.accept(sample)
+                // A five-minute driver hanging up between readings is NOT radio loss.
+                intermittent.ordinaryDisconnect()
+                announce()
+            }.get(5, TimeUnit.SECONDS)
+            assertTrue("actual transport must advertise both lanes", Transport.ready.await(4, TimeUnit.SECONDS))
+            assertFalse(intermittent.hasLocallyConnectedGatt())
+            assertEquals(true, Transport.reports[normalPeer to periodic]?.second)
+            assertEquals(true, Transport.reports[normalPeer to warmup]?.second)
+            assertEquals(0L, Transport.reports[normalPeer to warmup]?.third)
+            // Exercise the actual registered OS radio receiver, not an ordinary GATT callback.
+            org.robolectric.Shadows.shadowOf(adapter).setEnabled(false)
+            Applic.app.sendBroadcast(android.content.Intent(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED)
+                .putExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, android.bluetooth.BluetoothAdapter.STATE_OFF))
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            assertFalse("registered STATE_OFF receiver must close the warmup GATT", connected.hasLocallyConnectedGatt())
+            assertFalse(adapter.isEnabled)
+            Transport.ready = CountDownLatch(1)
+            executor.submit { announce() }.get(5, TimeUnit.SECONDS)
+            assertTrue("continuous GATT should send state-off report", Transport.ready.await(4, TimeUnit.SECONDS))
+            assertEquals(false, Transport.reports[normalPeer to warmup]?.second)
+            // Wear transport remains reachable (e.g. Wi-Fi). A newly discovered
+            // peer must hear OFF, not a retained positive sample from a radio
+            // which is known to be unavailable for reading the sensor.
+            Transport.peers = setOf(coldPeer)
+            WearProtocol.onPeerVersionReport("v:1\nauto-reading-lease-1".toByteArray(), coldPeer)
+            Transport.ready = CountDownLatch(2)
+            executor.submit { announce() }.get(5, TimeUnit.SECONDS)
+            assertTrue("cold receiver must get an actual snapshot", Transport.ready.await(4, TimeUnit.SECONDS))
+            assertEquals(false, Transport.reports[coldPeer to warmup]?.second)
+            assertEquals("adapter OFF must revoke a per-reading claim", false, Transport.reports[coldPeer to periodic]?.second)
+            assertEquals("already reachable peer must also hear stand-down", false, Transport.reports[normalPeer to periodic]?.second)
+        } finally {
+            removeReceiver.invoke(holder)
+        }
+    }
+
     @Test fun capableColdReceiverDoesNotGetPositiveRetainedReceiptAfterItsCadence() {
         val serial = "SIBI:AXPORTLIVE"
         val capable = "test-watch"
