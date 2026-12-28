@@ -65,7 +65,7 @@ class WearModernOffConnectTests {
         prefs.edit().clear().commit()
         setupPrefs.edit().clear().commit()
         legacyPrefs.edit().clear().commit()
-        autoPrefs.edit().remove(AutoSensorSwitch.PREF_KEY).remove("icanhealth_sensors").commit()
+        autoPrefs.edit().remove(AutoSensorSwitch.PREF_KEY).remove("icanhealth_sensors").remove("anytime_sensors").commit()
         SensorIdentity.invalidateCaches()
         SensorBluetooth.blueone = previousBlue
     }
@@ -219,5 +219,32 @@ class WearModernOffConnectTests {
         assertFalse(ManagedSensorHandoff.applyIncomingForDirect(Applic.app, incomplete, missing))
         assertFalse(WearDirectSetup.isPreparedLane(missing)) // nothing was imported
         assertTrue(driver(missing).connectDevice(60_000L))
+    }
+
+    @Test fun ambiguousRemovalRetainsPreparedLaneUntilRecordActuallyRemoved() {
+        assumeTrue(Applic.isWearable)
+        val id = "0123456789ABCDEF"
+        val registry = tk.glucodata.drivers.ManagedSensorIdentityRegistry
+        autoPrefs.edit().putStringSet("icanhealth_sensors", setOf("$id|02:00:00:00:00:42|iCan"))
+            .putStringSet("anytime_sensors", setOf("$id|02:00:00:00:00:43|Anytime")).commit()
+        SensorIdentity.invalidateCaches()
+        assertEquals(2, registry.all.count { id in it.persistedSensorIds(Applic.app) })
+        assertTrue(WearDirectSetup.rememberPreparedLane(Applic.app, id))
+        val callback = driver(id)
+        assertFalse(callback.connectDevice(60_000L))
+
+        registry.removePersistedSensor(Applic.app, id)
+        assertEquals(2, registry.all.count { id in it.persistedSensorIds(Applic.app) })
+        assertTrue("refused removal must retain standby provenance", WearDirectSetup.isPreparedLane(id))
+        assertFalse(callback.connectDevice(60_000L))
+
+        // Once the conflicting record is gone, removing the sole remaining
+        // record should allow a future, independently paired standalone lane.
+        autoPrefs.edit().remove("anytime_sensors").commit()
+        SensorIdentity.invalidateCaches()
+        registry.removePersistedSensor(Applic.app, id)
+        assertNull(registry.resolvePersistedFamily(id))
+        assertFalse(WearDirectSetup.isPreparedLane(id))
+        assertTrue(callback.connectDevice(60_000L))
     }
 }
