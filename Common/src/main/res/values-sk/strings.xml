@@ -872,8 +872,10 @@ Stlačením OK sa v tomto telefóne vytvorí pripojenie a zobrazí sa QR kód, k
     <string name="data_smoothing_window_title">Okno vyhladzovania</string>
     <string name="data_smoothing_graph_only_title">Len graf</string>
     <string name="data_smoothing_exchange_only_title">Len odoslané namerané hodnoty</string>
-    <string name="data_smoothing_causal_title">Kalmanov filter pre aktuálnu hodnotu</string>
-    <string name="data_smoothing_causal_desc">Najnovšiu nameranú hodnotu odhaduje len z predchádzajúcich, takže sa neskôr neposunie. Graf a Nightscout si ponechajú okno vyhladzovania</string>
+    <string name="data_smoothing_causal_title">Kalmanov filter</string>
+    <string name="data_smoothing_causal_desc">Nahrádza priemerovanie pre aktuálnu glukózu a odoslané merania vybrané vyššie</string>
+    <string name="data_smoothing_causal_inactive">Neaktívny. Vyššie zapnite „%1$s“ alebo „%2$s“</string>
+    <string name="data_smoothing_causal_window">Nastaví okno priemerovania pre grafy a Nightscout a interval pre „%1$s“</string>
     <string name="data_smoothing_collapse_title">Menej nameraných hodnôt</string>
     <string name="data_smoothing_collapse_summary_format">Každých %1$d min</string>
     <string name="preview_window_title">Okno náhľadu</string>

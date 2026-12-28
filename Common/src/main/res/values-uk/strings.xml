@@ -497,8 +497,10 @@
     <string name="data_smoothing_window_title">Вікно згладжування</string>
     <string name="data_smoothing_graph_only_title">Лише графік</string>
     <string name="data_smoothing_exchange_only_title">Лише передані показання</string>
-    <string name="data_smoothing_causal_title">Фільтр Калмана для поточного значення</string>
-    <string name="data_smoothing_causal_desc">Оцінює останнє показання лише за попередніми, тому воно потім не зсувається. Графік і Nightscout залишаються на вікні згладжування</string>
+    <string name="data_smoothing_causal_title">Фільтр Калмана</string>
+    <string name="data_smoothing_causal_desc">Замінює усереднення для поточної глюкози й переданих показань, якщо їх вибрано вище</string>
+    <string name="data_smoothing_causal_inactive">Неактивний. Увімкніть вище «%1$s» або «%2$s»</string>
+    <string name="data_smoothing_causal_window">Задає вікно усереднення для графіка й Nightscout та інтервал для режиму «%1$s»</string>
     <string name="data_smoothing_collapse_title">Менше показань</string>
     <string name="data_smoothing_collapse_summary_format">Кожні %1$d хв</string>
     <string name="preview_window_title">Вікно попереднього перегляду</string>

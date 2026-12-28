@@ -485,8 +485,10 @@
     <string name="data_smoothing_window_title">Utjämningsfönster</string>
     <string name="data_smoothing_graph_only_title">Endast diagram</string>
     <string name="data_smoothing_exchange_only_title">Endast skickade värden</string>
-    <string name="data_smoothing_causal_title">Kalmanfilter för aktuellt värde</string>
-    <string name="data_smoothing_causal_desc">Uppskattar den senaste mätningen endast från tidigare, så att den inte ändras i efterhand. Diagram och Nightscout behåller utjämningsfönstret</string>
+    <string name="data_smoothing_causal_title">Kalmanfilter</string>
+    <string name="data_smoothing_causal_desc">Ersätter medelvärdet för aktuellt glukosvärde och skickade värden om de valts ovan</string>
+    <string name="data_smoothing_causal_inactive">Inaktivt. Aktivera ”%1$s” eller ”%2$s” ovan</string>
+    <string name="data_smoothing_causal_window">Anger tidsfönstret för medelvärden i diagram och Nightscout samt intervallet för ”%1$s”</string>
     <string name="data_smoothing_collapse_title">Färre mätvärden</string>
     <string name="data_smoothing_collapse_summary_format">Var %1$d min</string>
     <string name="preview_window_title">Förhandsfönster</string>
