@@ -435,8 +435,10 @@
     <string name="data_smoothing_window_title">Fenêtre de lissage</string>
     <string name="data_smoothing_graph_only_title">Graphique uniquement</string>
     <string name="data_smoothing_exchange_only_title">Valeurs envoyées uniquement</string>
-    <string name="data_smoothing_causal_title">Filtre de Kalman pour la valeur actuelle</string>
-    <string name="data_smoothing_causal_desc">Estime la dernière mesure à partir des précédentes uniquement, pour qu\'elle ne bouge plus ensuite. Le graphique et Nightscout gardent la fenêtre de lissage</string>
+    <string name="data_smoothing_causal_title">Filtre de Kalman</string>
+    <string name="data_smoothing_causal_desc">Lisse chaque nouvelle valeur à partir des précédentes</string>
+    <string name="data_smoothing_method">Méthode de lissage</string>
+    <string name="data_smoothing_average">Moyenne mobile</string>
     <string name="data_smoothing_collapse_title">Moins de valeurs</string>
     <string name="data_smoothing_collapse_summary_format">Toutes les %1$d min</string>
     <string name="preview_window_title">Fenêtre d’aperçu</string>
@@ -3100,7 +3102,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="data_smoothing_target_sent_desc">Diffusions et envois vers d\'autres apps</string>
     <string name="data_smoothing_fewer_summary_format">Moins de valeurs : %1$s</string>
     <string name="data_smoothing_collapse_desc_match">Une valeur toutes les %1$d min</string>
-    <string name="data_smoothing_collapse_desc_capped">Une valeur toutes les 5 min, lissée sur %1$d min</string>
     <string name="data_smoothing_preserve_originals">Les valeurs d’origine sont conservées</string>
     <string name="data_smoothing_scope_current_only">Glucose actuel uniquement</string>
     <string name="data_smoothing_scope_chart_and_current">Graphique et glucose actuel</string>

@@ -12,11 +12,12 @@ class ChartResolutionCacheTests {
         calibrationRevision: Long = 0L,
         selectionRevision: Long = 0L,
         smoothing: Int = 0,
+        causal: Boolean = false,
         viewMode: Int = 0,
         ownership: MainSensorOwnership = MainSensorOwnership.NONE,
     ) = ChartResolutionInputs(
         data, MultiSensorDisplayData.EMPTY, smoothing, 0, ownership,
-        calibrationRevision, viewMode, false, false, "A", 0, selectionRevision = selectionRevision,
+        calibrationRevision, viewMode, false, false, "A", 0, selectionRevision = selectionRevision, causalSmoothing = causal,
     )
 
     private fun resolution() = ChartResolution(emptyList(), emptyList(), HistoryChartModel.EMPTY)
@@ -34,6 +35,7 @@ class ChartResolutionCacheTests {
         assertNull(cache.get(inputs(calibrationRevision = 1)))
         assertNull(cache.get(inputs(selectionRevision = 1)))
         assertNull(cache.get(inputs(smoothing = 5)))
+        assertNull(cache.get(inputs(causal = true)))
         assertNull(cache.get(inputs(viewMode = 1)))
         assertNull(cache.get(inputs(ownership = MainSensorOwnership(mapOf(0L to "B"), 100_000_000L))))
         // A fresh data snapshot is distinct even if it compares equal.

@@ -354,6 +354,7 @@ fun DashboardScreen(
         mutableStateOf(tk.glucodata.ui.stats.PinnedWindow.TODAY)
     }
     val chartSmoothingMinutes by viewModel.chartSmoothingMinutes.collectAsStateWithLifecycle()
+    val causalSmoothing by viewModel.dataSmoothingCausal.collectAsStateWithLifecycle()
     val dataSmoothingTargets by viewModel.dataSmoothingTargets.collectAsStateWithLifecycle()
     // The chart's window and the reading's window, resolved once from the same switches.
     // The chart is presentation; everything else on this screen is what the app is going
@@ -638,7 +639,9 @@ fun DashboardScreen(
             adaptive = predictionAdaptiveEnabled
         )
     }
+    val isMmolUnit = remember(unit) { tk.glucodata.ui.util.GlucoseFormatter.isMmol(unit) }
     val consumerHistory = remember(
+        causalSmoothing, isMmolUnit,
         glucoseHistory,
         evaluationSmoothingMinutes,
         evaluationCollapseMinutes
@@ -646,11 +649,12 @@ fun DashboardScreen(
         buildSmoothedConsumerHistory(
             points = glucoseHistory,
             evaluationSmoothingMinutes = evaluationSmoothingMinutes,
-            evaluationCollapseMinutes = evaluationCollapseMinutes
+            evaluationCollapseMinutes = evaluationCollapseMinutes,
+            causal = causalSmoothing, isMmol = isMmolUnit,
         )
     }
-    val consumerSensorHistory = remember(selectedSensorHistory, evaluationSmoothingMinutes) {
-        buildSmoothedPeerReadings(selectedSensorHistory, evaluationSmoothingMinutes)
+    val consumerSensorHistory = remember(selectedSensorHistory, evaluationSmoothingMinutes, causalSmoothing, isMmolUnit) {
+        buildSmoothedPeerReadings(selectedSensorHistory, evaluationSmoothingMinutes, causalSmoothing, isMmolUnit)
     }
     val consumerPeerDisplay = if (multiSensorDisplay === selectedSensorHistory) {
         consumerSensorHistory
@@ -814,7 +818,6 @@ fun DashboardScreen(
         activityChartHistory?.requestBloodPressureRange(startMs, endMs)
         activityChartHistory?.requestRestingHeartRateRange(startMs, endMs)
     }
-    val isMmolUnit = remember(unit) { tk.glucodata.ui.util.GlucoseFormatter.isMmol(unit) }
     val journalActionSuggestedDisplayValue = remember(journalActionSuggestedGlucoseMgDl, isMmolUnit) {
         journalActionSuggestedGlucoseMgDl?.let {
             tk.glucodata.ui.util.GlucoseFormatter.displayFromMgDl(it, isMmolUnit)
@@ -1167,7 +1170,7 @@ fun DashboardScreen(
                 viewMode,
                 calibrationRevision,
                 evaluationSmoothingMinutes,
-                evaluationCollapseMinutes
+                evaluationCollapseMinutes, causalSmoothing
             ) {
                 val startedMs = android.os.SystemClock.elapsedRealtime()
                 CurrentDisplaySource.resolveDashboardCurrent(
@@ -1984,6 +1987,7 @@ fun DashboardScreen(
                                         predictionSeries = predictionSeries,
                                         graphSmoothingMinutes = visualSmoothingMinutes,
                                         graphCollapseMinutes = visualCollapseMinutes,
+                                        causalSmoothing = causalSmoothing,
                                         previewWindowMode = previewWindowMode,
                                         graphLow = graphLow,
                                         graphHigh = graphHigh,
@@ -2244,6 +2248,7 @@ fun DashboardScreen(
                                     predictionSeries = predictionSeries,
                                     graphSmoothingMinutes = visualSmoothingMinutes,
                                     graphCollapseMinutes = visualCollapseMinutes,
+                                    causalSmoothing = causalSmoothing,
                                     previewWindowMode = previewWindowMode,
                                     graphLow = graphLow,
                                     graphHigh = graphHigh,

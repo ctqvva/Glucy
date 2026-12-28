@@ -358,8 +358,10 @@
     <string name="data_smoothing_window_title">Finestra di smussamento</string>
     <string name="data_smoothing_graph_only_title">Solo grafico</string>
     <string name="data_smoothing_exchange_only_title">Solo valori inviati</string>
-    <string name="data_smoothing_causal_title">Filtro di Kalman per il valore corrente</string>
-    <string name="data_smoothing_causal_desc">Stima l’ultima lettura solo dalle precedenti, così non cambia in seguito. Il grafico e Nightscout mantengono la finestra di smussamento</string>
+    <string name="data_smoothing_causal_title">Filtro di Kalman</string>
+    <string name="data_smoothing_causal_desc">Attenua le oscillazioni di ogni nuovo valore in base ai precedenti</string>
+    <string name="data_smoothing_method">Metodo di smussamento</string>
+    <string name="data_smoothing_average">Media mobile</string>
     <string name="data_smoothing_collapse_title">Meno valori</string>
     <string name="data_smoothing_collapse_summary_format">Ogni %1$d min</string>
     <string name="preview_window_title">Finestra di anteprima</string>
@@ -3084,7 +3086,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="data_smoothing_target_sent_desc">Broadcast e caricamenti verso altre app</string>
     <string name="data_smoothing_fewer_summary_format">Meno valori: %1$s</string>
     <string name="data_smoothing_collapse_desc_match">Un valore ogni %1$d min</string>
-    <string name="data_smoothing_collapse_desc_capped">Un valore ogni 5 min, smussato su %1$d min</string>
     <string name="data_smoothing_preserve_originals">I valori originali vengono conservati</string>
     <string name="data_smoothing_scope_current_only">Solo glucosio attuale</string>
     <string name="data_smoothing_scope_chart_and_current">Grafico e glucosio attuale</string>

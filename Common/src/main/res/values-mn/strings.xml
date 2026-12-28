@@ -2277,8 +2277,10 @@ OK дарснаар энэ утсан дээр холболт үүсч, өөр A
     <string name="gs1procn">Sibionics GS1 Pro</string>
     <string name="gs3cn">Sibionics GS3 Хятад</string>
     <string name="data_smoothing_exchange_only_title">Зөвхөн илгээх хэмжилт</string>
-    <string name="data_smoothing_causal_title">Одоогийн утгын Калманы шүүлтүүр</string>
-    <string name="data_smoothing_causal_desc">Хамгийн сүүлийн уншилтыг зөвхөн өмнөхөөр тооцоолдог тул дараа нь өөрчлөгдөхгүй. График болон Nightscout жигдлэх цонхыг ашиглана</string>
+    <string name="data_smoothing_causal_title">Калманы шүүлтүүр</string>
+    <string name="data_smoothing_causal_desc">Шинэ хэмжилт бүрийг өмнөх хэмжилтүүдэд тулгуурлан жигдрүүлнэ</string>
+    <string name="data_smoothing_method">Жигдрүүлэх арга</string>
+    <string name="data_smoothing_average">Гулсах дундаж</string>
     <string name="status_invalid_glucose_from_sensor">Сенсороос ирсэн глюкозын утга буруу</string>
     <string name="ottai_saved_credentials_title">Хадгалсан нэвтрэх мэдээлэл</string>
     <string name="ottai_state_not_activated">Идэвхжүүлэхэд бэлэн</string>
@@ -3196,7 +3198,6 @@ OK дарснаар энэ утсан дээр холболт үүсч, өөр A
     <string name="data_smoothing_target_sent_desc">Бусад апп руу дамжуулалт ба илгээлт</string>
     <string name="data_smoothing_fewer_summary_format">Цөөн хэмжилт: %1$s</string>
     <string name="data_smoothing_collapse_desc_match">%1$d минут тутамд нэг хэмжилт</string>
-    <string name="data_smoothing_collapse_desc_capped">5 минут тутамд нэг хэмжилт, %1$d минутын цонхоор жигдрүүлнэ</string>
     <string name="data_smoothing_preserve_originals">Анхны хэмжилтүүд хадгалагдана</string>
     <string name="data_smoothing_scope_current_only">Зөвхөн одоогийн глюкоз</string>
     <string name="data_smoothing_scope_chart_and_current">График болон одоогийн глюкоз</string>

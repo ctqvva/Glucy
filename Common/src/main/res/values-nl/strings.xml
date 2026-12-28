@@ -585,8 +585,10 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="data_smoothing_window_title">Afvlakvenster</string>
     <string name="data_smoothing_graph_only_title">Alleen grafiek</string>
     <string name="data_smoothing_exchange_only_title">Alleen verzonden waarden</string>
-    <string name="data_smoothing_causal_title">Kalmanfilter voor de huidige waarde</string>
-    <string name="data_smoothing_causal_desc">Schat de nieuwste meting alleen uit eerdere, zodat die later niet verschuift. Grafiek en Nightscout houden het afvlakvenster</string>
+    <string name="data_smoothing_causal_title">Kalmanfilter</string>
+    <string name="data_smoothing_causal_desc">Vlakt elke nieuwe waarde af op basis van eerdere metingen</string>
+    <string name="data_smoothing_method">Afvlakkingsmethode</string>
+    <string name="data_smoothing_average">Lopend gemiddelde</string>
     <string name="data_smoothing_collapse_title">Minder meetwaarden</string>
     <string name="data_smoothing_collapse_summary_format">Elke %1$d min</string>
     <string name="preview_window_title">Voorbeeldvenster</string>
@@ -3136,7 +3138,6 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="data_smoothing_target_sent_desc">Broadcasts en uploads naar andere apps</string>
     <string name="data_smoothing_fewer_summary_format">Minder meetwaarden: %1$s</string>
     <string name="data_smoothing_collapse_desc_match">Eén waarde per %1$d min</string>
-    <string name="data_smoothing_collapse_desc_capped">Eén waarde per 5 min., afgevlakt over %1$d min</string>
     <string name="data_smoothing_preserve_originals">De oorspronkelijke meetwaarden blijven bewaard</string>
     <string name="data_smoothing_scope_current_only">Alleen huidige glucose</string>
     <string name="data_smoothing_scope_chart_and_current">Grafiek en huidige glucose</string>

@@ -17,7 +17,8 @@ object CurrentDisplaySource {
         val smoothingMinutes: Int,
         val collapseChunks: Boolean,
         /** Estimate with [CausalGlucoseFilter] instead of the averaging window. */
-        val causal: Boolean = false
+        val causal: Boolean = false,
+        val collapseMinutes: Int = if (collapseChunks) DataSmoothing.collapseIntervalMinutes(smoothingMinutes) else 0
     )
 
     data class Snapshot(
@@ -368,6 +369,7 @@ object CurrentDisplaySource {
             smoothAllData = smoothingMode.smoothAllData,
             smoothingMinutes = smoothingMode.smoothingMinutes,
             collapseChunks = smoothingMode.collapseChunks,
+            intervalMinutes = smoothingMode.collapseMinutes,
             nowMillis = nowMillis,
             preferIncomingSample = preferIncomingSample,
             causal = smoothingMode.causal,
@@ -446,7 +448,8 @@ object CurrentDisplaySource {
         nowMillis: Long = System.currentTimeMillis(),
         preferIncomingSample: Boolean = false,
         causal: Boolean = false,
-        mgdlPerUnit: Float = 1f
+        mgdlPerUnit: Float = 1f,
+        intervalMinutes: Int = DataSmoothing.collapseIntervalMinutes(smoothingMinutes)
     ): List<GlucosePoint> {
         val pointsWithCurrent = mergeLivePoint(recentPoints, current, historyStart, viewMode, preferIncomingSample)
         val smoothed = when {
@@ -468,7 +471,7 @@ object CurrentDisplaySource {
         // Chunk collapsing is presentation thinning, smoothed or not. A known incoming
         // sample must remain available at its own timestamp for live publication.
         val collapseMinutes = if (collapseChunks && !preferIncomingSample) {
-            DataSmoothing.collapseIntervalMinutes(smoothingMinutes)
+            intervalMinutes
         } else {
             0
         }
@@ -496,6 +499,7 @@ object CurrentDisplaySource {
         smoothAllData = DataSmoothing.localSmoothingMinutes(smoothingMinutes, targets) > 0,
         smoothingMinutes = smoothingMinutes,
         collapseChunks = DataSmoothing.localCollapseMinutes(smoothingMinutes, targets) > 0,
+        collapseMinutes = DataSmoothing.localCollapseMinutes(smoothingMinutes, targets),
         causal = causal
     )
 

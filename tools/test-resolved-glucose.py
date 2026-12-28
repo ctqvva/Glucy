@@ -415,7 +415,13 @@ static double calibrateNow(const SensorGlucoseData *sens, const ScanData &value)
     code += extract("g.cpp", "static void appendPollHistory(")
     code += "\njlong " + extract("g.cpp", "fromjava(streamfromSensorptr)(")
     code += reader("net/watchserver/uploader.cpp", "static int getNightscoutCalibrationOverrideForItem(").replace("nightscoutcalibrationclass", "exportvalueclass")
-    code += "\nstatic int uploadSmoothingSeconds=600;\n"
+    # This harness has no JVM. The real JNI Kalman path runs in test-nightscout-export-mode.
+    code += """
+static int uploadSmoothingSeconds=600;
+static bool uploadKalman=false;
+template<class Getvalue>
+static int kalmanPollWindow(std::span<const ScanData>, int, bool, Getvalue) { abort(); }
+"""
     code += "template <class Getvalue>\n" + extract("net/watchserver/uploader.cpp", "static int smoothPollWindow(")
     code += extract("net/watchserver/uploader.cpp", "static int smoothedUploadMgdl(", args.smoothing_ref)
     code += extract("net/watchserver/uploader.cpp", "static int smoothedUploadRaw(")

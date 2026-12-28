@@ -872,8 +872,10 @@ Stlačením OK sa v tomto telefóne vytvorí pripojenie a zobrazí sa QR kód, k
     <string name="data_smoothing_window_title">Okno vyhladzovania</string>
     <string name="data_smoothing_graph_only_title">Len graf</string>
     <string name="data_smoothing_exchange_only_title">Len odoslané namerané hodnoty</string>
-    <string name="data_smoothing_causal_title">Kalmanov filter pre aktuálnu hodnotu</string>
-    <string name="data_smoothing_causal_desc">Najnovšiu nameranú hodnotu odhaduje len z predchádzajúcich, takže sa neskôr neposunie. Graf a Nightscout si ponechajú okno vyhladzovania</string>
+    <string name="data_smoothing_causal_title">Kalmanov filter</string>
+    <string name="data_smoothing_causal_desc">Vyhladzuje každé nové meranie na základe predchádzajúcich</string>
+    <string name="data_smoothing_method">Spôsob vyhladzovania</string>
+    <string name="data_smoothing_average">Kĺzavý priemer</string>
     <string name="data_smoothing_collapse_title">Menej nameraných hodnôt</string>
     <string name="data_smoothing_collapse_summary_format">Každých %1$d min</string>
     <string name="preview_window_title">Okno náhľadu</string>
@@ -3321,7 +3323,6 @@ Stlačením OK sa v tomto telefóne vytvorí pripojenie a zobrazí sa QR kód, k
     <string name="data_smoothing_target_sent_desc">Vysielania a nahrávania do iných aplikácií</string>
     <string name="data_smoothing_fewer_summary_format">Menej meraní: %1$s</string>
     <string name="data_smoothing_collapse_desc_match">Jedno meranie každých %1$d min</string>
-    <string name="data_smoothing_collapse_desc_capped">Jedno meranie každých 5 min, vyhladené za %1$d min</string>
     <string name="data_smoothing_preserve_originals">Pôvodné merania sa uchovávajú</string>
     <string name="data_smoothing_scope_current_only">Len aktuálna glukóza</string>
     <string name="data_smoothing_scope_chart_and_current">Graf a aktuálna glukóza</string>

@@ -48,4 +48,21 @@ class SettingsRegistryPrefsTest {
 
         assertEquals(360, SettingsRegistry.PREDICTION_HORIZON.readIntClamped(context))
     }
+
+    @Test fun oldIntervalSurvivesFirstWindowEditAndNewIntervalSurvivesMasterAndMethodChanges() {
+        val prefs = SettingsRegistry.SMOOTHING_MINUTES.prefs(context)!!
+        prefs.edit().putInt(KEY_SMOOTHING_MINUTES, 3).putInt(KEY_SMOOTHING_TARGETS, 63).commit()
+        val smoothing = tk.glucodata.DataSmoothing
+        assertEquals(3, smoothing.exchangeThrottleIntervalMinutes(context))
+        smoothing.setMinutes(context, 13)
+        assertEquals(3, smoothing.graphCollapseMinutes(context))
+        smoothing.setTargets(context, smoothing.targets(context).copy(intervalMinutes = 2))
+        smoothing.setUseCausalFilter(context, true)
+        smoothing.setEnabled(context, false)
+        assertEquals(0, smoothing.exchangeThrottleIntervalMinutes(context))
+        smoothing.setEnabled(context, true)
+        assertEquals(2, smoothing.localCollapseMinutes(context))
+        assertEquals(13, smoothing.getMinutes(context))
+        org.junit.Assert.assertTrue(smoothing.useCausalFilter(context))
+    }
 }

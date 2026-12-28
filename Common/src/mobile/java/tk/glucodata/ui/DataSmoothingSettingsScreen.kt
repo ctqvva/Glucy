@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CornerSize
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import tk.glucodata.ui.util.ConnectedButtonGroup
@@ -27,8 +26,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -55,7 +52,10 @@ import tk.glucodata.ui.components.scrollsUnderTopBar
 import tk.glucodata.ui.components.CardPosition
 import tk.glucodata.ui.components.MasterSwitchCard
 import tk.glucodata.ui.components.SectionLabel
+import tk.glucodata.ui.components.SettingsControlsCard
+import tk.glucodata.ui.components.SettingsSlider
 import tk.glucodata.ui.components.SettingsSwitchItem
+import tk.glucodata.ui.components.settingsSearchAnchor
 import tk.glucodata.ui.components.StyledSwitch
 import tk.glucodata.ui.viewmodel.DashboardViewModel
 import tk.glucodata.ui.symbols.Symbols
@@ -107,21 +107,11 @@ internal fun DataSmoothingSettingsContent(
 
     val selectedMinutes = options[sliderIndex.roundToInt().coerceIn(0, options.lastIndex)]
     val selectedLabel = stringResource(R.string.minutes_short_format, selectedMinutes)
-    val collapseIntervalMinutes = DataSmoothing.collapseIntervalMinutes(configuredMinutes)
-    // "Smoothed over" only where it is true: a thinned place that is also smoothed, or, before
-    // any place is picked, a place that would be picked first.
-    val thinsSmoothed = DataSmoothingPlace.entries
-        .filter { it.fewer(targets) }
-        .ifEmpty { DataSmoothingPlace.entries }
-        .any { it.smoothed(targets) }
-    val collapseSubtitle = when {
-        thinsSmoothed && collapseIntervalMinutes in 1 until configuredMinutes ->
-            stringResource(R.string.data_smoothing_collapse_desc_capped, configuredMinutes)
-        else ->
-            stringResource(R.string.data_smoothing_collapse_desc_match, collapseIntervalMinutes)
-    }
-
-    val smoothedAnywhere = targets.chart || targets.current || targets.sent
+    val interval = targets.intervalMinutes.takeIf { it in DataSmoothing.intervalOptions }
+        ?: DataSmoothing.collapseIntervalMinutes(configuredMinutes)
+    val average = stringResource(R.string.data_smoothing_average)
+    val kalman = stringResource(R.string.data_smoothing_causal_title)
+    val smoothedScope = dataSmoothingScopeLabel(targets)
     val fewerScope = dataSmoothingFewerScopeLabel(targets)
     val placeLabels = DataSmoothingPlace.entries.associateWith { stringResource(it.shortLabel) }
 
@@ -144,7 +134,8 @@ internal fun DataSmoothingSettingsContent(
             MasterSwitchCard(
                 title = stringResource(R.string.graph_smoothing_title),
                 subtitle = when {
-                    isEnabled && smoothedAnywhere -> stringResource(R.string.data_smoothing_on_desc, smoothingMinutes)
+                    isEnabled && causal && smoothedScope != null -> stringResource(smoothedScope)
+                    isEnabled && smoothedScope != null -> stringResource(R.string.data_smoothing_on_desc, smoothingMinutes)
                     // Only thinned: say where, rather than "shown as measured" under an on switch.
                     isEnabled && fewerScope != null -> stringResource(
                         R.string.data_smoothing_fewer_summary_format,
@@ -159,90 +150,44 @@ internal fun DataSmoothingSettingsContent(
 
             Column(modifier = Modifier.alpha(contentAlpha)) {
                 Spacer(Modifier.height(16.dp))
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (isEnabled) {
-                            MaterialTheme.colorScheme.surfaceContainerLow
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerLowest
-                        }
-                    ),
-                    shape = MaterialTheme.shapes.extraLarge,
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                SettingsControlsCard(
+                    modifier = Modifier.settingsSearchAnchor(SettingsSearchAnchors.SMOOTHING_CAUSAL),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.data_smoothing_window_title),
-                                    style = MaterialTheme.typography.titleMediumEmphasized
-                                )
-
-                                Text(
-                                    text = stringResource(R.string.data_smoothing_window_desc),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (isEnabled) {
-                                    MaterialTheme.colorScheme.surfaceContainerHighest
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerHigh
-                                }
-                            ) {
-                                Text(
-                                    text = selectedLabel,
-                                    style = MaterialTheme.typography.labelLargeEmphasized,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                                )
-                            }
-                        }
-
-                        Slider(
+                    Text(stringResource(R.string.data_smoothing_method), style = MaterialTheme.typography.titleMedium)
+                    ConnectedButtonGroup(
+                        options = listOf(false, true),
+                        selectedOption = causal,
+                        onOptionSelected = onCausalChange,
+                        label = {},
+                        labelText = { if (it) kalman else average },
+                        itemHeight = 48.dp,
+                        enabled = isEnabled,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        text = stringResource(
+                            if (causal) R.string.data_smoothing_causal_desc else R.string.data_smoothing_window_desc
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (causal) {
+                        Spacer(Modifier.height(4.dp))
+                    } else {
+                        SettingsSlider(
+                            title = stringResource(R.string.data_smoothing_window_title),
+                            valueText = selectedLabel,
                             value = sliderIndex,
                             onValueChange = { sliderIndex = it },
                             onValueChangeFinished = {
-                                val nextMinutes = options[sliderIndex.roundToInt().coerceIn(0, options.lastIndex)]
-                                if (nextMinutes != smoothingMinutes) {
-                                    onMinutesChange(nextMinutes)
-                                }
+                                val next = options[sliderIndex.roundToInt().coerceIn(0, options.lastIndex)]
+                                if (next != smoothingMinutes) onMinutesChange(next)
                             },
-                            valueRange = 0f..options.lastIndex.toFloat(),
-                            steps = (options.size - 2).coerceAtLeast(0),
-                            enabled = isEnabled
+                            range = 0f..options.lastIndex.toFloat(),
+                            steps = options.size - 2,
+                            enabled = isEnabled,
                         )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = stringResource(R.string.minutes_short_format, options.first()),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = stringResource(R.string.minutes_short_format, options.last()),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
                     }
                 }
 
@@ -266,24 +211,11 @@ internal fun DataSmoothingSettingsContent(
                 // Fewer readings works with or without smoothing at a place.
                 Spacer(Modifier.height(24.dp))
                 FewerReadingsCard(
-                    description = collapseSubtitle,
+                    interval = interval,
                     targets = targets,
                     placeLabels = placeLabels,
                     onTargetsChange = onTargetsChange,
                     enabled = isEnabled
-                )
-
-                Spacer(Modifier.height(16.dp))
-                SettingsSwitchItem(
-                    title = stringResource(R.string.data_smoothing_causal_title),
-                    subtitle = stringResource(R.string.data_smoothing_causal_desc),
-                    checked = causal,
-                    onCheckedChange = { onCausalChange(it) },
-                    icon = Symbols.FunctionsFilled,
-                    iconTint = MaterialTheme.colorScheme.primary,
-                    position = CardPosition.SINGLE,
-                    enabled = isEnabled,
-                    searchAnchor = SettingsSearchAnchors.SMOOTHING_CAUSAL
                 )
             }
         }
@@ -297,7 +229,7 @@ internal fun DataSmoothingSettingsContent(
  */
 @Composable
 private fun FewerReadingsCard(
-    description: String,
+    interval: Int,
     targets: DataSmoothing.Targets,
     placeLabels: Map<DataSmoothingPlace, String>,
     onTargetsChange: (DataSmoothing.Targets) -> Unit,
@@ -361,7 +293,9 @@ private fun FewerReadingsCard(
                         style = MaterialTheme.typography.titleMediumEmphasized
                     )
                     Text(
-                        text = description,
+                        text = if (checked && enabled) {
+                            stringResource(R.string.data_smoothing_collapse_desc_match, interval)
+                        } else stringResource(R.string.voice_every_reading),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -385,6 +319,20 @@ private fun FewerReadingsCard(
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    var minutes by remember(interval) { mutableFloatStateOf(interval.toFloat()) }
+                    val range = DataSmoothing.intervalOptions
+                    SettingsSlider(
+                        title = stringResource(R.string.interval),
+                        valueText = stringResource(R.string.minutes_short_format, minutes.roundToInt()),
+                        value = minutes,
+                        onValueChange = { minutes = it },
+                        onValueChangeFinished = {
+                            onTargetsChange(targets.copy(intervalMinutes = minutes.roundToInt()))
+                        },
+                        range = range.first.toFloat()..range.last.toFloat(),
+                        steps = range.last - range.first - 1,
+                        enabled = enabled,
+                    )
                     ConnectedButtonGroup(
                         options = DataSmoothingPlace.entries,
                         selectedOptions = fewerPlaces,

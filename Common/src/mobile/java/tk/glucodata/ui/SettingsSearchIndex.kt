@@ -511,7 +511,7 @@ internal object SettingsSearchIndex {
         SettingsSearchEntry(R.string.preview_window_title, DISPLAY + R.string.settings_dashboard_charts_title,
             Symbols.CropSquareFilled, S, route("settings/display-colors"), anchor = SettingsSearchAnchors.PREVIEW_WINDOW),
         SettingsSearchEntry(R.string.graph_smoothing_title, DISPLAY, Symbols.TrendingUpFilled, S, route("settings/data-smoothing"),
-            keywords = listOf(R.string.data_smoothing_window_title, R.string.data_smoothing_collapse_title,
+            keywords = listOf(R.string.data_smoothing_method, R.string.data_smoothing_average, R.string.data_smoothing_window_title, R.string.data_smoothing_collapse_title,
                 R.string.data_smoothing_scope_title, R.string.data_smoothing_target_sent_title)),
         SettingsSearchEntry(R.string.data_smoothing_causal_title, DISPLAY + R.string.graph_smoothing_title,
             Symbols.FunctionsFilled, S, route("settings/data-smoothing"), terms = listOf("Kalman"),

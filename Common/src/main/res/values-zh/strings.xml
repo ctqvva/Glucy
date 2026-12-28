@@ -492,8 +492,10 @@
     <string name="data_smoothing_window_title">平滑窗口</string>
     <string name="data_smoothing_graph_only_title">仅图表</string>
     <string name="data_smoothing_exchange_only_title">仅发送的读数</string>
-    <string name="data_smoothing_causal_title">当前值的卡尔曼滤波</string>
-    <string name="data_smoothing_causal_desc">仅根据之前的读数估算最新读数，之后不会再变动。图表和 Nightscout 仍使用平滑窗口</string>
+    <string name="data_smoothing_causal_title">卡尔曼滤波</string>
+    <string name="data_smoothing_causal_desc">根据之前的读数平滑每个新读数</string>
+    <string name="data_smoothing_method">平滑方法</string>
+    <string name="data_smoothing_average">移动平均</string>
     <string name="data_smoothing_collapse_title">减少读数</string>
     <string name="data_smoothing_collapse_summary_format">每 %1$d 分钟</string>
     <string name="preview_window_title">预览窗口</string>
@@ -3107,7 +3109,6 @@
     <string name="data_smoothing_target_sent_desc">向其他应用的广播和上传</string>
     <string name="data_smoothing_fewer_summary_format">减少读数：%1$s</string>
     <string name="data_smoothing_collapse_desc_match">每 %1$d 分钟一个读数</string>
-    <string name="data_smoothing_collapse_desc_capped">每 5 分钟一个读数，使用 %1$d 分钟的平滑窗口</string>
     <string name="data_smoothing_preserve_originals">保留原始读数</string>
     <string name="data_smoothing_scope_current_only">仅当前血糖</string>
     <string name="data_smoothing_scope_chart_and_current">图表和当前血糖</string>

@@ -45,6 +45,7 @@ internal class ChartResolutionInputs(
     val settlingDisplay: Boolean = false,
     val selectionRevision: Long = -1L,
     val historyCalibrationGraceMs: Long? = null,
+    val causalSmoothing: Boolean = false,
 ) {
 /** A settling or stale selection snapshot cannot replace the current chart. */
 fun isCoherent(): Boolean =
@@ -64,6 +65,7 @@ fun isCoherent(): Boolean =
             multiSensorDisplay === other.multiSensorDisplay &&
             graphSmoothingMinutes == other.graphSmoothingMinutes &&
             graphCollapseMinutes == other.graphCollapseMinutes &&
+            causalSmoothing == other.causalSmoothing &&
             mainSensorOwnership === other.mainSensorOwnership &&
             calibrationRevision == other.calibrationRevision &&
             selectionRevision == other.selectionRevision &&
