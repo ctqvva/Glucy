@@ -587,6 +587,7 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="data_smoothing_exchange_only_title">Alleen verzonden waarden</string>
     <string name="data_smoothing_causal_title">Kalmanfilter</string>
     <string name="data_smoothing_causal_desc">Vervangt het gemiddelde voor huidige en verzonden glucosewaarden als ze hierboven zijn geselecteerd</string>
+    <string name="data_smoothing_causal_active">%1$s. Vlakt de laatste waarde af op basis van eerdere metingen</string>
     <string name="data_smoothing_causal_inactive">Niet actief. Zet hierboven ‘%1$s’ of ‘%2$s’ aan</string>
     <string name="data_smoothing_causal_window">Bepaalt de periode voor het gemiddelde in grafieken en Nightscout en het interval voor ‘%1$s’</string>
     <string name="data_smoothing_collapse_title">Minder meetwaarden</string>

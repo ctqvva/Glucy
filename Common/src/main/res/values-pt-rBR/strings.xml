@@ -387,6 +387,7 @@
     <string name="data_smoothing_exchange_only_title">Apenas leituras enviadas</string>
     <string name="data_smoothing_causal_title">Filtro de Kalman</string>
     <string name="data_smoothing_causal_desc">Substitui a média para a glicose atual e as leituras enviadas se selecionadas acima</string>
+    <string name="data_smoothing_causal_active">%1$s. Suaviza a última leitura com base nas anteriores</string>
     <string name="data_smoothing_causal_inactive">Inativo. Ative “%1$s” ou “%2$s” acima</string>
     <string name="data_smoothing_causal_window">Define o período da média dos gráficos e do Nightscout e o intervalo de “%1$s”</string>
     <string name="data_smoothing_collapse_title">Menos leituras</string>

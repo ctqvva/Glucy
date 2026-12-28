@@ -360,6 +360,7 @@
     <string name="data_smoothing_exchange_only_title">Solo valori inviati</string>
     <string name="data_smoothing_causal_title">Filtro di Kalman</string>
     <string name="data_smoothing_causal_desc">Sostituisce la media per il glucosio attuale e i valori inviati se selezionati sopra</string>
+    <string name="data_smoothing_causal_active">%1$s. Attenua le oscillazioni dell’ultimo valore in base ai precedenti</string>
     <string name="data_smoothing_causal_inactive">Inattivo. Attiva «%1$s» o «%2$s» sopra</string>
     <string name="data_smoothing_causal_window">Imposta il periodo di calcolo della media per i grafici e Nightscout e l’intervallo per «%1$s»</string>
     <string name="data_smoothing_collapse_title">Meno valori</string>

@@ -599,6 +599,7 @@ Durch Drücken von „OK“ wird eine Verbindung auf diesem Telefon hergestellt 
     <string name="data_smoothing_exchange_only_title">Nur gesendete Werte</string>
     <string name="data_smoothing_causal_title">Kalman-Filter</string>
     <string name="data_smoothing_causal_desc">Ersetzt die Mittelwertbildung für oben ausgewählte aktuelle und gesendete Glukosewerte</string>
+    <string name="data_smoothing_causal_active">%1$s. Glättet den neuesten Wert anhand früherer Messwerte</string>
     <string name="data_smoothing_causal_inactive">Inaktiv. Oben „%1$s“ oder „%2$s“ aktivieren</string>
     <string name="data_smoothing_causal_window">Legt das Zeitfenster für Mittelwerte in Diagrammen und Nightscout sowie das Intervall für „%1$s“ fest</string>
     <string name="data_smoothing_collapse_title">Weniger Messwerte</string>

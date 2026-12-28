@@ -494,6 +494,7 @@
     <string name="data_smoothing_exchange_only_title">仅发送的读数</string>
     <string name="data_smoothing_causal_title">卡尔曼滤波</string>
     <string name="data_smoothing_causal_desc">对上方选中的当前血糖和发送的读数使用滤波代替取平均值</string>
+    <string name="data_smoothing_causal_active">%1$s。根据之前的读数平滑最新读数</string>
     <string name="data_smoothing_causal_inactive">未生效。请在上方开启“%1$s”或“%2$s”</string>
     <string name="data_smoothing_causal_window">设置图表和 Nightscout 的平均值计算窗口以及“%1$s”的时间间隔</string>
     <string name="data_smoothing_collapse_title">减少读数</string>

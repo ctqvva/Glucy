@@ -26,7 +26,7 @@ class SettingsCopyLocalizationTests {
         "data_smoothing_collapse_desc_capped", "data_smoothing_collapse_summary_format", "data_smoothing_preserve_originals",
         "data_smoothing_fewer_summary_format",
         "data_smoothing_causal_title", "data_smoothing_causal_desc",
-        "data_smoothing_causal_inactive", "data_smoothing_causal_window",
+        "data_smoothing_causal_active", "data_smoothing_causal_inactive", "data_smoothing_causal_window",
         "nightscout_desc", "nightscout_settings_title", "nightscout_url_label", "nightscout_url_placeholder",
         "nightscout_secret_label", "nightscout_send_treatments", "nightscout_send_amounts_desc",
         "nightscout_send_long_insulin", "nightscout_send_long_insulin_desc",

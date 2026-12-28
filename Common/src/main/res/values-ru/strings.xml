@@ -585,6 +585,7 @@
     <string name="data_smoothing_exchange_only_title">Только передаваемые показания</string>
     <string name="data_smoothing_causal_title">Фильтр Калмана</string>
     <string name="data_smoothing_causal_desc">Заменяет усреднение для текущей глюкозы и передаваемых показаний, если они выбраны выше</string>
+    <string name="data_smoothing_causal_active">%1$s. Сглаживает последнее показание с учётом предыдущих</string>
     <string name="data_smoothing_causal_inactive">Неактивен. Включите выше «%1$s» или «%2$s»</string>
     <string name="data_smoothing_causal_window">Задаёт окно усреднения для графика и Nightscout и интервал для режима «%1$s»</string>
     <string name="data_smoothing_collapse_title">Меньше показаний</string>

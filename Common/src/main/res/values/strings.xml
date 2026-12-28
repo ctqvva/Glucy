@@ -952,6 +952,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="data_smoothing_exchange_only_title">Sent readings only</string>
     <string name="data_smoothing_causal_title">Kalman filter</string>
     <string name="data_smoothing_causal_desc">Replaces averaging for current glucose and sent readings when selected above</string>
+    <string name="data_smoothing_causal_active">%1$s. Uses past readings to smooth the latest one</string>
     <string name="data_smoothing_causal_inactive">Inactive. Turn on “%1$s” or “%2$s” above</string>
     <string name="data_smoothing_causal_window">Sets the averaging window for charts and Nightscout and the interval for “%1$s”</string>
     <string name="data_smoothing_collapse_title">Fewer readings</string>

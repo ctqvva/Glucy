@@ -122,6 +122,7 @@ internal fun DataSmoothingSettingsContent(
     }
 
     val smoothedScope = dataSmoothingScopeLabel(targets)
+    val kalmanScope = scopeLabel(chart = false, current = targets.current, sent = targets.sent)
     val fewerScope = dataSmoothingFewerScopeLabel(targets)
     val placeLabels = DataSmoothingPlace.entries.associateWith { stringResource(it.shortLabel) }
 
@@ -274,14 +275,14 @@ internal fun DataSmoothingSettingsContent(
                 Spacer(Modifier.height(24.dp))
                 SettingsSwitchItem(
                     title = stringResource(R.string.data_smoothing_causal_title),
-                    subtitle = if (isEnabled && causal && !targets.current && !targets.sent) {
-                        stringResource(
+                    subtitle = when {
+                        !isEnabled || !causal -> stringResource(R.string.data_smoothing_causal_desc)
+                        kalmanScope == null -> stringResource(
                             R.string.data_smoothing_causal_inactive,
                             stringResource(R.string.data_smoothing_target_current_title),
                             stringResource(R.string.data_smoothing_target_sent_title)
                         )
-                    } else {
-                        stringResource(R.string.data_smoothing_causal_desc)
+                        else -> stringResource(R.string.data_smoothing_causal_active, stringResource(kalmanScope))
                     },
                     checked = causal,
                     onCheckedChange = { onCausalChange(it) },

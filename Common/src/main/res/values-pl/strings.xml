@@ -564,6 +564,7 @@
     <string name="data_smoothing_exchange_only_title">Tylko wysyłane odczyty</string>
     <string name="data_smoothing_causal_title">Filtr Kalmana</string>
     <string name="data_smoothing_causal_desc">Zastępuje uśrednianie dla bieżącej glukozy i wysyłanych odczytów wybranych powyżej</string>
+    <string name="data_smoothing_causal_active">%1$s. Wygładza ostatni odczyt na podstawie poprzednich</string>
     <string name="data_smoothing_causal_inactive">Nieaktywny. Włącz powyżej „%1$s” lub „%2$s”</string>
     <string name="data_smoothing_causal_window">Ustawia okno uśredniania dla wykresów i Nightscout oraz odstęp dla opcji „%1$s”</string>
     <string name="data_smoothing_collapse_title">Mniej odczytów</string>

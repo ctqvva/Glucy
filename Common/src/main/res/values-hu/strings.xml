@@ -835,6 +835,7 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="data_smoothing_exchange_only_title">Csak a küldött értékekre</string>
     <string name="data_smoothing_causal_title">Kalman-szűrő</string>
     <string name="data_smoothing_causal_desc">Az átlagolást váltja fel a fent kiválasztott aktuális és küldött glükózértékeknél</string>
+    <string name="data_smoothing_causal_active">%1$s. A korábbi mérések alapján simítja a legutóbbi értéket</string>
     <string name="data_smoothing_causal_inactive">Inaktív. Kapcsold be fent a „%1$s” vagy „%2$s” lehetőséget</string>
     <string name="data_smoothing_causal_window">A grafikonok és a Nightscout átlagolási ablakát, valamint a „%1$s” időközét állítja be</string>
     <string name="data_smoothing_collapse_title">Kevesebb mérési érték</string>

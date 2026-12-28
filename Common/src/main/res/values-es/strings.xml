@@ -923,6 +923,7 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="data_smoothing_exchange_only_title">Solo lecturas enviadas</string>
      <string name="data_smoothing_causal_title">Filtro de Kalman</string>
      <string name="data_smoothing_causal_desc">Sustituye el promedio para la glucosa actual y las lecturas enviadas si se seleccionan arriba</string>
+     <string name="data_smoothing_causal_active">%1$s. Suaviza la última lectura con las anteriores</string>
      <string name="data_smoothing_causal_inactive">Inactivo. Activa «%1$s» o «%2$s» arriba</string>
      <string name="data_smoothing_causal_window">Define el periodo del promedio para los gráficos y Nightscout y el intervalo de «%1$s»</string>
      <string name="data_smoothing_collapse_title">Menos lecturas</string>
