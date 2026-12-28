@@ -85,15 +85,14 @@ class BuildReplies(unittest.TestCase):
         self.assertEqual(json.loads(call.call_args.kwargs['input']), {'body': body})
         self.assertNotIn('shell', call.call_args.kwargs)
 
-    def test_connected_issues_filters_open_same_repo_deduped_sorted(self):
-        response = {
+    def test_connected_issues_filters_open_same_repo_deduped_sorted_and_paginates(self):
+        page1 = {
             'data': {
                 'repository': {
                     'pullRequest': {
                         'closingIssuesReferences': {
+                            'pageInfo': {'hasNextPage': True, 'endCursor': 'cursor-1'},
                             'nodes': [
-                                {'number': 1321, 'state': 'OPEN', 'repository': {'databaseId': 1103477332}},
-                                {'number': 900, 'state': 'OPEN', 'repository': {'databaseId': 1103477332}},
                                 {'number': 1321, 'state': 'OPEN', 'repository': {'databaseId': 1103477332}},
                                 {'number': 572, 'state': 'OPEN', 'repository': {'databaseId': 1103477332}},
                                 {'number': 800, 'state': 'CLOSED', 'repository': {'databaseId': 1103477332}},
@@ -105,10 +104,28 @@ class BuildReplies(unittest.TestCase):
                 }
             }
         }
-        with patch.dict(os.environ, ENV, clear=True), patch.object(poster, 'graphql', return_value=response) as gql:
+        page2 = {
+            'data': {
+                'repository': {
+                    'pullRequest': {
+                        'closingIssuesReferences': {
+                            'pageInfo': {'hasNextPage': False, 'endCursor': None},
+                            'nodes': [
+                                {'number': 900, 'state': 'OPEN', 'repository': {'databaseId': 1103477332}},
+                                {'number': 1321, 'state': 'OPEN', 'repository': {'databaseId': 1103477332}},
+                            ]
+                        }
+                    }
+                }
+            }
+        }
+        with patch.dict(os.environ, ENV, clear=True), patch.object(poster, 'graphql', side_effect=[page1, page2]) as gql:
             self.assertEqual(poster.connected_issues(572), ['900', '1321'])
-            gql.assert_called_once_with(poster.CONNECTED_ISSUES_QUERY,
-                                        {'owner': 'ctqvva', 'name': 'JugglucoNG', 'pr': 572})
+            self.assertEqual(gql.call_count, 2)
+            self.assertEqual(gql.call_args_list[0].args,
+                             (poster.CONNECTED_ISSUES_QUERY, {'owner': 'ctqvva', 'name': 'JugglucoNG', 'pr': 572, 'after': None}))
+            self.assertEqual(gql.call_args_list[1].args,
+                             (poster.CONNECTED_ISSUES_QUERY, {'owner': 'ctqvva', 'name': 'JugglucoNG', 'pr': 572, 'after': 'cursor-1'}))
 
     def test_post_connected_issues_reuses_marker_and_identifies_pr(self):
         with patch.dict(os.environ, ENV, clear=True), patch.object(poster, 'api', return_value=[{'artifacts': [ARTIFACT]}]):
@@ -139,12 +156,27 @@ class BuildReplies(unittest.TestCase):
 
     def test_graphql_uses_typed_variables_and_rejects_errors(self):
         with patch.object(poster.subprocess, 'check_output', return_value='{"data": {}}') as call:
-            poster.graphql('query {}', {'owner': 'ctqvva', 'pr': 572})
+            poster.graphql('query {}', {'owner': 'ctqvva', 'pr': 572, 'after': None})
         self.assertEqual(call.call_args.args[0],
                          ['gh', 'api', 'graphql', '-f', 'query=query {}', '-f', 'owner=ctqvva', '-F', 'pr=572'])
         with patch.object(poster.subprocess, 'check_output', return_value='{"errors": [{"message": "denied"}]}'):
             with self.assertRaisesRegex(ValueError, 'GraphQL'):
                 poster.graphql('query {}', {})
+
+    def test_dry_run_warns_instead_of_crashing_on_connected_issue_lookup_failure(self):
+        import json
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            event_path = Path(tmp) / 'event.json'
+            event_path.write_text(json.dumps(EVENT))
+            env = dict(ENV, GITHUB_EVENT_PATH=str(event_path))
+            with patch.dict(os.environ, env, clear=True), \
+                 patch.object(sys, 'argv', ['post-build.py', '--dry-run']), \
+                 patch.object(poster, 'api', return_value=[{'artifacts': [ARTIFACT]}]), \
+                 patch.object(poster, 'connected_issues', side_effect=ValueError('graphql down')), \
+                 patch.object(poster, 'post') as post_mock:
+                poster.main()
+            post_mock.assert_not_called()
 
 
 if __name__ == '__main__':

@@ -18,10 +18,11 @@ import official_repo
 
 REPOSITORY = official_repo.LEGACY_NAME
 CONNECTED_ISSUES_QUERY = (
-    'query($owner: String!, $name: String!, $pr: Int!) {'
+    'query($owner: String!, $name: String!, $pr: Int!, $after: String) {'
     ' repository(owner: $owner, name: $name) {'
     ' pullRequest(number: $pr) {'
-    ' closingIssuesReferences(first: 20) {'
+    ' closingIssuesReferences(first: 100, after: $after) {'
+    ' pageInfo { hasNextPage endCursor }'
     ' nodes { number state repository { databaseId } }'
     ' } } } }'
 )
@@ -39,6 +40,8 @@ def api(path, method=None, payload=None, paginate=False):
 def graphql(query, variables):
     args = ['gh', 'api', 'graphql', '-f', f'query={query}']
     for key, value in variables.items():
+        if value is None:
+            continue
         args += ['-F' if type(value) is int else '-f', f'{key}={value}']
     data = json.loads(subprocess.check_output(args, text=True))
     if data.get('errors'):
@@ -51,18 +54,24 @@ def connected_issues(pr):
     if type(pr) is not int or pr <= 0:
         return []
     owner, name = official_repo.name().split('/', 1)
-    data = graphql(CONNECTED_ISSUES_QUERY, {'owner': owner, 'name': name, 'pr': pr})
-    closing = (((data.get('data') or {}).get('repository') or {}).get('pullRequest') or {}).get('closingIssuesReferences') or {}
     issues = []
-    for node in closing.get('nodes') or []:
-        if not isinstance(node, dict):
-            continue
-        number = node.get('number')
-        repo_id = (node.get('repository') or {}).get('databaseId')
-        if (type(number) is int and number > 0 and number != pr
-                and node.get('state') == 'OPEN'
-                and repo_id == official_repo.REPOSITORY_ID):
-            issues.append(str(number))
+    after = None
+    for _ in range(10):
+        data = graphql(CONNECTED_ISSUES_QUERY, {'owner': owner, 'name': name, 'pr': pr, 'after': after})
+        closing = (((data.get('data') or {}).get('repository') or {}).get('pullRequest') or {}).get('closingIssuesReferences') or {}
+        for node in closing.get('nodes') or []:
+            if not isinstance(node, dict):
+                continue
+            number = node.get('number')
+            repo_id = (node.get('repository') or {}).get('databaseId')
+            if (type(number) is int and number > 0 and number != pr
+                    and node.get('state') == 'OPEN'
+                    and repo_id == official_repo.REPOSITORY_ID):
+                issues.append(str(number))
+        page_info = closing.get('pageInfo') or {}
+        if not page_info.get('hasNextPage') or not page_info.get('endCursor'):
+            break
+        after = page_info['endCursor']
     return sorted(set(issues), key=int)
 
 
@@ -127,15 +136,21 @@ def post(issue, marker, body):
         api(f'issues/{issue}/comments', 'POST', {'body': body})
 
 
-def post_connected_issues(pr, marker, body):
+def lookup_connected_issues(pr):
     if pr is None:
         return []
-    posted = []
     try:
-        targets = connected_issues(pr)
+        return connected_issues(pr)
     except (ValueError, OSError, KeyError, subprocess.CalledProcessError) as error:
         print(f'::warning::Skipped posting build reply to connected issues for PR #{pr}: {error}', file=sys.stderr)
-        return posted
+        return []
+
+
+def post_connected_issues(pr, marker, body):
+    targets = lookup_connected_issues(pr)
+    if not targets:
+        return []
+    posted = []
     linked_body = connected_issue_body(body, pr)
     for target_issue in targets:
         try:
@@ -155,10 +170,9 @@ def main():
     pr = request.requested_pr(os.environ['GITHUB_EVENT_NAME'], event)
     if args.dry_run:
         print(body)
-        if pr is not None:
-            targets = connected_issues(pr)
-            if targets:
-                print(f'\nConnected issues: {", ".join("#" + i for i in targets)}')
+        targets = lookup_connected_issues(pr)
+        if targets:
+            print(f'\nConnected issues: {", ".join("#" + i for i in targets)}')
     else:
         post(issue, marker, body)
         post_connected_issues(pr, marker, body)
