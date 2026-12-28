@@ -142,13 +142,27 @@ class AutoOwnershipTransportTests {
         val warmup = "SIBI:ADAPTERWARMUP"
         val normalPeer = "ordinary-rejoin"
         val coldPeer = "adapter-off-rejoin"
+        val restoredPeer = "adapter-on-rejoin"
         val holder = SensorBluetooth.blueone!!
         val adapter = (Applic.app.getSystemService(Context.BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager).adapter
         org.robolectric.Shadows.shadowOf(adapter).setEnabled(true)
         val addReceiver = SensorBluetooth::class.java.getDeclaredMethod("addBluetoothStateReceiver").apply { isAccessible = true }
         val removeReceiver = SensorBluetooth::class.java.getDeclaredMethod("removeBluetoothStateReceiver").apply { isAccessible = true }
+        val started = SensorOwnershipRuntime::class.java.getDeclaredField("started").apply { isAccessible = true }
+        val wasStarted = started.getBoolean(SensorOwnershipRuntime)
+        val boundary = SensorOwnershipRuntime::class.java.getDeclaredField("adapterProofAfterElapsed").apply { isAccessible = true }
+            .get(SensorOwnershipRuntime) as java.util.concurrent.atomic.AtomicLong
+        val previousBoundary = boundary.get()
+        fun radio(available: Boolean) {
+            org.robolectric.Shadows.shadowOf(adapter).setEnabled(available)
+            Applic.app.sendBroadcast(android.content.Intent(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED)
+                .putExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE,
+                    if (available) android.bluetooth.BluetoothAdapter.STATE_ON else android.bluetooth.BluetoothAdapter.STATE_OFF))
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        }
         class Driver(serial: String, private val perReadingDriver: Boolean) : SuperGattCallback(serial, 0L, 0) {
             override fun connectsPerReading() = perReadingDriver
+            override fun connectDevice(delay: Long) = true
             override fun getReadingIntervalMinutes() = if (perReadingDriver) 5 else 1
             fun connectForTest() {
                 val gatt = org.robolectric.shadow.api.Shadow.newInstanceOf(android.bluetooth.BluetoothGatt::class.java)
@@ -186,17 +200,21 @@ class AutoOwnershipTransportTests {
             assertEquals(true, Transport.reports[normalPeer to periodic]?.second)
             assertEquals(true, Transport.reports[normalPeer to warmup]?.second)
             assertEquals(0L, Transport.reports[normalPeer to warmup]?.third)
+            val acceptedAt = SensorOwnershipRuntime.localReadingArrivalMs(periodic, sample)
+            assertNotNull(acceptedAt)
+            assertTrue(SensorOwnershipRuntime.canRetryLocalReadingProof(periodic, sample))
             // Exercise the actual registered OS radio receiver, not an ordinary GATT callback.
-            org.robolectric.Shadows.shadowOf(adapter).setEnabled(false)
-            Applic.app.sendBroadcast(android.content.Intent(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED)
-                .putExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, android.bluetooth.BluetoothAdapter.STATE_OFF))
-            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            started.setBoolean(SensorOwnershipRuntime, true)
+            Transport.ready = CountDownLatch(2)
+            radio(false)
             assertFalse("registered STATE_OFF receiver must close the warmup GATT", connected.hasLocallyConnectedGatt())
             assertFalse(adapter.isEnabled)
-            Transport.ready = CountDownLatch(1)
-            executor.submit { announce() }.get(5, TimeUnit.SECONDS)
-            assertTrue("continuous GATT should send state-off report", Transport.ready.await(4, TimeUnit.SECONDS))
+            assertTrue("state-off reports must be prompted by the receiver, not a routine tick", Transport.ready.await(4, TimeUnit.SECONDS))
             assertEquals(false, Transport.reports[normalPeer to warmup]?.second)
+            assertEquals(false, Transport.reports[normalPeer to periodic]?.second)
+            assertEquals(acceptedAt, SensorOwnershipRuntime.localReadingArrivalMs(periodic, sample))
+            assertNull(SensorOwnershipRuntime.freshLocalReadingSample(periodic))
+            assertFalse(SensorOwnershipRuntime.canRetryLocalReadingProof(periodic, sample))
             // Wear transport remains reachable (e.g. Wi-Fi). A newly discovered
             // peer must hear OFF, not a retained positive sample from a radio
             // which is known to be unavailable for reading the sensor.
@@ -208,8 +226,40 @@ class AutoOwnershipTransportTests {
             assertEquals(false, Transport.reports[coldPeer to warmup]?.second)
             assertEquals("adapter OFF must revoke a per-reading claim", false, Transport.reports[coldPeer to periodic]?.second)
             assertEquals("already reachable peer must also hear stand-down", false, Transport.reports[normalPeer to periodic]?.second)
+
+            // A queued acceptance received while OFF remains data, not proof.
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(1))
+            val queued = System.currentTimeMillis()
+            executor.submit { intermittent.accept(queued) }.get(5, TimeUnit.SECONDS)
+            assertNotNull(SensorOwnershipRuntime.localReadingArrivalMs(periodic, queued))
+            assertNull(SensorOwnershipRuntime.freshLocalReadingSample(periodic))
+            radio(true)
+            assertTrue(adapter.isEnabled)
+            assertNull(SensorOwnershipRuntime.freshLocalReadingSample(periodic))
+            Transport.peers = setOf(restoredPeer)
+            WearProtocol.onPeerVersionReport("v:1\nauto-reading-lease-1".toByteArray(), restoredPeer)
+            Transport.ready = CountDownLatch(2)
+            executor.submit {
+                intermittent.accept(queued) // a duplicate cannot re-establish radio ownership
+                announce()
+            }.get(5, TimeUnit.SECONDS)
+            assertTrue(Transport.ready.await(4, TimeUnit.SECONDS))
+            assertEquals(false, Transport.reports[restoredPeer to periodic]?.second)
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(1))
+            val newSample = System.currentTimeMillis()
+            Transport.ready = CountDownLatch(1)
+            executor.submit {
+                intermittent.connectForTest(); intermittent.accept(newSample); intermittent.ordinaryDisconnect()
+            }.get(5, TimeUnit.SECONDS)
+            assertTrue("new accepted reading should announce without a timer", Transport.ready.await(4, TimeUnit.SECONDS))
+            assertEquals(true, Transport.reports[restoredPeer to periodic]?.second)
+            assertEquals(newSample, Transport.reports[restoredPeer to periodic]?.third)
+            assertEquals(newSample, SensorOwnershipRuntime.freshLocalReadingSample(periodic))
         } finally {
             removeReceiver.invoke(holder)
+            started.setBoolean(SensorOwnershipRuntime, wasStarted)
+            boundary.set(previousBoundary)
+            org.robolectric.Shadows.shadowOf(adapter).setEnabled(true)
         }
     }
 

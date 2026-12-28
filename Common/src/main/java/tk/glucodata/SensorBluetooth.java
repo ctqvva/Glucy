@@ -2381,6 +2381,7 @@ public class SensorBluetooth {
                     if ("android.bluetooth.adapter.action.STATE_CHANGED".equals(intent.getAction())) {
                         int intExtra = intent.getIntExtra("android.bluetooth.adapter.extra.STATE", -1);
                         if (intExtra == BluetoothAdapter.STATE_OFF) {
+                            SensorOwnershipRuntime.onBluetoothAdapterStateChanged(false);
                             {
                                 if (doLog) {
                                     Log.v(LOG_ID, "BLUETOOTH switched OFF");
@@ -2413,6 +2414,7 @@ public class SensorBluetooth {
                             if (keepBluetooth)
                                 mBluetoothAdapter.enable();
                         } else if (intExtra == BluetoothAdapter.STATE_ON) {
+                            SensorOwnershipRuntime.onBluetoothAdapterStateChanged(true);
                             {
                                 if (doLog) {
                                     Log.v(LOG_ID, "BLUETOOTH switched ON");
@@ -2432,6 +2434,9 @@ public class SensorBluetooth {
             Applic.app.registerReceiver(receiver,
                     new IntentFilter("android.bluetooth.adapter.action.STATE_CHANGED"));
             mBluetoothAdapterReceiver = receiver;
+            // Registration can follow a period without a receiver. Reconcile
+            // the actual adapter state even if the ON broadcast was missed.
+            SensorOwnershipRuntime.onBluetoothAdapterStateChanged(bluetoothIsEnabled());
         }
     }
 
