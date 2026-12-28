@@ -81,7 +81,14 @@ object DexcomWatchSetup {
      */
     internal enum class Result { ALREADY_SET_UP, SET_UP }
 
-    internal fun applyOnWatch(root: JSONObject): Result? {
+    // Do not treat a plain native Wear history shell as locally provisioned.
+    // Unlike managed sensors, native Dexcom setup persists in its record header.
+    internal fun hasNativeRecord(serial: String): Boolean? = runCatching {
+        Natives.getSensorUiSnapshot(serial)?.getOrNull(0) == SensorSourceResolver.SENSOR_KIND_DEXCOM.toLong() &&
+            !Natives.sensorFinishedById(serial)
+    }.getOrNull()
+
+    internal fun applyOnWatch(root: JSONObject, directPreparation: Boolean = false): Result? {
         if (!Applic.isWearable) return null
         val part = root.optJSONObject(KEY) ?: return null
         val scan = part.optString(KEY_SCAN, "").takeIf { it.isNotEmpty() } ?: return null
@@ -100,13 +107,33 @@ object DexcomWatchSetup {
             Log.w(LOG_ID, "Dexcom $serial setup has no sensor start; not set up")
             return null
         }
+        // The native scan can create a BLE-capable record even with the radio
+        // stopped. Persist standby provenance before it can materialize on
+        // a running radio or at process restart, without fencing a previously
+        // provisioned standalone Dexcom when no callback currently exists.
+        val context = Applic.app ?: return null
+        val priorDexcomRecords = if (directPreparation) {
+            runCatching { Natives.activeSensors().orEmpty().filter { hasNativeRecord(it) ?: return null } }
+                .getOrNull() ?: return null
+        } else emptyList()
+        val wasPrepared = directPreparation && WearDirectSetup.isPreparedLane(serial)
+        val mark = directPreparation && (hasNativeRecord(serial) ?: return null) == false && !wasPrepared
+        if (mark && !WearDirectSetup.rememberPreparedLane(context, serial)) return null
         val name = runCatching { Natives.addDexcomScanFromPeer(scan, anchor) }
             .onFailure { Log.stack(LOG_ID, "addDexcomScanFromPeer", it) }
             .getOrNull()
         if (name.isNullOrEmpty()) {
+            if (mark) WearDirectSetup.forgetPreparedLane(context, serial)
             Log.w(LOG_ID, "could not set up Dexcom $serial on this watch")
             return null
         }
+        // A native scan may reuse an older local directory name. Keep a
+        // genuinely pre-existing local record independent of this request.
+        if (directPreparation && !SensorIdentity.matches(name, serial) &&
+            priorDexcomRecords.none { SensorIdentity.matches(it, name) }) {
+            if (!WearDirectSetup.rememberPreparedLane(context, name)) return null
+        }
+        if (mark && !SensorIdentity.matches(name, serial)) WearDirectSetup.forgetPreparedLane(context, serial)
         // Before the driver exists: its constructor reads the slot.
         DexcomBluetoothSlot.pin(name, slot)
         if (serial.isNotEmpty() && serial != name) DexcomBluetoothSlot.pin(serial, slot)

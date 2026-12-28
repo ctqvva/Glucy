@@ -277,7 +277,81 @@ class WearHandoffLaneTests {
             assertFalse(SensorBluetooth.scanActiveOrPending())
         } finally {
             WearProvisioningShadow.nativeDexcomConversion = false
+            WearProvisioningShadow.nativeDexcomInstalled = false
             WearProvisioningShadow.freed.clear()
+        }
+    }
+
+    @Test @Config(shadows = [WearProvisioningShadow::class])
+    fun strictDexcomImportPersistsStandbyThroughColdRosterAndKeepsStandalone() {
+        org.junit.Assume.assumeTrue(Applic.isWearable)
+        val serial = "SYNTHETICDEX"
+        val root = JSONObject().put("version", 1).put("takeover", true)
+            .put("entries", org.json.JSONArray())
+            .put("dexcom", JSONObject().put("serial", serial).put("scan", "SYNTHETIC TEST SCAN")
+                .put("phoneSlot", 2).put("anchor", org.json.JSONArray(listOf(1234L, 1L, 1534L, 110L, 0L, 0L))))
+        val setup = Applic.app.getSharedPreferences("wear_direct_setup", Context.MODE_PRIVATE)
+        val wire = root.toString().encodeToByteArray()
+        fun receive(generation: Long) = WearDirectSetup.applyReceived(Applic.app, "phone", wire,
+            WearDirectSetup.Ticket(generation, serial),
+            ready = { ManagedSensorHandoff.directReceiptReady(Applic.app, wire, serial) }) {
+            ManagedSensorHandoff.applyIncomingForDirect(Applic.app, wire, serial)
+        }
+        val before = WearProvisioningShadow.active
+        try {
+            WearProvisioningShadow.nativeDexcomConversion = true // retained Bluetooth ON
+            WearProvisioningShadow.nativeDexcomInstalled = false
+            WearProvisioningShadow.active = arrayOf(serial) // history shell, not native Dexcom setup
+            assertFalse(AutoSensorSwitch.isEnabled())
+            assertFalse(WearSensorClaim.prefersSensor(serial))
+            assertEquals(null, WearDirectSet.watchPrefers(serial))
+            assertEquals(true, receive(101)?.applied)
+            assertTrue(WearDirectSetup.isPreparedLane(serial))
+            assertNull(SensorBluetooth.blueone)
+            assertTrue(SensorOwnershipRuntime.blocksLocalConnection(serial))
+            // Cold startup prunes only absent prepared records before building
+            // the BLE roster. The imported Dexcom must remain standby.
+            WearDirectSetup.prunePreparedLanesOnRestore()
+            val barrier = java.util.concurrent.CountDownLatch(1)
+            MessageReceiver.runNativeOp("prepared Dexcom prune test") { barrier.countDown() }
+            assertTrue(barrier.await(10, java.util.concurrent.TimeUnit.SECONDS))
+            assertTrue(WearDirectSetup.isPreparedLane(serial))
+            // Registry removal may run before native record retirement.
+            WearDirectSetup.forgetPreparedLane(Applic.app, serial)
+            assertTrue(WearDirectSetup.isPreparedLane(serial))
+            val cb = DexGattCallback(serial, 84L)
+            SensorBluetooth.gattcallbacks.add(cb)
+            assertFalse(cb.connectDevice(60_000L))
+            assertFalse(cb.connectScheduled())
+            SensorBluetooth.gattcallbacks.clear()
+            // Finished native records retain their history/header. Only a
+            // still-provisioned sensor should keep the preparation marker.
+            WearProvisioningShadow.nativeDexcomFinished = true
+            WearDirectSetup.forgetPreparedLane(Applic.app, serial)
+            assertFalse(WearDirectSetup.isPreparedLane(serial))
+            WearProvisioningShadow.nativeDexcomFinished = false
+
+            // Same cold roster, but a pre-existing, independently provisioned
+            // native Dexcom: no preparation provenance and no route lockout.
+            setup.edit().clear().commit()
+            assertEquals(true, receive(102)?.applied)
+            assertFalse(WearDirectSetup.isPreparedLane(serial))
+            assertFalse(SensorOwnershipRuntime.blocksLocalConnection(serial))
+
+            // A failed import which never created a native record cannot fence
+            // a later standalone setup under the same sensor name.
+            setup.edit().clear().commit()
+            WearProvisioningShadow.nativeDexcomConversion = false
+            WearProvisioningShadow.nativeDexcomInstalled = false
+            WearProvisioningShadow.active = emptyArray()
+            assertEquals(false, receive(103)?.applied)
+            assertFalse(WearDirectSetup.isPreparedLane(serial))
+        } finally {
+            WearProvisioningShadow.nativeDexcomConversion = false
+            WearProvisioningShadow.nativeDexcomInstalled = false
+            WearProvisioningShadow.nativeDexcomFinished = false
+            WearProvisioningShadow.active = before
+            setup.edit().clear().commit()
         }
     }
 
@@ -708,9 +782,19 @@ class WearProvisioningShadow {
             return if (anchored) longArrayOf(1234L, 1L, 1534L, 110L, 0L, 0L) else null
         }
         var nativeDexcomConversion = false
+        var nativeDexcomInstalled = false
+        var nativeDexcomFinished = false
         val freed = mutableListOf<Long>()
         @JvmStatic @Implementation fun addDexcomScanFromPeer(scan: String, anchor: LongArray): String? =
-            if (nativeDexcomConversion) "SYNTHETICDEX" else null
+            if (nativeDexcomConversion) {
+                nativeDexcomInstalled = true
+                "SYNTHETICDEX"
+            } else null
+        @JvmStatic @Implementation fun sensorFinishedById(id: String): Boolean =
+            id == "SYNTHETICDEX" && nativeDexcomFinished
+        @JvmStatic @Implementation fun getSensorUiSnapshot(id: String): LongArray? =
+            if (id == "SYNTHETICDEX" && nativeDexcomInstalled) longArrayOf(0x40L, 0, 0, 0, 0, 0, 0)
+            else if (active.contains(id)) longArrayOf(2L, 0, 0, 0, 0, 0, 0) else null
         @JvmStatic @Implementation fun getdataptr(id: String): Long =
             if (nativeDexcomConversion && id == "SYNTHETICDEX") 84L else 0L
         @JvmStatic @Implementation fun getLibreVersion(ptr: Long): Int = if (ptr == 84L) 0x40 else 2

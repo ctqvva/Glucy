@@ -56,7 +56,6 @@ internal object WearDirectSetup {
         val context = Applic.app ?: return
         MessageReceiver.runNativeOp("restore prepared lanes") {
             prefs()?.getStringSet(PREPARED_LANES, emptySet()).orEmpty()
-                .filter { tk.glucodata.drivers.ManagedSensorIdentityRegistry.resolvePersistedFamily(it) == null }
                 .forEach { forgetPreparedLane(context, it) }
         }
     }
@@ -66,7 +65,11 @@ internal object WearDirectSetup {
         val shared = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         synchronized(preparedLock) {
             val lanes = shared.getStringSet(PREPARED_LANES, emptySet()).orEmpty()
-            val kept = lanes.filterNot { SensorIdentity.matches(it, serial) }.toSet()
+            val kept = lanes.filterNot {
+                SensorIdentity.matches(it, serial) &&
+                    tk.glucodata.drivers.ManagedSensorIdentityRegistry.resolvePersistedFamily(it) == null &&
+                    DexcomWatchSetup.hasNativeRecord(it) == false
+            }.toSet()
             if (kept != lanes) shared.edit().putStringSet(PREPARED_LANES, kept).commit()
         }
     }

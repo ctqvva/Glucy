@@ -349,7 +349,7 @@ object ManagedSensorHandoff {
             if (dexcomSetup && directTarget != null) {
                 // We are already on nativeOps: application must finish before
                 // the receipt, not be queued behind it.
-                val setup = DexcomWatchSetup.applyOnWatch(root) ?: return@runCatching false
+                val setup = DexcomWatchSetup.applyOnWatch(root, directPreparation = true) ?: return@runCatching false
                 SensorIdentity.invalidateCaches()
                 requestBacklog(root, mirrorDiscarded = setup == DexcomWatchSetup.Result.SET_UP)
             } else if (dexcomSetup) {
