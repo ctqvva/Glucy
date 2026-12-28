@@ -57,6 +57,9 @@ internal fun PreviousSensorsScreen(onBack: () -> Unit, onHistory: (String) -> Un
             emit(emptyList())
         }
     }.collectAsStateWithLifecycle(initialValue = null)
+    LaunchedEffect(sensors) {
+        sensors?.let { PreviousSensors.updateLastKnownAvailable(it.isNotEmpty()) }
+    }
     val hidden by PreviousSensors.hidden.collectAsStateWithLifecycle()
     val colorRevision by SensorVisuals.colorRevision.collectAsStateWithLifecycle()
     var exporting by rememberSaveable { mutableStateOf<String?>(null) }

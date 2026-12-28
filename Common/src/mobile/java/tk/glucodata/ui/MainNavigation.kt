@@ -75,6 +75,7 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.navigation.NavBackStackEntry
+import kotlinx.coroutines.flow.first
 import tk.glucodata.InsulinPenManager
 import tk.glucodata.RestrictedMode
 import tk.glucodata.ui.restricted.LocalRequestFullMode
@@ -1032,10 +1033,21 @@ fun MainApp(themeMode: ThemeMode, onThemeChanged: (ThemeMode) -> Unit) {
         }
     }
 
-    // The pen receiver is a manifest component switched by a setting; line it up with
-    // the settings once per start, for an upgrade or a restored backup.
+    // One-time startup work at the app root so switching tabs never re-runs it on the main thread.
     LaunchedEffect(Unit) {
         InsulinPenManager.syncBackgroundReceiver(context)
+        tk.glucodata.data.calibration.CalibrationManager.init(context)
+        tk.glucodata.data.calibration.CalibrationManager.loadCalibrations()
+        // Journal BG entries can arrive while the app is not running — a meter
+        // handing over its stored readings, a Nightscout pull — so the derived
+        // calibrations are re-paired once here rather than only on a live edit.
+        tk.glucodata.data.calibration.JournalCalibrationSync.onAppStart()
+        runCatching {
+            val available = tk.glucodata.data.HistoryRepository(context.applicationContext)
+                .hasPreviousSensors()
+                .first()
+            tk.glucodata.data.PreviousSensors.updateLastKnownAvailable(available)
+        }
     }
 
     BackHandler(enabled = currentRoute == "dashboard") {

@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -399,8 +401,11 @@ class DashboardViewModel(
         PreviousSensorHistoryState(unit, points.inDisplayUnit(unit), viewMode)
     }.flowOn(Dispatchers.IO)
 
+    internal val derivedCache = tk.glucodata.ui.DashboardDerivedCache()
+
     // Separate from the peer snapshots used by the hero, predictions and recent rows.
-    internal val previousChart = combine(
+    // Retained across tab switches so Dashboard returns with the previous chart inputs ready on frame 1.
+    internal val previousChart: StateFlow<tk.glucodata.ui.PreviousChart> = combine(
         _availableSensorIds, _selectedSensorIds, PreviousSensors.hidden, _liveTailStart, _chartWindow,
     ) { available, selected, hidden, tailStart, window ->
         val active = available + selected + PreviousSensors.currentIds()
@@ -416,7 +421,11 @@ class DashboardViewModel(
                 hidden.filter { PreviousSensors.eligible(it, active) }, unit,
             )
         }
-    }.flatMapLatest { it }.flowOn(Dispatchers.IO)
+    }.flatMapLatest { it }.flowOn(Dispatchers.IO).stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000L),
+        initialValue = tk.glucodata.ui.PreviousChart(),
+    )
 
     private val _targetLow = MutableStateFlow(70f)
     val targetLow = _targetLow.asStateFlow()

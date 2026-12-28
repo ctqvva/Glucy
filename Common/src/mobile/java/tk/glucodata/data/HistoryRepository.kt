@@ -1626,7 +1626,7 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
         return rows
     }
 
-    internal fun hasPreviousSensors() = dao.localSensorIds(0L, Long.MAX_VALUE).map { ids ->
+    internal fun hasPreviousSensors() = dao.allLocalSensorIds().map { ids ->
         val current = PreviousSensors.currentIds()
         ids.any { PreviousSensors.eligible(it, current) }
     }.distinctUntilChanged().flowOn(Dispatchers.IO)

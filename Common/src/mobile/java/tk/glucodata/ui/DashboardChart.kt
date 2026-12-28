@@ -1457,22 +1457,14 @@ fun InteractiveGlucoseChart(
 
 
     val context = LocalContext.current
-    // 1. Get Vibrator & Check Capabilities ONCE (Performance)
+    // 1. Get Vibrator & Check Capabilities ONCE (cached process-wide to avoid Binder IPC on tab switch)
     val hapticsConfig = remember(context) {
         val vib = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             context.getSystemService(Vibrator::class.java)
         } else {
             context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
         }
-
-        // Check if the device has an advanced haptic engine (Linear Resonant Actuator)
-        // primitive_low_tick is the best proxy for "High Quality Motor"
-        val hasCrispHaptics = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            vib?.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_LOW_TICK) == true
-        } else {
-            false
-        }
-
+        val hasCrispHaptics = ChartPlatformCache.hasCrispHaptics(vib)
         Triple(vib, hasCrispHaptics, context)
     }
 
@@ -1496,12 +1488,8 @@ fun InteractiveGlucoseChart(
     }
     var isAdjustingScrubLabel by remember { mutableStateOf(false) }
     
-    val graphFont = remember(context) {
-        ResourcesCompat.getFont(context, R.font.ibm_plex_sans_var)
-    }
-    val graphFontBold = remember(graphFont) {
-        if (graphFont != null) android.graphics.Typeface.create(graphFont, android.graphics.Typeface.BOLD) else android.graphics.Typeface.DEFAULT_BOLD
-    }
+    val graphFont = remember(context) { ChartPlatformCache.graphFont(context) }
+    val graphFontBold = remember(graphFont) { ChartPlatformCache.graphFontBold(graphFont) }
 
     // Paints
     // In sp, so the axis follows the system font size like every other label (it was a fixed
@@ -7763,6 +7751,48 @@ private fun ChartRecomposeScope(
     content: @Composable () -> Unit,
 ) {
     content()
+}
+
+private object ChartPlatformCache {
+    @Volatile
+    private var fontLoaded = false
+    private var cachedFont: android.graphics.Typeface? = null
+    private var cachedBoldFont: android.graphics.Typeface? = null
+
+    @Volatile
+    private var crispHapticsCached: Boolean? = null
+
+    fun graphFont(context: Context): android.graphics.Typeface? {
+        if (!fontLoaded) {
+            val loaded = ResourcesCompat.getFont(context, R.font.ibm_plex_sans_var)
+            cachedFont = loaded
+            cachedBoldFont = if (loaded != null) {
+                android.graphics.Typeface.create(loaded, android.graphics.Typeface.BOLD)
+            } else {
+                android.graphics.Typeface.DEFAULT_BOLD
+            }
+            fontLoaded = true
+        }
+        return cachedFont
+    }
+
+    fun graphFontBold(font: android.graphics.Typeface?): android.graphics.Typeface =
+        cachedBoldFont ?: if (font != null) {
+            android.graphics.Typeface.create(font, android.graphics.Typeface.BOLD)
+        } else {
+            android.graphics.Typeface.DEFAULT_BOLD
+        }
+
+    fun hasCrispHaptics(vibrator: Vibrator?): Boolean {
+        crispHapticsCached?.let { return it }
+        val supported = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            vibrator?.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_LOW_TICK) == true
+        } else {
+            false
+        }
+        crispHapticsCached = supported
+        return supported
+    }
 }
 
 private fun resolveGraphRangeDefaults(

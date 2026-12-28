@@ -61,7 +61,7 @@ fun isCoherent(): Boolean =
 
     fun sameAs(other: ChartResolutionInputs): Boolean =
         safeData === other.safeData &&
-            multiSensorDisplay === other.multiSensorDisplay &&
+            sameDisplayData(multiSensorDisplay, other.multiSensorDisplay) &&
             graphSmoothingMinutes == other.graphSmoothingMinutes &&
             graphCollapseMinutes == other.graphCollapseMinutes &&
             mainSensorOwnership === other.mainSensorOwnership &&
@@ -76,6 +76,23 @@ fun isCoherent(): Boolean =
             isMmol == other.isMmol &&
             primaryColorArgb == other.primaryColorArgb
 }
+
+private fun samePeerSeriesList(a: List<PeerSensorSeries>, b: List<PeerSensorSeries>): Boolean {
+    if (a === b) return true
+    if (a.size != b.size) return false
+    for (i in a.indices) {
+        if (a[i] !== b[i]) return false
+    }
+    return true
+}
+
+private fun sameDisplayData(a: MultiSensorDisplayData, b: MultiSensorDisplayData): Boolean =
+    a === b || (
+        a.primarySeries === b.primarySeries &&
+            a.unit == b.unit &&
+            samePeerSeriesList(a.series, b.series) &&
+            samePeerSeriesList(a.previousSeries, b.previousSeries)
+        )
 
 /**
  * Selection is independent of the source of the newest merged reading.

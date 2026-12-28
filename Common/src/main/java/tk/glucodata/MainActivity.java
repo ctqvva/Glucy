@@ -233,7 +233,9 @@ public class MainActivity extends AppCompatActivity implements NfcAdapter.Reader
                 });
                 // showSystemBarsAppearance();
             }
-            lightBars(!getInvertColors());
+            if (tk.glucodata.ui.ComposeHostAccess.get() == null) {
+                lightBars(!getInvertColors());
+            }
         }
         setContentView(curve);
         // Orientation forcing removed per user request
@@ -487,6 +489,9 @@ public class MainActivity extends AppCompatActivity implements NfcAdapter.Reader
         if (android.os.Build.VERSION.SDK_INT >= 21) {
             getWindow().setStatusBarColor(android.graphics.Color.TRANSPARENT);
             getWindow().setNavigationBarColor(android.graphics.Color.TRANSPARENT);
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            getWindow().setStatusBarContrastEnforced(false);
         }
 
         super.onCreate(savedInstanceState);
@@ -1203,6 +1208,8 @@ public class MainActivity extends AppCompatActivity implements NfcAdapter.Reader
         }
     }
 
+    boolean systemBarsHidden = false;
+
     @UiThread
     @SuppressWarnings("deprecation")
     void setSystemUI(boolean visible) {
@@ -1211,14 +1218,21 @@ public class MainActivity extends AppCompatActivity implements NfcAdapter.Reader
             View decorView = window.getDecorView();
             if (!isWearable) {
                 // Returning to the activity can request visibility without recomposing the theme.
-                // Keep the icon appearance set by the current theme.
+                // Keep the icon appearance set by the current theme, and avoid redundantly calling
+                // controller.show() when this activity never hid the bars: on Android 11+, calling
+                // show(statusBars) during onStart while the notification shade collapses can trigger
+                // a delayed client-driven status bar reveal animation.
                 var controller = WindowCompat.getInsetsController(window, decorView);
                 int bars = WindowInsetsCompat.Type.statusBars() | WindowInsetsCompat.Type.navigationBars();
                 if (visible) {
-                    controller.show(bars);
+                    if (systemBarsHidden) {
+                        controller.show(bars);
+                        systemBarsHidden = false;
+                    }
                 } else {
                     controller.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
                     controller.hide(bars);
+                    systemBarsHidden = true;
                 }
                 return;
             }
@@ -1246,7 +1260,7 @@ public class MainActivity extends AppCompatActivity implements NfcAdapter.Reader
     public boolean showui = false;
 
     void selectionSystemUI() {
-        setSystemUI(showui || Natives.getsystemUI());
+        setSystemUI((!isWearable && composeUIActive) || showui || Natives.getsystemUI());
     }
 
     // Enables regular immersive mode.
@@ -1260,6 +1274,8 @@ public class MainActivity extends AppCompatActivity implements NfcAdapter.Reader
             ;
         }
         ;
+        if (!isWearable && composeUIActive)
+            return;
         if (!(Natives.getsystemUI() || showui))
             setSystemUI(false);
     }

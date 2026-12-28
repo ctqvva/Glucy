@@ -1,21 +1,25 @@
 package tk.glucodata.ui
 
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Test
 import tk.glucodata.chart.HistoryChartModel
 import tk.glucodata.chart.MainSensorOwnership
+import tk.glucodata.data.prediction.PredictiveSimulationSettings
 
 class ChartResolutionCacheTests {
     private fun inputs(
         data: List<GlucosePoint> = emptyList(),
+        multiSensorDisplay: MultiSensorDisplayData = MultiSensorDisplayData.EMPTY,
         calibrationRevision: Long = 0L,
         selectionRevision: Long = 0L,
         smoothing: Int = 0,
         viewMode: Int = 0,
         ownership: MainSensorOwnership = MainSensorOwnership.NONE,
     ) = ChartResolutionInputs(
-        data, MultiSensorDisplayData.EMPTY, smoothing, 0, ownership,
+        data, multiSensorDisplay, smoothing, 0, ownership,
         calibrationRevision, viewMode, false, false, "A", 0, selectionRevision = selectionRevision,
     )
 
@@ -26,6 +30,73 @@ class ChartResolutionCacheTests {
         val result = resolution()
         cache.put(inputs(), result)
         assertSame(result, cache.get(inputs()))
+    }
+
+    @Test fun returningWithCopiedPreviousSeriesWrapperReusesTheCompletedChart() {
+        val cache = ChartResolutionCache()
+        val prev = PeerSensorSeries("P1", 0, 1, listOf(GlucosePoint(5.5f, "00:01", 1000L, rawValue = 5.5f)))
+        val previous = PreviousChart(series = listOf(prev), unit = "mmol/L")
+        assertSame(previous, previous.excluding(listOf("ACTIVE")))
+
+        val firstDisplay = MultiSensorDisplayData.EMPTY.copy(previousSeries = previous.series)
+        val secondDisplay = MultiSensorDisplayData.EMPTY.copy(previousSeries = previous.series)
+        assertNotSame(firstDisplay, secondDisplay)
+
+        val result = resolution()
+        cache.put(inputs(multiSensorDisplay = firstDisplay), result)
+        assertSame(result, cache.get(inputs(multiSensorDisplay = secondDisplay)))
+
+        val differentPrev = PeerSensorSeries("P2", 0, 2, listOf(GlucosePoint(6.0f, "00:02", 2000L, rawValue = 6.0f)))
+        assertNull(cache.get(inputs(multiSensorDisplay = MultiSensorDisplayData.EMPTY.copy(previousSeries = listOf(differentPrev)))))
+    }
+
+    @Test fun derivedCachePreservesIdentityAcrossTabReturnAndRecomputesOnChange() {
+        val cache = DashboardDerivedCache()
+        val points = listOf(
+            GlucosePoint(5.5f, "00:01", 1000L, rawValue = 5.5f, sensorSerial = "A"),
+            GlucosePoint(6.0f, "00:02", 2000L, rawValue = 6.0f, sensorSerial = "HIDDEN"),
+        )
+        val hiddenChart = PreviousChart(hidden = listOf("HIDDEN"), unit = "mmol/L")
+        val firstVisible = cache.visibleHistory(points, hiddenChart)
+        val secondVisible = cache.visibleHistory(points, hiddenChart)
+        assertSame(firstVisible, secondVisible)
+        assertEquals(1, firstVisible.size)
+
+        var smoothCalls = 0
+        val s1 = cache.smoothedConsumerHistory(points, 5, 0) { smoothCalls++; points.take(1) }
+        val s2 = cache.smoothedConsumerHistory(points, 5, 0) { smoothCalls++; points.take(1) }
+        assertSame(s1, s2)
+        assertEquals(1, smoothCalls)
+        cache.smoothedConsumerHistory(points, 10, 0) { smoothCalls++; points.take(1) }
+        assertEquals(2, smoothCalls)
+
+        var predCalls = 0
+        val settings = PredictiveSimulationSettings(enabled = true, trendMomentumEnabled = true)
+        val p1 = cache.primaryPredictionSeries(points, emptyList(), emptyList(), "mmol/L", 3.9f, 10f, 0, settings, 1L, false) {
+            predCalls++
+            emptyList()
+        }
+        val p2 = cache.primaryPredictionSeries(points, emptyList(), emptyList(), "mmol/L", 3.9f, 10f, 0, settings, 1L, false) {
+            predCalls++
+            emptyList()
+        }
+        assertSame(p1, p2)
+        assertEquals(1, predCalls)
+        cache.primaryPredictionSeries(points, emptyList(), emptyList(), "mmol/L", 3.9f, 10f, 0, settings, 2L, false) {
+            predCalls++
+            emptyList()
+        }
+        assertEquals(2, predCalls)
+        val adaptiveSettings = settings.copy(adaptive = true)
+        cache.primaryPredictionSeries(points, emptyList(), emptyList(), "mmol/L", 3.9f, 10f, 0, adaptiveSettings, 2L, false) {
+            predCalls++
+            emptyList()
+        }
+        cache.primaryPredictionSeries(points, emptyList(), emptyList(), "mmol/L", 3.9f, 10f, 0, adaptiveSettings, 2L, false) {
+            predCalls++
+            emptyList()
+        }
+        assertEquals(4, predCalls)
     }
 
     @Test fun changedRenderInputsCannotReuseAnOldChart() {

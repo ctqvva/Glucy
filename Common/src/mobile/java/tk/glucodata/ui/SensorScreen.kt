@@ -285,10 +285,7 @@ fun SensorScreen(
     val restrictedLocked = restricted.locked
     // A disconnect changes the registered IDs without necessarily writing a Room row.
     val previousAction = if (restrictedLocked) null else {
-        val repository = remember { tk.glucodata.data.HistoryRepository(context.applicationContext) }
-        val hasPrevious by remember(repository, sensors.map { it.serial }) {
-            repository.hasPreviousSensors()
-        }.collectAsStateWithLifecycle(initialValue = false)
+        val hasPrevious by viewModel.hasPreviousSensors.collectAsStateWithLifecycle()
         onPreviousSensors.takeIf { hasPrevious }
     }
     val allowedSensorTypes = restricted.addableSensorTypes()
