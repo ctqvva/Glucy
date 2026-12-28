@@ -488,12 +488,12 @@ object WearGlucoseStore {
     private fun smoothLanes(
         points: List<GlucosePoint>, sensor: String?, raw: Boolean, isMmol: Boolean,
     ): Pair<List<GlucosePoint>, List<GlucosePoint>> {
-        val context = Applic.app ?: return points to points
+        val context = Applic.app ?: return calibrate(points, sensor, raw, isMmol).let { it to it }
         val chartMinutes = runCatching { DataSmoothing.graphSmoothingMinutes(context) }.getOrDefault(0)
         val chartCollapse = runCatching { DataSmoothing.graphCollapseMinutes(context) }.getOrDefault(0)
         val readingMinutes = runCatching { DataSmoothing.localSmoothingMinutes(context) }.getOrDefault(0)
         val readingCollapse = runCatching { DataSmoothing.localCollapseMinutes(context) }.getOrDefault(0)
-        val causal = DataSmoothing.useCausalFilter(context)
+        val causal = runCatching { DataSmoothing.useCausalFilter(context) }.getOrDefault(false)
         fun lane(minutes: Int, interval: Int) =
             displayLane(points, sensor, raw, isMmol, minutes, interval, causal)
         val chart = lane(chartMinutes, chartCollapse)

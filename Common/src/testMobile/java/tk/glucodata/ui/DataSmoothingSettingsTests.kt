@@ -5,17 +5,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasProgressBarRangeInfo
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -58,7 +59,10 @@ class DataSmoothingSettingsTests {
         val interval = app.getString(R.string.data_smoothing_collapse_desc_match, 3)
         compose.onNodeWithText(window).assertDoesNotExist()
         compose.onNodeWithText(interval).assertExists()
-        compose.onNodeWithText(app.getString(R.string.data_smoothing_target_chart_title)).assertIsOn()
+        compose.onNode(
+            hasText(app.getString(R.string.data_smoothing_target_chart_title)) and
+                hasText(app.getString(R.string.data_smoothing_target_chart_desc))
+        ).assertIsOn()
         compose.onNodeWithText(app.getString(R.string.data_smoothing_target_sent_title)).assertIsOff()
         compose.onNodeWithText(app.getString(R.string.data_smoothing_average)).performScrollTo().performClick()
         compose.onNodeWithText(window).assertExists()
