@@ -103,12 +103,14 @@ static void remake( RadioButton[] sensordirect, RadioButton[] nswitch,  Node nod
         }
     else {
         String name=makenodename(node);
-        dirval=Natives.directsensorwatch(name);
+        dirval=WearRoutingRequest.legacyDialogDirectMode(name,Natives.directsensorwatch(name));
         numsval=Natives.hasWatchNums(name);
+        if(numsval>=0 && WearRoutingRequest.enterRequested(name)) numsval=1;
         }
     if(dirval<0)  {
         for(var v:sensordirect) {
             v.setEnabled(false);
+            v.setChecked(false);
             }
         }
     else  {
@@ -119,8 +121,10 @@ static void remake( RadioButton[] sensordirect, RadioButton[] nswitch,  Node nod
         sensordirect[1].setChecked(dirval!=0);
         }
     if(numsval<0)  {
-        for(var n:nswitch)
+        for(var n:nswitch) {
             n.setEnabled(false);
+            n.setChecked(false);
+            }
         }
     else  {
         for(var n:nswitch)
@@ -137,8 +141,26 @@ static void remake( RadioButton[] sensordirect, RadioButton[] nswitch,  Node nod
     }
 
 
+// Closing is not an explicit Direct command. A route or its setup may
+// have changed while this dialog was visible; an amounts-only edit must
+// preserve the current route, not the radio's old snapshot.
+static void applySettingsOnClose(Node node, boolean watchdirect, boolean watchnums,
+        boolean initialDirect, boolean initialNums) {
+    String name=makenodename(node);
+    Boolean modern=WearRoutingRequest.modernDirectRequested(name);
+    if(modern!=null) {
+        boolean directEdited=watchdirect!=initialDirect;
+        boolean numsEdited=watchnums!=initialNums;
+        if(!directEdited && !numsEdited) return;
+        if(!directEdited) watchdirect=modern;
+        if(!numsEdited) watchnums=WearRoutingRequest.enterRequested(name);
+    }
+    WearRoutingRequest.applyLegacySettings(name,isGalaxy(node),watchdirect,watchnums);
+    }
+
 static public void show(MainActivity context,View parent) {
    final int[] nodenumptr={-1};
+   final boolean[] initial={false,false};
 //    var start=getbutton(context,R.string.initwatchapp);
     var defaults=getbutton(context,context.getString(R.string.defaults));
     var directstring=context.getString(R.string.directsensor);
@@ -178,6 +200,8 @@ static public void show(MainActivity context,View parent) {
                 if(nodeslist!=null&&nodeslist.size()>pos) {
                     Node node=pos<0?null:nodeslist.get(pos);
                     remake(sswitch, nswitch,   node);
+                    initial[0]=swatch.isChecked();
+                    initial[1]=nwatch.isChecked();
                     }
                 }
             catch(Throwable e) {
@@ -219,7 +243,7 @@ static public void show(MainActivity context,View parent) {
                 var node=nodeslist.get(nodenumptr[0]);
                 var name=makenodename(node);
                 {if(doLog) {Log.i(LOG_ID,"watch nums  "+name+" "+watchnums);};};
-                WearRoutingRequest.applyLegacySettings(name,isGalaxy(node),watchdirect,watchnums);
+                applySettingsOnClose(node,watchdirect,watchnums,initial[0],initial[1]);
                 }
             else {
                 {if(doLog) {Log.i(LOG_ID,"nodenumptr[0]="+nodenumptr[0]);};};

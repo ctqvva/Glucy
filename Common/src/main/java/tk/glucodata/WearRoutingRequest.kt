@@ -29,6 +29,19 @@ object WearRoutingRequest {
 
     @JvmStatic fun directRequested(nodeId: String): Boolean = WearDirectSet.enabled(nodeId) ?: (prefs()?.getBoolean(KEY_DIRECT + nodeId, false) ?: false)
     @JvmStatic fun enterRequested(nodeId: String): Boolean = prefs()?.getBoolean(KEY_ENTER + nodeId, false) ?: false
+
+    /** Null identifies a pre-set/legacy route, not a modern OFF tombstone. */
+    @JvmStatic fun modernDirectRequested(nodeId: String): Boolean? = WearDirectSet.enabled(nodeId)
+
+    /** Match the Compose switch's intent; an unconfigured legacy native host
+     * still has no editable direct mode. Native stream flags are not Direct. */
+    @JvmStatic fun legacyDialogDirectMode(nodeId: String, nativeMode: Int): Int {
+        modernDirectRequested(nodeId)?.let { return if (it) 1 else 0 }
+        if (nativeMode < 0) return nativeMode
+        val remote = WearSensorClaimStatus.remoteState(nodeId)
+        val checked = directRequested(nodeId) || if (remote == null) nativeMode > 0 else remote != WearSensorClaimState.PHONE_OWNS
+        return if (checked) 1 else 0
+    }
     @JvmStatic fun assignedSensor(nodeId: String): String? = assignedSensors(nodeId).firstOrNull()
     internal fun assignedSensors(nodeId: String): Set<String> = WearDirectSet.assigned(nodeId) ?:
         setOfNotNull(prefs()?.getString(KEY_SENSOR + nodeId, null) ?: SensorIdentity.resolveMainSensor())

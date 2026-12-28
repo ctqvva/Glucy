@@ -71,6 +71,68 @@ class WearLegacyUpgradeEntryTests {
         assertTrue(WearRoutingRequest.enterRequested(watch))
     }
 
+    @Test fun legacyDialogClosePreservesAcknowledgedDirectDespiteNativeCompanionFlags() {
+        WearProtocol.onPeerVersionReport(WearProtocol.handshake(), watch)
+        val modern = WearDirectSet.begin(watch, true)!!
+        val roster = setOf(existing, "ICAN:LEGACYUPGRADESECOND")
+        val prepared = roster.map { serial ->
+            WearDirectSetup.begin(watch, serial, modern.epoch)!!.also {
+                assertTrue(WearDirectSetup.acceptReceipt(watch, WearDirectSetup.Receipt(it.ticket, true)))
+                WearDirectSetup.finish(it)
+            }
+        }
+        val route = WearDirectSet.commitPreparedAll(watch, modern.epoch, prepared, eligible = { roster })!!
+        assertTrue(WearDirectSet.acknowledge(watch, route))
+        val before = WearDirectSet.phoneIntent(watch)
+        val node = object : com.google.android.gms.wearable.Node {
+            override fun getId() = watch
+            override fun getDisplayName() = "Watch"
+            override fun isNearby() = true
+        }
+        val direct = Array(2) { android.widget.RadioButton(Applic.app) }
+        val amounts = Array(2) { android.widget.RadioButton(Applic.app) }
+        Backup.setradio(direct)
+        Backup.setradio(amounts)
+        assertEquals(0, Natives.directsensorwatch(watch)) // Native companion mode, not Direct.
+        Wearos.remake(direct, amounts, node)
+        assertTrue(direct[1].isEnabled)
+        assertTrue(direct[1].isChecked)
+        assertFalse(direct[0].isChecked)
+        assertTrue(amounts[1].isChecked)
+        val initialDirect = direct[1].isChecked
+        val initialAmounts = amounts[1].isChecked
+        val scope = MessageSender.scope.coroutineContext[Job]!!
+        fun close() {
+            val children = scope.children.toSet()
+            Wearos.applySettingsOnClose(node, direct[1].isChecked, amounts[1].isChecked, initialDirect, initialAmounts)
+            runBlocking { withTimeout(5_000) { scope.children.filterNot { it in children }.toList().joinAll() } }
+        }
+        close()
+        // The unchanged Close must leave the exact entire acknowledged route
+        // alone (not just persist ON again or renew the setup generation).
+        assertEquals(before, WearDirectSet.phoneIntent(watch))
+        assertEquals(roster, WearDirectSet.effectiveAssigned(watch))
+        assertTrue(LegacyUpgradeSenderShadow.sent.isEmpty())
+
+        direct[0].isChecked = true
+        close()
+        // An intentional Phone selection still executes the real OFF transaction.
+        assertFalse(WearDirectSet.enabled(watch)!!)
+        assertTrue(WearDirectSet.effectiveAssigned(watch).orEmpty().isEmpty())
+        assertTrue(WearRoutingRequest.enterRequested(watch))
+        assertEquals(0, WearRoutingRequest.legacyDialogDirectMode(watch, 1)) // Modern OFF wins too.
+    }
+
+    @Test fun legacyDialogRetainsUnknownSetupAndTheReleasedIntentFallback() {
+        val unknown = "unconfigured-watch"
+        assertNull(WearRoutingRequest.modernDirectRequested(unknown))
+        assertEquals(-1, WearRoutingRequest.legacyDialogDirectMode(unknown, -1))
+        assertEquals(1, WearRoutingRequest.legacyDialogDirectMode(unknown, 1))
+        assertEquals(0, WearRoutingRequest.legacyDialogDirectMode(unknown, 0))
+        assertEquals(1, WearRoutingRequest.legacyDialogDirectMode(watch, 0)) // known legacy request
+        assertEquals(-1, WearRoutingRequest.legacyDialogDirectMode(watch, -1)) // stale/unconfigured native host
+    }
+
     @Test fun queuedLegacyOnCannotLeaveAfterModernCapabilityReport() {
         WearProtocol.onPeerVersionReport("v:1".toByteArray(), watch)
         val sender = MessageSender.getMessageSender()!!
