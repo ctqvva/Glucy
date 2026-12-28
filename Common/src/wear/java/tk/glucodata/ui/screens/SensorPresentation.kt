@@ -8,6 +8,7 @@ import tk.glucodata.R
 import tk.glucodata.SensorOwnershipRuntime
 import tk.glucodata.WearICanLifecycle
 import tk.glucodata.WearICanLifecycleStore
+import tk.glucodata.WearLiveTimeWindow
 import tk.glucodata.NotificationHistorySource
 import tk.glucodata.SensorDisplayName
 import tk.glucodata.drivers.ManagedSensorRuntime
@@ -98,15 +99,16 @@ internal fun resolveWearSensorReadingStatus(
     nowMs: Long,
     freshForMs: Long,
 ): WearSensorReadingStatus {
-    val managed = managedMs?.takeIf { it > 0L && it <= nowMs + 15_000L } ?: 0L
-    val stored = storedMs?.takeIf { it > 0L && it <= nowMs + 15_000L } ?: 0L
+    val usableTimes = 1L..WearLiveTimeWindow.latestAllowedMs(nowMs)
+    val managed = managedMs?.takeIf { it in usableTimes } ?: 0L
+    val stored = storedMs?.takeIf { it in usableTimes } ?: 0L
     // A disconnected driver retains its old lastReading. Once the watch isn't
     // collecting locally, the newest actually stored sample must win.
     val latest = if (readsLocally && managed > 0L) managed else maxOf(managed, stored)
     val viaPhone = !readsLocally && peerPhoneCollects
     // The phone's ownership announcement establishes a route, not a reading.
     // Always surface missing/stale local history while that route is in use.
-    val missingPeerData = viaPhone && (stored <= 0L || nowMs - stored !in -15_000L until freshForMs)
+    val missingPeerData = viaPhone && (stored <= 0L || nowMs - stored >= freshForMs)
     return WearSensorReadingStatus(latest, viaPhone, missingPeerData)
 }
 
@@ -121,9 +123,10 @@ internal fun loadWearSensorPresentation(sensorId: String, nowMs: Long): WearSens
     val mirroredICan = if (!readsLocally)
         WearICanLifecycleStore.lookup(Applic.app, sensorId) else null
     val lifecycle = resolveWearSensorLifecycle(managed, nativeSnapshot, nowMs, mirroredICan)
+    val usableTimes = 1L..WearLiveTimeWindow.latestAllowedMs(nowMs)
     val managedReading = runCatching {
         ManagedSensorRuntime.resolveCurrentSnapshot(sensorId, Long.MAX_VALUE)?.timeMillis
-    }.getOrNull()?.takeIf { it > 0L }
+    }.getOrNull()?.takeIf { it in usableTimes }
     val storedReading = if (!readsLocally || managedReading == null) runCatching {
         // Search only the history that could displace the retained local
         // reading, avoiding a full month of native history on each UI tick.
@@ -132,7 +135,9 @@ internal fun loadWearSensorPresentation(sensorId: String, nowMs: Long): WearSens
             managedReading?.coerceAtMost(nowMs)?.minus(Notify.glucosetimeout) ?: 0L,
         )
         NotificationHistorySource.getDisplayHistory(historyStart, false, sensorId)
-            .lastOrNull()?.timestamp
+            // A retained future-dated row after clock correction must not mask
+            // the freshest usable reading. Leave the stored chronology intact.
+            .lastOrNull { it.timestamp in usableTimes }?.timestamp
     }.getOrNull()?.takeIf { it > 0L } else null
     val reading = resolveWearSensorReadingStatus(
         managedMs = managedReading,
