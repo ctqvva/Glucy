@@ -85,6 +85,67 @@ class BuildReplies(unittest.TestCase):
         self.assertEqual(json.loads(call.call_args.kwargs['input']), {'body': body})
         self.assertNotIn('shell', call.call_args.kwargs)
 
+    def test_connected_issues_filters_open_same_repo_deduped_sorted(self):
+        response = {
+            'data': {
+                'repository': {
+                    'pullRequest': {
+                        'closingIssuesReferences': {
+                            'nodes': [
+                                {'number': 1321, 'state': 'OPEN', 'repository': {'databaseId': 1103477332}},
+                                {'number': 900, 'state': 'OPEN', 'repository': {'databaseId': 1103477332}},
+                                {'number': 1321, 'state': 'OPEN', 'repository': {'databaseId': 1103477332}},
+                                {'number': 572, 'state': 'OPEN', 'repository': {'databaseId': 1103477332}},
+                                {'number': 800, 'state': 'CLOSED', 'repository': {'databaseId': 1103477332}},
+                                {'number': 700, 'state': 'OPEN', 'repository': {'databaseId': 999999999}},
+                                None,
+                            ]
+                        }
+                    }
+                }
+            }
+        }
+        with patch.dict(os.environ, ENV, clear=True), patch.object(poster, 'graphql', return_value=response) as gql:
+            self.assertEqual(poster.connected_issues(572), ['900', '1321'])
+            gql.assert_called_once_with(poster.CONNECTED_ISSUES_QUERY,
+                                        {'owner': 'ctqvva', 'name': 'JugglucoNG', 'pr': 572})
+
+    def test_post_connected_issues_reuses_marker_and_identifies_pr(self):
+        with patch.dict(os.environ, ENV, clear=True), patch.object(poster, 'api', return_value=[{'artifacts': [ARTIFACT]}]):
+            _, marker, body = poster.reply(EVENT)
+        with patch.object(poster, 'connected_issues', return_value=['1321']), \
+             patch.object(poster, 'post') as post_mock:
+            posted = poster.post_connected_issues(572, marker, body)
+        self.assertEqual(posted, ['1321'])
+        post_mock.assert_called_once()
+        target_issue, used_marker, linked_body = post_mock.call_args.args
+        self.assertEqual(target_issue, '1321')
+        self.assertEqual(used_marker, marker)
+        self.assertTrue(linked_body.startswith(f'{marker}\nA `/build-dist phone` test build for PR #572 is ready.\n'))
+        self.assertIn('/actions/runs/456/artifacts/789', linked_body)
+        self.assertIn('JetFoxy/JugglucoNG/commit/' + SHA, linked_body)
+
+    def test_post_connected_issues_skips_main_and_warns_without_failing(self):
+        with patch.object(poster, 'connected_issues') as lookup:
+            self.assertEqual(poster.post_connected_issues(None, '<!-- m -->', 'body'), [])
+            lookup.assert_not_called()
+        with patch.object(poster, 'connected_issues', side_effect=ValueError('boom')):
+            self.assertEqual(poster.post_connected_issues(572, '<!-- m -->', '<!-- m -->\nYour `/build-dist phone` test build is ready.\nrest'), [])
+        with patch.object(poster, 'connected_issues', return_value=['10', '11']), \
+             patch.object(poster, 'post', side_effect=[ValueError('nope'), None]) as post_mock:
+            posted = poster.post_connected_issues(572, '<!-- m -->', '<!-- m -->\nYour `/build-dist phone` test build is ready.\nrest')
+        self.assertEqual(posted, ['11'])
+        self.assertEqual(post_mock.call_count, 2)
+
+    def test_graphql_uses_typed_variables_and_rejects_errors(self):
+        with patch.object(poster.subprocess, 'check_output', return_value='{"data": {}}') as call:
+            poster.graphql('query {}', {'owner': 'ctqvva', 'pr': 572})
+        self.assertEqual(call.call_args.args[0],
+                         ['gh', 'api', 'graphql', '-f', 'query=query {}', '-f', 'owner=ctqvva', '-F', 'pr=572'])
+        with patch.object(poster.subprocess, 'check_output', return_value='{"errors": [{"message": "denied"}]}'):
+            with self.assertRaisesRegex(ValueError, 'GraphQL'):
+                poster.graphql('query {}', {})
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -241,9 +241,10 @@ can use the CLI command. Workflow dispatch requires repository write access,
 which is why the comment command exists for JetFoxy. No PAT or GitHub App is needed.
 
 After a successful comment-requested build, GitHub Actions automatically replies
-on the requesting PR/issue with a direct artifact ZIP link, its expiry, the exact
-source commit and a test-build warning. Download requires GitHub sign-in. A rerun
-updates the same bot reply; failed/rejected builds never post a ready link.
+on the requesting PR/issue—and on any open same-repository issue linked to close
+with that PR—with a direct artifact ZIP link, its expiry, the exact source commit
+and a test-build warning. Download requires GitHub sign-in. A rerun updates the
+same bot reply; failed/rejected builds never post a ready link.
 Workflow dispatch continues to use the run's Artifacts section. The reply job runs
 only trusted main code, has `issues: write` and `pull-requests: write` for issue/PR
 replies plus `actions: read`, and has no signing secrets or `contents: write`.

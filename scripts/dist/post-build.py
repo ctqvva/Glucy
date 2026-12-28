@@ -10,12 +10,21 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 
 import request
 
 import official_repo
 
 REPOSITORY = official_repo.LEGACY_NAME
+CONNECTED_ISSUES_QUERY = (
+    'query($owner: String!, $name: String!, $pr: Int!) {'
+    ' repository(owner: $owner, name: $name) {'
+    ' pullRequest(number: $pr) {'
+    ' closingIssuesReferences(first: 20) {'
+    ' nodes { number state repository { databaseId } }'
+    ' } } } }'
+)
 
 
 def api(path, method=None, payload=None, paginate=False):
@@ -25,6 +34,44 @@ def api(path, method=None, payload=None, paginate=False):
     if method:
         args += ['--method', method, '--input', '-']
     return json.loads(subprocess.check_output(args, input=json.dumps(payload) if method else None, text=True))
+
+
+def graphql(query, variables):
+    args = ['gh', 'api', 'graphql', '-f', f'query={query}']
+    for key, value in variables.items():
+        args += ['-F' if type(value) is int else '-f', f'{key}={value}']
+    data = json.loads(subprocess.check_output(args, text=True))
+    if data.get('errors'):
+        raise ValueError('GraphQL query returned errors')
+    return data
+
+
+def connected_issues(pr):
+    """Return open same-repository issues linked to close with this PR."""
+    if type(pr) is not int or pr <= 0:
+        return []
+    owner, name = official_repo.name().split('/', 1)
+    data = graphql(CONNECTED_ISSUES_QUERY, {'owner': owner, 'name': name, 'pr': pr})
+    closing = (((data.get('data') or {}).get('repository') or {}).get('pullRequest') or {}).get('closingIssuesReferences') or {}
+    issues = []
+    for node in closing.get('nodes') or []:
+        if not isinstance(node, dict):
+            continue
+        number = node.get('number')
+        repo_id = (node.get('repository') or {}).get('databaseId')
+        if (type(number) is int and number > 0 and number != pr
+                and node.get('state') == 'OPEN'
+                and repo_id == official_repo.REPOSITORY_ID):
+            issues.append(str(number))
+    return sorted(set(issues), key=int)
+
+
+def connected_issue_body(body, pr):
+    lines = body.split('\n', 2)
+    if len(lines) < 3 or not lines[1].startswith('Your `/build-dist '):
+        raise ValueError('Unexpected build reply format')
+    heading = lines[1].replace('Your ', 'A ', 1).replace(' test build is ready.', f' test build for PR #{pr} is ready.', 1)
+    return f'{lines[0]}\n{heading}\n{lines[2]}'
 
 
 def reply(event):
@@ -80,15 +127,41 @@ def post(issue, marker, body):
         api(f'issues/{issue}/comments', 'POST', {'body': body})
 
 
+def post_connected_issues(pr, marker, body):
+    if pr is None:
+        return []
+    posted = []
+    try:
+        targets = connected_issues(pr)
+    except (ValueError, OSError, KeyError, subprocess.CalledProcessError) as error:
+        print(f'::warning::Skipped posting build reply to connected issues for PR #{pr}: {error}', file=sys.stderr)
+        return posted
+    linked_body = connected_issue_body(body, pr)
+    for target_issue in targets:
+        try:
+            post(target_issue, marker, linked_body)
+            posted.append(target_issue)
+        except (ValueError, OSError, KeyError, subprocess.CalledProcessError) as error:
+            print(f'::warning::Failed to post build reply to connected issue #{target_issue}: {error}', file=sys.stderr)
+    return posted
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--dry-run', action='store_true', help='Validate the real request/artifact and print the reply without posting')
     args = parser.parse_args()
-    issue, marker, body = reply(json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text()))
+    event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
+    issue, marker, body = reply(event)
+    pr = request.requested_pr(os.environ['GITHUB_EVENT_NAME'], event)
     if args.dry_run:
         print(body)
+        if pr is not None:
+            targets = connected_issues(pr)
+            if targets:
+                print(f'\nConnected issues: {", ".join("#" + i for i in targets)}')
     else:
         post(issue, marker, body)
+        post_connected_issues(pr, marker, body)
 
 
 if __name__ == '__main__':
