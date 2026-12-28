@@ -110,7 +110,6 @@ static void remake( RadioButton[] sensordirect, RadioButton[] nswitch,  Node nod
     if(dirval<0)  {
         for(var v:sensordirect) {
             v.setEnabled(false);
-            v.setChecked(false);
             }
         }
     else  {
@@ -121,10 +120,8 @@ static void remake( RadioButton[] sensordirect, RadioButton[] nswitch,  Node nod
         sensordirect[1].setChecked(dirval!=0);
         }
     if(numsval<0)  {
-        for(var n:nswitch) {
+        for(var n:nswitch)
             n.setEnabled(false);
-            n.setChecked(false);
-            }
         }
     else  {
         for(var n:nswitch)
@@ -151,8 +148,10 @@ static void applySettingsOnClose(Node node, boolean watchdirect, boolean watchnu
     if(modern!=null) {
         boolean directEdited=watchdirect!=initialDirect;
         boolean numsEdited=watchnums!=initialNums;
-        if(!directEdited && !numsEdited) return;
-        if(!directEdited) watchdirect=modern;
+        if(!directEdited) {
+            if(numsEdited) WearRoutingRequest.applyLegacyEnterOnly(name,isGalaxy(node),watchnums);
+            return;
+        }
         if(!numsEdited) watchnums=WearRoutingRequest.enterRequested(name);
     }
     WearRoutingRequest.applyLegacySettings(name,isGalaxy(node),watchdirect,watchnums);

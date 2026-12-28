@@ -21,7 +21,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 /** Exercise production discovery; stop at the real Wear transport send boundary. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = NativeHistoryTestApplication::class,
-    shadows = [NativeHistoryNames::class, LegacyUpgradeSenderShadow::class])
+    shadows = [LegacyUpgradeNativeShadow::class, LegacyUpgradeSenderShadow::class])
 class WearLegacyUpgradeEntryTests {
     private val watch = "legacy-upgrade-watch"
     private val existing = "SIBI:LEGACYUPGRADE"
@@ -37,6 +37,9 @@ class WearLegacyUpgradeEntryTests {
         SensorBluetooth.gattcallbacks.clear()
         WearProtocol.resetForTest()
         LegacyUpgradeSenderShadow.sent.clear()
+        LegacyUpgradeSenderShadow.netinfo.clear()
+        LegacyUpgradeNativeShadow.netinfo.clear()
+        LegacyUpgradeNativeShadow.enableNetinfo = false
         // Exact public release preference shape; the upgraded watch may not
         // yet know this sensor (or may have a different current primary).
         Applic.app.getSharedPreferences("wear_routing_request", Context.MODE_PRIVATE).edit()
@@ -99,8 +102,8 @@ class WearLegacyUpgradeEntryTests {
         assertTrue(direct[1].isChecked)
         assertFalse(direct[0].isChecked)
         assertTrue(amounts[1].isChecked)
-        val initialDirect = direct[1].isChecked
-        val initialAmounts = amounts[1].isChecked
+        var initialDirect = direct[1].isChecked
+        var initialAmounts = amounts[1].isChecked
         val scope = MessageSender.scope.coroutineContext[Job]!!
         fun close() {
             val children = scope.children.toSet()
@@ -114,13 +117,57 @@ class WearLegacyUpgradeEntryTests {
         assertEquals(roster, WearDirectSet.effectiveAssigned(watch))
         assertTrue(LegacyUpgradeSenderShadow.sent.isEmpty())
 
+        LegacyUpgradeNativeShadow.enableNetinfo = true
+        amounts[0].isChecked = true
+        close()
+        assertFalse(WearRoutingRequest.enterRequested(watch))
+        assertEquals(before, WearDirectSet.phoneIntent(watch))
+        assertEquals(roster, WearDirectSet.effectiveAssigned(watch))
+        assertEquals(listOf(-1 to -1), LegacyUpgradeNativeShadow.netinfo.toList())
+        assertArrayEquals(byteArrayOf(-1), LegacyUpgradeSenderShadow.netinfo.single())
+
+        // Reopening now reflects the changed amounts preference. An intentional
+        // Phone selection still executes the real OFF transaction.
+        Wearos.remake(direct, amounts, node)
+        initialDirect = direct[1].isChecked
+        initialAmounts = amounts[1].isChecked
         direct[0].isChecked = true
         close()
-        // An intentional Phone selection still executes the real OFF transaction.
         assertFalse(WearDirectSet.enabled(watch)!!)
         assertTrue(WearDirectSet.effectiveAssigned(watch).orEmpty().isEmpty())
-        assertTrue(WearRoutingRequest.enterRequested(watch))
+        assertFalse(WearRoutingRequest.enterRequested(watch))
         assertEquals(0, WearRoutingRequest.legacyDialogDirectMode(watch, 1)) // Modern OFF wins too.
+    }
+
+    @Test fun legacyDialogAmountsOnlyDoesNotCancelAnInFlightModernSetup() {
+        WearProtocol.onPeerVersionReport(WearProtocol.handshake(), watch)
+        val intent = WearDirectSet.begin(watch, true)!!
+        val setup = WearDirectSetup.begin(watch, existing, intent.epoch)!!
+        val node = object : com.google.android.gms.wearable.Node {
+            override fun getId() = watch
+            override fun getDisplayName() = "Watch"
+            override fun isNearby() = true
+        }
+        val direct = Array(2) { android.widget.RadioButton(Applic.app) }
+        val amounts = Array(2) { android.widget.RadioButton(Applic.app) }
+        Backup.setradio(direct)
+        Backup.setradio(amounts)
+        Wearos.remake(direct, amounts, node)
+        assertTrue(direct[1].isChecked)
+        assertTrue(amounts[1].isChecked)
+        LegacyUpgradeNativeShadow.enableNetinfo = true
+        val scope = MessageSender.scope.coroutineContext[Job]!!
+        val children = scope.children.toSet()
+        amounts[0].isChecked = true
+        Wearos.applySettingsOnClose(node, direct[1].isChecked, amounts[1].isChecked, true, true)
+        runBlocking { withTimeout(5_000) { scope.children.filterNot { it in children }.toList().joinAll() } }
+        assertFalse(WearRoutingRequest.enterRequested(watch))
+        assertEquals(intent, WearDirectSet.phoneIntent(watch))
+        assertTrue(WearDirectSetup.current(setup))
+        assertTrue(WearDirectSetup.acceptReceipt(watch, WearDirectSetup.Receipt(setup.ticket, true)))
+        assertEquals(listOf(-1 to -1), LegacyUpgradeNativeShadow.netinfo.toList())
+        assertArrayEquals(byteArrayOf(-1), LegacyUpgradeSenderShadow.netinfo.single())
+        WearDirectSetup.finish(setup)
     }
 
     @Test fun legacyDialogRetainsUnknownSetupAndTheReleasedIntentFallback() {
@@ -156,9 +203,31 @@ class WearLegacyUpgradeEntryTests {
 
 @Implements(value = MessageSender::class, callThroughByDefault = true)
 class LegacyUpgradeSenderShadow {
-    companion object { val sent = CopyOnWriteArrayList<ByteArray>() }
+    companion object {
+        val sent = CopyOnWriteArrayList<ByteArray>()
+        val netinfo = CopyOnWriteArrayList<ByteArray>()
+    }
+    @Implementation fun sendnetinfo(node: String, data: ByteArray) {
+        netinfo.add(data.copyOf())
+    }
     @Implementation fun nameSendMessageResult(node: String, path: WearMessagePath, data: ByteArray, timeoutSeconds: Long): Boolean {
         if (path == WearMessagePath.BLUETOOTH) sent.add(data.copyOf())
         return true
+    }
+}
+
+@Implements(value = Natives::class, callThroughByDefault = false)
+class LegacyUpgradeNativeShadow {
+    companion object {
+        @Volatile var enableNetinfo = false
+        val netinfo = CopyOnWriteArrayList<Pair<Int, Int>>()
+        @JvmStatic @Implementation fun __staticInitializer__() {}
+        @JvmStatic @Implementation fun getmynetinfo(
+            node: String, create: Boolean, watchHasSensor: Int, galaxy: Boolean, enter: Int,
+        ): ByteArray? {
+            if (!enableNetinfo) return null
+            netinfo.add(watchHasSensor to enter)
+            return byteArrayOf(enter.toByte())
+        }
     }
 }

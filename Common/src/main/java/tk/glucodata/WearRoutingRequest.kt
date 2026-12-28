@@ -263,6 +263,22 @@ object WearRoutingRequest {
         } finally { request?.let(WearDirectSetup::finish) }
     }
 
+    /** Amounts do not change who reads sensors. In particular do not cancel
+     * an outstanding Direct setup just because the other radio group changed. */
+    @JvmStatic
+    fun applyLegacyEnterOnly(nodeId: String, galaxy: Boolean, enter: Boolean) {
+        if (Applic.isWearable || !MessageSender.outgoingAllowed()) return
+        val sender = MessageSender.getMessageSender() ?: return
+        recordEnterOnly(nodeId, enter)
+        MessageSender.scope.launch {
+            if (!MessageSender.outgoingAllowed() || enterRequested(nodeId) != enter) return@launch
+            runCatching {
+                val info = Natives.getmynetinfo(nodeId, true, -1, galaxy, if (enter) 1 else -1)
+                if (enterRequested(nodeId) == enter) info?.let { sender.sendnetinfo(nodeId, it) }
+            }.onFailure { Log.stack("WearRoutingRequest", "legacy amounts", it) }
+        }
+    }
+
     private val legacyRequestSequence = java.util.concurrent.atomic.AtomicLong()
     private val latestLegacyRequest = ConcurrentHashMap<String, Long>()
 
