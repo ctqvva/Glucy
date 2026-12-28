@@ -775,11 +775,16 @@ object SensorOwnershipRuntime {
         return releaseState.isReleased(target)
     }
 
-    /** Hard gate consulted at every route to connectGatt while the peer owns it. */
+    /** Hard gate consulted before scheduling and opening a GATT. */
     @JvmStatic
     fun blocksLocalConnection(serial: String?): Boolean {
         val target = serial?.trim()?.takeIf { SensorIdentity.isUsableSensorId(it) } ?: return false
-        return releaseState.isReleased(target)
+        if (releaseState.isReleased(target)) return true
+        // The global watch policy forbids every unassigned lane with Auto off.
+        // Enforce it even before reconciliation marks the release (cold or
+        // newly materialized callbacks, or a GATT already queued at route OFF).
+        // A null preference is legacy standalone, not a modern OFF route.
+        return Applic.isWearable && !autoSwitchEnabled() && WearDirectSet.watchPrefers(target) == false
     }
 
     /** Phone-side status only: the requested watch lane is back on the phone.
