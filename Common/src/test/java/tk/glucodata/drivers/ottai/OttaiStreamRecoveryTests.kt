@@ -335,6 +335,29 @@ class OttaiStreamRecoveryTests {
     }
 
     @Test
+    fun historyReplayKeepsTheSavedMinuteWhenSensorSecondsChange() {
+        val start = oldStart + 57_000L
+        set("materials", (get("materials") as OttaiRegistry.DeviceMaterials).copy(activeTimeMs = start))
+        val batch = listOf(62, 63, 63).mapIndexed { i, offset ->
+            val n = 119 + i
+            val record = reading(n).record.copy(sensorElapsedSec = n * 60 + offset)
+            OttaiReading(record, 7.2, start + record.elapsedSec * 1000L, true)
+        }
+        val arrival = batch.last().monitorTimeMs + 19_000L
+        val history = batch.mapIndexed { i, r -> invoke("emitReading", r, false, arrival, batch, i, false)!! }
+        invoke("storeDecodedReadings", history, false)
+        assertEquals(batch.map { it.monitorTimeMs }, submitted.single())
+
+        val saved = OttaiRegistry.loadDatingJournal(RuntimeEnvironment.getApplication(), sensor)
+        set("datingJournal", OttaiDatingJournal.parse(saved))
+        val middle = batch[1]
+        assertEquals(0L, middle.monitorTimeMs % 60_000L)
+        val replay = invoke("emitReading", middle, false, arrival, listOf(middle), 0, false)!!
+        invoke("storeDecodedReadings", listOf(replay), false)
+        assertEquals(listOf(middle.monitorTimeMs), submitted.last())
+    }
+
+    @Test
     fun backfillBeforeAnUpgradeKeepsEachReadingInItsOwnMinute() {
         val previous = reading(120).monitorTimeMs
         restorePublished(120, previous)
