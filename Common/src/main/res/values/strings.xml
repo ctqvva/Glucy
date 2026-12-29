@@ -950,8 +950,10 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="data_smoothing_window_title">Smoothing window</string>
     <string name="data_smoothing_graph_only_title">Chart only</string>
     <string name="data_smoothing_exchange_only_title">Sent readings only</string>
-    <string name="data_smoothing_causal_title">Kalman filter for the current value</string>
-    <string name="data_smoothing_causal_desc">Estimates the newest reading from earlier ones only, so it won\'t shift later. Chart and Nightscout keep the smoothing window</string>
+    <string name="data_smoothing_causal_title">Kalman filter</string>
+    <string name="data_smoothing_causal_desc">Uses earlier readings to smooth each new reading</string>
+    <string name="data_smoothing_method">Smoothing method</string>
+    <string name="data_smoothing_average">Moving average</string>
     <string name="data_smoothing_collapse_title">Fewer readings</string>
     <string name="data_smoothing_collapse_summary_format">Every %1$d min</string>
     <string name="preview_window_title">Preview window</string>
@@ -3467,7 +3469,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="data_smoothing_target_sent_desc">Broadcasts and uploads to other apps</string>
     <string name="data_smoothing_fewer_summary_format">Fewer readings: %1$s</string>
     <string name="data_smoothing_collapse_desc_match">One reading every %1$d min</string>
-    <string name="data_smoothing_collapse_desc_capped">One reading every 5 min, smoothed over %1$d min</string>
     <string name="data_smoothing_preserve_originals">Original readings are kept</string>
     <string name="data_smoothing_scope_current_only">Current glucose only</string>
     <string name="data_smoothing_scope_chart_and_current">Chart and current glucose</string>

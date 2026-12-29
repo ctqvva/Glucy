@@ -2191,6 +2191,7 @@ class DashboardViewModel(
         mutateDashboardSetting {
             val context = tk.glucodata.Applic.app
             DataSmoothing.setEnabled(context, enabled)
+            _dataSmoothingCausal.value = DataSmoothing.useCausalFilter(context)
             _chartSmoothingMinutes.value = DataSmoothing.getMinutes(context)
         }
         refreshCurrentDisplayAfterSmoothingChange()

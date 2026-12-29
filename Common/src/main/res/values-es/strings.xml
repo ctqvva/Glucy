@@ -921,8 +921,10 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="data_smoothing_window_title">Ventana de suavizado</string>
      <string name="data_smoothing_graph_only_title">Solo gráfico</string>
      <string name="data_smoothing_exchange_only_title">Solo lecturas enviadas</string>
-     <string name="data_smoothing_causal_title">Filtro de Kalman para el valor actual</string>
-     <string name="data_smoothing_causal_desc">Estima la lectura más reciente solo a partir de las anteriores, por lo que no cambia después. El gráfico y Nightscout conservan la ventana de suavizado</string>
+     <string name="data_smoothing_causal_title">Filtro de Kalman</string>
+     <string name="data_smoothing_causal_desc">Suaviza cada lectura nueva con las anteriores</string>
+     <string name="data_smoothing_method">Método de suavizado</string>
+     <string name="data_smoothing_average">Media móvil</string>
      <string name="data_smoothing_collapse_title">Menos lecturas</string>
      <string name="data_smoothing_collapse_summary_format">Cada %1$d min</string>
      <string name="preview_window_title">Ventana de vista previa</string>
@@ -3333,7 +3335,6 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="data_smoothing_target_sent_desc">Transmisiones y subidas a otras apps</string>
      <string name="data_smoothing_fewer_summary_format">Menos lecturas: %1$s</string>
      <string name="data_smoothing_collapse_desc_match">Una lectura cada %1$d min</string>
-     <string name="data_smoothing_collapse_desc_capped">Una lectura cada 5 min, suavizada sobre %1$d min</string>
      <string name="data_smoothing_preserve_originals">Se conservan las lecturas originales</string>
      <string name="data_smoothing_scope_current_only">Solo glucosa actual</string>
      <string name="data_smoothing_scope_chart_and_current">Gráfico y glucosa actual</string>

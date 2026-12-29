@@ -99,6 +99,9 @@ services used are the generic managed-sensor mirror and lifecycle services.
   five-minute watchdog still handles loss of live frames.
   The first buffered frame schedules a write after two seconds. Later frames
   cannot postpone it. Room success is required before durable progress advances.
+  Contiguous five-minute history progress advances as pages are stored, while
+  gaps wait for backfill completion so interrupted multi-day transfers resume
+  from stored progress without skipping missing ranges.
   Failed writes and failed timestamp queries retain batches.
   Live minutes join the blocking flush so progress cannot precede their storage.
   Live and recovered timestamps use one grid per sensor: the time of its life

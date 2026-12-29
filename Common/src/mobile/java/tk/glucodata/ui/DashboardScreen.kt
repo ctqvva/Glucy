@@ -357,6 +357,7 @@ fun DashboardScreen(
         mutableStateOf(tk.glucodata.ui.stats.PinnedWindow.TODAY)
     }
     val chartSmoothingMinutes by viewModel.chartSmoothingMinutes.collectAsStateWithLifecycle()
+    val causalSmoothing by viewModel.dataSmoothingCausal.collectAsStateWithLifecycle()
     val dataSmoothingTargets by viewModel.dataSmoothingTargets.collectAsStateWithLifecycle()
     // The chart's window and the reading's window, resolved once from the same switches.
     // The chart is presentation; everything else on this screen is what the app is going
@@ -681,6 +682,7 @@ fun DashboardScreen(
             adaptive = predictionAdaptiveEnabled
         )
     }
+    val isMmolUnit = remember(unit) { tk.glucodata.ui.util.GlucoseFormatter.isMmol(unit) }
     val consumerCollapseNowMs = if (evaluationCollapseMinutes > 0) System.currentTimeMillis() else 0L
     val consumerCollapseBucket = if (evaluationCollapseMinutes > 0) {
         consumerCollapseNowMs / (evaluationCollapseMinutes * 60_000L)
@@ -688,6 +690,7 @@ fun DashboardScreen(
         Long.MIN_VALUE
     }
     val consumerHistory = remember(
+        causalSmoothing, isMmolUnit,
         glucoseHistory,
         evaluationSmoothingMinutes,
         evaluationCollapseMinutes,
@@ -698,20 +701,26 @@ fun DashboardScreen(
             evaluationSmoothingMinutes = evaluationSmoothingMinutes,
             evaluationCollapseMinutes = evaluationCollapseMinutes,
             nowMillis = consumerCollapseNowMs,
+            causal = causalSmoothing,
+            isMmol = isMmolUnit,
         ) {
             buildSmoothedConsumerHistory(
                 points = glucoseHistory,
                 evaluationSmoothingMinutes = evaluationSmoothingMinutes,
-                evaluationCollapseMinutes = evaluationCollapseMinutes
+                evaluationCollapseMinutes = evaluationCollapseMinutes,
+                causal = causalSmoothing,
+                isMmol = isMmolUnit,
             )
         }
     }
-    val consumerSensorHistory = remember(selectedSensorHistory, evaluationSmoothingMinutes) {
+    val consumerSensorHistory = remember(selectedSensorHistory, evaluationSmoothingMinutes, causalSmoothing, isMmolUnit) {
         viewModel.derivedCache.smoothedPeerReadings(
             display = selectedSensorHistory,
             evaluationSmoothingMinutes = evaluationSmoothingMinutes,
+            causal = causalSmoothing,
+            isMmol = isMmolUnit,
         ) {
-            buildSmoothedPeerReadings(selectedSensorHistory, evaluationSmoothingMinutes)
+            buildSmoothedPeerReadings(selectedSensorHistory, evaluationSmoothingMinutes, causalSmoothing, isMmolUnit)
         }
     }
     val consumerPeerDisplay = if (multiSensorDisplay === selectedSensorHistory) {
@@ -909,7 +918,6 @@ fun DashboardScreen(
         activityChartHistory?.requestBloodPressureRange(startMs, endMs)
         activityChartHistory?.requestRestingHeartRateRange(startMs, endMs)
     }
-    val isMmolUnit = remember(unit) { tk.glucodata.ui.util.GlucoseFormatter.isMmol(unit) }
     val journalActionSuggestedDisplayValue = remember(journalActionSuggestedGlucoseMgDl, isMmolUnit) {
         journalActionSuggestedGlucoseMgDl?.let {
             tk.glucodata.ui.util.GlucoseFormatter.displayFromMgDl(it, isMmolUnit)
@@ -1265,7 +1273,7 @@ fun DashboardScreen(
                 viewMode,
                 calibrationRevision,
                 evaluationSmoothingMinutes,
-                evaluationCollapseMinutes
+                evaluationCollapseMinutes, causalSmoothing
             ) {
                 viewModel.refreshDashboardReading(
                     preferredSensorId = preferredDashboardSensorId,
@@ -2105,6 +2113,7 @@ fun DashboardScreen(
                                         predictionSeries = predictionSeries,
                                         graphSmoothingMinutes = visualSmoothingMinutes,
                                         graphCollapseMinutes = visualCollapseMinutes,
+                                        causalSmoothing = causalSmoothing,
                                         previewWindowMode = previewWindowMode,
                                         graphLow = graphLow,
                                         graphHigh = graphHigh,
@@ -2366,6 +2375,7 @@ fun DashboardScreen(
                                     predictionSeries = predictionSeries,
                                     graphSmoothingMinutes = visualSmoothingMinutes,
                                     graphCollapseMinutes = visualCollapseMinutes,
+                                    causalSmoothing = causalSmoothing,
                                     previewWindowMode = previewWindowMode,
                                     graphLow = graphLow,
                                     graphHigh = graphHigh,

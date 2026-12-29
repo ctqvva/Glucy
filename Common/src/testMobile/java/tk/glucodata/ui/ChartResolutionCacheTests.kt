@@ -16,11 +16,12 @@ class ChartResolutionCacheTests {
         calibrationRevision: Long = 0L,
         selectionRevision: Long = 0L,
         smoothing: Int = 0,
+        causal: Boolean = false,
         viewMode: Int = 0,
         ownership: MainSensorOwnership = MainSensorOwnership.NONE,
     ) = ChartResolutionInputs(
         data, multiSensorDisplay, smoothing, 0, ownership,
-        calibrationRevision, viewMode, false, false, "A", 0, selectionRevision = selectionRevision,
+        calibrationRevision, viewMode, false, false, "A", 0, selectionRevision = selectionRevision, causalSmoothing = causal,
     )
 
     private fun resolution() = ChartResolution(emptyList(), emptyList(), HistoryChartModel.EMPTY)
@@ -73,6 +74,10 @@ class ChartResolutionCacheTests {
         assertEquals(2, smoothCalls)
         cache.smoothedConsumerHistory(points, 10, 0) { smoothCalls++; points.take(1) }
         assertEquals(3, smoothCalls)
+        cache.smoothedConsumerHistory(points, 10, 0, causal = true) { smoothCalls++; points.take(1) }
+        assertEquals(4, smoothCalls)
+        cache.smoothedConsumerHistory(points, 10, 0, causal = true, isMmol = false) { smoothCalls++; points.take(1) }
+        assertEquals(5, smoothCalls)
 
         var predCalls = 0
         val settings = PredictiveSimulationSettings(enabled = true, trendMomentumEnabled = true)
@@ -109,6 +114,7 @@ class ChartResolutionCacheTests {
         assertNull(cache.get(inputs(calibrationRevision = 1)))
         assertNull(cache.get(inputs(selectionRevision = 1)))
         assertNull(cache.get(inputs(smoothing = 5)))
+        assertNull(cache.get(inputs(causal = true)))
         assertNull(cache.get(inputs(viewMode = 1)))
         assertNull(cache.get(inputs(ownership = MainSensorOwnership(mapOf(0L to "B"), 100_000_000L))))
         // A fresh data snapshot is distinct even if it compares equal.

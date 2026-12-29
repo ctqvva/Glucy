@@ -39,6 +39,8 @@ internal class DashboardDerivedCache {
     private var smoothedWindow: Int = Int.MIN_VALUE
     private var smoothedCollapse: Int = Int.MIN_VALUE
     private var smoothedCollapseBucket: Long = Long.MIN_VALUE
+    private var smoothedCausal: Boolean = false
+    private var smoothedIsMmol: Boolean = true
     private var smoothedResult: List<GlucosePoint>? = null
 
     fun smoothedConsumerHistory(
@@ -46,6 +48,8 @@ internal class DashboardDerivedCache {
         evaluationSmoothingMinutes: Int,
         evaluationCollapseMinutes: Int,
         nowMillis: Long = System.currentTimeMillis(),
+        causal: Boolean = false,
+        isMmol: Boolean = true,
         compute: () -> List<GlucosePoint>,
     ): List<GlucosePoint> {
         val collapseBucket = if (evaluationCollapseMinutes > 0) {
@@ -56,7 +60,9 @@ internal class DashboardDerivedCache {
         if (smoothedPoints === points &&
             smoothedWindow == evaluationSmoothingMinutes &&
             smoothedCollapse == evaluationCollapseMinutes &&
-            smoothedCollapseBucket == collapseBucket
+            smoothedCollapseBucket == collapseBucket &&
+            smoothedCausal == causal &&
+            smoothedIsMmol == isMmol
         ) {
             smoothedResult?.let { return it }
         }
@@ -65,25 +71,37 @@ internal class DashboardDerivedCache {
         smoothedWindow = evaluationSmoothingMinutes
         smoothedCollapse = evaluationCollapseMinutes
         smoothedCollapseBucket = collapseBucket
+        smoothedCausal = causal
+        smoothedIsMmol = isMmol
         smoothedResult = computed
         return computed
     }
 
     private var peerDisplayInput: MultiSensorDisplayData? = null
     private var peerDisplaySmoothing: Int = Int.MIN_VALUE
+    private var peerDisplayCausal: Boolean = false
+    private var peerDisplayIsMmol: Boolean = true
     private var peerDisplayResult: MultiSensorDisplayData? = null
 
     fun smoothedPeerReadings(
         display: MultiSensorDisplayData,
         evaluationSmoothingMinutes: Int,
+        causal: Boolean = false,
+        isMmol: Boolean = true,
         compute: () -> MultiSensorDisplayData,
     ): MultiSensorDisplayData {
-        if (peerDisplayInput === display && peerDisplaySmoothing == evaluationSmoothingMinutes) {
+        if (peerDisplayInput === display &&
+            peerDisplaySmoothing == evaluationSmoothingMinutes &&
+            peerDisplayCausal == causal &&
+            peerDisplayIsMmol == isMmol
+        ) {
             peerDisplayResult?.let { return it }
         }
         val computed = compute()
         peerDisplayInput = display
         peerDisplaySmoothing = evaluationSmoothingMinutes
+        peerDisplayCausal = causal
+        peerDisplayIsMmol = isMmol
         peerDisplayResult = computed
         return computed
     }

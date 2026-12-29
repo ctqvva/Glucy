@@ -185,6 +185,7 @@ private fun HistoryRoute(
     val targetLow by dashboardViewModel.targetLow.collectAsStateWithLifecycle()
     val targetHigh by dashboardViewModel.targetHigh.collectAsStateWithLifecycle()
     val chartSmoothingMinutes by dashboardViewModel.chartSmoothingMinutes.collectAsStateWithLifecycle()
+    val causalSmoothing by dashboardViewModel.dataSmoothingCausal.collectAsStateWithLifecycle()
     val dataSmoothingTargets by dashboardViewModel.dataSmoothingTargets.collectAsStateWithLifecycle()
     val visualSmoothingMinutes = tk.glucodata.DataSmoothing.graphSmoothingMinutes(
         smoothingMinutes = chartSmoothingMinutes,
@@ -260,6 +261,7 @@ private fun HistoryRoute(
         graphSmoothingMinutes = visualSmoothingMinutes,
         evaluationSmoothingMinutes = evaluationSmoothingMinutes,
         graphCollapseMinutes = visualCollapseMinutes,
+        causalSmoothing = causalSmoothing,
         previewWindowMode = previewWindowMode,
         calibrations = calibrations,
         title = title,
@@ -400,6 +402,7 @@ private fun JournalRoute(
     val targetLow by dashboardViewModel.targetLow.collectAsStateWithLifecycle()
     val targetHigh by dashboardViewModel.targetHigh.collectAsStateWithLifecycle()
     val chartSmoothingMinutes by dashboardViewModel.chartSmoothingMinutes.collectAsStateWithLifecycle()
+    val causalSmoothing by dashboardViewModel.dataSmoothingCausal.collectAsStateWithLifecycle()
     val dataSmoothingTargets by dashboardViewModel.dataSmoothingTargets.collectAsStateWithLifecycle()
     val visualSmoothingMinutes = tk.glucodata.DataSmoothing.graphSmoothingMinutes(
         smoothingMinutes = chartSmoothingMinutes,
@@ -489,6 +492,7 @@ private fun JournalRoute(
         targetHigh = targetHigh,
         graphSmoothingMinutes = visualSmoothingMinutes,
         graphCollapseMinutes = visualCollapseMinutes,
+        causalSmoothing = causalSmoothing,
         previewWindowMode = previewWindowMode,
         calibrations = calibrations,
         journalEntries = displayJournalEntries,

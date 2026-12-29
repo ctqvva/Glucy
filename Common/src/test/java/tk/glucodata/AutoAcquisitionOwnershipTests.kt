@@ -31,7 +31,10 @@ import org.robolectric.shadow.api.Shadow
 class AutoAcquisitionOwnershipTests {
     @Implements(value = GoogleServices::class, callThroughByDefault = true)
     class CompanionOn {
-        companion object { @JvmStatic @Implementation fun isPlayServicesAvailable(context: Context?) = true }
+        companion object {
+            var playServicesAvailable = true
+            @JvmStatic @Implementation fun isPlayServicesAvailable(context: Context?) = playServicesAvailable
+        }
     }
 
     private var oldHolder: SensorBluetooth? = null
@@ -290,7 +293,12 @@ class AutoAcquisitionOwnershipTests {
         val sinceField = SensorOwnershipRuntime::class.java.getDeclaredField("peerUndiscoverableSince").apply { isAccessible = true }
         val oldSender = senderField.get(null)
         val oldSince = sinceField.getLong(SensorOwnershipRuntime)
-        val sender = MessageSender(Applic.app)
+        // The constructor otherwise launches real Data Layer discovery on IO,
+        // which can overwrite the synthetic nodes and report a false departure.
+        val oldAvailability = CompanionOn.playServicesAvailable
+        CompanionOn.playServicesAvailable = false
+        val sender = try { MessageSender(Applic.app) }
+            finally { CompanionOn.playServicesAvailable = oldAvailability }
         senderField.set(null, sender)
         var previous = emptySet<String>()
         val seen = mutableSetOf<String>()

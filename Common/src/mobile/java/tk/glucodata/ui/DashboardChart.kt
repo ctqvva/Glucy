@@ -348,7 +348,7 @@ internal class PeerSensorChartSeries(
 internal fun resolveDashboardChart(inputs: ChartResolutionInputs): ChartResolution {
     fun smooth(points: List<GlucosePoint>) = buildSmoothedChartData(
         tk.glucodata.data.HistoryRepository.withoutReleasedSeals(points),
-        inputs.graphSmoothingMinutes, inputs.graphCollapseMinutes,
+        inputs.graphSmoothingMinutes, inputs.graphCollapseMinutes, inputs.causalSmoothing, inputs.isMmol,
     )
     val renderData = smooth(inputs.safeData)
     val display = inputs.multiSensorDisplay
@@ -543,11 +543,15 @@ internal fun previewCenterTimeContainingViewport(
     }
 }
 
-private fun buildSmoothedChartData(
+internal fun buildSmoothedChartData(
     points: List<GlucosePoint>,
     smoothingMinutes: Int,
-    collapseMinutes: Int
+    collapseMinutes: Int,
+    causal: Boolean,
+    isMmol: Boolean,
 ): List<GlucosePoint> = tk.glucodata.GlucoseSmoothing.smooth(
+    causal = causal,
+    isMmol = isMmol,
     points = points,
     smoothingMinutes = smoothingMinutes,
     collapseMinutes = collapseMinutes,
@@ -925,6 +929,7 @@ fun DashboardChartSection(
     predictionSeries: List<GlucosePredictionSeries> = emptyList(),
     graphSmoothingMinutes: Int = 0,
     graphCollapseMinutes: Int = 0,
+    causalSmoothing: Boolean = false,
     previewWindowMode: Int = 0,
     graphLow: Float,
     graphHigh: Float,
@@ -1045,6 +1050,7 @@ fun DashboardChartSection(
                         predictionSeries = predictionSeries,
                         graphSmoothingMinutes = graphSmoothingMinutes,
                         graphCollapseMinutes = graphCollapseMinutes,
+                        causalSmoothing = causalSmoothing,
                         previewWindowMode = previewWindowMode,
                         graphLow = graphLow,
                         graphHigh = graphHigh,
@@ -1324,6 +1330,7 @@ fun InteractiveGlucoseChart(
     predictionSeries: List<GlucosePredictionSeries> = emptyList(),
     graphSmoothingMinutes: Int = 0,
     graphCollapseMinutes: Int = 0,
+    causalSmoothing: Boolean = false,
     previewWindowMode: Int = 0,
     graphLow: Float,
     graphHigh: Float,
@@ -1556,7 +1563,7 @@ fun InteractiveGlucoseChart(
     // whole store. See rememberChartResolution.
     val isMmol = if (unit.isNotEmpty()) tk.glucodata.ui.util.GlucoseFormatter.isMmol(unit) else tk.glucodata.ui.util.GlucoseFormatter.isMmolApp()
     val resolutionInputs = remember(
-        safeData, multiSensorDisplay, graphSmoothingMinutes, graphCollapseMinutes,
+        safeData, multiSensorDisplay, graphSmoothingMinutes, graphCollapseMinutes, causalSmoothing,
         mainSensorOwnership, calibrationRevision, selectionRevision, settlingDisplay, viewMode, inputHasCalibration,
         hideInitialWhenCalibrated, inputPrimarySerial, inputPrimaryIdentityColor, isMmol, historyCalibrationGraceMs,
     ) {
@@ -1565,6 +1572,7 @@ fun InteractiveGlucoseChart(
             multiSensorDisplay = multiSensorDisplay,
             graphSmoothingMinutes = graphSmoothingMinutes,
             graphCollapseMinutes = graphCollapseMinutes,
+            causalSmoothing = causalSmoothing,
             mainSensorOwnership = mainSensorOwnership,
             calibrationRevision = calibrationRevision,
             selectionRevision = selectionRevision,

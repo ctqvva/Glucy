@@ -464,11 +464,9 @@ class MedtrumTestNatives {
             return true
         }
 
-        /** Native's short name -> full name; a name absent here is one native does not know. */
-        val fullNames: MutableMap<String, String> = java.util.concurrent.ConcurrentHashMap()
-
+        // Lifecycle tests have no native alias owner. The identity test has its own shadow.
         @JvmStatic @Implementation
-        fun resolveFullSensorName(sensorId: String?): String? = sensorId?.let { fullNames[it] }
+        fun resolveFullSensorName(sensorId: String?): String? = null
 
         /** The slot's native finished flag, as a removal by the user leaves it. */
         @Volatile var finished = false

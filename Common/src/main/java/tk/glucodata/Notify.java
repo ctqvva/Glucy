@@ -1208,7 +1208,7 @@ public class Notify {
             }
             final CurrentDisplaySource.Snapshot current = resolveNotificationCurrentSnapshot(serial);
             List<GlucosePoint> points = NotificationHistorySource.getDisplayHistory(startT, isMmol, serial);
-            points = DisplayTrendSource.augmentHistory(points, current, serial, startT);
+            points = DisplayTrendSource.augmentChartHistory(points, current, serial, startT);
             final int viewMode = current != null ? current.getViewMode() : resolveSensorViewMode(serial);
             final java.util.List<NotificationChartDrawer.PeerSeries> peers = NotificationMultiSensorSource.peerSeries(
                     NotificationMultiSensorSource.peerCurrents(glucosetimeout, serial), startT, isMmol);
@@ -4823,7 +4823,7 @@ public class Notify {
         final boolean hasCalibration = (showChartCollapsed || showChart)
                 && NightscoutCalibration.hasCalibrationForViewMode(activeSensorSerial, viewMode);
         if (showChartCollapsed || showChart) {
-            chartPoints = DisplayTrendSource.augmentHistory(chartPoints, resolvedDisplay, activeSensorSerial, startT);
+            chartPoints = DisplayTrendSource.augmentChartHistory(chartPoints, resolvedDisplay, activeSensorSerial, startT);
         }
         // The resolved chart: values and main/secondary look decided once, by
         // the same builder the dashboard uses, from the same record. The
@@ -5174,7 +5174,7 @@ public class Notify {
         Bitmap chartBitmapExpanded = null;
 
         if (showChart && (current != null || !chartPoints.isEmpty())) {
-            chartPoints = DisplayTrendSource.augmentHistory(chartPoints, current, activeSensorSerial, startT);
+            chartPoints = DisplayTrendSource.augmentChartHistory(chartPoints, current, activeSensorSerial, startT);
             final NotificationPredictionBatch predictionBatch = new NotificationPredictionBatch();
             // Create Safe Context for Startup Notification too
             Context safeContext = Applic.app;

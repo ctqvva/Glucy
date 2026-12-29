@@ -275,6 +275,144 @@ class Libre3GattSessionSimulationTest {
         assertTrue(Libre3Persistence.getLastHistoricLifeCount(context, sensorId) > 0)
     }
 
+    @Test fun interruptedContiguousHistoryResumesFromStoredProgress() {
+        field("lastLifeCount").setInt(manager, life - 1)
+        sim.answerControls = false
+        val gatt = connect()
+        assertArrayEquals(Libre3ControlCommand.historicalFrom(5), sim.controls.single())
+
+        // Real Libre 3 sensors replay 6-sample pages ascending from life 5 (warmup 5..55, usable >= 60).
+        for (start in listOf(5, 35, 65, 95)) {
+            sim.sendHistory(start)
+        }
+        settle()
+        advance(2_500)
+        assertEquals(120, Libre3Persistence.getLastHistoricLifeCount(context, sensorId))
+        for (minute in 60..120 step 5) assertTrue("history $minute stored", roomWrites.contains(lifeTime(minute)))
+
+        // Link drops before PATCH_CONTROL completion: next connection resumes from 120, not 5.
+        manager.onConnectionStateChange(gatt, 19, BluetoothProfile.STATE_DISCONNECTED)
+        settle()
+        sim.reconnect(life + 1, 104)
+        sim.answerControls = false
+        connect()
+        assertArrayEquals(Libre3ControlCommand.historicalFrom(120), sim.controls.single())
+        sim.sendHistory(125)
+        sim.completeControl()
+        settle()
+        advance(2_500)
+        assertEquals((life + 1 - 16) / 5 * 5, Libre3Persistence.getLastHistoricLifeCount(context, sensorId))
+    }
+
+    @Test fun historicProgressWaitsForMissingGapBeforeAdvancingPastIt() {
+        field("lastLifeCount").setInt(manager, life - 1)
+        sim.answerControls = false
+        val gatt = connect()
+        // Contiguous 5..90, gap at 95..120, then 125..150.
+        for (start in listOf(5, 35, 65, 125)) {
+            sim.sendHistory(start)
+        }
+        settle()
+        advance(31_000) // Stall and flush without completion.
+        assertFalse(gatt in sim.closed)
+        assertEquals(90, Libre3Persistence.getLastHistoricLifeCount(context, sensorId))
+
+        // Reconnect resumes at 90; once 95..120 arrives, progress drains through buffered 125..150.
+        manager.onConnectionStateChange(gatt, 19, BluetoothProfile.STATE_DISCONNECTED)
+        settle()
+        sim.reconnect(life + 1, 105)
+        sim.answerControls = false
+        connect()
+        assertArrayEquals(Libre3ControlCommand.historicalFrom(90), sim.controls.single())
+        sim.sendHistory(95)
+        settle()
+        advance(2_500)
+        assertEquals(150, Libre3Persistence.getLastHistoricLifeCount(context, sensorId))
+    }
+
+    @Test fun clockRollbackHoldsHistoricProgressBackUntilRejectedSamplesCanBeStored() =
+        verifyClockRollback(failCompletionWrite = false)
+
+    @Test fun failedCompletionWriteCannotSkipClockRejectedHistoryOnRetry() =
+        verifyClockRollback(failCompletionWrite = true)
+
+    private fun verifyClockRollback(failCompletionWrite: Boolean) {
+        val recentLife = 140
+        wear(recentLife, 20_160)
+        val trueLifeZero = field("lifeZeroMs").getLong(manager)
+        field("lastLifeCount").setInt(manager, recentLife - 1)
+        sim.answerControls = false
+        val gatt = connect()
+
+        // Earlier pages arrive while the phone clock is accurate and advance progress to 90.
+        for (start in listOf(5, 35, 65)) {
+            sim.sendHistory(start)
+        }
+        settle()
+        advance(2_500)
+        assertEquals(90, Libre3Persistence.getLastHistoricLifeCount(context, sensorId))
+
+        // Phone clock rolls back by 37 minutes during replay: relative to wall time, the grid sits
+        // 37 min ahead. Page 95..120 splits across the 10-minute future cutoff: 95..110 are plausible
+        // (<= +7 min), while 115 (+12 min) and 120 (+17 min) are filtered by VirtualGlucoseSensorBridge.
+        val rolledBackZero = trueLifeZero + 37 * 60_000L
+        field("lifeZeroMs").setLong(manager, rolledBackZero)
+        sim.sendHistory(95)
+        settle()
+        if (failCompletionWrite) {
+            onRoomStore = { error("Room unavailable during completion") }
+            sim.completeControl()
+            settle()
+            onRoomStore = null
+            assertEquals(90, Libre3Persistence.getLastHistoricLifeCount(context, sensorId))
+        }
+        advance(2_500)
+        assertTrue(roomWrites.contains(rolledBackZero + 110 * 60_000L))
+        assertFalse(roomWrites.contains(rolledBackZero + 115 * 60_000L))
+        assertFalse(roomWrites.contains(rolledBackZero + 120 * 60_000L))
+        assertEquals(110, Libre3Persistence.getLastHistoricLifeCount(context, sensorId))
+
+        if (!failCompletionWrite) {
+            sim.completeControl()
+            settle()
+            assertEquals(110, Libre3Persistence.getLastHistoricLifeCount(context, sensorId))
+        }
+
+        // Link drops, phone clock recovers, and reconnect re-requests from 110 and stores 115..120.
+        manager.onConnectionStateChange(gatt, 19, BluetoothProfile.STATE_DISCONNECTED)
+        settle()
+        field("lifeZeroMs").setLong(manager, trueLifeZero)
+        sim.reconnect(recentLife + 1, 106)
+        sim.answerControls = false
+        connect()
+        assertArrayEquals(Libre3ControlCommand.historicalFrom(110), sim.controls.single())
+        sim.sendHistory(115)
+        settle()
+        advance(2_500)
+        assertTrue(roomWrites.contains(lifeTime(115)))
+        assertTrue(roomWrites.contains(lifeTime(120)))
+        assertEquals(140, Libre3Persistence.getLastHistoricLifeCount(context, sensorId))
+    }
+
+    @Test fun failedFinalHistoricWriteSettlesGapOnRetry() {
+        field("lastLifeCount").setInt(manager, life - 1)
+        sim.answerControls = false
+        connect()
+        onRoomStore = { error("Room unavailable during completion") }
+        sim.sendHistory(65)
+        sim.completeControl()
+        settle()
+        onRoomStore = null
+        assertEquals(0, Libre3Persistence.getLastHistoricLifeCount(context, sensorId))
+
+        advance(2_500)
+        assertTrue(roomWrites.contains(lifeTime(65)))
+        assertEquals((life - 16) / 5 * 5, Libre3Persistence.getLastHistoricLifeCount(context, sensorId))
+        sim.sendStatus()
+        settle()
+        assertEquals(1, sim.controls.size)
+    }
+
     @Test fun clinicalProgressExtendsOnlyItsOwnDeadlineAndStillAllowsHistory() {
         sim.answerControls = false
         val gatt = connect()

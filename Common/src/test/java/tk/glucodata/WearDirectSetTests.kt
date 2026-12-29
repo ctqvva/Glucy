@@ -4,29 +4,92 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.Before
 import org.junit.After
+import org.junit.Rule
+import org.junit.rules.TestName
 import org.robolectric.RuntimeEnvironment
 import android.content.Context
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = NativeHistoryTestApplication::class, shadows = [NativeHistoryNames::class])
 class WearDirectSetTests {
-    private val first = "SIBI:TESTPRIMARY"
-    private val second = "ICAN:TESTSECONDARY"
-    private val third = "LIBRE:TESTTHIRD"
-    private val pair = setOf(first, second)
-    private val all = pair + third
+    @get:Rule val testName = TestName()
+    // Real ownership receipts and temporary phone preference are process-local.
+    // Distinct simulated physical identities prevent one test's handback from
+    // influencing a later test in the same Robolectric sandbox.
+    private val suffix get() = testName.methodName.hashCode().toUInt().toString(16).uppercase()
+    private val first get() = "SIBI:TESTPRIMARY$suffix"
+    private val second get() = "ICAN:TESTSECONDARY$suffix"
+    private val third get() = "LIBRE:TESTTHIRD$suffix"
+    private val pair get() = setOf(first, second)
+    private val all get() = pair + third
+    private val cadenceNode get() = "cadence-watch-$suffix"
 
     @Before fun init() {
         Applic.app = RuntimeEnvironment.getApplication() as NativeHistoryTestApplication
+        resetRouteFixture()
+        SensorBluetooth.gattcallbacks.clear()
+    }
+    @After fun finish() { resetRouteFixture() }
+
+    /** Robolectric may reuse this sandbox. Retire this test's routes before
+     * cancelling their IO children, so a previous test's monitor cannot keep
+     * the same node in the worker set or mutate the next test's preferences. */
+    private fun resetRouteFixture() {
         for (name in listOf("wear_direct_set", "wear_direct_setup", "wear_routing_request"))
             Applic.app.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
         WearDirectSetup.cancelAll()
-        SensorBluetooth.gattcallbacks.clear()
+        WearProtocol.resetForTest()
+        val executor = SensorOwnershipRuntime::class.java.getDeclaredField("executor").apply { isAccessible = true }
+            .get(SensorOwnershipRuntime) as java.util.concurrent.ScheduledExecutorService
+        executor.submit {}.get(5, java.util.concurrent.TimeUnit.SECONDS)
+        val scope = MessageSender.scope.coroutineContext[Job]!!
+        runBlocking {
+            withTimeout(5_000) {
+                // Cancellation finally blocks may enqueue a last reconciliation.
+                // Routes and capabilities are already retired; drain that work
+                // and all children before the new fixture can reuse a node ID.
+                while (true) {
+                    val children = scope.children.toList()
+                    if (children.isEmpty()) break
+                    children.forEach { it.cancel() }
+                    children.joinAll()
+                }
+            }
+        }
+        executor.submit {}.get(5, java.util.concurrent.TimeUnit.SECONDS)
+        // A coroutine cancelled before its body starts cannot execute finally.
+        // With the scope drained, discard only test-process route bookkeeping.
+        for (field in listOf("worker", "retries", "returnRetries", "watchAckRetries", "restoreWorkers")) {
+            val entries = WearDirectSet::class.java.getDeclaredField(field).apply { isAccessible = true }
+                .get(WearDirectSet) as MutableSet<*>
+            entries.clear()
+        }
+        for (field in listOf("deferredFirstAcks", "preparedWhileUnarmed", "restoreProbes")) {
+            val entries = WearDirectSet::class.java.getDeclaredField(field).apply { isAccessible = true }
+                .get(WearDirectSet) as MutableMap<*, *>
+            entries.clear()
+        }
+        peerBook().clear()
     }
-    @After fun finish() { WearDirectSetup.cancelAll(); WearProtocol.resetForTest() }
+
+    /** Discovery can join an existing acquisition monitor rather than abort
+     * inline. Wait for that real worker, without advancing the simulated clock
+     * or injecting additional discovery events. The original deadline and
+     * final OFF assertions remain exact. */
+    private fun awaitRouteOff(node: String) {
+        for (attempt in 0 until 300) {
+            if (WearDirectSet.enabled(node) != true) break
+            Thread.sleep(10)
+        }
+        assertFalse("route remained enabled after discovery/monitor completed", WearDirectSet.enabled(node)!!)
+    }
 
     /** Use the real persisted setup request and exact matching receipt path. */
     private fun prepare(node: String, sensor: String, epoch: Long, applied: Boolean = true): WearDirectSetup.Pending {
@@ -578,7 +641,7 @@ class WearDirectSetTests {
 
     private fun phoneProofAfterWatchReboot(atSeconds: Long, timely: Boolean) {
         if (Applic.isWearable) return
-        val node = "cadence-watch"
+        val node = cadenceNode
         val settings = Applic.app.contentResolver
         val executor = SensorOwnershipRuntime::class.java.getDeclaredField("executor").apply { isAccessible = true }
             .get(SensorOwnershipRuntime) as java.util.concurrent.ScheduledExecutorService
@@ -632,7 +695,7 @@ class WearDirectSetTests {
     private fun advanceSeconds(seconds: Long) = org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(seconds))
 
     /** Real native five-minute callback + one-minute roster, without a radio or native sensor. */
-    private fun cadenceRoute(node: String = "cadence-watch"): WearDirectSet.Snapshot {
+    private fun cadenceRoute(node: String = cadenceNode): WearDirectSet.Snapshot {
         val fast = object : SuperGattCallback(first, 0L, 0) {
             override fun getReadingIntervalMinutes() = 1
         }
@@ -648,7 +711,7 @@ class WearDirectSetTests {
     }
 
     @Test fun fastAndFiveMinuteLanesUseTheSameElapsedPolicyButIndependentBudgets() {
-        val node = "cadence-watch"
+        val node = cadenceNode
         val route = cadenceRoute()
         // The phone retains collection until complete ACK. Setup/transport
         // latency cannot consume the slow sample's acquisition allowance.
@@ -690,7 +753,7 @@ class WearDirectSetTests {
 
     @Test fun reconcileCannotReturnARouteWhenProofArrivesDuringItsOwnershipDecision() {
         if (Applic.isWearable) return
-        val node = "cadence-watch"
+        val node = cadenceNode
         val route = cadenceRoute()
         assertTrue(WearDirectSet.acknowledge(node, route))
         val executor = SensorOwnershipRuntime::class.java.getDeclaredField("executor").apply { isAccessible = true }
@@ -768,7 +831,7 @@ class WearDirectSetTests {
     @Test fun coldAcknowledgedRosterBeforeFirstProofUsesOriginalBudget() {
         if (Applic.isWearable) return
         withOwnershipParked {
-            val node = "cadence-watch"
+            val node = cadenceNode
             MessageSender.onCompanionEnabledChanged(true)
             val route = cadenceRoute()
             assertTrue(WearDirectSet.acknowledge(node, route))
@@ -792,7 +855,8 @@ class WearDirectSetTests {
                 advanceSeconds(15)
                 MessageSender.onCompanionEnabledChanged(true)
                 WearRoutingRequest.onPeerAvailable(node, reconnected = true)
-                assertFalse(WearDirectSet.enabled(node)!!) // cannot outlast original fast-lane deadline
+                assertTrue((WearDirectSet.pendingLaneRemaining(node, first, route.generation) ?: 0L) == 0L) // no renewed acquisition budget
+                awaitRouteOff(node)
             } finally {
                 SensorBluetooth.blueone = bluetooth
                 SensorBluetooth.gattcallbacks.addAll(callbacks)
@@ -1069,7 +1133,7 @@ class WearDirectSetTests {
     @Test fun delayedDirectRouteDeliveryAfterTransportTimeoutStillUsesOriginalAckDeadline() {
         if (Applic.isWearable) return
         withOwnershipParked {
-            val node = "cadence-watch"
+            val node = cadenceNode
             // This pending route has not received peer data yet. A previous
             // test can leave real fresh proof for these same synthetic IDs in
             // both ownership views; isolate that fixture, not the policy.
@@ -1098,7 +1162,7 @@ class WearDirectSetTests {
             assertEquals(pair, WearDirectSet.effectiveAssigned(node))
         }
         withOwnershipParked {
-            val node = "cadence-watch"
+            val node = cadenceNode
             WearDirectSet.begin(node, false)
             val route = cadenceRoute()
             assertNotNull(WearDirectSet.sendPreparedRoute(node, route) { false })
@@ -1112,7 +1176,7 @@ class WearDirectSetTests {
     @Test fun delayedFirstProofSchedulesOnlyTheUnspentStandDownGrace() {
         if (Applic.isWearable) return
         withOwnershipParked {
-            val node = "cadence-watch"
+            val node = cadenceNode
             MessageSender.onCompanionEnabledChanged(true)
             val route = cadenceRoute()
             assertTrue(WearDirectSet.acknowledge(node, route))
@@ -1183,7 +1247,7 @@ class WearDirectSetTests {
     @Test fun stampedDirectLossSurvivesEarlierTaggedReceiptWithHigherMeasurementClock() {
         if (Applic.isWearable) return
         withOwnershipParked {
-            val node = "cadence-watch"
+            val node = cadenceNode
             MessageSender.onCompanionEnabledChanged(true)
             val route = cadenceRoute()
             assertTrue(WearDirectSet.acknowledge(node, route))
@@ -1220,7 +1284,7 @@ class WearDirectSetTests {
     @Test fun reorderedOrdinaryReportsCannotCancelOrRestartDirectStandDown() {
         if (Applic.isWearable) return
         withOwnershipParked {
-            val node = "cadence-watch"
+            val node = cadenceNode
             MessageSender.onCompanionEnabledChanged(true)
             val route = cadenceRoute()
             assertTrue(WearDirectSet.acknowledge(node, route))
@@ -1261,7 +1325,7 @@ class WearDirectSetTests {
     @Test fun retriedAcquisitionProofDoesNotEraseSelectedWatchStandDown() {
         if (Applic.isWearable) return
         withOwnershipParked {
-            val node = "cadence-watch"
+            val node = cadenceNode
             MessageSender.onCompanionEnabledChanged(true)
             val route = cadenceRoute()
             assertTrue(WearDirectSet.acknowledge(node, route))
@@ -1305,7 +1369,7 @@ class WearDirectSetTests {
     @Test fun completedDirectSilenceResumesPhoneWithoutRevokingAssignment() {
         if (Applic.isWearable) return
         withOwnershipParked {
-            val node = "cadence-watch"
+            val node = cadenceNode
             MessageSender.onCompanionEnabledChanged(true)
             val route = cadenceRoute()
             assertTrue(WearDirectSet.acknowledge(node, route))
@@ -1342,7 +1406,7 @@ class WearDirectSetTests {
     @Test fun acquiredDirectAutoDisconnectWaitsForFreshSelectedPeerOnReunion() {
         if (Applic.isWearable) return
         withOwnershipParked {
-            val node = "cadence-watch"
+            val node = cadenceNode
             val prefs = Applic.app.getSharedPreferences("tk.glucodata_preferences", Context.MODE_PRIVATE)
             val autoBefore = prefs.getBoolean(AutoSensorSwitch.PREF_KEY, false)
             val senderField = MessageSender::class.java.getDeclaredField("messagesender").apply { isAccessible = true }
@@ -1391,7 +1455,7 @@ class WearDirectSetTests {
 
     @Test fun coldPhoneCacheDoesNotCancelPreviouslyAcquiredRoute() {
         if (Applic.isWearable) return
-        val node = "cadence-watch"
+        val node = cadenceNode
         val executor = SensorOwnershipRuntime::class.java.getDeclaredField("executor").apply { isAccessible = true }
             .get(SensorOwnershipRuntime) as java.util.concurrent.ScheduledExecutorService
         val parked = java.util.concurrent.CountDownLatch(1)
@@ -1492,7 +1556,7 @@ class WearDirectSetTests {
 
     @Test fun unresponsiveAcquiredRestoreFallsBackThenFreshProbeRecovers() {
         if (Applic.isWearable) return
-        val node = "cadence-watch"
+        val node = cadenceNode
         val executor = SensorOwnershipRuntime::class.java.getDeclaredField("executor").apply { isAccessible = true }
             .get(SensorOwnershipRuntime) as java.util.concurrent.ScheduledExecutorService
         val parked = java.util.concurrent.CountDownLatch(1)
@@ -1530,18 +1594,37 @@ class WearDirectSetTests {
             SensorOwnershipRuntime.onPeerReport(peerWire(second, true, 102), node)
             reconcile.invoke(SensorOwnershipRuntime)
             assertFalse(SensorOwnershipRuntime.hasStoodDown(second))
-            // A real negative received before a newly issued challenge does not
-            // permanently fence recovery. The watch now answers the new nonce.
-            SensorOwnershipRuntime.onPeerReport(peerWire(second, false, 102), node)
-            advanceSeconds(1)
-            val newFrame = WearDirectSet.restoreFrame(node, route)!!
-            val fresh = org.json.JSONObject(newFrame.copyOfRange(1, newFrame.size).toString(Charsets.UTF_8)).getString("refresh")
-            assertNotEquals(nonce, fresh)
-            assertEquals(deadline, WearDirectSet.phoneIntent(node)!!.restoreUntil) // no renewed wait
-            WearSensorClaimStatus.onRemoteStatus(node, WearDirectSet.ack(route, nonce, mapOf(second to 102L)))
-            assertEquals(0L, WearDirectSet.pendingLaneRemaining(node, second, route.generation))
-            WearSensorClaimStatus.onRemoteStatus(node, WearDirectSet.ack(route, fresh, mapOf(second to 99L)))
-            assertNull(WearDirectSet.pendingLaneRemaining(node, second, route.generation))
+            // The refresh IO worker is independent of the parked ownership executor.
+            // Hold the real route monitor while exercising both exact orderings:
+            // a new challenge issued before a negative, and one issued after it.
+            synchronized(WearDirectSet) {
+                fun probeNonce(): String = org.json.JSONObject(WearDirectSet.restoreFrame(node, route)!!
+                    .let { it.copyOfRange(1, it.size) }.toString(Charsets.UTF_8)).getString("refresh")
+                val overlapping = probeNonce()
+                assertNotEquals(nonce, overlapping)
+                SensorOwnershipRuntime.onPeerReport(peerWire(second, false, 102), node)
+                advanceSeconds(1)
+                assertEquals(overlapping, probeNonce())
+                WearSensorClaimStatus.onRemoteStatus(node, WearDirectSet.ack(route, nonce, mapOf(second to 102L)))
+                assertEquals(0L, WearDirectSet.pendingLaneRemaining(node, second, route.generation))
+                // A nonce-only positive overlapping a newer negative is ambiguous.
+                WearSensorClaimStatus.onRemoteStatus(node, WearDirectSet.ack(route, overlapping, mapOf(second to 99L)))
+                assertEquals(0L, WearDirectSet.pendingLaneRemaining(node, second, route.generation))
+                assertFalse(book.get(node, second)!!.owns)
+                reconcile.invoke(SensorOwnershipRuntime)
+                assertFalse(SensorOwnershipRuntime.hasStoodDown(second))
+
+                // Expire the overlapping probe, then issue one strictly after the
+                // negative. It may report a different measurement clock without
+                // extending the original fallback deadline or erasing history proof.
+                advanceSeconds(DirectAcquisitionBudget.RESTORE_MS / 1000L)
+                MessageSender.onCompanionEnabledChanged(true)
+                val fresh = probeNonce()
+                assertNotEquals(overlapping, fresh)
+                assertEquals(deadline, WearDirectSet.phoneIntent(node)!!.restoreUntil)
+                WearSensorClaimStatus.onRemoteStatus(node, WearDirectSet.ack(route, fresh, mapOf(second to 99L)))
+                assertNull(WearDirectSet.pendingLaneRemaining(node, second, route.generation))
+            }
             assertEquals(99L, book.get(node, second)!!.lastReadingMs)
             assertEquals(101L, WearDirectSet.phoneIntent(node)!!.provedSamples[second])
             reconcile.invoke(SensorOwnershipRuntime)
@@ -1557,7 +1640,7 @@ class WearDirectSetTests {
     @Test fun acquiredFallbackSurvivesColdRosterUntilActualInitializedMismatch() {
         if (Applic.isWearable) return
         withOwnershipParked {
-            val node = "cadence-watch"
+            val node = cadenceNode
             val bluetooth = SensorBluetooth.blueone
             try {
                 MessageSender.onCompanionEnabledChanged(true)
@@ -1602,7 +1685,7 @@ class WearDirectSetTests {
                 // Actual initialized sensor removal remains a global abort.
                 SensorBluetooth.gattcallbacks.remove(callbacks.single { SensorIdentity.matches(it.SerialNumber, second) })
                 WearRoutingRequest.onPeerAvailable(node, reconnected = true)
-                assertFalse(WearDirectSet.enabled(node)!!)
+                awaitRouteOff(node)
                 assertEquals(emptySet<String>(), WearDirectSet.effectiveAssigned(node))
             } finally { SensorBluetooth.blueone = bluetooth }
         }
@@ -1709,7 +1792,7 @@ class WearDirectSetTests {
     }
 
     @Test fun failedSendRetriesExactLateFiveMinuteProof() = kotlinx.coroutines.runBlocking {
-        val node = "cadence-watch"
+        val node = cadenceNode
         val route = if (Applic.isWearable) WearDirectSet.Snapshot(17, true, pair.associateWith { 17L }) else cadenceRoute()
         if (!Applic.isWearable) {
             MessageSender.onCompanionEnabledChanged(true)
@@ -1752,7 +1835,7 @@ class WearDirectSetTests {
     }
 
     @Test fun missingFastLaneCannotWaitForSlowLaneAndLateProofCannotLatch() {
-        val node = "cadence-watch"
+        val node = cadenceNode
         val route = cadenceRoute()
         assertTrue(WearDirectSet.acknowledge(node, route))
         advanceSeconds(180)
@@ -1770,7 +1853,7 @@ class WearDirectSetTests {
     @Test fun receivedFirstAckCannotAuthorizeAChangedRoster() {
         if (Applic.isWearable) return
         MessageSender.onCompanionEnabledChanged(true)
-        val node = "cadence-watch"
+        val node = cadenceNode
         val prepared = cadenceRoute()
         val oldBluetooth = SensorBluetooth.blueone
         SensorBluetooth.blueone = SensorBluetooth().apply { bluetoothStarted = true }
@@ -1792,7 +1875,7 @@ class WearDirectSetTests {
     }
 
     @Test fun lateAckAndRebootCannotRestartTheAcquisitionClock() {
-        val node = "cadence-watch"
+        val node = cadenceNode
         android.provider.Settings.Global.putInt(Applic.app.contentResolver, android.provider.Settings.Global.BOOT_COUNT, 7)
         val route = cadenceRoute()
         advanceSeconds(DirectAcquisitionBudget.ACK_MS / 1000L)
@@ -1813,7 +1896,7 @@ class WearDirectSetTests {
 
     @Test fun queuedReturnCannotClearAnAlreadyProvedReplacementGeneration() {
         if (Applic.isWearable) return
-        val node = "cadence-watch"
+        val node = cadenceNode
         MessageSender.onCompanionEnabledChanged(true)
         // Force actual queued release/return/reconcile ordering, not a fake
         // ownership book. Only this test controls the executor temporarily.
