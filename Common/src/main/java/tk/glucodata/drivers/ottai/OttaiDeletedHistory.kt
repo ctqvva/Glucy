@@ -123,6 +123,24 @@ internal class OttaiDatingJournal private constructor(
         return changed
     }
 
+    // For a gap before an update, count back from the next saved record.
+    // Only do this if it used the old start minute.
+    @Synchronized
+    fun sampleTimeMs(dataNo: Int, oldStartMs: Long = 0L): Long? {
+        if (activationMs > 0L || dataNo < 0) return null
+        val elapsedMs = dataNo * MINUTE_MS
+        var next: Epoch? = null
+        for (i in epochs.indices.reversed()) {
+            val epoch = epochs[i]
+            if (epoch.toDataNo < dataNo) continue
+            if (epoch.fromDataNo <= dataNo) return epoch.startMs + elapsedMs
+            if (next == null || epoch.fromDataNo < next.fromDataNo) next = epoch
+        }
+        val startMs = next?.startMs ?: return null
+        if (oldStartMs <= 0L || startMs / MINUTE_MS != oldStartMs / MINUTE_MS) return null
+        return startMs + elapsedMs
+    }
+
     /** The record a row stored at [timestampMs] held, or null when no start dated it or two could have. */
     @Synchronized
     fun dataNoOf(timestampMs: Long): Int? {

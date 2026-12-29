@@ -378,6 +378,23 @@ class OttaiDeletedReadingsTests {
     }
 
     @Test
+    fun onlyHistoryBeforeTheOldRecordsCanUseTheirStartMinute() {
+        val journal = OttaiDatingJournal()
+        val old = start + 20_000L
+        val current = start + 62_000L
+        journal.note(120, old + 120 * minute)
+        journal.note(122, current + 122 * minute)
+        assertEquals(old + 120 * minute, journal.sampleTimeMs(120))
+        assertNull(journal.sampleTimeMs(119))
+        assertEquals(old + 119 * minute, journal.sampleTimeMs(119, start))
+        assertNull(journal.sampleTimeMs(121, start))
+        assertNull(journal.sampleTimeMs(123, start))
+        journal.noteActivation(current + 130 * minute)
+        assertNull(journal.sampleTimeMs(120))
+        assertNull(journal.sampleTimeMs(119, start))
+    }
+
+    @Test
     fun theJournalSurvivesARestart() {
         store(start + 59_000L, 10..14)
         deleted = longArrayOf(start + 59_000L + 12 * minute)
