@@ -88,7 +88,7 @@ data class Libre3RealtimeReading(
     }
 }
 
-/** 12-byte patchStatus plaintext. */
+/** The first seven bytes of patchStatus describe the last event, followed by current patch fields. */
 data class Libre3PatchStatus(
     val lifeCount: Int,
     val errorData: Int,
@@ -101,10 +101,8 @@ data class Libre3PatchStatus(
 ) {
     val isActive: Boolean get() = patchState == STATE_ACTIVE
 
-    /**
-     * Patch states 6 and 8, and errorData 6 and 8, are the shut-down sensor in both sources. Normal
-     * end of wear (errorData 5) is not: an expired sensor can keep advertising.
-     */
+    // Existing shutdown policy also trusts event codes 6/8. See the evidence limits in
+    // docs/libre3-managed-handoff.md before changing persistent reconnect behavior.
     val isTerminated: Boolean
         get() = patchState == 6 || patchState == 8 || errorData == 6 || errorData == 8
 
@@ -119,10 +117,9 @@ data class Libre3PatchStatus(
             3 -> Attention.INSERTION_FAILED
             5 -> Attention.ENDED
             6, 8 -> Attention.REPLACE
-            // RoundWhiteDiscKit's protocol notes call 7 "replace sensor", its PatchStatus.swift calls it a
-            // recoverable transmission error. Neither has a trace behind it, so this driver surfaces it
-            // without ending the session; the raw code is logged and shown.
-            7 -> Attention.CHECK_SENSOR
+            // An active patch can repeat event 7 hours later. Keep it in the trace and let
+            // the current reading's quality or warm-up status drive the subtitle.
+            7 -> if (isActive) Attention.NONE else Attention.CHECK_SENSOR
             else -> Attention.UNKNOWN_ERROR
         }
 

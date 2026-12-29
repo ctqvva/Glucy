@@ -407,15 +407,16 @@ class Libre3GattSessionSimulationTest {
         }
     }
 
-    @Test fun repeatedActiveWarningLogsBothLifeCountsAndRawEventWithoutStoppingStream() {
+    @Test fun activeEventSevenStaysInTraceWithoutMaskingCurrentReadingQuality() {
         sim.errorData = 7
         connect()
         sim.sendStatus(life + 1)
         settle()
 
         assertEquals(Libre3BleManager.Phase.STREAMING, manager.phase)
-        val status = field("lastStatus").get(manager) as Libre3PatchStatus
-        assertEquals(Libre3PatchStatus.Attention.CHECK_SENSOR, status.attention)
+        fun snapshot() = manager.getManagedUiSnapshot(sensorId)!!
+        assertEquals("", snapshot().subtitleStatus)
+        assertFalse(Libre3Persistence.isEnded(context, sensorId))
         val trace = tk.glucodata.SensorTraceRing.snapshot()
         for (current in life..life + 1) {
             assertTrue("missing patch status at $current", trace.any {
@@ -425,6 +426,16 @@ class Libre3GattSessionSimulationTest {
                 )
             })
         }
+
+        sim.sendGlucose(life + 1, 0x8001)
+        sim.sendStatus(life + 2)
+        settle()
+        assertEquals(context.getString(tk.glucodata.R.string.libre3_status_data_quality), snapshot().subtitleStatus)
+        assertTrue(snapshot().keepSubtitleWhenQuiet)
+        sim.sendGlucose(life + 2, 101)
+        settle()
+        assertEquals("", snapshot().subtitleStatus)
+        assertFalse(snapshot().keepSubtitleWhenQuiet)
     }
 
     @Test fun onlyAShutDownSensorStopsReconnecting() {

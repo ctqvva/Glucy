@@ -199,7 +199,21 @@ class Libre3CapturedVectorsTest {
         assertFalse(error("0500").isTerminated)
         assertTrue(error("0600").isTerminated)
         assertTrue(error("0800").isTerminated)
-        assertFalse(error("0700").isTerminated)
+    }
+
+    @Test fun onlyAnActivePatchTreatsEventSevenAsDiagnostic() {
+        // Synthetic event 7 in the captured packet layout. Event age alone is not a state.
+        val active = Libre3PatchStatus.parse(h("9d280700e0000704e4381300"))!!
+        assertFalse(active.isTerminated)
+        assertEquals(Libre3PatchStatus.Attention.NONE, active.attention)
+        assertEquals(Libre3PatchStatus.Attention.NONE, active.copy(lifeCount = active.currentLifeCount).attention)
+        for (state in listOf(3, 5, 6, 7, 8, 255)) {
+            val status = active.copy(patchState = state)
+            assertEquals("state $state", Libre3PatchStatus.Attention.CHECK_SENSOR, status.attention)
+            assertEquals("state $state", state == 6 || state == 8, status.isTerminated)
+        }
+        assertEquals(Libre3PatchStatus.Attention.CHECK_SENSOR, active.copy(patchState = 7, errorData = 0).attention)
+        assertEquals(Libre3PatchStatus.Attention.UNKNOWN_ERROR, active.copy(errorData = 99).attention)
     }
 
     @Test fun capturedHistoricalPagesParse() {
