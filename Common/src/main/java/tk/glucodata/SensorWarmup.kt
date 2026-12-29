@@ -21,8 +21,7 @@ object SensorWarmup {
     private lateinit var storage: SharedPreferences
     private lateinit var preferences: WarmupPreferences
     private val pending = mutableMapOf<String, Pending>()
-    private val waiting = mutableMapOf<Pair<String, Output>, Deferred>()
-    internal enum class Output { SYAI, LUMIFLEX }
+    private val waiting = mutableMapOf<Pair<String, WarmupOutput>, Deferred>()
     private data class Deferred(val time: Long, val send: () -> Unit)
     private data class Pending(val time: Long, val lanes: LiveReadingLanes, val rate: Float, val gen: Int, val unit: Int)
 
@@ -50,7 +49,7 @@ object SensorWarmup {
         put(w.finished)
         put(w.last)
         put(JSONArray(w.session.aliases))
-        put(JSONArray(w.delayed.flatMap { listOf(it.first, it.last) }))
+        put(JSONArray(w.delayed.flatMap { listOf(it.first, it.until, it.mask.toLong()) }))
     }.toString()
 
     internal fun decode(raw: String): WarmupWindow = JSONArray(raw).let { a ->
@@ -58,7 +57,11 @@ object SensorWarmup {
         val session = WarmupSession(a.getString(0), a.getLong(1), a.getLong(2),
             (0 until aliases.length()).map { aliases.getString(it) }.toSet())
         val spans = a.getJSONArray(8)
-        val ranges = (0 until spans.length() step 2).map { spans.getLong(it)..spans.getLong(it + 1) }
+        val ranges = (0 until spans.length() step 3).map {
+            OutputHold(spans.getLong(it), spans.getLong(it + 1), spans.getInt(it + 2))
+        }
+        require(ranges.zipWithNext().all { (a, b) -> a.until == b.first })
+        require(a.getBoolean(5) || ranges.lastOrNull()?.until == a.getLong(4))
         WarmupWindow(session, WarmupMode.valueOf(a.getString(3)), a.getLong(4), ranges,
             a.getBoolean(5), a.getLong(6))
     }
@@ -78,9 +81,9 @@ object SensorWarmup {
         storage.edit().putString(w.session.key, encode(w)).apply()
         if (invalidate) changes.value++
         if (w.finished) {
-            for (output in Output.entries) {
+            for (output in WarmupOutput.entries) {
                 val row = waiting.remove(w.session.key to output) ?: continue
-                if (row.time / 1000 == w.last / 1000 && !w.hides(row.time, exchange = true)) {
+                if (row.time / 1000 == w.last / 1000 && !output.inMask(w.delayedMask(row.time))) {
                     Applic.scheduler.execute {
                         runCatching(row.send).onFailure { Log.stack("SensorWarmup", "release $output", it) }
                     }
@@ -96,11 +99,16 @@ object SensorWarmup {
     @JvmStatic @JvmOverloads fun hidden(id: String?, time: Long, exchange: Boolean = false): Boolean =
         records(id).any { it.hides(time, exchange) }
 
+    @JvmStatic fun delayedMask(id: String?, time: Long) =
+        records(id).fold(0) { mask, w -> mask or w.delayedMask(time) }
+
+    fun hidden(id: String?, time: Long, output: WarmupOutput) = output.inMask(delayedMask(id, time))
+
     /** These destinations consume the original record before live dispatch. Keep at most
      * its newest candidate until the decision, without blocking acquisition or replaying a batch. */
-    internal fun whenShareable(id: String, time: Long, output: Output, send: () -> Unit) {
+    internal fun whenShareable(id: String, time: Long, output: WarmupOutput, send: () -> Unit) {
         synchronized(lock) {
-            val window = records(id).firstOrNull { it.hides(time, exchange = true) }
+            val window = records(id).firstOrNull { output.inMask(it.delayedMask(time)) }
             if (window != null) {
                 val key = window.session.key to output
                 if (!window.finished && time > (waiting[key]?.time ?: 0L)) waiting[key] = Deferred(time, send)
@@ -156,7 +164,7 @@ object SensorWarmup {
         if (!SensorIdentity.matches(w.session.serial, id) || w.start !in 1..now ||
             w.session.vendorDurationMs !in MINUTE_MS..255 * MINUTE_MS ||
             w.until !in w.start..(w.session.startMs + w.session.durationMs(w.mode)) ||
-            w.delayed.any { it.first < w.start || it.last >= w.until || it.isEmpty() } ||
+            w.delayed.any { it.first < w.start || it.until > w.until || it.first >= it.until } ||
             (w.last != 0L && w.last !in w.start..now)) return
         // Never import a peer's aliases or supersede an already completed local decision.
         val session = w.session.copy(serial = id, aliases = setOf(id) + SensorIdentity.resolveRoomQuerySensorIds(id))
@@ -168,7 +176,7 @@ object SensorWarmup {
             if (w.finished && current != null) skip(current.session)
             return
         }
-        synchronized(lock) {
+        val released = synchronized(lock) {
             val existing = window(session)
             if (existing?.finished == true || (!w.finished && existing != null && existing.last >= w.last)) return
             val incoming = w.copy(session = existing?.session ?: session)
@@ -179,19 +187,29 @@ object SensorWarmup {
                 pending.remove(session.key)
                 samples.remove(session.key)
             }
+            // The owner can finish with a metadata-only chunk. A newer tail will be
+            // dispatched after Room commits it, but a tail already here needs release.
+            if (next.finished && existing != null && existing.last / 1000 == next.last / 1000 &&
+                now - existing.last in 0..Notify.glucosetimeout && !next.hides(existing.last)
+            ) existing.delayedMask(existing.last) else 0
+        }
+        if (!Applic.isWearable && released != 0) {
+            WearSync2.resumeSyncedReading(id, w.last / 1000 * 1000, released)
+            NightscoutUploadWake.afterLiveNativeWrite("warmup-peer", w.last)
         }
     }
 
-    /** A null reply parks just this sensor's Nightscout cursor. Advancing it while the
+    /** A null reply parks just this sensor's destination cursor. Advancing it while the
      * boundary can move would lose the fresh reading released by Skip or timeout. */
-    @JvmStatic fun exchangeWindows(id: String, startMs: Long): LongArray? {
+    @JvmStatic fun exchangeWindows(id: String, startMs: Long, output: WarmupOutput = WarmupOutput.NIGHTSCOUT): LongArray? {
         val now = System.currentTimeMillis()
         if (startMs > 0 && now - startMs in 0 until 255 * MINUTE_MS) {
             runCatching { discover(id, startMs, now) }.onFailure { Log.stack("SensorWarmup", "export lookup", it) }
         }
         val rows = records(id)
-        if (rows.any { it.delaying }) return null
-        return rows.flatMap { it.delayed }.flatMap { listOf(it.first / 1000, it.last / 1000 + 1) }.toLongArray()
+        if (rows.any { it.delaying(output) }) return null
+        return rows.flatMap { it.delayed }.filter { output.inMask(it.mask) }
+            .flatMap { listOf(it.first / 1000, (it.until + 999) / 1000) }.toLongArray()
     }
 
     @JvmStatic fun prepare(id: String?, sampleMs: Long) {
@@ -266,7 +284,7 @@ object SensorWarmup {
             if (w.finished) return
             save(w.finish(now))
             samples.remove(session.key)
-            pending.remove(session.key) to w.hides(w.last, exchange = true)
+            pending.remove(session.key) to w.delayedMask(w.last)
         }
         Applic.scheduler.execute {
             UiRefreshBus.requestImmediateDataRefresh()
@@ -277,8 +295,8 @@ object SensorWarmup {
                 !SensorIdentity.matches(SensorIdentity.resolveMainSensor(), id) || hidden(id, time)
             ) return@execute
             if (!SensorOwnershipRuntime.readsLocally(id)) {
-                if (!Applic.isWearable && sendOutputs) {
-                    WearSync2.resumeSyncedReading(id, time)
+                if (!Applic.isWearable && sendOutputs != 0) {
+                    WearSync2.resumeSyncedReading(id, time, sendOutputs)
                     NightscoutUploadWake.afterLiveNativeWrite("warmup-peer", time)
                 }
                 return@execute

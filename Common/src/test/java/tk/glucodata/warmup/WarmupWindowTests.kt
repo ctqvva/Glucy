@@ -7,7 +7,7 @@ import tk.glucodata.Notify
 class WarmupWindowTests {
     private val start = 1_800_000_000_000L
     private val session = WarmupSession("A", start, 120 * MINUTE_MS)
-    private val settings = WarmupSettings(true, WarmupMode.BALANCED, true)
+    private val settings = WarmupSettings(true, WarmupMode.BALANCED)
     private val active = WarmupWindow.begin(session, settings)
 
     @Test fun skipAndTimeoutReleaseOnlyTheNewestFreshReadingAtNativePrecision() {
@@ -38,7 +38,7 @@ class WarmupWindowTests {
 
     @Test fun immediateOutputDoesNotEnableLocalDisplayOrUnhidePreviouslyHeldReadings() {
         val time = start + 3 * MINUTE_MS
-        val immediate = settings.copy(delayOutputs = false)
+        val immediate = settings.copy(immediateOutputs = WarmupOutput.ALL)
         val changed = active.change(immediate, time)
         assertTrue(changed.hides(time - 1, exchange = true))
         assertTrue(changed.hides(time))
@@ -48,8 +48,21 @@ class WarmupWindowTests {
         assertTrue(alwaysSend.hides(start))
     }
 
+    @Test fun skipReleasesOnlyOutputsThatWereDelayedForThatSample() {
+        val sample = start + MINUTE_MS
+        val immediate = settings.copy(immediateOutputs = WarmupOutput.XDRIP.bit)
+        val changed = WarmupWindow.begin(session, immediate).copy(last = sample).change(settings, sample + 1)
+        assertTrue(WarmupOutput.NIGHTSCOUT.inMask(changed.delayedMask(sample)))
+        assertFalse(WarmupOutput.XDRIP.inMask(changed.delayedMask(sample)))
+        assertTrue(changed.delaying(WarmupOutput.XDRIP))
+        val closed = changed.finish(sample + 2000)
+        assertEquals(0, closed.delayedMask(sample))
+        assertTrue(WarmupOutput.NIGHTSCOUT.inMask(closed.delayedMask(sample - 1000)))
+        assertFalse(WarmupOutput.XDRIP.inMask(closed.delayedMask(sample - 1000)))
+    }
+
     @Test fun multipleSharingChangesPreserveAllEarlierExclusions() {
-        val immediate = settings.copy(delayOutputs = false)
+        val immediate = settings.copy(immediateOutputs = WarmupOutput.ALL)
         val closed = active.change(immediate, start + MINUTE_MS)
             .change(settings, start + 2 * MINUTE_MS)
             .change(immediate, start + 3 * MINUTE_MS)

@@ -1,5 +1,6 @@
 package tk.glucodata.data
 
+import tk.glucodata.warmup.WarmupOutput
 import tk.glucodata.HistoryLiveRate
 import tk.glucodata.ui.util.toSharedGlucosePoint
 import android.content.Context
@@ -874,7 +875,7 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
     private fun forwardBackfillToExchanges(readings: List<HistoryReading>) {
         readings.groupBy(HistoryReading::sensorSerial).forEach { (serial, rows) ->
             fun HistoryReading.asRow() = XdripBackfill.Row(timestamp, value, rawValue, rate, firstStoredAt)
-            val backfillRows = rows.filterNot { SensorWarmup.hidden(serial, it.timestamp, exchange = true) }.map { it.asRow() }
+            val backfillRows = rows.map { it.asRow() }
             XdripBackfill.onHistoryStored(serial, backfillRows)
             // Resolving a row to the value a live send would carry costs a native snapshot,
             // smoothing and calibration per row, so it is skipped for the many users who never
@@ -883,22 +884,22 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
             if (app != null && DexcomShareSettings.isEnabled(app)) {
                 DexcomShareUploader.onHistoryStored(
                     serial,
-                    dexcomRows(backfillRows, XdripBackfill.displayedRows(serial, backfillRows)),
+                    dexcomRows(backfillRows, XdripBackfill.displayedRows(serial, backfillRows, WarmupOutput.DEXCOM_SHARE)),
                 )
             }
             if (app != null && LumiflexCloudSettings.isEnabled(app)) {
                 val newest = rows.asSequence().filter { it.source == GlucoseReadingSource.SENSOR }.maxByOrNull { it.timestamp }
-                if (newest != null && backfillRows.none { it.timeMs == newest.timestamp }) {
-                    SensorWarmup.whenShareable(serial, newest.timestamp, SensorWarmup.Output.LUMIFLEX) {
+                if (newest != null && SensorWarmup.hidden(serial, newest.timestamp, WarmupOutput.LUMIFLEX)) {
+                    SensorWarmup.whenShareable(serial, newest.timestamp, WarmupOutput.LUMIFLEX) {
                         val released = listOf(newest.asRow())
                         LumiflexCloudUploader.onHistoryStored(
-                            serial, lumiflexRows(serial, released, XdripBackfill.displayedRows(serial, released)),
+                            serial, lumiflexRows(serial, released, XdripBackfill.displayedRows(serial, released, WarmupOutput.LUMIFLEX)),
                         )
                     }
                 }
                 LumiflexCloudUploader.onHistoryStored(
                     serial,
-                    lumiflexRows(serial, backfillRows, XdripBackfill.displayedRows(serial, backfillRows)),
+                    lumiflexRows(serial, backfillRows, XdripBackfill.displayedRows(serial, backfillRows, WarmupOutput.LUMIFLEX)),
                 )
             }
         }

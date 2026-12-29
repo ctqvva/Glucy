@@ -61,7 +61,7 @@ uint32_t getitems(char *&outiter,const int  datnr,uint32_t newer,uint32_t older,
 				}
 			}
 		}
-        const ExchangeWarmup warmup(sens);
+        const ExchangeWarmup warmup(sens, WarmupTarget::WebServer);
         if (!warmup.ready) {
             if (alldata) continue;
             return lasttime;

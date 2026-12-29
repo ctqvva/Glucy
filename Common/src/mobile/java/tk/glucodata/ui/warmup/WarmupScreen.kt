@@ -4,6 +4,7 @@ import tk.glucodata.warmup.*
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -25,12 +26,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import tk.glucodata.R
 import tk.glucodata.ui.components.AppScaffold
 import tk.glucodata.ui.components.AppTopBar
 import tk.glucodata.ui.components.MasterSwitchCard
-import tk.glucodata.ui.components.SettingsSwitchItem
+import tk.glucodata.ui.components.SettingsItem
 import tk.glucodata.ui.components.scrollsUnderTopBar
 import tk.glucodata.ui.symbols.Symbols
 
@@ -42,9 +44,9 @@ internal val WarmupMode.title: Int get() = when (this) {
 }
 
 @Composable
-internal fun WarmupScreen(onBack: () -> Unit) {
+internal fun WarmupScreen(onSharing: () -> Unit, onBack: () -> Unit) {
     val preferences = rememberWarmupPreferences()
-    WarmupContent(preferences.observe(), preferences::enable, preferences::select, preferences::delayOutputs, onBack)
+    WarmupContent(preferences.observe(), preferences::enable, preferences::select, onSharing, onBack)
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -53,7 +55,7 @@ internal fun WarmupContent(
     settings: WarmupSettings,
     onEnable: (Boolean) -> Unit,
     onSelect: (WarmupMode) -> Unit,
-    onDelayOutputs: (Boolean) -> Unit,
+    onSharing: () -> Unit,
     onBack: () -> Unit,
 ) {
     AppScaffold(topBar = {
@@ -95,22 +97,38 @@ internal fun WarmupContent(
                             leadingContent = { RadioButton(selected = chosen, onClick = null) },
                             supportingContent = {
                                 Text(when (mode) {
-                                    WarmupMode.LIGHT -> stringResource(R.string.warmup_light_detail, mode.minimumMinutes, mode.limitMinutes)
-                                    WarmupMode.BALANCED -> stringResource(R.string.warmup_balanced_detail, mode.minimumMinutes, mode.limitMinutes)
-                                    WarmupMode.FULL -> stringResource(R.string.warmup_full_detail, mode.minimumMinutes, mode.limitMinutes)
+                                    WarmupMode.LIGHT -> stringResource(R.string.warmup_light_detail)
+                                    WarmupMode.BALANCED -> stringResource(R.string.warmup_balanced_detail)
+                                    WarmupMode.FULL -> stringResource(R.string.warmup_full_detail)
                                     WarmupMode.VENDOR -> stringResource(R.string.warmup_vendor_detail)
                                 })
                             },
                         ) {
-                            Text(stringResource(mode.title), style = MaterialTheme.typography.titleMediumEmphasized)
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                itemVerticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(stringResource(mode.title), style = MaterialTheme.typography.titleMediumEmphasized)
+                                if (mode != WarmupMode.VENDOR) {
+                                    Text(
+                                        stringResource(R.string.warmup_range, mode.minimumMinutes, mode.limitMinutes),
+                                        style = MaterialTheme.typography.labelLarge.copy(textDirection = TextDirection.Ltr),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-                SettingsSwitchItem(
+                val sharing = WarmupOutput.entries.filter(settings::shares)
+                SettingsItem(
                     title = stringResource(R.string.warmup_outputs),
-                    subtitle = stringResource(R.string.warmup_outputs_detail),
-                    checked = settings.delayOutputs,
-                    onCheckedChange = onDelayOutputs,
+                    subtitle = when (sharing.size) {
+                        0 -> stringResource(R.string.stats_metric_none)
+                        1 -> stringResource(sharing.single().title)
+                        else -> "${sharing.size} / ${WarmupOutput.entries.size}"
+                    },
+                    onClick = onSharing,
                     icon = Symbols.ShareFilled,
                     modifier = Modifier.widthIn(max = 600.dp),
                 )

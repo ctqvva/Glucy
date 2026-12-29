@@ -4006,17 +4006,17 @@
     <string name="health_connect_resting_heart_rate_permission_needed">请在 Health Connect 中允许读取静息心率</string>
     <string name="resting_heart_rate_tooltip_value">静息 %1$d bpm</string>
     <string name="warmup_title">传感器预热</string>
-    <string name="warmup_notice">延后显示读数和发送警报</string>
-    <string name="warmup_description">预热期间暂停显示葡萄糖读数和发送葡萄糖警报。预热期间的读数不会计入图表和统计数据。</string>
-    <string name="warmup_outputs">延后分享</string>
-    <string name="warmup_outputs_detail">不向 Nightscout 和其他平台发送预热期间的读数。关闭此选项可立即发送。</string>
+    <string name="warmup_notice">启用预热</string>
+    <string name="warmup_description">延后显示读数和发送警报</string>
+    <string name="warmup_outputs">预热期间共享</string>
+    <string name="warmup_range">%1$d–%2$d 分钟</string>
     <string name="warmup_light">轻度</string>
     <string name="warmup_balanced">均衡</string>
     <string name="warmup_full">充分</string>
     <string name="warmup_vendor">厂商默认</string>
-    <string name="warmup_light_detail">%1$d–%2$d 分钟 · 等待初始波动结束。</string>
-    <string name="warmup_balanced_detail">%1$d–%2$d 分钟 · 等待连续出现噪声较低的稳定读数。</string>
-    <string name="warmup_full_detail">%1$d–%2$d 分钟 · 等待噪声降至很低的水平。</string>
-    <string name="warmup_vendor_detail">使用该型号传感器的预设预热时间。</string>
+    <string name="warmup_light_detail">跳过初始波动</string>
+    <string name="warmup_balanced_detail">读数稳定</string>
+    <string name="warmup_full_detail">噪声极低</string>
+    <string name="warmup_vendor_detail">按传感器计时</string>
     <string name="warmup_skip">跳过预热</string>
 </resources>

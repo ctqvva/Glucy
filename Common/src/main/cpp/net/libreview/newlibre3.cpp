@@ -285,7 +285,7 @@ static int sendallcurrent(uint32_t nu,SensorGlucoseData *sens,char *buf,int *las
 	LOGGER("%s pollstart=%d libreviewScan=%d ends=%d\n",sens->showsensorname().data(),pollstart,start,ends);
 //	if(ends==0) {
 //		}
-	const ExchangeWarmup warmup(sens);
+	const ExchangeWarmup warmup(sens, WarmupTarget::LibreView);
 	if(!warmup.ready) return 0;
 	*lastsend=ends;	
 	if(start<pollstart)
@@ -329,7 +329,7 @@ static int managedhistory(SensorGlucoseData *sens,const int end,char *buf,uint32
 		return 0;
 	const int64_t histor=libreviewSensorNameID(sens);
 	int pos=0;
-	const ExchangeWarmup warmup(sens);
+	const ExchangeWarmup warmup(sens, WarmupTarget::LibreView);
 	if(!warmup.ready) return 0;
 	const int next=managed_libre3_history::collect(notsend,end,activation,newest,
 		[sens](int lifeCount) { return sens->managedLibre3Minute(lifeCount); },
@@ -356,7 +356,7 @@ int allhistory(SensorGlucoseData *sens,char *buf,uint32_t *lasttime,int *nextnum
 		return 0;
 	int pos=0;
 	int64_t histor=libreviewSensorNameID(sens);
-	const ExchangeWarmup warmup(sens);
+	const ExchangeWarmup warmup(sens, WarmupTarget::LibreView);
 	if(!warmup.ready) return 0;
 	int iter=notsend;
 	for(;iter<=endpos;iter++) {

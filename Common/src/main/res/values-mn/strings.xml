@@ -3945,17 +3945,17 @@ OK дарснаар энэ утсан дээр холболт үүсч, өөр A
     <string name="health_connect_resting_heart_rate_permission_needed">Health Connect-д амрах үеийн пульсийн хандалтыг зөвшөөрнө үү</string>
     <string name="resting_heart_rate_tooltip_value">Амрах %1$d уд/мин</string>
     <string name="warmup_title">Мэдрэгч халаах</string>
-    <string name="warmup_notice">Заалт болон дохиоллыг хойшлуулах</string>
-    <string name="warmup_description">Халаах үед глюкозын заалт болон дохиолол түр зогсоно. Эхний заалтуудыг график болон статистикт оруулахгүй.</string>
-    <string name="warmup_outputs">Хуваалцахыг хойшлуулах</string>
-    <string name="warmup_outputs_detail">Халаах үеийн заалтыг Nightscout болон бусад үйлчилгээнд илгээхгүй. Шууд илгээхийн тулд унтраана уу.</string>
+    <string name="warmup_notice">Халаалтыг идэвхжүүлэх</string>
+    <string name="warmup_description">Заалт болон дохиоллыг хойшлуулах</string>
+    <string name="warmup_outputs">Халаах үед хуваалцах</string>
+    <string name="warmup_range">%1$d–%2$d мин</string>
     <string name="warmup_light">Богино</string>
     <string name="warmup_balanced">Тэнцвэртэй</string>
     <string name="warmup_full">Бүрэн</string>
     <string name="warmup_vendor">Үйлдвэрлэгчийн тохиргоо</string>
-    <string name="warmup_light_detail">%1$d–%2$d мин · Эхний огцом өөрчлөлт намжихыг хүлээнэ.</string>
-    <string name="warmup_balanced_detail">%1$d–%2$d мин · Шуугиан багатай тогтвортой заалтууд дараалан гарахыг хүлээнэ.</string>
-    <string name="warmup_full_detail">%1$d–%2$d мин · Шуугиан маш бага болтол хүлээнэ.</string>
-    <string name="warmup_vendor_detail">Мэдрэгчийн загварт заасан халаах хугацааг ашиглана.</string>
+    <string name="warmup_light_detail">Эхний огцом өөрчлөлтийг алгасана</string>
+    <string name="warmup_balanced_detail">Тогтвортой заалт</string>
+    <string name="warmup_full_detail">Маш бага шуугиан</string>
+    <string name="warmup_vendor_detail">Мэдрэгчийн таймер</string>
     <string name="warmup_skip">Халаалтыг алгасах</string>
 </resources>

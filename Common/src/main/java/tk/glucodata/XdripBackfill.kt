@@ -1,5 +1,6 @@
 package tk.glucodata
 
+import tk.glucodata.warmup.WarmupOutput
 import android.content.Context
 import java.util.concurrent.TimeUnit
 
@@ -95,14 +96,14 @@ object XdripBackfill {
      * backfill uses the same resolution through [onHistoryStored], and Dexcom Share uses this so a
      * backfilled reading shows the user the number the chart and the broadcast showed.
      */
-    internal fun displayedRows(sensorSerial: String, rows: List<Row>): List<DisplayedRow> {
+    internal fun displayedRows(sensorSerial: String, rows: List<Row>, output: WarmupOutput = WarmupOutput.XDRIP): List<DisplayedRow> {
         if (rows.isEmpty() || sensorSerial.isEmpty()) return emptyList()
         return try {
             val app = Applic.app ?: return emptyList()
             displayedRows(
                 sensorSerial, rows, viewMode(sensorSerial),
                 DataSmoothing.exchangeSmoothingMinutes(app),
-                causalHistoryFor(app, sensorSerial, rows),
+                causalHistoryFor(app, sensorSerial, rows, output), output,
             )
         } catch (error: Throwable) {
             Log.stack(LOG_ID, "displayedRows", error)
@@ -117,8 +118,9 @@ object XdripBackfill {
         viewMode: Int,
         smoothingMinutes: Int,
         causalHistory: List<GlucosePoint>?,
+        output: WarmupOutput = WarmupOutput.XDRIP,
     ): List<DisplayedRow> =
-        candidates(sensorSerial, rows, viewMode, smoothingMinutes, causalHistory)
+        candidates(sensorSerial, rows, viewMode, smoothingMinutes, causalHistory, output)
             .map { DisplayedRow(it.timeMs, Math.round(it.mgdl).toInt()) }
 
     private fun flush(id: String) {
@@ -185,12 +187,12 @@ object XdripBackfill {
      * Never consults the xDrip tracker: Dexcom Share uses this path even when the xDrip broadcast
      * is off, and must still carry the number the live stream showed.
      */
-    private fun causalHistoryFor(app: Context, sensorSerial: String, rows: List<Row>): List<GlucosePoint>? {
+    private fun causalHistoryFor(app: Context, sensorSerial: String, rows: List<Row>, output: WarmupOutput = WarmupOutput.XDRIP): List<GlucosePoint>? {
         if (rows.isEmpty() || !DataSmoothing.useCausalFilter(app)) return null
         if (!DataSmoothing.shouldSmoothExchangeOutputs(app)) return null
         val start = rows.minOf { it.timeMs } - CausalGlucoseFilter.WINDOW_MS
         return NotificationHistorySource.getRawHistory(start, sensorSerial)
-            .filterNot { SensorWarmup.hidden(sensorSerial, it.timestamp, exchange = true) }
+            .filterNot { SensorWarmup.hidden(sensorSerial, it.timestamp, output) }
     }
 
     /**
@@ -227,12 +229,13 @@ object XdripBackfill {
         viewMode: Int,
         smoothingMinutes: Int,
         causalHistory: List<GlucosePoint>? = null,
+        output: WarmupOutput = WarmupOutput.XDRIP,
     ): List<XdripBackfillTracker.Candidate> {
         val rawPrimary = viewMode == RAW_ONLY_VIEW_MODE || viewMode == RAW_PRIMARY_VIEW_MODE
         fun usesRaw(row: Row) = rawPrimary && row.rawValue.isFinite() && row.rawValue > 0f
         fun base(row: Row) = if (usesRaw(row)) row.rawValue else row.value
         val valid = rows.sortedBy(Row::timeMs).filter {
-            base(it).isFinite() && base(it) > 0f && !SensorWarmup.hidden(sensorSerial, it.timeMs, exchange = true)
+            base(it).isFinite() && base(it) > 0f && !SensorWarmup.hidden(sensorSerial, it.timeMs, output)
         }
         val smoothed = when {
             smoothingMinutes <= 0 -> valid.map(::base)

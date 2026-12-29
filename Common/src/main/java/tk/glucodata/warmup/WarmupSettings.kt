@@ -7,7 +7,10 @@ import tk.glucodata.Applic
 import tk.glucodata.WearPrefsSync
 import tk.glucodata.settings.SettingsRegistry
 
-internal data class WarmupSettings(val enabled: Boolean, val mode: WarmupMode, val delayOutputs: Boolean)
+internal data class WarmupSettings(val enabled: Boolean, val mode: WarmupMode, val immediateOutputs: Int = 0) {
+    val delayedMask get() = WarmupOutput.ALL and immediateOutputs.inv()
+    fun shares(output: WarmupOutput) = output.inMask(immediateOutputs)
+}
 
 internal class WarmupPreferences(context: Context) {
     private val prefs = context.getSharedPreferences(SettingsRegistry.FILE, Context.MODE_PRIVATE)
@@ -17,7 +20,7 @@ internal class WarmupPreferences(context: Context) {
         return WarmupSettings(
             SettingsRegistry.WARMUP_ENABLED.readBool(prefs),
             WarmupMode.entries.firstOrNull { it.name == stored } ?: WarmupMode.BALANCED,
-            SettingsRegistry.WARMUP_DELAY_OUTPUTS.readBool(prefs),
+            SettingsRegistry.WARMUP_IMMEDIATE_OUTPUTS.readInt(prefs),
         )
     }
 
@@ -31,11 +34,16 @@ internal class WarmupPreferences(context: Context) {
 
     fun enable(enabled: Boolean) = update(prefs.edit().putBoolean(SettingsRegistry.WARMUP_ENABLED.key, enabled))
     fun select(mode: WarmupMode) = update(prefs.edit().putString(SettingsRegistry.WARMUP_MODE.key, mode.name))
-    fun delayOutputs(delay: Boolean) = update(prefs.edit().putBoolean(SettingsRegistry.WARMUP_DELAY_OUTPUTS.key, delay))
+
+    fun share(output: WarmupOutput, enabled: Boolean) {
+        val mask = read().immediateOutputs
+        val updated = if (enabled) mask or output.bit else mask and output.bit.inv()
+        update(prefs.edit().putInt(SettingsRegistry.WARMUP_IMMEDIATE_OUTPUTS.key, updated))
+    }
 
     fun observeChanges(refresh: () -> Unit): () -> Unit {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == null || key == SettingsRegistry.WARMUP_DELAY_OUTPUTS.key ||
+            if (key == null || key == SettingsRegistry.WARMUP_IMMEDIATE_OUTPUTS.key ||
                 key == SettingsRegistry.WARMUP_ENABLED.key || key == SettingsRegistry.WARMUP_MODE.key
             ) refresh()
         }

@@ -21,6 +21,7 @@
 package tk.glucodata;
 
 import android.annotation.SuppressLint;
+import tk.glucodata.warmup.WarmupOutput;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothGatt;
 import android.bluetooth.BluetoothGattCallback;
@@ -751,11 +752,11 @@ public abstract class SuperGattCallback extends BluetoothGattCallback {
     /** Managed drivers with a known activation preserve it for the exchange feeds. */
     public static void processExternalCurrentReading(String sensorSerial, LiveReadingLanes reading, float rate,
             long timmsec, int sensorgen, long sensorStartMs) {
-        processExternalCurrentReading(sensorSerial, reading, rate, timmsec, sensorgen, sensorStartMs, true);
+        processExternalCurrentReading(sensorSerial, reading, rate, timmsec, sensorgen, sensorStartMs, WarmupOutput.ALL);
     }
 
     static void processExternalCurrentReading(String sensorSerial, LiveReadingLanes reading, float rate,
-            long timmsec, int sensorgen, long sensorStartMs, boolean sendOutputs) {
+            long timmsec, int sensorgen, long sensorStartMs, int outputs) {
         if (reading == null || !reading.getHasValue() || timmsec <= 0L) {
             return;
         }
@@ -789,7 +790,7 @@ public abstract class SuperGattCallback extends BluetoothGattCallback {
         }
         final int mgdlValue = Math.round(glucoseValue * (Applic.unit == 1 ? mgdLmult : 1.0f));
         dowithglucose(resolvedSensorSerial, mgdlValue, glucoseValue, rate, 0, timmsec,
-                sensorStartMs, Notify.glucosetimeout, sensorgen, reading, sendOutputs);
+                sensorStartMs, Notify.glucosetimeout, sensorgen, reading, outputs);
     }
 
     private static float stockPrimaryValue(LiveReadingLanes reading) {
@@ -931,11 +932,11 @@ public abstract class SuperGattCallback extends BluetoothGattCallback {
     static void dowithglucose(String SerialNumber, int mgdl, float gl, float rate, int alarm, long timmsec,
             long sensorstartmsec, long showtime, int sensorgen, LiveReadingLanes reading) {
 
-        dowithglucose(SerialNumber, mgdl, gl, rate, alarm, timmsec, sensorstartmsec, showtime, sensorgen, reading, true);
+        dowithglucose(SerialNumber, mgdl, gl, rate, alarm, timmsec, sensorstartmsec, showtime, sensorgen, reading, WarmupOutput.ALL);
     }
 
     private static void dowithglucose(String SerialNumber, int mgdl, float gl, float rate, int alarm, long timmsec,
-            long sensorstartmsec, long showtime, int sensorgen, LiveReadingLanes reading, boolean sendOutputs) {
+            long sensorstartmsec, long showtime, int sensorgen, LiveReadingLanes reading, int outputs) {
         if (gl == 0.0)
             return;
         if (glucosealarms == null) {
@@ -1030,7 +1031,7 @@ public abstract class SuperGattCallback extends BluetoothGattCallback {
             Applic.updatescreen();
             UiRefreshBus.requestDataRefresh();
             emitExchangeOutputs(SerialNumber, gl, rate, 0, timmsec, sensorstartmsec, timmsec / 1000L,
-                    sensorgen, String.format(Applic.usedlocale, Notify.pureglucoseformat, gl), true, null);
+                    sensorgen, String.format(Applic.usedlocale, Notify.pureglucoseformat, gl), true, null, outputs);
             return;
         }
         final var alertEvaluation = tk.glucodata.alerts.AlertRuntimeManager.INSTANCE.onNewReading(SerialNumber,
@@ -1133,9 +1134,9 @@ public abstract class SuperGattCallback extends BluetoothGattCallback {
                 }
             }
         }
-        if (sendOutputs) {
+        if (outputs != 0) {
             emitExchangeOutputs(SerialNumber, gl, rate, alarm, timmsec, sensorstartmsec, tim, sensorgen,
-                    sglucose.value, true, null);
+                    sglucose.value, true, null, outputs);
         }
     }
 
@@ -1158,29 +1159,37 @@ public abstract class SuperGattCallback extends BluetoothGattCallback {
      */
     static void emitExchangeOutputs(String SerialNumber, float gl, float rate, int alarm, long timmsec,
             long sensorstartmsec, long tim, int sensorgen, String primaryText, boolean pushToPeer,
-            CurrentGlucoseSource.Snapshot acceptedPeerReading) {
+            CurrentGlucoseSource.Snapshot acceptedPeerReading, int outputs) {
         final Applic app = Applic.app;
         if (app == null)
             return;
-        if (SensorWarmup.hidden(SerialNumber, timmsec, true)) {
+        final int allowed = outputs & ~SensorWarmup.delayedMask(SerialNumber, timmsec);
+        if (allowed == 0) {
             if (pushToPeer) WearSync2.pushTail(SerialNumber, timmsec);
             return;
         }
-        final boolean shouldBroadcastMinuteUpdate = tim > nexttime;
-        final boolean outboundApiEnabled = OutboundApiSettings.isEnabled(app);
+        // An immediate destination may already have consumed this minute. Skip replays only
+        // to the destinations held for this sample, each with its own collapse gate.
+        final boolean shouldBroadcastMinuteUpdate = tim > nexttime || outputs != WarmupOutput.ALL;
+        final boolean jugglucoEnabled = WarmupOutput.JUGGLUCO.inMask(allowed) && Natives.getJugglucobroadcast();
+        final boolean outboundApiEnabled = WarmupOutput.OUTBOUND_API.inMask(allowed) && OutboundApiSettings.isEnabled(app);
         // Credentials and the pending queue live on the phone, so the watch never sends.
-        final boolean dexcomShareEnabled = !isWearable && DexcomShareSettings.isEnabled(app);
-        final boolean followerFeedEnabled = !isWearable && XdripFollowerSend.isEnabled(app);
-        final boolean loopFeedEnabled = Natives.getxbroadcast() || (!isWearable && Natives.getlibrelinkused());
+        final boolean dexcomShareEnabled = !isWearable && WarmupOutput.DEXCOM_SHARE.inMask(allowed) && DexcomShareSettings.isEnabled(app);
+        final boolean followerFeedEnabled = !isWearable && WarmupOutput.XDRIP_FOLLOWER.inMask(allowed) && XdripFollowerSend.isEnabled(app);
+        final boolean loopFeedEnabled = WarmupOutput.XDRIP.inMask(allowed) && Natives.getxbroadcast();
+        final boolean patchedLibreEnabled = !isWearable && WarmupOutput.PATCHED_LIBRE.inMask(allowed) && Natives.getlibrelinkused();
+        final boolean wearIntEnabled = !isWearable && doWearInt && WarmupOutput.WEAR_INT.inMask(allowed);
+        final boolean gadgetbridgeEnabled = !isWearable && doGadgetbridge && WarmupOutput.GADGETBRIDGE.inMask(allowed);
         final boolean shouldResolveExchangePayload =
-                Natives.getJugglucobroadcast()
+                jugglucoEnabled
                 || outboundApiEnabled
                 || dexcomShareEnabled
                 || (shouldBroadcastMinuteUpdate && (
                         loopFeedEnabled
                         || followerFeedEnabled
-                        || doWearInt
-                        || doGadgetbridge));
+                        || patchedLibreEnabled
+                        || wearIntEnabled
+                        || gadgetbridgeEnabled));
         final ExchangeGlucosePayload exchangePayload = shouldResolveExchangePayload
                 ? ExchangeGlucosePayload.resolve(SerialNumber, gl, rate, timmsec, sensorgen, primaryText, acceptedPeerReading)
                 : null;
@@ -1194,13 +1203,14 @@ public abstract class SuperGattCallback extends BluetoothGattCallback {
                 exchangePayload != null ? exchangePayload.getTimeMillis() : 0L,
                 exchangeIntervalMinutes,
                 shouldBroadcastMinuteUpdate,
-                Natives.getJugglucobroadcast(),
+                jugglucoEnabled,
                 outboundApiEnabled,
-                !isWearable && doWearInt,
-                !isWearable && doGadgetbridge,
+                wearIntEnabled,
+                gadgetbridgeEnabled,
                 loopFeedEnabled,
                 dexcomShareEnabled,
-                followerFeedEnabled);
+                followerFeedEnabled,
+                patchedLibreEnabled);
         // The loop feed shares the same payload JUGGLUCO/OUTBOUND_API get: it is resolved from the
         // same gl/rate/timmsec this call received, so reusing it can never carry a stale timestamp.
         final ExchangeGlucosePayload loopFeedPayload = exchangeOutputDecision.getSendLoopFeed()
@@ -1238,21 +1248,22 @@ public abstract class SuperGattCallback extends BluetoothGattCallback {
         if (pushToPeer)
             WearSync2.pushTail(SerialNumber, timmsec);
         if (!isWearable) {
-            app.numdata.sendglucose(SerialNumber, tim, gl, thresholdchange(rate), alarm | 0x10);
+            if (WarmupOutput.GARMIN.inMask(allowed))
+                app.numdata.sendglucose(SerialNumber, tim, gl, thresholdchange(rate), alarm | 0x10);
             GlucoseWidget.update();
             // Keep the webserver's /pebble IOB in step with the journal,
             // independent of whether any broadcast target is configured.
             JournalIobAccess.pushWatchserver(System.currentTimeMillis());
         }
         if (shouldBroadcastMinuteUpdate) {
-            nexttime = tim + mininterval;
+            nexttime = Math.max(nexttime, tim + mininterval);
             if (!isWearable) {
-                if (Natives.getlibrelinkused() && loopFeedPayload != null)
-                    XInfuus.sendGlucoseBroadcast(loopFeedPayload.getSensorId(), loopFeedPayload.getPrimaryMgdl(), loopFeedPayload.getRate(), loopFeedPayload.getTimeMillis(), sensorstartmsec);
+                if (exchangeOutputDecision.getSendPatchedLibre())
+                    XInfuus.sendGlucoseBroadcast(exchangePayload.getSensorId(), exchangePayload.getPrimaryMgdl(), exchangePayload.getRate(), exchangePayload.getTimeMillis(), sensorstartmsec);
                 if (exchangeOutputDecision.getSendXdripFollower())
                     XdripFollowerSend.broadcastGlucose(app, exchangePayload);
             }
-            if (Natives.getxbroadcast() && loopFeedPayload != null) {
+            if (loopFeedPayload != null) {
                 if (doLog)
                     Log.i(LOG_ID, "xdrip send intervalMin=" + DataSmoothing.exchangeThrottleIntervalMinutes(app)
                             + " smoothMin=" + DataSmoothing.getMinutes(app)

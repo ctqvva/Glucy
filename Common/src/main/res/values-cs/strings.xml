@@ -3963,17 +3963,17 @@ Stlačením OK se v tomto telefonu vytvoří připojení a zobrazí se QR kód, 
     <string name="wear_medtrum_setup_rejected">Příprava senzoru Medtrum %1$s se nezdařila. Hodinky podporují pouze jedno nastavení Medtrum. Pokud již starý vysílač nepoužíváte, podržte jej v části Senzory na hodinkách a vyberte možnost Zapomenout. Tím se z hodinek odstraní i jeho naměřené hodnoty. Poté to zkuste znovu.</string>
     <string name="wear_sensor_setup_rejected">Senzor %1$s se nepodařilo připravit. Zkontrolujte jeho nastavení v hodinkách a zkuste to znovu.</string>
     <string name="warmup_title">Zahřívání senzoru</string>
-    <string name="warmup_notice">Odložit hodnoty a upozornění</string>
-    <string name="warmup_description">Během zahřívání se pozastaví zobrazení hodnot a upozornění na glykémii. První hodnoty se nezahrnou do grafů ani statistik.</string>
-    <string name="warmup_outputs">Odložit sdílení</string>
-    <string name="warmup_outputs_detail">Neposílat hodnoty ze zahřívání do Nightscoutu ani jinam. Vypnutím povolíte okamžité odesílání.</string>
+    <string name="warmup_notice">Zapnout zahřívání</string>
+    <string name="warmup_description">Odložit hodnoty a upozornění</string>
+    <string name="warmup_outputs">Sdílení při zahřívání</string>
+    <string name="warmup_range">%1$d–%2$d min</string>
     <string name="warmup_light">Krátké</string>
     <string name="warmup_balanced">Vyvážené</string>
     <string name="warmup_full">Úplné</string>
     <string name="warmup_vendor">Podle výrobce</string>
-    <string name="warmup_light_detail">%1$d–%2$d min · Počkat, až odezní počáteční výkyv.</string>
-    <string name="warmup_balanced_detail">%1$d–%2$d min · Počkat na stabilní řadu hodnot s nízkým šumem.</string>
-    <string name="warmup_full_detail">%1$d–%2$d min · Počkat, až bude šum velmi nízký.</string>
-    <string name="warmup_vendor_detail">Použít dobu zahřívání pro daný model senzoru.</string>
+    <string name="warmup_light_detail">Přeskočení prvního výkyvu</string>
+    <string name="warmup_balanced_detail">Stabilní hodnoty</string>
+    <string name="warmup_full_detail">Minimální šum</string>
+    <string name="warmup_vendor_detail">Časovač senzoru</string>
     <string name="warmup_skip">Přeskočit zahřívání</string>
 </resources>

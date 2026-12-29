@@ -1,5 +1,6 @@
 package tk.glucodata
 
+import tk.glucodata.warmup.WarmupOutput
 import android.os.SystemClock
 import java.nio.ByteBuffer
 import java.util.UUID
@@ -1509,10 +1510,10 @@ object WearSync2 {
         )
     }
 
-    internal fun resumeSyncedReading(serial: String, time: Long) {
+    internal fun resumeSyncedReading(serial: String, time: Long, outputs: Int) {
         val point = NotificationHistorySource.getRawHistory(time / 1000 * 1000, serial).lastOrNull() ?: return
         if (point.timestamp / 1000 == time / 1000 && watchReadingArrivalMs(serial, time) != null) {
-            emitExchangeOutputsForSyncedReading(serial, point.timestamp, point.value, point.rawValue)
+            emitExchangeOutputsForSyncedReading(serial, point.timestamp, point.value, point.rawValue, outputs)
         }
     }
 
@@ -1535,6 +1536,7 @@ object WearSync2 {
         timestampMs: Long,
         valueMgdl: Float,
         rawMgdl: Float,
+        outputs: Int = WarmupOutput.ALL,
     ) {
         if (Applic.isWearable || timestampMs <= 0L || !valueMgdl.isFinite() || valueMgdl <= 0f) return
         runCatching {
@@ -1584,6 +1586,7 @@ object WearSync2 {
                 // The peer's exact committed event, never a cached local current or a new outbound tail.
                 false,
                 accepted,
+                outputs,
             )
         }.onFailure { Log.stack(LOG_ID, "emitExchangeOutputsForSyncedReading", it) }
     }

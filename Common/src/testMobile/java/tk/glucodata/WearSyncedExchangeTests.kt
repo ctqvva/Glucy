@@ -1,5 +1,6 @@
 package tk.glucodata
 
+import tk.glucodata.warmup.WarmupOutput
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
@@ -284,7 +285,7 @@ class WearSyncedExchangeTests {
         SensorWarmup.initialize(app)
         receive(a, now to 1170)
         flush()
-        assertEquals(listOf(Triple(a, now, 117)), events())
+        assertEquals(listOf(Triple(a, now - 60, 113), Triple(a, now, 117)), events())
         assertEquals(listOf((now - 60) * 1000, now * 1000), chart())
         assertEquals(chart(), stats())
         assertEquals(3, stored(a).size)
@@ -295,14 +296,20 @@ class WearSyncedExchangeTests {
         NativeInputs.primary = a
         NativeInputs.sensors = arrayOf(a)
         SensorIdentity.invalidateCaches()
-        tk.glucodata.warmup.WarmupPreferences(app).delayOutputs(false)
+        tk.glucodata.warmup.WarmupPreferences(app).share(WarmupOutput.JUGGLUCO, true)
         SensorWarmup.initialize(app)
         val session = tk.glucodata.warmup.WarmupSession(a, (now - 360) * 1000, 3_600_000L)
         SensorWarmup.register(session)
         receive(a, now - 60 to 1230)
         assertEquals(listOf(Triple(a, now - 60, 123)), events())
         assertTrue(NotificationHistorySource.getDisplayHistory(0, false, a).isEmpty())
+        assertTrue(numdata.isEmpty())
+        assertNull(SensorWarmup.exchangeWindows(a, session.startMs))
         assertEquals(1, NotificationHistorySource.getRawHistory(0, a).size)
+        val released = SensorWarmup.window(session)!!.finish(now * 1000)
+        repeat(2) { SensorWarmup.receiveWindow(a, SensorWarmup.encode(released).toByteArray(), localOwner = false) }
+        assertEquals(listOf(a to now - 60), numdata)
+        assertEquals(listOf(Triple(a, now - 60, 123)), events())
     }
 
     @Test fun secondaryWatchTailStoresBothLanesButOnlySelectedPrimaryReachesExchange() {

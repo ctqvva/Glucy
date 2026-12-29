@@ -3905,17 +3905,17 @@
     <string name="health_connect_resting_heart_rate_permission_needed">Zezwól na dostęp do tętna spoczynkowego w Health Connect</string>
     <string name="resting_heart_rate_tooltip_value">Spoczynkowe %1$d bpm</string>
     <string name="warmup_title">Rozgrzewanie sensora</string>
-    <string name="warmup_notice">Wstrzymaj odczyty i alarmy</string>
-    <string name="warmup_description">Podczas rozgrzewania odczyty i alarmy glukozy są wstrzymane. Pierwsze odczyty nie trafiają na wykresy ani do statystyk.</string>
-    <string name="warmup_outputs">Wstrzymaj udostępnianie</string>
-    <string name="warmup_outputs_detail">Nie wysyłaj odczytów z rozgrzewania do Nightscout ani innych usług. Wyłącz, aby wysyłać je od razu.</string>
+    <string name="warmup_notice">Włącz rozgrzewanie</string>
+    <string name="warmup_description">Wstrzymaj odczyty i alarmy</string>
+    <string name="warmup_outputs">Udostępnianie podczas rozgrzewania</string>
+    <string name="warmup_range">%1$d–%2$d min</string>
     <string name="warmup_light">Krótkie</string>
     <string name="warmup_balanced">Zrównoważone</string>
     <string name="warmup_full">Pełne</string>
     <string name="warmup_vendor">Według producenta</string>
-    <string name="warmup_light_detail">%1$d–%2$d min · Poczekaj, aż minie początkowy skok.</string>
-    <string name="warmup_balanced_detail">%1$d–%2$d min · Poczekaj na stabilną serię odczytów z niewielkim szumem.</string>
-    <string name="warmup_full_detail">%1$d–%2$d min · Poczekaj, aż szum będzie bardzo niski.</string>
-    <string name="warmup_vendor_detail">Użyj czasu rozgrzewania przewidzianego dla danego modelu sensora.</string>
+    <string name="warmup_light_detail">Pomiń pierwszy skok</string>
+    <string name="warmup_balanced_detail">Stabilne odczyty</string>
+    <string name="warmup_full_detail">Minimalny szum</string>
+    <string name="warmup_vendor_detail">Czas według sensora</string>
     <string name="warmup_skip">Pomiń rozgrzewanie</string>
 </resources>

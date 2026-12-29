@@ -1003,7 +1003,7 @@ static bool givecurrent(std::string_view origin,recdata *outdata) {
       if(--iter<=first)
          return givenothing(outdata);
       }
-   if(ExchangeWarmup(sens).excludes(iter->gettime())) return givenothing(outdata);
+   if(ExchangeWarmup(sens, WarmupTarget::WebServer).excludes(iter->gettime())) return givenothing(outdata);
    const sensorname_t *sensorname=sens->shortsensorname();
    ScanData exportitem;
    const ScanData *value=makeExportedScan(sens,iter,sensorname,exportitem);
@@ -1190,7 +1190,7 @@ char *getdeltastr(char *start) {
          return start;
       }
    const sensorname_t *shortsensorname=sens->shortsensorname();
-   const ExchangeWarmup warmup(sens);
+   const ExchangeWarmup warmup(sens, WarmupTarget::WebServer);
    if(warmup.excludes(iter->gettime())) return start;
    int timedif=4*62;
    auto nu=iter->gettime();
@@ -1245,7 +1245,7 @@ static char * givebgnow(char *start) {
       if(--iter<=first)
          return start;
       }
-   if(ExchangeWarmup(sens).excludes(iter->gettime())) return start;
+   if(ExchangeWarmup(sens, WarmupTarget::WebServer).excludes(iter->gettime())) return start;
    longlongtype mmsectime=iter->gettime()*1000LL;
    ScanData exportitem;
    const ScanData *displayValue=makeExportedScan(sens,iter,sens->shortsensorname(),exportitem);

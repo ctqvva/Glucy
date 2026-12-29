@@ -2,14 +2,18 @@
 #include <jni.h>
 #include <vector>
 
+// Keep wire values in sync with NightscoutCalibration.warmupWindows.
+enum class WarmupTarget : jint { Nightscout = 0, WebServer = 1, LibreView = 2 };
+
 // False leaves retry cursors in place until the first eligible poll is known.
-bool loadWarmupWindows(const SensorGlucoseData *sens, std::vector<jlong> &windows);
+bool loadWarmupWindows(const SensorGlucoseData *sens, std::vector<jlong> &windows, WarmupTarget target);
 
 struct ExchangeWarmup {
     std::vector<jlong> windows;
     const bool ready;
 
-    explicit ExchangeWarmup(const SensorGlucoseData *sens) : ready(loadWarmupWindows(sens, windows)) {}
+    ExchangeWarmup(const SensorGlucoseData *sens, WarmupTarget target)
+        : ready(loadWarmupWindows(sens, windows, target)) {}
 
     bool excludes(uint32_t time) const {
         if (!ready) return true;

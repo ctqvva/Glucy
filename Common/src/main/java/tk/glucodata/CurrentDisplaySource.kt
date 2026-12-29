@@ -178,7 +178,11 @@ object CurrentDisplaySource {
             else -> now - liveHistoryWindowMs
         }
         val recentPoints = try {
-            NotificationHistorySource.getDisplayHistory(historyStart, isMmol, resolvedSensorId, preferIncomingSample)
+            // Only include provisional history for a provisional outgoing sample. Once
+            // released, the shared live payload must not blend excluded points back in.
+            val provisional = preferIncomingSample && current != null &&
+                SensorWarmup.hidden(current.sensorId ?: resolvedSensorId, current.timeMillis)
+            NotificationHistorySource.getDisplayHistory(historyStart, isMmol, resolvedSensorId, provisional)
         } catch (_: Throwable) {
             emptyList()
         }

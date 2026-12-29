@@ -32,9 +32,12 @@ def main():
             "tk/glucodata/Applic.java": "package tk.glucodata; public class Applic { public static int unit; public static Object app; }",
             "tk/glucodata/Natives.java": 'package tk.glucodata; public class Natives { public static String lastsensorname() { throw new AssertionError("unexpected current sensor lookup"); } }',
             "tk/glucodata/SensorIdentity.java": "package tk.glucodata; public class SensorIdentity { public static String resolveAppSensorId(String id) { return id; } }",
+            "tk/glucodata/warmup/WarmupOutput.java": "package tk.glucodata.warmup; public enum WarmupOutput { NIGHTSCOUT, WEB_SERVER, LIBREVIEW }",
             "tk/glucodata/SensorWarmup.java": """package tk.glucodata;
 public class SensorWarmup {
-    public static long[] exchangeWindows(String id, long startMs) {
+    public static long[] exchangeWindows(String id, long startMs, tk.glucodata.warmup.WarmupOutput output) {
+        if (output == tk.glucodata.warmup.WarmupOutput.WEB_SERVER) return new long[0];
+        if (output == tk.glucodata.warmup.WarmupOutput.LIBREVIEW) return null;
         if (!id.equals(CalibrationAccess.expectedId) || startMs != 1759999000000L)
             throw new AssertionError("incorrect warmup identity or clock");
         return id.startsWith("LEGACY:") ? null : new long[]{1759999000L, 1759999900L};
@@ -179,6 +182,7 @@ SensorIndex *sensors = &sensorIndex;
         for signature in ["static int smoothedUploadMgdl(", "static int smoothedUploadRaw(",
                           "static int uploadValueMgdl(", "static float uploadChange("]:
             code += extract("net/watchserver/uploader.cpp", signature)
+        code += f'\n#include "{ROOT}/Common/src/main/cpp/net/watchserver/exchangeWarmup.hpp"\n'
         code += extract("net/watchserver/common.cpp", "bool loadWarmupWindows(")
         code += extract("net/watchserver/uploader.cpp", "static void limitUploadHistory(")
         code += "template <class T>\n" + extract("net/watchserver/uploader.cpp", "int mkuploaditem(")
@@ -222,7 +226,9 @@ int main(int argc, char **argv) {
         javaEnv->SetStaticObjectField(calibration, idField, jid);
         javaEnv->DeleteLocalRef(jid);
         vector<jlong> windows;
-        const bool ready = loadWarmupWindows(&sensor, windows);
+        assert(!loadWarmupWindows(&sensor, windows, WarmupTarget::LibreView));
+        assert(loadWarmupWindows(&sensor, windows, WarmupTarget::WebServer) && windows.empty());
+        const bool ready = loadWarmupWindows(&sensor, windows, WarmupTarget::Nightscout);
         if (sensor.id.starts_with("LEGACY:")) assert(!ready && windows.empty());
         else assert(ready && windows == vector<jlong>({1759999000L, 1759999900L}));
         // A stale mirror must lose to every selected mode, including a switch

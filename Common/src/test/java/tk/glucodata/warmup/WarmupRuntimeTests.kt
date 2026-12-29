@@ -57,12 +57,31 @@ class WarmupRuntimeTests {
         val sent = java.util.concurrent.LinkedBlockingQueue<Long>()
         for (minute in 3..7) {
             val time = session.startMs + minute * MINUTE_MS
-            SensorWarmup.whenShareable("ALIAS", time, SensorWarmup.Output.SYAI) { sent.add(time) }
+            SensorWarmup.whenShareable("ALIAS", time, WarmupOutput.SYAI) { sent.add(time) }
             SensorWarmup.onReading("TESTA", session.startMs, time, LiveReadingLanes.stock(90f, Float.NaN), 0f, 0)
         }
         assertEquals(now, sent.poll(3, java.util.concurrent.TimeUnit.SECONDS))
-        SensorWarmup.whenShareable("TESTA", now - MINUTE_MS, SensorWarmup.Output.SYAI) { fail("held row replayed") }
+        SensorWarmup.whenShareable("TESTA", now - MINUTE_MS, WarmupOutput.SYAI) { fail("held row replayed") }
         assertTrue(sent.isEmpty())
+    }
+
+    @Test fun outputChoicesSurviveRestartAndDoNotReviveHeldRows() {
+        val preferences = WarmupPreferences(context)
+        preferences.share(WarmupOutput.LIBREVIEW, true)
+        SensorWarmup.initialize(context)
+        val window = SensorWarmup.register(session)!!
+        assertNull(SensorWarmup.exchangeWindows("TESTA", session.startMs, WarmupOutput.NIGHTSCOUT))
+        assertArrayEquals(longArrayOf(), SensorWarmup.exchangeWindows("ALIAS", session.startMs, WarmupOutput.LIBREVIEW))
+        val changed = window.change(preferences.read().copy(immediateOutputs = WarmupOutput.NIGHTSCOUT.bit), now - MINUTE_MS)
+        val finished = changed.copy(last = now).finish(now)
+        SensorWarmup.receiveWindow("TESTA", SensorWarmup.encode(finished).toByteArray(), localOwner = false)
+        SensorWarmup.initialize(context)
+        assertArrayEquals(longArrayOf(session.startMs / 1000, now / 1000 - 60),
+            SensorWarmup.exchangeWindows("TESTA", session.startMs, WarmupOutput.NIGHTSCOUT))
+        assertArrayEquals(longArrayOf(now / 1000 - 60, now / 1000),
+            SensorWarmup.exchangeWindows("TESTA", session.startMs, WarmupOutput.LIBREVIEW))
+        assertTrue(SensorWarmup.hidden("TESTA", now - 1))
+        assertEquals(0, SensorWarmup.delayedMask("TESTA", now))
     }
 
     @Test fun disabledSessionCannotBeRetroactivelyHidden() {

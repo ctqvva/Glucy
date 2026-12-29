@@ -1388,7 +1388,7 @@ static nightscout_backlog::Pass uploadCGM3(const bool prioritizeRecent=false,con
             return Turn::idle;
             }
         std::vector<jlong> warmup;
-        if(!loadWarmupWindows(sens,warmup)) return Turn::idle;
+        if(!loadWarmupWindows(sens,warmup,WarmupTarget::Nightscout)) return Turn::idle;
         if(prioritizeRecent && left>1 && !uploadRecentV3(warmup,sensorid,sens,sensorname,gdata,mintime)) {
             diag.recordVisited(sensorid,sens,len,maxTail,positer,"failed");
             return Turn::failed;
@@ -1504,7 +1504,7 @@ static nightscout_backlog::Pass uploadCGM(const bool prioritizeRecent=false,cons
             return Turn::idle;
             }
         std::vector<jlong> warmup;
-        if(!loadWarmupWindows(sens,warmup)) return Turn::idle;
+        if(!loadWarmupWindows(sens,warmup,WarmupTarget::Nightscout)) return Turn::idle;
         if(prioritizeRecent && left>1 && !uploadRecentV1(warmup,sensorid,sens,sensorname,gdata,mintime)) {
             diag.recordVisited(sensorid,sens,totallen,maxTail,positer,"failed");
             return Turn::failed;

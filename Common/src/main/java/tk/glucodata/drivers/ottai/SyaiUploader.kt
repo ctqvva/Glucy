@@ -1,5 +1,6 @@
 package tk.glucodata.drivers.ottai
 
+import tk.glucodata.warmup.WarmupOutput
 import android.content.Context
 import android.util.AtomicFile
 import java.io.File
@@ -158,7 +159,7 @@ internal object SyaiUploader {
         try {
             val target = OttaiRegistry.uploadTarget(ctx, id ?: return) ?: return
             SensorWarmup.prepare(id, sampleMs)
-            SensorWarmup.whenShareable(id, sampleMs, SensorWarmup.Output.SYAI) {
+            SensorWarmup.whenShareable(id, sampleMs, WarmupOutput.SYAI) {
                 if (target.enabled(ctx)) worker(ctx, target).offer(SyaiUploadQueue.entry(r, mmol, sampleMs, receivedAtMs))
             }
         } catch (_: Exception) {

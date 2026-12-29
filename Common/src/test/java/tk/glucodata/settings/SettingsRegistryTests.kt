@@ -65,7 +65,7 @@ class SettingsRegistryTests {
                 KEY_PREDICTION_HORIZON,
                 "sensor_warmup_enabled",
                 "sensor_warmup_mode",
-                "sensor_warmup_delay_outputs",
+                "sensor_warmup_immediate_outputs",
                 KEY_SENSOR_SELECTION,
                 KEY_SENSOR_COLORS,
                 KEY_SENSOR_DISPLAY_NAMES,

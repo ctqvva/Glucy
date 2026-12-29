@@ -3835,17 +3835,17 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="health_connect_resting_heart_rate_permission_needed">Consenti la frequenza a riposo in Connessione Salute</string>
     <string name="resting_heart_rate_tooltip_value">A riposo %1$d bpm</string>
     <string name="warmup_title">Riscaldamento del sensore</string>
-    <string name="warmup_notice">Ritarda letture e avvisi</string>
-    <string name="warmup_description">Durante il riscaldamento le letture e gli avvisi del glucosio sono sospesi. Le prime letture restano escluse dai grafici e dalle statistiche.</string>
-    <string name="warmup_outputs">Ritarda la condivisione</string>
-    <string name="warmup_outputs_detail">Escludi le letture del riscaldamento da Nightscout e dalle altre destinazioni. Disattiva per inviarle subito.</string>
+    <string name="warmup_notice">Attiva riscaldamento</string>
+    <string name="warmup_description">Ritarda letture e avvisi</string>
+    <string name="warmup_outputs">Condivisione durante il riscaldamento</string>
+    <string name="warmup_range">%1$d–%2$d min</string>
     <string name="warmup_light">Leggero</string>
     <string name="warmup_balanced">Bilanciato</string>
     <string name="warmup_full">Completo</string>
     <string name="warmup_vendor">Secondo il produttore</string>
-    <string name="warmup_light_detail">%1$d–%2$d min · Attendi che passi lo sbalzo iniziale.</string>
-    <string name="warmup_balanced_detail">%1$d–%2$d min · Attendi una serie stabile con poco rumore.</string>
-    <string name="warmup_full_detail">%1$d–%2$d min · Attendi che il rumore sia molto basso.</string>
-    <string name="warmup_vendor_detail">Usa il tempo di riscaldamento previsto per il modello di sensore.</string>
+    <string name="warmup_light_detail">Salta lo sbalzo iniziale</string>
+    <string name="warmup_balanced_detail">Letture stabili</string>
+    <string name="warmup_full_detail">Rumore minimo</string>
+    <string name="warmup_vendor_detail">Timer del sensore</string>
     <string name="warmup_skip">Salta riscaldamento</string>
 </resources>

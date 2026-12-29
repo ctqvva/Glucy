@@ -227,7 +227,7 @@ static LibreHist librehistory(SensorGlucoseData *sensdata, uint32_t starttime,
   // Past the official end the readings stay unsent, and the cursor stays where it was so
   // switching the option off sends them. The bucket straddling the end is dropped with them,
   // as for any period that is not whole yet.
-  const ExchangeWarmup warmup(sensdata);
+  const ExchangeWarmup warmup(sensdata, WarmupTarget::LibreView);
   if (!warmup.ready) return {.notsend = static_cast<uint32_t>(notsend)};
   const uint32_t cutoff = libreviewCutoff(sensdata);
   while (laststream->t > cutoff) {
@@ -520,7 +520,7 @@ static void addoldcurrents(char *&uitptr, const SensorGlucoseData *sens,
   const auto &viewed = sens->viewed;
   const ScanData *startstream = sens->beginpolls();
   const uint32_t cutoff = libreviewCutoff(sens);
-  const ExchangeWarmup warmup(sens);
+  const ExchangeWarmup warmup(sens, WarmupTarget::LibreView);
   for (int i : viewed) {
     if (i >= start && i < current) {
       const ScanData *el = startstream + i;
@@ -549,7 +549,7 @@ static int addcurrents(char *&uitptr, time_t nu,
     LOGAR("addcurrents: start>ends");
     return ends;
   }
-  const ExchangeWarmup warmup(sens);
+  const ExchangeWarmup warmup(sens, WarmupTarget::LibreView);
   if (!warmup.ready) return -1;
   const time_t old = nu - 5 * 60;
   const uint32_t cutoff = libreviewCutoff(sens);
@@ -928,7 +928,7 @@ bool sendlibreviewdata(const int newcurrent, const uint32_t nu) {
         // Scans past the official end stay unsent and the cursor stays on the first of
         // them, like the history, so switching the option off sends them.
         const uint32_t cutoff = libreviewCutoff(sensdata);
-        const ExchangeWarmup warmup(sensdata);
+        const ExchangeWarmup warmup(sensdata, WarmupTarget::LibreView);
         for (const ScanData *iter = &scans[scanoff + startid]; iter < endscans;
              ++iter) {
           const bool valid = iter->valid();

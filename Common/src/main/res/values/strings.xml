@@ -4173,17 +4173,17 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="health_connect_resting_heart_rate_permission_needed">Allow resting heart rate access in Health Connect</string>
     <string name="resting_heart_rate_tooltip_value">Resting %1$d bpm</string>
     <string name="warmup_title">Sensor warm-up</string>
-    <string name="warmup_notice">Delay readings and alerts</string>
-    <string name="warmup_description">Glucose readings and alerts pause during warm-up. Early readings stay out of charts and statistics.</string>
-    <string name="warmup_outputs">Delay sharing</string>
-    <string name="warmup_outputs_detail">Keep warm-up readings out of Nightscout and other outputs. Turn off to send them immediately.</string>
+    <string name="warmup_notice">Use warm-up</string>
+    <string name="warmup_description">Delay readings and alerts</string>
+    <string name="warmup_outputs">Share during warm-up</string>
+    <string name="warmup_range">%1$d–%2$d min</string>
     <string name="warmup_light">Light</string>
     <string name="warmup_balanced">Balanced</string>
     <string name="warmup_full">Full</string>
     <string name="warmup_vendor">Vendor default</string>
-    <string name="warmup_light_detail">%1$d–%2$d min · Wait for the initial jump to pass.</string>
-    <string name="warmup_balanced_detail">%1$d–%2$d min · Wait for a steady series with little noise.</string>
-    <string name="warmup_full_detail">%1$d–%2$d min · Wait for very low noise.</string>
-    <string name="warmup_vendor_detail">Use the warm-up time for the sensor model.</string>
+    <string name="warmup_light_detail">Skips the initial jump</string>
+    <string name="warmup_balanced_detail">Steady readings</string>
+    <string name="warmup_full_detail">Very low noise</string>
+    <string name="warmup_vendor_detail">Sensor timer</string>
     <string name="warmup_skip">Skip warm-up</string>
 </resources>

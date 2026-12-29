@@ -59,7 +59,9 @@ class WarmupScreenTests {
                 LocalLayoutDirection provides if (narrow) LayoutDirection.Rtl else LayoutDirection.Ltr,
             ) {
                 MaterialTheme(colorScheme = if (narrow) darkColorScheme() else lightColorScheme(), typography = AppTypography) {
-                    WarmupScreen {}
+                    var sharing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                    if (sharing) WarmupSharingScreen { sharing = false }
+                    else WarmupScreen(onSharing = { sharing = true }) {}
                 }
             }
         }
@@ -69,11 +71,7 @@ class WarmupScreenTests {
         screen()
         compose.onNodeWithText(app.getString(R.string.warmup_balanced)).assertIsSelected()
         save("default")
-        val sharing = app.getString(R.string.warmup_outputs)
-        assertTrue(WarmupPreferences(app).read().delayOutputs)
-        compose.onNodeWithText(sharing).performScrollTo().performClick()
-        assertFalse(WarmupPreferences(app).read().delayOutputs)
-        save("sharing")
+        compose.onNodeWithText(app.getString(R.string.warmup_range, 7, 15)).assertIsDisplayed()
         val full = app.getString(R.string.warmup_full)
         compose.onNodeWithText(full).performScrollTo().performClick()
         val switch = app.getString(R.string.warmup_notice)
@@ -84,7 +82,33 @@ class WarmupScreenTests {
         compose.onNodeWithText(switch).performClick()
         compose.onNodeWithText(full).assertIsSelected()
         assertEquals(WarmupMode.FULL, WarmupPreferences(app).read().mode)
-        assertFalse(WarmupPreferences(app).read().delayOutputs)
+        assertEquals(0, WarmupPreferences(app).read().immediateOutputs)
+    }
+
+    @Test fun destinationsStartOffAndPersistIndependently() {
+        screen()
+        compose.onNodeWithText(app.getString(R.string.warmup_outputs)).performScrollTo().performClick()
+        val preferences = WarmupPreferences(app)
+        assertEquals(0, preferences.read().immediateOutputs)
+        fun toggle(output: WarmupOutput) {
+            compose.onNodeWithText(app.getString(output.title)).performScrollTo().performClick()
+        }
+        toggle(WarmupOutput.LIBREVIEW)
+        save("sharing")
+        toggle(WarmupOutput.NIGHTSCOUT)
+        toggle(WarmupOutput.GARMIN)
+        toggle(WarmupOutput.NIGHTSCOUT)
+        assertEquals(WarmupOutput.LIBREVIEW.bit or WarmupOutput.GARMIN.bit,
+            WarmupPreferences(app).read().immediateOutputs)
+    }
+
+    @Test fun nightscoutSettingsEditOnlyTheNightscoutChoice() {
+        val preferences = WarmupPreferences(app)
+        preferences.share(WarmupOutput.XDRIP, true)
+        compose.setContent { MaterialTheme { NightscoutWarmupSwitch(enabled = true) } }
+        compose.onNodeWithText(app.getString(R.string.warmup_outputs)).performClick()
+        assertTrue(preferences.read().shares(WarmupOutput.NIGHTSCOUT))
+        assertTrue(preferences.read().shares(WarmupOutput.XDRIP))
     }
 
     @Test @Config(qualifiers = "ru-w320dp-h640dp-mdpi")

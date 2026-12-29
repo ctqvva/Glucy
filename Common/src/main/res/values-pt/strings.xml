@@ -3846,17 +3846,17 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="health_connect_resting_heart_rate_permission_needed">Permitir acesso à frequência em repouso no Health Connect</string>
     <string name="resting_heart_rate_tooltip_value">Repouso %1$d bpm</string>
     <string name="warmup_title">Aquecimento do sensor</string>
-    <string name="warmup_notice">Adiar leituras e alertas</string>
-    <string name="warmup_description">As leituras e os alertas de glicose ficam em pausa durante o aquecimento. As primeiras leituras ficam fora dos gráficos e das estatísticas.</string>
-    <string name="warmup_outputs">Adiar partilha</string>
-    <string name="warmup_outputs_detail">Excluir as leituras do aquecimento do Nightscout e de outros destinos. Desative para as enviar de imediato.</string>
+    <string name="warmup_notice">Usar aquecimento</string>
+    <string name="warmup_description">Adiar leituras e alertas</string>
+    <string name="warmup_outputs">Partilhar durante o aquecimento</string>
+    <string name="warmup_range">%1$d–%2$d min</string>
     <string name="warmup_light">Ligeiro</string>
     <string name="warmup_balanced">Equilibrado</string>
     <string name="warmup_full">Completo</string>
     <string name="warmup_vendor">Predefinição do fabricante</string>
-    <string name="warmup_light_detail">%1$d–%2$d min · Aguardar que passe a oscilação inicial.</string>
-    <string name="warmup_balanced_detail">%1$d–%2$d min · Aguardar uma série estável com pouco ruído.</string>
-    <string name="warmup_full_detail">%1$d–%2$d min · Aguardar até o ruído ser muito baixo.</string>
-    <string name="warmup_vendor_detail">Usar o tempo de aquecimento previsto para o modelo do sensor.</string>
+    <string name="warmup_light_detail">Ignora o pico inicial</string>
+    <string name="warmup_balanced_detail">Leituras estáveis</string>
+    <string name="warmup_full_detail">Ruído mínimo</string>
+    <string name="warmup_vendor_detail">Temporizador do sensor</string>
     <string name="warmup_skip">Ignorar aquecimento</string>
 </resources>

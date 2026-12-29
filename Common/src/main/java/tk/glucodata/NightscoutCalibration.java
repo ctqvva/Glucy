@@ -1,6 +1,7 @@
 package tk.glucodata;
 
 import androidx.annotation.Keep;
+import tk.glucodata.warmup.WarmupOutput;
 
 public final class NightscoutCalibration {
     private static final float MGDL_PER_MMOLL = 18.0182f;
@@ -8,8 +9,16 @@ public final class NightscoutCalibration {
     private NightscoutCalibration() {}
 
     @Keep
-    public static long[] warmupWindows(String sensorId, long startMs) {
-        return SensorWarmup.exchangeWindows(sensorId, startMs);
+    public static long[] warmupWindows(String sensorId, long startMs, int target) {
+        // WarmupTarget in exchangeWarmup.hpp. Leave an unknown caller's cursor parked.
+        final WarmupOutput output;
+        switch (target) {
+            case 0: output = WarmupOutput.NIGHTSCOUT; break;
+            case 1: output = WarmupOutput.WEB_SERVER; break;
+            case 2: output = WarmupOutput.LIBREVIEW; break;
+            default: return null;
+        }
+        return SensorWarmup.exchangeWindows(sensorId, startMs, output);
     }
 
     private static boolean isRawPrimary(int viewMode) {

@@ -3913,17 +3913,17 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="health_connect_resting_heart_rate_permission_needed">Engedélyezze a nyugalmi pulzus elérését a Health Connectben</string>
     <string name="resting_heart_rate_tooltip_value">Nyugalmi %1$d bpm</string>
     <string name="warmup_title">Szenzor bemelegítése</string>
-    <string name="warmup_notice">Értékek és riasztások késleltetése</string>
-    <string name="warmup_description">Bemelegítés közben a glükózértékek kijelzése és a riasztások szünetelnek. A kezdeti értékek nem kerülnek a grafikonokra és a statisztikákba.</string>
-    <string name="warmup_outputs">Megosztás késleltetése</string>
-    <string name="warmup_outputs_detail">A bemelegítés alatti értékek ne kerüljenek a Nightscoutba és más szolgáltatásokba. Az azonnali küldéshez kapcsolja ki.</string>
+    <string name="warmup_notice">Bemelegítés használata</string>
+    <string name="warmup_description">Értékek és riasztások késleltetése</string>
+    <string name="warmup_outputs">Megosztás bemelegítés közben</string>
+    <string name="warmup_range">%1$d–%2$d perc</string>
     <string name="warmup_light">Rövid</string>
     <string name="warmup_balanced">Kiegyensúlyozott</string>
     <string name="warmup_full">Teljes</string>
     <string name="warmup_vendor">Gyári beállítás</string>
-    <string name="warmup_light_detail">%1$d–%2$d perc · Várja meg a kezdeti kiugrás végét.</string>
-    <string name="warmup_balanced_detail">%1$d–%2$d perc · Várjon egy stabil, kis zajú méréssorozatra.</string>
-    <string name="warmup_full_detail">%1$d–%2$d perc · Várja meg, amíg a zaj nagyon alacsony lesz.</string>
-    <string name="warmup_vendor_detail">A szenzormodellhez megadott bemelegítési idő használata.</string>
+    <string name="warmup_light_detail">Kezdeti kiugrás kihagyása</string>
+    <string name="warmup_balanced_detail">Stabil értékek</string>
+    <string name="warmup_full_detail">Minimális zaj</string>
+    <string name="warmup_vendor_detail">A szenzor időzítője</string>
     <string name="warmup_skip">Bemelegítés kihagyása</string>
 </resources>

@@ -43,14 +43,14 @@ static bool ensureexportvalueclass(JNIEnv *env) {
 
 // One immutable snapshot per sensor pass. A pending warm-up leaves its cursor
 // untouched, including the recent-first and individual conflict-retry paths.
-bool loadWarmupWindows(const SensorGlucoseData *sens,std::vector<jlong> &windows) {
+bool loadWarmupWindows(const SensorGlucoseData *sens,std::vector<jlong> &windows,WarmupTarget target) {
     auto env=getenv();
 #ifndef __ANDROID__
     if(!env) return true; // Standalone command-line builds have no app preferences.
 #endif
     if(!env || !ensureexportvalueclass(env)) return false;
     static const jmethodID method=env->GetStaticMethodID(exportvalueclass,
-        "warmupWindows","(Ljava/lang/String;J)[J");
+        "warmupWindows","(Ljava/lang/String;JI)[J");
     if(!method) {
         if(env->ExceptionCheck()) env->ExceptionClear();
         return false;
@@ -62,7 +62,7 @@ bool loadWarmupWindows(const SensorGlucoseData *sens,std::vector<jlong> &windows
         return false;
     }
     auto result=static_cast<jlongArray>(env->CallStaticObjectMethod(exportvalueclass,
-        method,name,static_cast<jlong>(sens->getstarttime())*1000));
+        method,name,static_cast<jlong>(sens->getstarttime())*1000,static_cast<jint>(target)));
     env->DeleteLocalRef(name);
     if(env->ExceptionCheck()) {
         env->ExceptionClear();

@@ -71,7 +71,7 @@ internal fun WarmupRow(
             Icon(Symbols.HourglassEmptyFilled, contentDescription = null, modifier = Modifier.size(20.dp))
             Text(
                 listOfNotNull(sensorName, stringResource(R.string.sensor_warming_up),
-                    stringResource(R.string.minutes_short_format, notice.elapsed)).joinToString(" · "),
+                    stringResource(R.string.minutes_short_format, notice.elapsed)).joinToString("  "),
                 style = MaterialTheme.typography.bodyMedium,
             )
         }

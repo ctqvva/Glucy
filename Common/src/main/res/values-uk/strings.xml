@@ -3941,17 +3941,17 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="health_connect_resting_heart_rate_permission_needed">Дозвольте доступ до пульсу в спокої в Health Connect</string>
     <string name="resting_heart_rate_tooltip_value">У спокої %1$d уд/хв</string>
     <string name="warmup_title">Прогрів сенсора</string>
-    <string name="warmup_notice">Відкласти показники й сигнали</string>
-    <string name="warmup_description">Під час прогріву Glucy не показує значення глюкози й не подає сигнали про її рівень. Перші показники не потраплять на графіки й до статистики.</string>
-    <string name="warmup_outputs">Відкласти надсилання</string>
-    <string name="warmup_outputs_detail">Не надсилати показники за час прогріву до Nightscout та інших сервісів. Вимкніть, щоб надсилати їх одразу.</string>
+    <string name="warmup_notice">Увімкнути прогрів</string>
+    <string name="warmup_description">Відкласти показники й сигнали</string>
+    <string name="warmup_outputs">Передача під час прогріву</string>
+    <string name="warmup_range">%1$d–%2$d хв</string>
     <string name="warmup_light">Легкий</string>
     <string name="warmup_balanced">Збалансований</string>
     <string name="warmup_full">Повний</string>
     <string name="warmup_vendor">За рекомендацією виробника</string>
-    <string name="warmup_light_detail">%1$d–%2$d хв · Зачекати, доки мине початковий стрибок.</string>
-    <string name="warmup_balanced_detail">%1$d–%2$d хв · Дочекатися серії стабільних показників із низьким рівнем шуму.</string>
-    <string name="warmup_full_detail">%1$d–%2$d хв · Дочекатися дуже низького рівня шуму.</string>
-    <string name="warmup_vendor_detail">Використовувати час прогріву для цієї моделі сенсора.</string>
+    <string name="warmup_light_detail">Пропуск першого стрибка</string>
+    <string name="warmup_balanced_detail">Стабільні показники</string>
+    <string name="warmup_full_detail">Мінімальний шум</string>
+    <string name="warmup_vendor_detail">За таймером сенсора</string>
     <string name="warmup_skip">Пропустити прогрів</string>
 </resources>

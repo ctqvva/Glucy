@@ -79,7 +79,7 @@ void switchrealhistory(SensorGlucoseData *sensdata,bool torealhistory) {
 LibreHist  libreRealHistory(SensorGlucoseData *sens,uint32_t starttime,uint32_t nu) { //test on start time;
 	const uint32_t notsend=sens->getinfo()->libreviewnotsendHistory;
 	const uint32_t endpos=sens->getAllendhistory();
-	const ExchangeWarmup warmup(sens);
+	const ExchangeWarmup warmup(sens, WarmupTarget::LibreView);
 	if(!warmup.ready) return {.notsendHistory=notsend};
 	const uint32_t cutoff=libreviewCutoff(sens);
 #ifndef NOLOG
