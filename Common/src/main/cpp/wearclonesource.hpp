@@ -27,17 +27,28 @@ template <class Host> bool isWearCloneSourceHost(const Host &host) {
 }
 
 
-// No persistent state is needed: the corresponding radio acceptance receipt is
-// also process-local. Only a completed terminal store creates authority.
+// Distinguish a local radio commit from a selected companion's explicitly
+// accepted live tail. Ordinary history/repair imports establish neither.
+// Native ScanData dates are below 2^31, so the high bit can tag provenance in
+// one atomic word (also on 32-bit watches).
 class WearCloneCommitProof {
-  std::atomic<uint32_t> localSeconds{0};
+  static constexpr uint32_t companionBit = 0x80000000u;
+  std::atomic<uint32_t> taggedSeconds{0};
 public:
   void note(uint32_t seconds, bool local) {
-    localSeconds.store(local ? seconds : 0, std::memory_order_release);
+    taggedSeconds.store(local ? seconds : 0, std::memory_order_release);
   }
-  bool matches(uint32_t seconds) const {
-    return seconds && localSeconds.load(std::memory_order_acquire) == seconds;
+  void noteCompanion(uint32_t seconds) {
+    if (seconds && seconds < companionBit)
+      taggedSeconds.store(seconds | companionBit, std::memory_order_release);
   }
+  int source(uint32_t seconds) const {
+    const uint32_t tagged = taggedSeconds.load(std::memory_order_acquire);
+    if (!seconds || seconds >= companionBit || (tagged & ~companionBit) != seconds)
+      return 0;
+    return tagged & companionBit ? 2 : 1;
+  }
+  bool matches(uint32_t seconds) const { return source(seconds) == 1; }
 };
 
 

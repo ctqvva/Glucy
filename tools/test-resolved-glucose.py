@@ -383,7 +383,8 @@ using libre3stream = streamdata;
     code = code.replace("/* WEAR_SYNCED_PRECISION */", (CPP / "wearsyncedprecision.hpp").read_text().replace('#pragma once', ''))
     code = code.replace("/* WEAR_CLONE_COMMIT */", (CPP / "wearclonesource.hpp").read_text().replace('#pragma once', ''))
     code = code.replace("/* NOTE WEAR CLONE COMMIT */",
-                        extract("SensorGlucoseData.hpp", "void noteWearCloneCommit(time_t timestamp, bool local)"))
+                        extract("SensorGlucoseData.hpp", "void noteWearCloneCommit(time_t timestamp, bool local)") +
+                        extract("SensorGlucoseData.hpp", "bool noteWearCloneCompanionCommit(uint32_t timestamp)"))
 
     code += "\n#define WEAROS\n"
     code += extract("g.cpp", 'extern "C" JNIEXPORT jlong JNICALL fromjava(getdataptr)(')
@@ -394,6 +395,7 @@ using libre3stream = streamdata;
     code += extract("g.cpp", "static jlong ensureSensorShellInternal(const char *str, jlong startTimeSec,\n                                       size_t minimumRecords) {")
     code += extract("g.cpp", "static jint addGlucoseStreamBatchWithRawTempInternal(")
     code += extract("g.cpp", 'extern "C" JNIEXPORT jint JNICALL fromjava(importWearGlucoseStreamBatchWithRawTemp)(')
+    code += extract("g.cpp", 'extern "C" JNIEXPORT jlong JNICALL fromjava(importWearCompanionLiveTail)(')
     code += extract("g.cpp", 'extern "C" JNIEXPORT jint JNICALL fromjava(addGlucoseStreamBatchWithRawTemp)(')
     code += "\n#undef WEAROS\n"
     for signature in [
@@ -751,7 +753,26 @@ int main() {
         assert(importWearGlucoseStreamBatchWithRawTemp(&env, nullptr, &times, &values,
                     &raws, &temps, peer.id.c_str(), false, 0, false) == 1);
         assert(peer.polls[60].getmgdL() == 120);
+        // A selected companion's exact accepted live tail authorizes a
+        // source only after the actual native commit, never as local BLE.
+        times[0] += 60;
+        assert(importWearCompanionLiveTail(&env, nullptr, &times, &values,
+                    &raws, &temps, peer.id.c_str(), 0) == ((1LL << 32) | 1));
+        assert(peer.wearCloneCommitProof.source(times[0]) == 2);
+        assert(!peer.wearCloneCommitProof.matches(times[0]));
+        // A later delayed chunk may fill an older hole but not its claimed
+        // live terminal. Positive stored count is not terminal success.
+        vector<jlong> oldTimes{start + 30*60, start + 40*60};
+        vector<float> oldValues{11, 12}, oldRaws{110, 120}, oldTemps{0, 0};
+        assert(importWearCompanionLiveTail(&env, nullptr, &oldTimes, &oldValues,
+                    &oldRaws, &oldTemps, peer.id.c_str(), 0) == 2);
+        assert(peer.wearCloneCommitProof.source(times[0]) == 2);
+        // Ordinary peer history at the same second cannot retain a live receipt.
+        assert(importWearGlucoseStreamBatchWithRawTemp(&env, nullptr, &times, &values,
+                    &raws, &temps, peer.id.c_str(), false, 0, false) == 1);
+        assert(peer.wearCloneCommitProof.source(times[0]) == 0);
         // Takeover: the actual driver batch writer persists local provenance.
+        times[0] -= 60;
         times[0] += 60;
         values[0] = 17.1f;
         temps[0] = 36;

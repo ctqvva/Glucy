@@ -14,7 +14,7 @@ class WearCloneSourceControllerTests {
         var failList = false
         override fun list(): String? = if (failList) null else JSONArray().apply {
             peers.forEach { (id, enabled) -> put(JSONObject().apply {
-                put("id", id); put("hybrid", true); put("enabled", enabled); put("updatedAtMs", 0L)
+                put("id", id); put("hybrid", true); put("enabled", enabled); put("pending", true); put("updatedAtMs", 0L)
             }) }
         }.toString()
         override fun add(hybrid: Boolean): String = "WCS-%011x".format(++next).also {

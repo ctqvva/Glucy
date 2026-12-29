@@ -231,17 +231,16 @@ private fun WearNavContent(navController: androidx.navigation.NavHostController)
             }
             composable(WearRoutes.CLONE_ADD) {
                 WearCloneAddScreen(onAdded = { id ->
-                    // Put details beneath the code. Back from QR can revoke this new sender.
+                    // Nearby discovery is the normal pairing flow. QR is a fallback.
                     navController.navigate("${WearRoutes.CLONE_PEER}/$id") {
                         popUpTo(WearRoutes.CLONE_ADD) { inclusive = true }
                     }
-                    navController.navigate("${WearRoutes.CLONE_QR}/$id")
                 })
             }
             composable("${WearRoutes.CLONE_PEER}/{id}") { entry ->
                 val id = entry.arguments?.getString("id") ?: return@composable
                 WearClonePeerScreen(id,
-                    onQr = { navController.navigate("${WearRoutes.CLONE_QR}/$id") },
+                    onQr = { navController.navigate("${WearRoutes.CLONE_QR}/$id") { launchSingleTop = true } },
                     onRemoved = { navController.popBackStack() },
                 )
             }

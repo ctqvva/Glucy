@@ -36,11 +36,12 @@ struct SensorGlucoseData {
     ScanData scan{42};
     WearCloneCommitProof committed;
     const ScanData *lastValidStream() const { return &scan; }
-    bool hasWearCloneLocalCommit(uint32_t t) const { return committed.matches(t); }
+    int wearCloneCommitSource(uint32_t t) const { return committed.source(t); }
 };
 static std::string profile = "old";
 static long long accepted = 42;
-bool javaMaySendWearCloneLane(const char *, long long time) { return time == accepted; }
+static int expectedSource = 1;
+bool javaMaySendWearCloneLane(const char *, long long time, int source) { return time == accepted && source == expectedSource; }
 std::string javaExportCalibrationProfile(const char *) { return profile; }
 struct Connect {
     int writes = 0;
@@ -120,6 +121,16 @@ int main() {
     assert(prepare(lane) == 0 && connection.writes == 5);
     connection.ok = true; profile = "";
     assert(prepare(lane) == 2 && connection.writes == 5);
+    // Relay is not a local commit. It must match the independent companion
+    // receipt; losing that exact receipt blocks the already-stored lane.
+    profile = "new"; lane.committed.noteCompanion(42);
+    assert(!lane.committed.matches(42) && lane.committed.source(42) == 2);
+    assert(prepare(lane) == 2 && connection.writes == 5);
+    expectedSource = 2;
+    assert(prepare(lane) == 1 && connection.writes == 6);
+    lane.committed.note(42, true);
+    assert(prepare(lane) == 2 && connection.writes == 6);
+    expectedSource = 1;
     int rosterCursor = 0;
     assert(sender.sendWearCloneRoster(nullptr, &connection, {0, 3}, rosterCursor));
     assert((connection.rosterIds == std::vector<int>{11, 44}));

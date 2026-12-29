@@ -60,6 +60,7 @@ object WearSync2 {
     private const val SOURCE_ORIGIN_TRAILER = 0x4F524731 // ORG1
     private const val REPAIR_TICKET_TRAILER = 0x48525431 // HRT1
     private const val ICAN_LIFECYCLE_TRAILER = 0x49434C31 // ICL1
+    private const val MANAGED_LIFECYCLE_TRAILER = 0x4D4C4331 // MLC1
     private const val TAIL_TRIPLES = 8
     private const val PUSH_THROTTLE_MS = 45_000L
     // A sensor runs for weeks; a 24h horizon meant the watch could never show
@@ -214,6 +215,8 @@ object WearSync2 {
                 removalTombstones[removalKey(serial)] = System.currentTimeMillis()
                 WearSealedDisplayStore.clearSensor(serial)
                 WearICanLifecycleStore.clear(Applic.app, serial)
+                ManagedPresentationLifecycleSync.clear(Applic.app, serial)
+                HistorySyncAccess.clearWearCloneCompanionReceipt(serial)
                 tk.glucodata.drivers.ManagedSensorIdentityRegistry.removePersistedSensor(Applic.app, serial)
                 // removePersistedSensor finishes the managed driver's native
                 // mirror. Remove any live callback as well, then reconcile so
@@ -581,12 +584,17 @@ object WearSync2 {
             }
         }
         val iCanLifecycle = if (repair == null) runCatching { WearICanLifecycleStore.phoneSnapshot(serial) }.getOrNull() else null
+        val managedLifecycle = if (repair == null && !Applic.isWearable)
+            runCatching { ManagedPresentationLifecycleSync.phoneSnapshot(serial) }.getOrNull() else null
         if (points.isEmpty()) {
             // Warm-up, or an active sensor with no samples in the bounded history
             // window. The optional lifecycle trailer does not need a glucose row.
-            if (iCanLifecycle == null) return true
+            if (iCanLifecycle == null && managedLifecycle == null) return true
             return MessageSender.sendSyncMessageAwait(
-                WearMessagePath.SYNC2_CHUNK, encodeICanLifecycleOnlyChunk(serial, iCanLifecycle), timeoutSeconds = 5L,
+                WearMessagePath.SYNC2_CHUNK, encodeChunk(
+                    serial, LongArray(0), 0, 0, true, 0L, false, false, null, null,
+                    iCanLifecycle = iCanLifecycle, managedLifecycle = managedLifecycle,
+                ), timeoutSeconds = 5L,
             )
         }
         // Preserve the source precision on the wire. The earlier display-unit
@@ -638,8 +646,10 @@ object WearSync2 {
                     serial, triples, index, count, final, libre3Grid, includeSealedTrailer,
                     freezeEnabled, sealedMgdl10, sealedViewModes, sourceOrigin, repair,
                     iCanLifecycle = iCanLifecycle,
+                    managedLifecycle = managedLifecycle,
                     sibionicsTimes = sibionicsTimes,
                     watchLiveEnd = liveTail && final &&
+                        !CloneSensorRegistry.isCloneSensor(serial) &&
                         !SensorOwnershipRuntime.hasStoodDown(serial) &&
                         SensorOwnershipRuntime.hasRecentLocalReadingAtWireTime(
                             serial, triples[(index + count - 1) * 3], 2 * PUSH_THROTTLE_MS,
@@ -684,6 +694,7 @@ object WearSync2 {
         val repairTicket: Long = 0L,
         val iCanLifecycle: WearICanLifecycle? = null,
         val sibionicsTimes: SibionicsPeerTimes? = null,
+        val managedLifecycle: ManagedPresentationLifecycle? = null,
     )
 
     private fun sendChunk(
@@ -702,6 +713,7 @@ object WearSync2 {
         watchLiveEnd: Boolean = false,
         iCanLifecycle: WearICanLifecycle? = null,
         sibionicsTimes: SibionicsPeerTimes? = null,
+        managedLifecycle: ManagedPresentationLifecycle? = null,
     ): Boolean {
         val data = encodeChunk(
             serial, triples, offset, count, final, libre3Grid, includeSealedTrailer, freezeEnabled,
@@ -710,6 +722,7 @@ object WearSync2 {
             watchLiveEnd = watchLiveEnd,
             iCanLifecycle = iCanLifecycle,
             sibionicsTimes = sibionicsTimes,
+            managedLifecycle = managedLifecycle,
         )
         return if (repair == null) MessageSender.sendSyncMessageAwait(
             WearMessagePath.SYNC2_CHUNK, data, timeoutSeconds = 5L,
@@ -760,6 +773,7 @@ object WearSync2 {
         watchLiveEnd: Boolean = false,
         iCanLifecycle: WearICanLifecycle? = null,
         sibionicsTimes: SibionicsPeerTimes? = null,
+        managedLifecycle: ManagedPresentationLifecycle? = null,
     ): ByteArray {
         val canonical = SensorIdentity.canonicalSensorId(serial) ?: serial
         val serialBytes = canonical.toByteArray(Charsets.UTF_8)
@@ -774,7 +788,8 @@ object WearSync2 {
         val sealedTrailerBytes = if (includeSealedTrailer) 4 + 1 + 2 + sealedCount * SEALED_ENTRY_BYTES else 0
         val originBytes = if (sourceOrigin > 0L) 12 else 0
         val ticketBytes = if (repairTicket != 0L) 12 else 0
-        val lifecycleBytes = if (iCanLifecycle != null) 20 else 0
+        val lifecycleBytes = (if (iCanLifecycle != null) 20 else 0) +
+            (if (managedLifecycle != null) 32 else 0)
         val sequenceTrailer = SibionicsPeerTimeline.encode(sibionicsTimes, triples, offset, count)
         val buf = ByteBuffer.allocate(5 + serialBytes.size + count * 16 + libre3TrailerBytes + sealedTrailerBytes + originBytes + ticketBytes + lifecycleBytes + sequenceTrailer.size)
         buf.put(VERSION.toByte())
@@ -823,6 +838,11 @@ object WearSync2 {
         if (iCanLifecycle != null) buf.putInt(ICAN_LIFECYCLE_TRAILER).putLong(iCanLifecycle.startMs).putLong(iCanLifecycle.expectedEndMs)
         // New optional trailer remains after all existing fields for older peers.
         buf.put(sequenceTrailer)
+        if (managedLifecycle != null) {
+            buf.putInt(MANAGED_LIFECYCLE_TRAILER).putLong(managedLifecycle.startMs)
+                .putLong(managedLifecycle.officialEndMs).putLong(managedLifecycle.expectedEndMs)
+                .putInt(managedLifecycle.familyCode)
+        }
         return buf.array()
     }
 
@@ -836,6 +856,7 @@ object WearSync2 {
         var repairTicket = 0L
         var iCanLifecycle: WearICanLifecycle? = null
         var sibionicsTimes: SibionicsPeerTimes? = null
+        var managedLifecycle: ManagedPresentationLifecycle? = null
         while (pos + 4 <= buf.limit()) {
             when (buf.getInt(pos)) {
                 LIBRE3_GRID_TRAILER -> {
@@ -882,6 +903,13 @@ object WearSync2 {
                     sibionicsTimes = times
                     pos = end
                 }
+                MANAGED_LIFECYCLE_TRAILER -> {
+                    if (pos + 32 > buf.limit()) break
+                    managedLifecycle = ManagedPresentationLifecycle.validated(
+                        buf.getLong(pos + 4), buf.getLong(pos + 12), buf.getLong(pos + 20), buf.getInt(pos + 28),
+                    )
+                    pos += 32
+                }
                 else -> break
             }
         }
@@ -894,6 +922,7 @@ object WearSync2 {
             repairTicket = repairTicket,
             iCanLifecycle = iCanLifecycle,
             sibionicsTimes = sibionicsTimes,
+            managedLifecycle = managedLifecycle,
         )
     }
 
@@ -1228,12 +1257,17 @@ object WearSync2 {
             val trailerAt = triplesStart + count * 16
             if (trailerAt > buf.limit()) return
             val trailers = decodeTrailers(buf, trailerAt, count)
+            val cloneCompanion = Applic.isWearable && nodeId != null &&
+                nodeId == HistorySyncAccess.wearCloneCompanion()
             if (count == 0) {
                 // Metadata-only ordinary chunks cannot create a native history shell,
                 // change current sensor selection, write samples, or start repair.
                 if (Applic.isWearable && final && !repair &&
                     !(readsLocallyOverride ?: SensorOwnershipRuntime.readsLocally(serial))
                 ) {
+                    if (cloneCompanion) trailers.managedLifecycle?.let {
+                        ManagedPresentationLifecycleSync.acceptPhoneSnapshot(Applic.app, wireSerial, it)
+                    }
                     trailers.iCanLifecycle?.let { lifecycle ->
                         val context = Applic.app
                         if (WearICanLifecycleStore.update(context, wireSerial, lifecycle)) {
@@ -1351,10 +1385,27 @@ object WearSync2 {
             val liveCandidate = !Applic.isWearable && final && !repair && endDecoded &&
                 (markedLive || legacyEnd) && isFreshWatchEnd(stamps[written - 1]) &&
                 advancesPhoneNativeLane(serial, nativeSecs[written - 1])
+            val relayCandidate = cloneCompanion && WearCloneLanePolicy.acceptsCompanionTail(
+                selectedCompanion = cloneCompanion,
+                localOwner = localOwner,
+                final = final,
+                repair = repair,
+                acceptedLiveEnd = markedLive && nodeId != null && WearProtocol.supportsAutoReadingLease(nodeId),
+                freshDecodedEnd = endDecoded && written > 0 && isFreshWatchEnd(stamps[written - 1]),
+                externalClone = CloneSensorRegistry.isCloneSensor(serial),
+            )
             var nativeStored = 0
+            var companionTerminalCommitted = false
             if (written > 0 && mirrorNative) {
                 val sourceOrigin = if (Applic.isWearable) peerShellOrigin(trailers.sourceOrigin, nativeSecs[0]) else 0L
-                nativeStored = Natives.importWearGlucoseStreamBatchWithRawTemp(
+                nativeStored = if (relayCandidate) {
+                    val result = Natives.importWearCompanionLiveTail(
+                        nativeSecs.copyOf(written), nativeValues.copyOf(written), raws.copyOf(written),
+                        FloatArray(written), serial, sourceOrigin,
+                    )
+                    companionTerminalCommitted = result ushr 32 != 0L
+                    result.toInt()
+                } else Natives.importWearGlucoseStreamBatchWithRawTemp(
                     nativeSecs.copyOf(written),
                     nativeValues.copyOf(written),
                     raws.copyOf(written),
@@ -1394,6 +1445,12 @@ object WearSync2 {
             if (Applic.isWearable && written > 0 && !localOwner && !repair) {
                 // Store actual lifecycle independently of the bounded history shell origin.
                 trailers.iCanLifecycle?.let { WearICanLifecycleStore.update(context, wireSerial, it) }
+                if (cloneCompanion) trailers.managedLifecycle?.let {
+                    ManagedPresentationLifecycleSync.acceptPhoneSnapshot(context, wireSerial, it)
+                }
+                if (relayCandidate && companionTerminalCommitted && nodeId != null) {
+                    HistorySyncAccess.noteWearCloneCompanionReceipt(serial, nodeId, stamps[written - 1])
+                }
             }
             if (written > 0) {
                 // The receiver follows the mirrored selection, not the
@@ -1560,13 +1617,18 @@ object WearSync2 {
     }
 
     @JvmStatic
-    fun onCalibration(data: ByteArray?) {
+    fun onCalibration(data: ByteArray?, nodeId: String? = null) {
         if (!Applic.isWearable) return
-        val payload = WearCalibrationPayload.decode(data) ?: run {
+        val decoded = WearCalibrationPayload.decode(data) ?: run {
             Log.w(LOG_ID, "ignored malformed sync2 calibration payload")
             return
         }
-        if (SyncedWearCalibrationProvider.update(payload)) {
+        // Keep legacy calibration behavior on the paired Data Layer. Only the
+        // selected source's exact-profile extension can authorize Clone export.
+        val verifiedSource = nodeId?.takeIf { it == HistorySyncAccess.wearCloneCompanion() }
+        val payload = if (verifiedSource != null) decoded else decoded.copy(mirrorProfileJson = null)
+        if (SyncedWearCalibrationProvider.update(payload, verifiedSource)) {
+            HistorySyncAccess.wakeWearCloneSourcesAfterReceipt()
             // Wake the existing native Mirror sender even when this calibration
             // edit arrived without a new BLE sample. Do not call native under the
             // provider's lock; its sender can call back into the profile bridge.

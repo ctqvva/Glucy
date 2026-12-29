@@ -3,6 +3,7 @@ package tk.glucodata.ui.screens
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.os.Build
 import android.text.format.DateFormat
 import android.view.WindowManager
 import androidx.compose.foundation.Canvas
@@ -51,6 +52,8 @@ import com.google.zxing.common.BitMatrix
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -60,6 +63,8 @@ import tk.glucodata.WearClonePeer
 import tk.glucodata.WearCloneSource
 import tk.glucodata.ui.WearNavigationRow
 import tk.glucodata.ui.WearSectionTitle
+import tk.glucodata.util.MDnsManager
+import org.json.JSONObject
 import java.util.Date
 import kotlin.math.floor
 import kotlin.math.min
@@ -68,17 +73,17 @@ private data class CloneSourceLoad(val peers: List<WearClonePeer>? = null, val f
 
 /** Active-screen status only; no background poll or secondary native sender. */
 @Composable
-private fun cloneSourceLoad(refresh: Int = 0): CloneSourceLoad {
+private fun cloneSourceLoad(refresh: Int = 0, pollIntervalMs: Long = 4_000L): CloneSourceLoad {
     var result by remember(refresh) { mutableStateOf(CloneSourceLoad()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(refresh, lifecycle) {
+    LaunchedEffect(refresh, lifecycle, pollIntervalMs) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (isActive) {
                 result = withContext(Dispatchers.IO) {
                     runCatching { WearCloneSource.controller.list() }
                         .fold({ CloneSourceLoad(it) }, { CloneSourceLoad(failed = true) })
                 }
-                delay(4_000L)
+                delay(pollIntervalMs)
             }
         }
     }
@@ -185,13 +190,59 @@ internal fun WearClonePeerScreen(id: String, onQr: () -> Unit, onRemoved: () -> 
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var refresh by remember { mutableIntStateOf(0) }
-    val load = cloneSourceLoad(refresh)
+    val load = cloneSourceLoad(refresh, pollIntervalMs = 1_000L)
     val peer = load.peers?.firstOrNull { it.id == id }
     var busy by remember(id) { mutableStateOf(false) }
     var actionFailed by remember(id) { mutableStateOf(false) }
     var confirmingRemoval by remember(id) { mutableStateOf(false) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var announcement by remember(id) { mutableStateOf<MDnsManager?>(null) }
+    var announcedName by remember(id) { mutableStateOf<String?>(null) }
+    fun stopAnnouncing() {
+        announcement?.unregisterService()
+        announcement = null
+        announcedName = null
+    }
+    val offerPending = peer?.let { it.enabled && it.pending } == true && !busy && !confirmingRemoval
+    LaunchedEffect(id, lifecycle, offerPending) {
+        if (!offerPending) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            // One manager per live pairing screen session. A late cancellation
+            // from an earlier screen cannot unregister a newer invitation.
+            val mdns = runCatching { MDnsManager(context.applicationContext) }.getOrNull()
+                ?: return@repeatOnLifecycle
+            announcement = mdns
+            try {
+                val invitation = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val qr = WearCloneSource.controller.qr(id)
+                        val current = WearCloneSource.controller.list().firstOrNull { it.id == id }
+                        if (current?.let { it.enabled && it.pending } != true) return@runCatching null
+                        val json = JSONObject(qr.removeSuffix(" MirrorJuggluco"))
+                        qr to json.optInt("port", 8795).takeIf { it in 1..65535 }.let { it ?: 8795 }
+                    }.getOrNull()
+                } ?: return@repeatOnLifecycle
+                ensureActive()
+                if (announcement !== mdns) return@repeatOnLifecycle
+                if (mdns.registerService(
+                        deviceName = Build.MODEL ?: "Glucy",
+                        port = invitation.second,
+                        mirrorJson = invitation.first,
+                        onRegistered = { name -> if (announcement === mdns) announcedName = name },
+                        onFailed = { if (announcement === mdns) announcedName = null },
+                    )) awaitCancellation()
+            } finally {
+                mdns.unregisterService()
+                if (announcement === mdns) {
+                    announcement = null
+                    announcedName = null
+                }
+            }
+        }
+    }
     fun edit(remove: Boolean, enabled: Boolean = false) {
         if (busy) return
+        stopAnnouncing()
         busy = true
         actionFailed = false
         scope.launch {
@@ -214,7 +265,11 @@ internal fun WearClonePeerScreen(id: String, onQr: () -> Unit, onRemoved: () -> 
             contentPadding = PaddingValues(horizontal = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item { WearSectionTitle(stringResource(if (confirmingRemoval) R.string.mirror_delete_connection_title else R.string.clone_other_phone)) }
+            item { WearSectionTitle(stringResource(when {
+                confirmingRemoval -> R.string.mirror_delete_connection_title
+                peer?.pending == true -> R.string.clone_connect_title
+                else -> R.string.clone_other_phone
+            })) }
             if (load.failed) item { CloneSourceError() }
             else if (load.peers == null) item { CloneSourceHint(stringResource(R.string.loading_data)) }
             else if (peer == null) item { CloneSourceError() }
@@ -231,6 +286,17 @@ internal fun WearClonePeerScreen(id: String, onQr: () -> Unit, onRemoved: () -> 
                             label = { Text(stringResource(R.string.cancel)) }, modifier = Modifier.fillMaxWidth())
                     }
                 } else {
+                    if (peer.enabled && peer.pending) {
+                        item {
+                            CloneSourceHint(stringResource(R.string.clone_qr_instruction,
+                                stringResource(R.string.mirror), stringResource(R.string.clone_get_readings)))
+                        }
+                        item { CloneSourceHint(stringResource(R.string.clone_pairing_waiting)) }
+                        announcedName?.let { name ->
+                            item { CloneSourceHint(stringResource(R.string.clone_pairing_announced, name)) }
+                        }
+                        item { CloneSourceHint(stringResource(R.string.wear_clone_source_nearby_private)) }
+                    }
                     item { CloneSourceHint(peer.id) }
                     item { CloneSourceHint(sourceTransport(peer)) }
                     if (peer.updatedAtMs > 0) {
@@ -239,21 +305,19 @@ internal fun WearClonePeerScreen(id: String, onQr: () -> Unit, onRemoved: () -> 
                             val formatted = DateFormat.getDateFormat(context).format(date) + " " + DateFormat.getTimeFormat(context).format(date)
                             CloneSourceHint(stringResource(R.string.wear_clone_source_last_contact, formatted))
                         }
-                    } else if (peer.enabled) {
-                        item { CloneSourceHint(stringResource(R.string.clone_pairing_waiting)) }
                     }
                     item {
                         SwitchButton(checked = peer.enabled, onCheckedChange = { edit(remove = false, enabled = it) },
                             enabled = !busy, label = { Text(stringResource(R.string.clone_send_readings)) },
                             modifier = Modifier.fillMaxWidth())
                     }
-                    item {
-                        Button(onClick = onQr, enabled = peer.enabled && !busy,
+                    if (peer.pending) item {
+                        Button(onClick = { stopAnnouncing(); onQr() }, enabled = peer.enabled && !busy,
                             label = { Text(stringResource(R.string.qr_code)) }, colors = ButtonDefaults.filledTonalButtonColors(),
                             modifier = Modifier.fillMaxWidth())
                     }
                     item {
-                        Button(onClick = { confirmingRemoval = true }, enabled = !busy,
+                        Button(onClick = { stopAnnouncing(); confirmingRemoval = true }, enabled = !busy,
                             label = { Text(stringResource(R.string.remove)) }, colors = ButtonDefaults.filledTonalButtonColors(),
                             modifier = Modifier.fillMaxWidth())
                     }
