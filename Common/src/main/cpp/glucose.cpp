@@ -89,17 +89,14 @@ int SensorGlucoseData::sendhistoryinfo(crypt_t *pass, Connect *connect, int sens
 }
 int SensorGlucoseData::oldsendhistory(crypt_t *pass, Connect *connect, int ind,
                                       int sensorindex, bool sendinfo,
-                                      int histend, bool wearSource) {
+                                      int histend) {
   getinfo()->update[ind].changedhistorystart = false;
   int histstart = getinfo()->update[ind].histstart;
   if (histstart < histend) {
     if (histstart > 0)
       histstart--; // TODO? Last in history contains only raw value, so should
                    // be overwritten
-    std::vector<uint8_t> checked;
-    if (wearSource && !captureWearCloneHistory(histstart, histend + 1, checked)) return -1;
-    const auto *wire = wearSource ? checked.data() : elstart(histstart);
-    if (!connect->senddata(pass, histstart * getelsize(), wire,
+    if (!connect->senddata(pass, histstart * getelsize(), elstart(histstart),
                   (histend + 1 - histstart) * getelsize(), histpath)) {
       LOGSTRING("GLU: senddata data.data failed\n");
       return 0;
@@ -117,7 +114,7 @@ int SensorGlucoseData::oldsendhistory(crypt_t *pass, Connect *connect, int ind,
 }
 int SensorGlucoseData::newsendhistory(crypt_t *pass, Connect *connect, int ind,
                                       int sensorindex, bool sendStream,
-                                      int histend, bool wearSource) {
+                                      int histend) {
   int histstart = getinfo()->update[ind].histstart;
   getinfo()->update[ind].changedhistorystart = false;
   LOGGER(
@@ -132,26 +129,21 @@ int SensorGlucoseData::newsendhistory(crypt_t *pass, Connect *connect, int ind,
     } else
       histrealend = histend;
 
-    std::vector<uint8_t> checked;
-    if (wearSource && !captureWearCloneHistory(histstart, histrealend, checked)) return -1;
-    auto wireAt = [&](int pos) -> const uint8_t * {
-      return wearSource ? checked.data() + (pos - histstart) * getelsize() : elstart(pos);
-    };
     std::vector<subdata> vect;
     int tusstart = histstart;
     int pos = histstart;
     for (; pos < histrealend; pos++) {
-      const Glucose *gl = reinterpret_cast<const Glucose *>(wireAt(pos));
+      const Glucose *gl = getglucose(pos);
       if (gl->isStreamed() != sendStream) {
         if (pos > tusstart) {
-          vect.push_back({wireAt(tusstart), tusstart * getelsize(),
+          vect.push_back({elstart(tusstart), tusstart * getelsize(),
                           (pos - tusstart) * getelsize()});
         }
         tusstart = pos + 1;
       }
     }
     if (pos > tusstart) {
-      vect.push_back({wireAt(tusstart), tusstart * getelsize(),
+      vect.push_back({elstart(tusstart), tusstart * getelsize(),
                       (pos - tusstart) * getelsize()});
     }
     if (vect.size()) {
@@ -215,22 +207,7 @@ bool Connect::sendScanCheckpoint(crypt_t *pass, std::string_view statePath,
 //    int histend=sendStream?getStreamendhistory():getendhistory();
 int SensorGlucoseData::updatescan(crypt_t *pass, Connect *connect, int ind,
                                   int sensorindex, bool dotoch,
-                                  int sendstream, bool wearSource) {
-  // Snapshot scan rows before any alternate history/metadata sends. The
-  // checked copy, not the mutable native store, is used on the WCS wire.
-  std::vector<ScanData> checkedScans;
-  int checkedScanEnd = 0, checkedScanStart = 0;
-  if (wearSource) {
-    if (!wearCloneLegacyLaneSafe(ind, false, true, 0, sendstream != 0)) return -1;
-    checkedScanEnd = scancount();
-    if (checkedScanEnd < 0 || static_cast<size_t>(checkedScanEnd) > scans.size()) return -1;
-    checkedScanStart = std::min<uint32_t>(getinfo()->update[ind].scanstart, checkedScanEnd);
-    if (checkedScanEnd > checkedScanStart) {
-      checkedScans.assign(scans.data() + checkedScanStart, scans.data() + checkedScanEnd);
-      for (const auto &row : checkedScans)
-        if (!wearCloneLegacyStockAllowed(row.getmgdL())) return -1;
-    }
-  }
+                                  int sendstream) {
   if (isDexcom()) {
     LOGGER("GLU: DEX updatescan ind=%d sensorindex=%d\n", ind, sensorindex);
     if (!getinfo()->update[ind].siScan) {
@@ -370,14 +347,12 @@ int SensorGlucoseData::updatescan(crypt_t *pass, Connect *connect, int ind,
             memcpy(&endinfo, &getinfo()->endStreamhistory, sizeof(endinfo));
             wrotehistory = oldsendhistory(
                 pass, connect, ind, sensorindex, false,
-                std::max((int)endinfo.endStreamhistory, getScanendhistory()), wearSource);
+                std::max((int)endinfo.endStreamhistory, getScanendhistory()));
           } else {
             wrotehistory = newsendhistory(pass, connect, ind, sensorindex, false,
-                                          getScanendhistory(), wearSource);
+                                          getScanendhistory());
           }
           switch (wrotehistory) {
-          case -1:
-            return -1;
           case 0:
             return 0;
           case 1:
@@ -396,17 +371,16 @@ int SensorGlucoseData::updatescan(crypt_t *pass, Connect *connect, int ind,
           };
         }
 
-        int scanend = wearSource ? checkedScanEnd : getinfo()->scancount;
-        int scanstart = wearSource ? checkedScanStart : getinfo()->update[ind].scanstart;
+        int scanend = getinfo()->scancount;
+        int scanstart = getinfo()->update[ind].scanstart;
         if (scanend > scanstart) {
           if (!did)
             memcpy(infoptr, meminfo.data(), startinfolen);
           LOGAR("GLU: updatescan add scans");
-          if (const struct ScanData *startscans = wearSource ? checkedScans.data() : scans.data()) {
+          if (const struct ScanData *startscans = scans.data()) {
             if (scanpath) {
-              const auto *wireScans = wearSource ? startscans : startscans + scanstart;
-              if (connect->senddata(pass, scanstart, wireScans,
-                           wireScans + (scanend - scanstart), scanpath)) {
+              if (connect->senddata(pass, scanstart, startscans + scanstart,
+                           startscans + scanend, scanpath)) {
                 if (const std::array<uint16_t, 16> *starttrends =
                         trends.data()) {
                   if (trendspath) {

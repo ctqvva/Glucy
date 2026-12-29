@@ -52,20 +52,6 @@ public:
 };
 
 
-// A legacy WCS receiver may accept stock as final before its calibration
-// profile is installed. No positive below-floor stock may enter that wire.
-// Preserve genuine exact 20; precision evidence, not a guessed integer
-// boundary, determines whether a rounded 20 was actually below the floor.
-inline constexpr bool wearCloneLegacyStockAllowed(uint16_t storedMgdl,
-                                                   uint16_t verifiedMgdl10 = 0) {
-  const unsigned stock10 = verifiedMgdl10 ? verifiedMgdl10 : storedMgdl * 10U;
-  return stock10 == 0 || stock10 >= 200;
-}
-
-inline constexpr bool wearCloneLegacyHistoryStockAllowed(uint16_t stock10) {
-  return stock10 == 0 || stock10 >= 200;
-}
-
 // Called under the native poll writer's lock. The network sender only reads
 // this owned range; new peer/native appends do not change its sample count or
 // values. The caller rechecks the exact local ownership receipt after unlock.
