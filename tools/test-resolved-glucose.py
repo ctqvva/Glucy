@@ -72,6 +72,7 @@ def main():
 using namespace std;
 /* WEAR_HISTORY_ORIGIN */
 /* WEAR_SYNCED_PRECISION */
+/* WEAR_CLONE_COMMIT */
 /* NIGHTSCOUT_HISTORY */
 #define LOGGER(...) ((void)0)
 #define LOGAR(...) ((void)0)
@@ -139,6 +140,14 @@ struct SensorGlucoseData {
     }
     string id;
     WearHistoryOrigin wearHistoryOrigin;
+    WearCloneCommitProof wearCloneCommitProof;
+    const ScanData *lastValidStream() const {
+        for (int i = pollcount() - 1; i >= 0; --i)
+            if (polls[i].valid()) return polls + i;
+        return nullptr;
+    }
+    /* NOTE WEAR CLONE COMMIT */
+
     mutable WearSyncedPrecision wearSyncedPrecision;
     NightscoutHistoryProgress nightscoutHistoryProgress;
     string_view getsensordir() const { return id; }
@@ -372,6 +381,10 @@ using libre3stream = streamdata;
     code += "\njint " + extract("g.cpp", "fromjava(getSensorManagedFamilyFromSensorptr)(")
     code = code.replace("/* WEAR_HISTORY_ORIGIN */", (CPP / "wearhistoryorigin.hpp").read_text().replace('#pragma once', ''))
     code = code.replace("/* WEAR_SYNCED_PRECISION */", (CPP / "wearsyncedprecision.hpp").read_text().replace('#pragma once', ''))
+    code = code.replace("/* WEAR_CLONE_COMMIT */", (CPP / "wearclonesource.hpp").read_text().replace('#pragma once', ''))
+    code = code.replace("/* NOTE WEAR CLONE COMMIT */",
+                        extract("SensorGlucoseData.hpp", "void noteWearCloneCommit(time_t timestamp, bool local)"))
+
     code += "\n#define WEAROS\n"
     code += extract("g.cpp", 'extern "C" JNIEXPORT jlong JNICALL fromjava(getdataptr)(')
     code += extract("g.cpp", "static SensorGlucoseData *findSensorByName(")
@@ -663,6 +676,7 @@ int main() {
         // chunk overlaps it, fills older gaps and carries an out-of-window row.
         assert(addGlucoseStreamInternal(&env, start + 8*60, 14.5f, 150, 36,
                                         managed.id.c_str(), true, true));
+        assert(managed.wearCloneCommitProof.matches(start + 8*60));
         shellEnsures = seeds = streamings = 0;
         managed.rawpolls[8].raw = 83;
         managed.temppolls[8] = 360;
@@ -731,6 +745,7 @@ int main() {
         // A fresh watch that has only mirrored retains normal phone revisions.
         assert(importWearGlucoseStreamBatchWithRawTemp(&env, nullptr, &times, &values,
                     &raws, &temps, peer.id.c_str(), false, 0, false) == 1);
+        assert(!peer.wearCloneCommitProof.matches(start + 3600));
         peer.wearHistoryOrigin = WearHistoryOrigin{};
         values[0] = 12;
         assert(importWearGlucoseStreamBatchWithRawTemp(&env, nullptr, &times, &values,
