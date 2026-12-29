@@ -167,7 +167,7 @@ internal fun DataSmoothingSettingsContent(
                         text = stringResource(R.string.data_smoothing_causal_desc),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp),
+                        modifier = Modifier.padding(top = 12.dp),
                     )
                 } else {
                     Spacer(Modifier.height(16.dp))
