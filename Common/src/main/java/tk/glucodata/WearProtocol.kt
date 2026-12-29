@@ -45,6 +45,9 @@ object WearProtocol {
     private val cloneProfiles = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
     internal fun supportsCloneCalibrationProfile(nodeId: String): Boolean = cloneProfiles[nodeId] == true
 
+    private val qualifiedStock = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+    internal fun supportsQualifiedStock(nodeId: String): Boolean = QualifiedSourceStock.ENABLED && qualifiedStock[nodeId] == true
+
     internal val peerReports = reports.asStateFlow()
     // 1.3.3 sent exactly "v:1"; 1.3.4 already advertised repair + app even
     // though its numeric protocol version was unchanged. Silence is not a version.
@@ -56,7 +59,7 @@ object WearProtocol {
     internal fun sentBareV1(nodeId: String?): Boolean = nodeId != null && reports.value[nodeId]?.bareV1 == true
 
     internal fun forgetBareV1(removed: Set<String>) {
-        removed.forEach(cloneProfiles::remove)
+        removed.forEach { node -> cloneProfiles.remove(node); qualifiedStock.remove(node) }
         if (removed.isNotEmpty()) reports.update { peers -> peers.filterNot { (id, peer) -> id in removed && peer.bareV1 } }
     }
 
@@ -149,6 +152,8 @@ object WearProtocol {
                 text.lineSequence().any { it == AUTO_READING_LEASE_CAPABILITY }
             cloneProfiles[nodeId] = version == VERSION &&
                 text.lineSequence().any { it == CLONE_PROFILE_CAPABILITY }
+            qualifiedStock[nodeId] = version == VERSION && cloneProfiles[nodeId] == true &&
+                text.lineSequence().any { it == QualifiedSourceStock.CAPABILITY }
         }
         peerVersion = version
         if (version != VERSION) {
@@ -165,6 +170,7 @@ object WearProtocol {
         directSet.clear()
         autoReadingLease.clear()
         cloneProfiles.clear()
+        qualifiedStock.clear()
         peerVersion = null
     }
 }

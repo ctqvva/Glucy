@@ -206,7 +206,7 @@ class GlucoseRepository {
     ): List<GlucosePoint> {
         val resolvedSerial = preferredSerial?.takeIf { it.isNotBlank() }
         return if (resolvedSerial != null) {
-            historyRepository.getHistoryForDisplaySensor(resolvedSerial, startTime)
+            historyRepository.getHistoryForDisplaySensor(resolvedSerial, startTime, includeQualifiedVisual = true)
         } else {
             historyRepository.getDisplayHistory(null, startTime)
         }

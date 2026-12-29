@@ -31,6 +31,75 @@ object NotificationHistorySource {
         return loadHistory(startTimeMs, false, sensorSerial)
     }
 
+    /** Semantic selected-profile identity, not merely a phone's wire clock. */
+    internal fun wearVisualProfileIdentity(sensor: String?): Pair<String, List<Byte>>? {
+        if (!QualifiedSourceStock.ENABLED) return null
+        if (!Applic.isWearable || sensor.isNullOrBlank()) return null
+        val peer = HistorySyncAccess.wearCloneCompanion() ?: return null
+        val serial = SensorIdentity.canonicalSensorId(sensor) ?: sensor
+        val profile = SyncedWearCalibrationProvider.verifiedQualifiedProfile(serial, peer) ?: return null
+        return peer to (QualifiedSourceStock.profileIdentity(profile)?.toList() ?: return null)
+    }
+
+    /** Visual-only: qualified readings retain measured Auto stock, never masquerade
+     * as native/Room history or a live receipt. The ordinary calibration/smoothing
+     * path then applies the same verified profile once. */
+    @JvmStatic
+    @JvmOverloads
+    fun getWearVisualHistory(startTimeMs: Long, isMmol: Boolean, sensorSerial: String? = null,
+                             nowMs: Long = System.currentTimeMillis()): List<GlucosePoint> {
+        val ordinary = loadHistory(startTimeMs, isMmol, sensorSerial)
+        if (!QualifiedSourceStock.ENABLED || !Applic.isWearable || sensorSerial.isNullOrBlank()) return ordinary
+        // Never attach an exceptional reading to the implicit/default native
+        // slot when a visual lane has not resolved its sensor identity.
+        val serial = resolveSensorSerial(sensorSerial) ?: return ordinary
+        // The qualified representation carries an Auto measurement only. A
+        // Raw-primary view must not apply its separate fit to that value.
+        val mode = CurrentDisplaySource.resolveViewModeForSensor(serial)
+        if (mode == 1 || mode == 3) return ordinary
+        val local = runCatching { SensorOwnershipRuntime.readsLocally(serial) }.getOrDefault(true)
+        val revision = CalibrationAccess.getRevision()
+        val identity = wearVisualProfileIdentity(serial) ?: return ordinary
+        val divisor = if (isMmol) MGDL_PER_MMOL else 1f
+        val qualified = WearQualifiedStockTransfer.history(serial, startTimeMs, nowMs, nowMs).filter { row ->
+            // The ordinary display provider must actually have the same fit
+            // available, not its error/missing-profile stock fallback.
+            val rendered = CalibrationAccess.getCalibratedValue(
+                row.stockMgdl / divisor, row.timestampMs, false, false, serial
+            ) * divisor
+            GlucoseValuePlausibility.isPlausibleMgdl(rendered) &&
+                kotlin.math.abs(rendered - row.resolvedMgdl) <= 0.0501f
+        }
+        if (revision != CalibrationAccess.getRevision() ||
+            wearVisualProfileIdentity(serial) != identity ||
+            local != runCatching { SensorOwnershipRuntime.readsLocally(serial) }.getOrDefault(true)) return ordinary
+        return mergeQualifiedVisualHistory(ordinary, qualified, serial, isMmol, local)
+    }
+
+    /** Native/Room timestamps may be minute-aligned versions of the same
+     * measurement. Preserve them on collision; never move a qualified time. */
+    internal fun mergeQualifiedVisualHistory(
+        ordinary: List<GlucosePoint>,
+        qualified: List<QualifiedSourceStock.Sample>,
+        serial: String,
+        isMmol: Boolean,
+        localOwner: Boolean
+    ): List<GlucosePoint> {
+        if (qualified.isEmpty()) return ordinary
+        val occupied = ordinary.mapTo(HashSet()) { it.timestamp / 60_000L }
+        val newestOrdinary = ordinary.maxOfOrNull { it.timestamp } ?: Long.MIN_VALUE
+        val divisor = if (isMmol) MGDL_PER_MMOL else 1f
+        val added = qualified.asSequence().filter {
+            it.timestampMs / 60_000L !in occupied &&
+                (!localOwner || it.timestampMs < newestOrdinary)
+        }.map { sample ->
+            GlucosePoint(sample.timestampMs, sample.stockMgdl / divisor, 0f).also {
+                it.sensorSerial = serial
+            }
+        }.toList()
+        return (ordinary + added).sortedBy { it.timestamp }
+    }
+
     private fun loadHistory(startTimeMs: Long, isMmol: Boolean, sensorSerial: String?): List<GlucosePoint> {
         val roomHistory = loadRoomHistory(startTimeMs, isMmol, sensorSerial)?.takeIf { it.isNotEmpty() }
         if (roomHistory != null) {

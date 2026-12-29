@@ -221,7 +221,7 @@ Bitmap getArrowBitmap(Float rate) {
 	}
 	
 Bitmap getArrowBitmap() {
-   var glucose = CurrentDisplaySource.resolveCurrent(Notify.glucosetimeout);
+   var glucose = CurrentDisplaySource.resolveQualifiedWearConsumer(Notify.glucosetimeout);
    if(glucose==null) {
      {if(doLog) {Log.d(LOG_ID,"lastglucose()==null");};};
       return getnovalue();
@@ -303,7 +303,7 @@ Bitmap previewbitmap() {
         String value;
         float rate;
         int index;
-        final var glucose = CurrentDisplaySource.resolveCurrent(Notify.glucosetimeout);
+        final var glucose = CurrentDisplaySource.resolveQualifiedWearConsumer(Notify.glucosetimeout);
          var now = System.currentTimeMillis();
         long  time;
         if(glucose != null&&((time = glucose.getTimeMillis())!=0L&&(now-time)<tk.glucodata.Notify.glucosetimeout)) {

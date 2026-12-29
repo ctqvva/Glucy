@@ -8,5 +8,6 @@ internal fun GlucosePoint.toSharedGlucosePoint(): tk.glucodata.GlucosePoint =
         it.sealedDisplayValue = sealedDisplayValue ?: Float.NaN
         it.sealedDisplayViewMode = sealedDisplayViewMode ?: -1
         it.sensorSerial = sensorSerial
+        it.sensorStockRow = source == tk.glucodata.GlucoseReadingSource.SENSOR
         it.uncertainty = uncertainty
     }

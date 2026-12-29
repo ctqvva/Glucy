@@ -37,6 +37,7 @@
 #include "netstuff.hpp"
 #include "Connect.hpp"
 #include "MirrorCalibrationExchange.hpp"
+#include "MirrorQualifiedSourceExchange.hpp"
 //#define LOGGERTAG(...) fprintf(stderr,__VA_ARGS__)
 #define lerrortag(...) lerror("sendcommands: " __VA_ARGS__)
 #define LOGGERTAG(...) LOGGER("sendcommands: " __VA_ARGS__)
@@ -322,6 +323,92 @@ bool Connect::sendStartSendCalibrate(crypt_t *pass,const uint16_t sensorindex) {
     LOGGERTAG("sendStartSendCalibrate getSenderIdent()=%d sensorindex=%hd\n",getSenderIdent(),sensorindex);
     return senduint16(pass,sStartSendCalibrate,sensorindex);
     }
+
+// 0 = connection or application rejection, 1 = batch(es) accepted,
+// 2 = unavailable/legacy/no exportable rows. No legacy poll is changed.
+int Connect::pushQualifiedCloneStock(crypt_t *pass, const char *serial) {
+#ifdef WEAROS
+    if (!pass || !isICE() || !serial || !*serial) return 2;
+    extern std::vector<std::vector<uint8_t>> javaExportQualifiedCloneStock(const char *);
+    if (javaExportQualifiedCloneStock(serial).empty()) return 2;
+    const auto generation = senderConnectionGeneration();
+    const auto stillConnected = [&] {
+        return generation != 0 && isConnectedSender() &&
+               receiverCommandsEnabled.load(std::memory_order_acquire) &&
+               senderConnectionGeneration() == generation;
+    };
+    if (!stillConnected()) return 0;
+    const auto length = static_cast<uint32_t>(qualified_clone::capability.size());
+    auto probe = [&](const std::string &path) {
+        const size_t bytes = aligner<4>(static_cast<int>(sizeof(askfile) + path.size() + 1));
+        std::vector<uint8_t> command(bytes, 0);
+        auto *ask = reinterpret_cast<askfile *>(command.data());
+        ask->com = saskfile;
+        ask->namelen = static_cast<uint16_t>(path.size() + 1);
+        ask->off = 0;
+        ask->len = length;
+        memcpy(ask->name, path.c_str(), path.size() + 1);
+        if (!s_noacksendcommand(pass, command.data(), static_cast<int>(command.size())))
+            return 0;
+        auto reply = receivedataonly_s(pass, static_cast<int>(length));
+        if (!reply || !stillConnected()) return 0;
+        if (reply->len != static_cast<int32_t>(length) ||
+            memcmp(reply->data, qualified_clone::capability.data(), length) != 0)
+            return 2;
+        return 1;
+    };
+    const int capability = probe(std::string(qualified_clone::capabilityPath));
+    if (capability != 1) return capability;
+    const std::string lanePath = std::string(qualified_clone::lanePrefix) + serial;
+    if (qualified_clone::laneSerial(lanePath).empty()) return 2;
+    const int lane = probe(lanePath);
+    if (lane != 1) return lane;
+    // Export again after a potentially slow probe. Kotlin is the selected
+    // source authority and constructs immutable exact, durable batches.
+    extern std::string javaExportCalibrationProfile(const char *);
+    const auto profile = javaExportCalibrationProfile(serial);
+    if (profile.empty()) return 2;
+    const auto profilePath = std::string("mirror/calibration/") + serial + ".json";
+    if (!pushMirrorCalibrationProfile(pass, profilePath, profile) || !stillConnected())
+        return 0;
+    auto batches = javaExportQualifiedCloneStock(serial);
+    if (batches.empty()) return 2;
+    if (batches.size() > qualified_clone::maximumBatches) return 0;
+    int did = 2;
+    for (size_t index = 0; index < batches.size(); ++index) {
+        const auto &batch = batches[index];
+        if (!stillConnected() ||
+            !qualified_clone::validBatch(qualified_clone::batchPath, 0, batch.size()))
+            return 0;
+        // The atomic receiver commit precedes the existing file ACK. Cache
+        // exact payload/profile only after that ACK, in this generation.
+        // Kotlin partitions the export into fixed time buckets.
+        const std::string cacheKey = std::string(serial) + ":" + std::to_string(index);
+        const std::string_view bytes(reinterpret_cast<const char *>(batch.data()), batch.size());
+        bool stale = false;
+        const auto delivered = cloneQualifiedStock.deliver(
+            // The exact batch includes its profile digest. No need to
+            // duplicate the full profile JSON for every cached batch.
+            generation, cacheKey, qualified_clone::batchPath, bytes,
+            [&] { return stillConnected() ? generation : uint64_t{0}; },
+            [&] {
+                // Reconfirm only uncached batches immediately before
+                // sending. Do not reread the entire history for ACKed rows.
+                if (!stillConnected()) return false;
+                const auto current = javaExportQualifiedCloneStock(serial);
+                stale = javaExportCalibrationProfile(serial) != profile ||
+                    std::find(current.begin(), current.end(), batch) == current.end();
+                return !stale && senddata(pass, 0, batch.data(), static_cast<int>(batch.size()),
+                                          qualified_clone::batchPath) && stillConnected();
+            });
+        if (!delivered) return stale ? 2 : 0;
+        if (delivered == 1) did = 1;
+    }
+    return did;
+#else
+    return 2;
+#endif
+}
 
 int Connect::pushMirrorCalibrationProfile(crypt_t *pass, std::string_view path,
                                           std::string_view json) {

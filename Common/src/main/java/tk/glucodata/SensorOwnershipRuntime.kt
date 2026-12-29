@@ -721,6 +721,14 @@ object SensorOwnershipRuntime {
             System.currentTimeMillis() - receipt.arrivalTimeMs in 0L..maxAgeMs
     }
 
+    /** Typed rows preserve the complete measurement timestamp. No second- or
+     * minute-based proof may promote a different historical sample to live. */
+    internal fun hasRecentExactLocalReading(serial: String, sampleMs: Long, maxAgeMs: Long): Boolean {
+        val receipt = localReadingSeenAt[key(serial)]?.takeIf(::currentRadioReceipt) ?: return false
+        return receipt.sampleTimeMs == sampleMs &&
+            System.currentTimeMillis() - receipt.arrivalTimeMs in 0L..maxAgeMs
+    }
+
     /** Setup ACK may bypass transfer only for actual fresh local acquisition,
      * not the provisional GATT-only warmup/connection ownership word. */
     internal fun hasFreshLocalReadingProof(serial: String): Boolean = freshLocalReadingSample(serial) != null

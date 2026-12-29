@@ -1,3 +1,4 @@
+#include "../net/MirrorQualifiedSourceExchange.hpp"
 #include "curve.hpp"
 #include "fromjava.h"
 #include "sensoren.hpp"
@@ -110,6 +111,8 @@ jmethodID jdoglucose = nullptr, jupdateDevices = nullptr,
           jbluetoothEnabled = nullptr, jspeak = nullptr, jresetWearOS = nullptr,
           jbluePermission = nullptr;
 static jclass JNIHistorySyncAccess = nullptr;
+static jmethodID jqualifiedCloneExport = nullptr, jqualifiedCloneAccept = nullptr,
+                 jqualifiedCloneCanAccept = nullptr, jqualifiedCloneEnabled = nullptr;
 static jmethodID jwearCloneLaneAllowed = nullptr,
                  jhistoryRefreshManagedPresentationLifecycle = nullptr,
                  jhistoryMarkCloneSensor = nullptr,
@@ -315,6 +318,18 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
     if (cl) {
       JNIHistorySyncAccess = (jclass)env->NewGlobalRef(cl);
       env->DeleteLocalRef(cl);
+      jqualifiedCloneEnabled = env->GetStaticMethodID(JNIHistorySyncAccess,
+          "qualifiedCloneStockEnabled", "()Z");
+      if (env->ExceptionCheck()) env->ExceptionClear();
+      jqualifiedCloneExport = env->GetStaticMethodID(JNIHistorySyncAccess,
+          "exportQualifiedCloneStockBatches", "(Ljava/lang/String;)[[B");
+      if (env->ExceptionCheck()) env->ExceptionClear();
+      jqualifiedCloneAccept = env->GetStaticMethodID(JNIHistorySyncAccess,
+          "acceptQualifiedCloneStockBatch", "([BLjava/lang/String;)Z");
+      if (env->ExceptionCheck()) env->ExceptionClear();
+      jqualifiedCloneCanAccept = env->GetStaticMethodID(JNIHistorySyncAccess,
+          "canAcceptQualifiedCloneStock", "(Ljava/lang/String;Ljava/lang/String;)Z");
+      if (env->ExceptionCheck()) env->ExceptionClear();
       jwearCloneLaneAllowed = env->GetStaticMethodID(
           JNIHistorySyncAccess, "maySendWearCloneLane", "(Ljava/lang/String;JI)Z");
       if (env->ExceptionCheck()) env->ExceptionClear();
@@ -1198,6 +1213,103 @@ bool javaReceiveCloneRecoveryCommit(const uint8_t *bytes, size_t size,
   env->DeleteLocalRef(input);
   if (env->ExceptionCheck()) {
     LOGAR("javaReceiveCloneRecoveryCommit exception");
+    env->ExceptionClear();
+    return false;
+  }
+  return accepted;
+}
+
+bool javaQualifiedCloneStockBridgeReady() {
+  if (!JNIHistorySyncAccess || !jqualifiedCloneAccept || !jqualifiedCloneExport ||
+      !jqualifiedCloneCanAccept || !jqualifiedCloneEnabled) return false;
+  JNIEnv *env = getenv();
+  if (!env) return false;
+  const bool enabled = env->CallStaticBooleanMethod(JNIHistorySyncAccess, jqualifiedCloneEnabled);
+  if (env->ExceptionCheck()) {
+    env->ExceptionClear();
+    return false;
+  }
+  return enabled;
+}
+
+bool javaCanAcceptQualifiedCloneStock(const char *serial, const char *identity) {
+  if (!javaQualifiedCloneStockBridgeReady() || !serial || !*serial || !identity || !*identity)
+    return false;
+  JNIEnv *env = getenv();
+  if (!env) return false;
+  jstring sensor = env->NewStringUTF(serial);
+  jstring source = sensor && !env->ExceptionCheck() ? env->NewStringUTF(identity) : nullptr;
+  bool accepted = false;
+  if (sensor && source && !env->ExceptionCheck())
+    accepted = env->CallStaticBooleanMethod(
+        JNIHistorySyncAccess, jqualifiedCloneCanAccept, sensor, source);
+  if (sensor) env->DeleteLocalRef(sensor);
+  if (source) env->DeleteLocalRef(source);
+  if (env->ExceptionCheck()) {
+    env->ExceptionClear();
+    return false;
+  }
+  return accepted;
+}
+
+std::vector<std::vector<uint8_t>> javaExportQualifiedCloneStock(const char *serial) {
+  std::vector<std::vector<uint8_t>> result;
+  if (!serial || !*serial || !javaQualifiedCloneStockBridgeReady()) return result;
+  JNIEnv *env = getenv();
+  if (!env) return result;
+  jstring sensor = env->NewStringUTF(serial);
+  if (!sensor || env->ExceptionCheck()) {
+    env->ExceptionClear();
+    return result;
+  }
+  auto array = static_cast<jobjectArray>(env->CallStaticObjectMethod(
+      JNIHistorySyncAccess, jqualifiedCloneExport, sensor));
+  env->DeleteLocalRef(sensor);
+  if (env->ExceptionCheck() || !array) {
+    env->ExceptionClear();
+    return result;
+  }
+  const jsize count = env->GetArrayLength(array);
+  bool ok = count >= 0 && static_cast<size_t>(count) <= qualified_clone::maximumBatches;
+  for (jsize i = 0; ok && i < count; ++i) {
+    auto entry = static_cast<jbyteArray>(env->GetObjectArrayElement(array, i));
+    if (env->ExceptionCheck() || !entry) {
+      ok = false;
+      break;
+    }
+    const jsize bytes = env->GetArrayLength(entry);
+    if (bytes <= 0 || static_cast<size_t>(bytes) > qualified_clone::maximumBatchBytes) {
+      ok = false;
+    } else {
+      auto &record = result.emplace_back(static_cast<size_t>(bytes));
+      env->GetByteArrayRegion(entry, 0, bytes, reinterpret_cast<jbyte *>(record.data()));
+      if (env->ExceptionCheck()) ok = false;
+    }
+    env->DeleteLocalRef(entry);
+  }
+  env->DeleteLocalRef(array);
+  if (!ok || env->ExceptionCheck()) {
+    env->ExceptionClear();
+    result.clear();
+  }
+  return result;
+}
+
+bool javaAcceptQualifiedCloneStock(const uint8_t *bytes, size_t size, const char *identity) {
+  if (!javaQualifiedCloneStockBridgeReady() || !bytes || !size ||
+      size > qualified_clone::maximumBatchBytes || !identity || !*identity)
+    return false;
+  JNIEnv *env = getenv();
+  if (!env) return false;
+  jbyteArray input = newCloneRecoveryByteArray(env, bytes, size);
+  jstring source = env->NewStringUTF(identity);
+  bool accepted = false;
+  if (input && source && !env->ExceptionCheck())
+    accepted = env->CallStaticBooleanMethod(
+        JNIHistorySyncAccess, jqualifiedCloneAccept, input, source);
+  if (input) env->DeleteLocalRef(input);
+  if (source) env->DeleteLocalRef(source);
+  if (env->ExceptionCheck()) {
     env->ExceptionClear();
     return false;
   }

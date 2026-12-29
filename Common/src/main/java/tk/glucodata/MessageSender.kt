@@ -773,6 +773,22 @@ companion object {
         return targets.all { node -> sender.nameSendMessageResult(node.id, messagePath, data, timeoutSeconds = timeoutSeconds) }
     }
 
+    /** Same sync2 channel, request/response semantics for the qualified
+     * envelope. A positive payload is an application-level durable ACK, not
+     * the sendMessage transport completion used by ordinary history. */
+    internal fun sendQualifiedStockAwait(nodeId: String, data: ByteArray): Boolean {
+        if (!QualifiedSourceStock.ENABLED || !outgoingAllowed() ||
+            !WearProtocol.supportsQualifiedStock(nodeId)) return false
+        val sender = messagesender ?: return false
+        if (sender.nodes?.any { it.id == nodeId } != true) return false
+        return runCatching {
+            com.google.android.gms.tasks.Tasks.await(
+                sender.messageClient.sendRequest(nodeId, WearMessagePath.SYNC2_CHUNK.wire, data),
+                5L, java.util.concurrent.TimeUnit.SECONDS,
+            ).contentEquals(byteArrayOf(1))
+        }.getOrDefault(false)
+    }
+
     internal fun sendHistoryRepairTo(nodeId: String, path: WearMessagePath, data: ByteArray): Boolean {
         if (!outgoingAllowed()) return false
         val sender = messagesender ?: return false

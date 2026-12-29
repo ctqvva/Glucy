@@ -66,7 +66,28 @@ object HistorySyncAccess {
 
     internal fun clearWearCloneCompanionReceipt(serial: String) {
         cloneRelayReceipts.clear(cloneRelayKey(serial))
+        WearQualifiedStockTransfer.clearReceipt(serial)
     }
+
+    /** JNI: typed exceptional stock travels as its own qualified source,
+     * not as a native glucose row in legacy Clone streams. */
+    @JvmStatic
+    fun qualifiedCloneStockEnabled(): Boolean = QualifiedSourceStock.ENABLED
+
+    @JvmStatic
+    fun exportQualifiedCloneStockBatches(serial: String): Array<ByteArray> =
+        runCatching { QualifiedCloneStockBridge.exportBatches(serial) }.getOrDefault(emptyArray())
+
+    @JvmStatic
+    fun canAcceptQualifiedCloneStock(serial: String, authenticatedSource: String): Boolean =
+        runCatching { QualifiedCloneStockBridge.canAccept(serial, authenticatedSource) }.getOrDefault(false)
+
+    @JvmStatic
+    fun acceptQualifiedCloneStockBatch(data: ByteArray, authenticatedSource: String): Boolean =
+        runCatching { QualifiedCloneStockBridge.acceptBatch(data, authenticatedSource) }.getOrDefault(false)
+
+    internal fun normalCompanionReceipt(serial: String): Long? =
+        cloneRelayReceipts.sample(cloneRelayKey(serial), wearCloneCompanion())
 
     /** Native publication requires exact matching source provenance. Importing
      * paired-phone samples is never a local BLE receipt or an ownership claim. */

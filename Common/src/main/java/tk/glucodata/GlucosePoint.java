@@ -21,6 +21,8 @@ public class GlucosePoint {
     public int sealedDisplayViewMode = -1;
     /** The sensor that produced this reading, when known. */
     public String sensorSerial;
+    /** True only when the Room adapter identifies a sensor-source row. Not a live receipt. */
+    public boolean sensorStockRow;
     /** Auto-lane interval, in the same unit as value; absent for stock readings. */
     public GlucoseUncertainty uncertainty;
 

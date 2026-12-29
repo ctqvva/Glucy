@@ -39,6 +39,8 @@ class Connect {
     // The file acknowledgement is not proof of durable application by the
     // peer. Re-offer a stable profile periodically while this session stays up.
     CloneAcknowledgedDelivery<64, 16 * 1024, 15 * 60> cloneCalibrationProfiles;
+    // Same exact ACK cache as profiles, but bounded typed stock batches.
+    CloneAcknowledgedDelivery<128, 64 * 1024> cloneQualifiedStock;
     CloneSessionCooldown<256> cloneCalibrationPulls;
     CloneAcknowledgedDelivery<1, static_cast<size_t>(INT32_MAX)> cloneJournalSnapshot;
 protected:
@@ -89,6 +91,7 @@ virtual int setindex(int index) {
     void resetCloneDeliveryCaches() {
         cloneCheckpoints.reset();
         cloneCalibrationProfiles.reset();
+        cloneQualifiedStock.reset();
         cloneCalibrationPulls.reset();
         cloneJournalSnapshot.reset();
     }
@@ -106,6 +109,7 @@ virtual int setindex(int index) {
     bool sendStartSendCalibrate(crypt_t *pass,const uint16_t sensorindex);
     int pushMirrorCalibrationProfile(crypt_t *pass, std::string_view path,
                                      std::string_view json);
+    int pushQualifiedCloneStock(crypt_t *pass, const char *serial);
     int pushCloneJournalSnapshot(crypt_t *pass, std::string_view json);
     int pullMirrorCalibrationProfile(crypt_t *pass, std::string_view serial,
                                      bool activeSensor = true);

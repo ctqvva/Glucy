@@ -289,6 +289,10 @@ object WearGlucoseStore {
         // native happens to call "main".
         val sensor = WearSensorSelection.resolve()
         val calibrationRevision = CalibrationAccess.getRevision()
+        val visualLanes = if (tk.glucodata.QualifiedSourceStock.ENABLED)
+            (listOfNotNull(sensor) + runCatching { WearSensorSelection.peers() }.getOrDefault(emptyList())).distinct()
+        else emptyList()
+        val visualProfiles = visualLanes.associateWith(NotificationHistorySource::wearVisualProfileIdentity)
         // The mode belongs to the sensor being displayed; resolving it from
         // whatever native called "main" showed one sensor's readings under
         // another's mode as soon as the user pinned a second sensor.
@@ -296,7 +300,7 @@ object WearGlucoseStore {
         if (Log.doLog) Log.i(TAG, "selection ${WearSensorSelection.selected()} primary=$sensor mode=$viewMode")
         val isRawMode = viewMode == 1 || viewMode == 3
         val rawPoints = runCatching {
-            NotificationHistorySource.getDisplayHistory(horizonStart, isMmol, sensor)
+            NotificationHistorySource.getWearVisualHistory(horizonStart, isMmol, sensor)
         }.getOrDefault(emptyList())
             .filter { it.timestamp in horizonStart..now && it.value.isFinite() && it.value > 0f }
         val anchors = runCatching {
@@ -318,6 +322,12 @@ object WearGlucoseStore {
             calibrationCaches.keys.retainAll { key -> live.any { key.startsWith("$it|") } }
         }
 
+        if (tk.glucodata.QualifiedSourceStock.ENABLED &&
+            (CalibrationAccess.getRevision() != calibrationRevision ||
+                visualLanes.associateWith(NotificationHistorySource::wearVisualProfileIdentity) != visualProfiles)) {
+            reloadPending = true
+            return
+        }
         _snapshot.value = Snapshot(
             points = points,
             readings = readings,
@@ -346,7 +356,7 @@ object WearGlucoseStore {
             val viewMode = viewModeFor(peer)
             val isRawMode = viewMode == 1 || viewMode == 3
             val raw = runCatching {
-                NotificationHistorySource.getDisplayHistory(from, isMmol, peer)
+                NotificationHistorySource.getWearVisualHistory(from, isMmol, peer)
             }.getOrDefault(emptyList())
                 .filter { it.timestamp in from..now && it.value.isFinite() && it.value > 0f }
             if (Log.doLog) {
@@ -396,7 +406,7 @@ object WearGlucoseStore {
 
         val revision = runCatching { CalibrationAccess.getRevision() }.getOrDefault(0L)
         val cacheId = "${sensor.orEmpty()}|$isRawMode"
-        val key = "$cacheId|$revision|$isMmol"
+        val key = "$cacheId|$revision|$isMmol|${NotificationHistorySource.wearVisualProfileIdentity(sensor)}"
         val cache = synchronized(calibrationCaches) {
             val existing = calibrationCaches[cacheId]
             if (existing == null || existing.key != key || existing.auto.size + existing.raw.size > CALIBRATION_CACHE_MAX) {

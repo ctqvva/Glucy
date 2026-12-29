@@ -47,6 +47,9 @@ public    void handlealarm() {
         if(wastime==0L) {
             wastime=Natives.lastglucosetime();
             }
+        // A newly accepted qualified primary source is real reception, not a
+        // BLE ownership proof. Its exact loss timestamp is kept separately.
+        wastime = Math.max(wastime, WearQualifiedStockTransfer.primaryLossTime());
         final long tryagain = nu + Notify.glucosetimeout;
         long nexttime=tryagain;
 
@@ -60,7 +63,7 @@ public    void handlealarm() {
                     if(doLog) {Log.i(LOG_ID, "handlealarm alarm");};
                     long lasttime=Natives.lastglucosetime( );
                     if(lasttime!=0L)
-                        wastime=lasttime;
+                        wastime=Math.max(lasttime, WearQualifiedStockTransfer.primaryLossTime());
                     // A suppressed outage remains pending for the next scheduled check.
                     saidloss = Notify.onenot.lossalarm(wastime);
                     }

@@ -52,7 +52,9 @@ class MessageReceiver: WearableListenerService() {
     }
 
     override fun onRequest(nodeId: String, path: String, data: ByteArray): Task<ByteArray>? =
-        if (!isWearable && path == WearForecast.PATH && MessageSender.outgoingAllowed()) {
+        if (path == WearMessagePath.SYNC2_CHUNK.wire && WearQualifiedStockTransfer.isEnvelope(data)) {
+            WearSync2.onQualifiedRequest(data, nodeId)
+        } else if (!isWearable && path == WearForecast.PATH && MessageSender.outgoingAllowed()) {
             WearForecastTransport.respond(data)
         } else if (isWearable && path == WearReceipts.PATH && data.isEmpty()) {
             com.google.android.gms.tasks.Tasks.forResult(WearReceipts.reply(nodeId))

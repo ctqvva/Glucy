@@ -2196,6 +2196,13 @@ public:
     if (newfirst >= 0 && !wearCloneSource)
       firstsensor = newfirst;
     failed.active = false;
+    // Do not let an optional, rejected typed transfer starve normal lanes
+    // or prevent the ordinary roster/cursors from being committed first.
+    if (wearCloneSource && upstream) {
+      const auto typed = sendQualifiedCloneLanes(pass, connect);
+      if (!typed) return did & 0x4;
+      did |= typed;
+    }
     return did;
   }
 
@@ -2259,7 +2266,31 @@ public:
         did |= subdid;
       }
     }
+    if (wearCloneSource && streaming) {
+      const auto typed = sendQualifiedCloneLanes(pass, connect);
+      if (!typed) return 0;
+      did |= typed;
+    }
     return did;
+  }
+
+  int sendQualifiedCloneLanes(crypt_t *pass, Connect *connect) {
+#ifdef WEAROS
+    int did = 2;
+    // No ordinary native terminal is required: qualified readings remain
+    // in the typed store. Kotlin checks exact, independent source authority.
+    for (int i = last(); i >= 0; --i) {
+      if (sensorlist()[i].wasRemovedByUser()) continue;
+      const auto *serial = shortsensorname_chars(i);
+      if (!serial || !*serial) continue;
+      const int accepted = connect->pushQualifiedCloneStock(pass, serial);
+      if (!accepted) return 0; // application rejection closes this transport
+      did |= accepted;
+    }
+    return did;
+#else
+    return 2;
+#endif
   }
 
   int updatescanss(crypt_t *pass, Connect *connect, const int ind,

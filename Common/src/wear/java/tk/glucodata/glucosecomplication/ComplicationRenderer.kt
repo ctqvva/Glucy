@@ -392,7 +392,7 @@ internal object ComplicationRenderer {
     // hours of history for itself. They are all drawing the same window at the
     // same instant, so the read is shared for a few seconds.
     private const val SPARK_CACHE_MS = 5_000L
-    private data class SparkCacheKey(val sensor: String?, val isMmol: Boolean, val raw: Boolean, val windowMs: Long, val minutes: Int, val interval: Int, val causal: Boolean)
+    private data class SparkCacheKey(val sensor: String?, val isMmol: Boolean, val raw: Boolean, val windowMs: Long, val minutes: Int, val interval: Int, val causal: Boolean, val calibrationRevision: Long, val profile: Pair<String, List<Byte>>?)
     private data class SparkCacheEntry(val at: Long, val points: List<GlucosePoint>)
     private val sparkCache = mutableMapOf<SparkCacheKey, SparkCacheEntry>()
     private val sparkCacheLock = Any()
@@ -448,7 +448,9 @@ internal object ComplicationRenderer {
         val minutes = tk.glucodata.DataSmoothing.graphSmoothingMinutes(context)
         val interval = tk.glucodata.DataSmoothing.graphCollapseMinutes(context)
         val causal = minutes > 0 && tk.glucodata.DataSmoothing.useCausalFilter(context)
-        val key = SparkCacheKey(sensor, isMmol, lane, windowMs, minutes, interval, causal)
+        val revision = if (tk.glucodata.QualifiedSourceStock.ENABLED) tk.glucodata.CalibrationAccess.getRevision() else 0L
+        val profile = NotificationHistorySource.wearVisualProfileIdentity(sensor)
+        val key = SparkCacheKey(sensor, isMmol, lane, windowMs, minutes, interval, causal, revision, profile)
         val generation = synchronized(sparkCacheLock) {
             sparkCache.entries.removeAll { now - it.value.at !in 0 until SPARK_CACHE_MS }
             sparkCache[key]?.let { return it.points }
@@ -457,7 +459,7 @@ internal object ComplicationRenderer {
         val from = now - windowMs
         val points = runCatching {
             val start = if (causal) from - tk.glucodata.CausalGlucoseFilter.WINDOW_MS else from
-            val history = NotificationHistorySource.getDisplayHistory(start, isMmol, sensor)
+            val history = NotificationHistorySource.getWearVisualHistory(start, isMmol, sensor)
                 .filter { it.timestamp in start..now }
             val calibrated = if (causal) {
                 tk.glucodata.ui.WearGlucoseStore.displayLane(history, sensor, lane, isMmol, minutes, interval, true)
@@ -481,6 +483,9 @@ internal object ComplicationRenderer {
                 }
         }.getOrDefault(emptyList())
         val smoothed = applySealedSparkValues(if (causal) points else smooth(points))
+        if (tk.glucodata.QualifiedSourceStock.ENABLED &&
+            (revision != tk.glucodata.CalibrationAccess.getRevision() ||
+                profile != NotificationHistorySource.wearVisualProfileIdentity(sensor))) return emptyList()
         synchronized(sparkCacheLock) {
             if (generation == sparkGeneration) sparkCache[key] = SparkCacheEntry(now, smoothed)
         }

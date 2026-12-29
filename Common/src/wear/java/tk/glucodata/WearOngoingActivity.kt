@@ -132,7 +132,7 @@ object WearOngoingActivity : OngoingNotification {
     }
 
     private fun statusText(context: Context): String =
-        runCatching { CurrentDisplaySource.resolveCurrent()?.primaryStr }
+        runCatching { CurrentDisplaySource.resolveQualifiedWearConsumer()?.primaryStr }
             .getOrNull()
             ?.takeIf { it.isNotBlank() }
             ?: context.getString(R.string.novalue)

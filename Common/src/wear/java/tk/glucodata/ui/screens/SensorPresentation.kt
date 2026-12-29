@@ -148,7 +148,8 @@ internal fun loadWearSensorPresentation(sensorId: String, nowMs: Long): WearSens
             nowMs - 30L * DateUtils.DAY_IN_MILLIS,
             managedReading?.coerceAtMost(nowMs)?.minus(Notify.glucosetimeout) ?: 0L,
         )
-        NotificationHistorySource.getDisplayHistory(historyStart, false, sensorId)
+        (if (readsLocally) NotificationHistorySource.getDisplayHistory(historyStart, false, sensorId)
+            else NotificationHistorySource.getWearVisualHistory(historyStart, false, sensorId, nowMs))
             // A retained future-dated row after clock correction must not mask
             // the freshest usable reading. Leave the stored chronology intact.
             .lastOrNull { it.timestamp in usableTimes }?.timestamp

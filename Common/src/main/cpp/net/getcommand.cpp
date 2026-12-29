@@ -404,6 +404,7 @@ static bool mergeMirrorPollHoles(std::string_view path, int fp, uint32_t offset,
 }
 
 #include "MirrorCalibrationExchange.hpp"
+#include "MirrorQualifiedSourceExchange.hpp"
 static constexpr std::string_view mirrorIobSnapshotPath = "mirror/iob.json";
 static constexpr std::string_view mirrorJournalSnapshotPath = "mirror/journal.json";
 static constexpr std::string_view cloneRecoveryPrefix = "mirror/backfill/";
@@ -968,6 +969,32 @@ extern                bool updateDevices() ;
                 return {-1,0};
                 }
             const std::string_view path(ask->name, ask->namelen - 1);
+            if (qualified_clone::owns(path)) {
+                extern bool javaQualifiedCloneStockBridgeReady();
+                if (!ctx || !host->haspass() || !host->ICE || cloneConnectionIdentity.empty() ||
+                    !javaQualifiedCloneStockBridgeReady() ||
+                    !qualified_clone::validRead(path, ask->off, ask->len))
+                    return {-1,0};
+                const int bytes = aligner<alignof(dataonly)>(
+                    sizeof(dataonly) + qualified_clone::capability.size());
+                std::vector<uint8_t> response(bytes, 0);
+                auto *answer = reinterpret_cast<dataonly *>(response.data());
+                const auto serial = qualified_clone::laneSerial(path);
+                extern bool javaCanAcceptQualifiedCloneStock(const char *, const char *);
+                const bool ready = serial.empty() || javaCanAcceptQualifiedCloneStock(
+                    std::string(serial).c_str(), cloneConnectionIdentity.c_str());
+                // An unsupported/unregistered lane is a normal negative
+                // preflight response, not a connection failure.
+                answer->len = -1;
+                if (ready) {
+                    answer->len = static_cast<int32_t>(qualified_clone::capability.size());
+                    memcpy(answer->data, qualified_clone::capability.data(),
+                           qualified_clone::capability.size());
+                }
+                it += comlen;
+                ret = r_noacksendcommand(ctx, response.data(), bytes);
+                break;
+            }
             const CloneRecoveryPathKind recoveryKind = classifyCloneRecoveryPath(path);
             if (!isAuthenticatedCloneRecovery(host, ctx, recoveryKind) ||
                 (recoveryKind != CloneRecoveryPathKind::none &&
@@ -1024,6 +1051,24 @@ extern                bool updateDevices() ;
                 LOGARTAG("invalid fileonce structure");
                 return {-1,0};
                 }
+            if (qualified_clone::owns(validated.path)) {
+                extern bool javaAcceptQualifiedCloneStock(const uint8_t *, size_t, const char *);
+                const size_t expectedWireBytes = (validated.structuredBytes + 3U) & ~size_t{3U};
+                if (!ctx || !host->haspass() || !host->ICE || cloneConnectionIdentity.empty() ||
+                    gegs->nr != 1 || gegs->dowith != 0 ||
+                    expectedWireBytes != static_cast<size_t>(gegs->totlen) ||
+                    gegs->gegs[0].len < 0 ||
+                    validated.payloadBytes != static_cast<size_t>(gegs->gegs[0].len) ||
+                    !qualified_clone::validBatch(validated.path, gegs->gegs[0].off,
+                                                  validated.payloadBytes))
+                    return {-1,0};
+                it += comlen;
+                // A failed application commit returns before the subsequent
+                // sack command. Never acknowledge reception as storage.
+                ret = javaAcceptQualifiedCloneStock(validated.payload, validated.payloadBytes,
+                                                    cloneConnectionIdentity.c_str());
+                break;
+            }
             const CloneRecoveryPathKind recoveryKind =
                 classifyCloneRecoveryPath(validated.path);
             if (!isAuthenticatedCloneRecovery(host, ctx, recoveryKind) ||

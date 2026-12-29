@@ -193,6 +193,71 @@ class WearSyncedExchangeTests {
         }
     }
 
+    /** #1342: real Room's source row and a separate calibrated display result
+     * must become an explicitly typed row, not pass the legacy triple gate. */
+    @Test fun acceptedStockWithValidResolvedPhoneReadingRequiresQualifiedTransport() {
+        val serial = b
+        val sample = now * 1000L
+        val lowStock = 14.4f
+        val controlStock = 110f
+        fun save(lane: String, value: Float, source: String = GlucoseReadingSource.SENSOR, stamp: Long = sample) =
+            runBlocking(Dispatchers.IO) { HistoryRepository().storeReading(stamp, value, 0f, 0f, lane, source) }
+        save(a, controlStock)
+        save(b, lowStock)
+        save(b, 15f, GlucoseReadingSource.IMPORT, sample - 120_000L)
+        save(b, .8f, stamp = sample - 60_000L)
+        NativeInputs.nativeHistory = longArrayOf(now - 120L, 150, 0, now - 60L, 8, 0, now, 140, 0)
+        val profile = WearCalibrationPayload(
+            serial, 1, false, false,
+            WearCalibrationMode(doubleArrayOf(100.0, 170.0, (sample - 3_600_000L).toDouble())),
+            WearCalibrationMode(DoubleArray(0)),
+            mirrorProfileJson = """{"v":1}""",
+        )
+        fun corrected(value: Float, timestamp: Long) =
+            SyncedWearCalibrationProvider.calibrateWithPayload(value, timestamp, false, 1f, profile)
+        val old = CalibrationAccess::class.java.getDeclaredField("provider").apply { isAccessible = true }
+        val previous = old.get(null)
+        CalibrationAccess.register(object : CalibrationProvider {
+            override fun hasActiveCalibration(isRawMode: Boolean, sensorId: String?) =
+                !isRawMode && sensorId == serial
+            override fun getCalibratedValue(value: Float, timestamp: Long, isRawMode: Boolean,
+                                            emitDiagnostics: Boolean, sensorId: String?) =
+                if (hasActiveCalibration(isRawMode, sensorId)) corrected(value, timestamp) else value
+        })
+        try {
+            val p = NotificationHistorySource.getRawHistory(sample - 1000, serial).single()
+            assertEquals(sample, p.timestamp)
+            assertEquals(lowStock, p.value, .001f)
+            val phone = requireNotNull(CurrentDisplaySource.resolveIncomingReading(
+                LiveReadingLanes.stock(p.value, Float.NaN), 0f, p.timestamp, serial,
+                preferIncomingSample = true,
+            ))
+            assertEquals(sample, phone.timeMillis)
+            assertEquals(corrected(lowStock, sample), phone.primaryValue, .01f)
+            assertTrue(GlucoseValuePlausibility.isPlausibleMgdl(phone.primaryValue))
+            assertFalse(GlucoseValuePlausibility.isPlausibleMgdl(p.value))
+            fun sent(lane: String) = WearSync2.phoneLiveTailForSend(
+                lane, now - 300L, WearTailPushCoalescer(45_000L), System.currentTimeMillis(), 0L, {},
+            ).orEmpty().map { it.timestamp }
+            assertEquals("independent control lane", listOf(sample), sent(a))
+            assertTrue("ordinary peers must not see the unqualified stock", sent(serial).isEmpty())
+            val rows = NotificationHistorySource.getRawHistory(sample - 300_000L, serial)
+            val qualified = QualifiedSourceStockProducer.select(
+                rows, NativeInputs.nativeHistory, roomId(serial), sample - 300_000L, sample,
+                profile, ::corrected,
+            )
+            assertEquals("only the exact physical source row", listOf(sample), qualified.map { it.timestampMs })
+            assertEquals(lowStock, qualified.single().stockMgdl, .001f)
+            assertEquals(phone.primaryValue, qualified.single().resolvedMgdl, .051f)
+            assertTrue(QualifiedSourceStockProducer.select(
+                rows, NativeInputs.nativeHistory, roomId(serial), sample - 300_000L, sample,
+                profile.copy(mirrorProfileJson = null), ::corrected,
+            ).isEmpty())
+        } finally {
+            old.set(null, previous)
+        }
+    }
+
     @Test fun normalizedRoomHistoryIsNotWithheldOrPromotedAndRetryStopsWhenOwnershipEnds() {
         val serial = b
         val key = serial.lowercase()

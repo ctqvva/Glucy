@@ -240,6 +240,15 @@ object SyncedWearCalibrationProvider : CalibrationProvider {
         return profile
     }
 
+    /** A Wear-qualified row may only use the exact profile verified for the
+     * currently selected source, never the main sensor or a reconstructed fit. */
+    @Synchronized
+    internal fun verifiedQualifiedProfile(sensorId: String, companion: String): WearCalibrationPayload? {
+        if (exportMirrorProfile(sensorId, companion) == null) return null
+        return selectPayload(payloads.values, sensorId, null)
+            ?.takeIf { profileNode(it) == companion && QualifiedSourceStock.profileIdentity(it) != null }
+    }
+
     private fun replaces(next: WearCalibrationPayload, old: WearCalibrationPayload): Boolean =
         SensorIdentity.sharesCalibrations(old.sensorId, next.sensorId)
 

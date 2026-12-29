@@ -1528,14 +1528,53 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
         if (serials.isEmpty()) {
             return kotlinx.coroutines.flow.flowOf(emptyList())
         }
-        return withSealedDisplay(
+        return withQualifiedCloneDisplay(listOf(serial), startTime, Long.MAX_VALUE, withSealedDisplay(
             serials,
             startTime,
             withUncertainty(serials, startTime) {
                 readings, uncertainty ->
                 mapReadings(mergeQueryReadings(readings, serial), uncertainty)
             }
-        )
+        ))
+    }
+
+    /** A negotiated, verified exceptional source retains its measured lane
+     * independently from untagged Room/native rows. Normal rows win collisions.
+     * Display queries re-read on accepted typed commits or calibration edits;
+     * this does not add rows to the outbound DAO or invent broadcast receipts.
+     */
+    private fun withQualifiedCloneDisplay(
+        sensorIds: List<String>, startTime: Long, endTime: Long,
+        ordinary: kotlinx.coroutines.flow.Flow<List<GlucosePoint>>,
+    ): kotlinx.coroutines.flow.Flow<List<GlucosePoint>> {
+        if (!tk.glucodata.QualifiedSourceStock.ENABLED ||
+            sensorIds.none(tk.glucodata.CloneSensorRegistry::isCloneSensor)
+        ) return ordinary
+        return kotlinx.coroutines.flow.combine(
+            ordinary, tk.glucodata.UiRefreshBus.revision, CalibrationManager.revision,
+        ) { points, _, _ -> mergeQualifiedCloneDisplay(sensorIds, startTime, endTime, points) }
+            .flowOn(Dispatchers.IO)
+    }
+
+    private fun mergeQualifiedCloneDisplay(
+        sensorIds: List<String>, startTime: Long, endTime: Long, ordinary: List<GlucosePoint>,
+    ): List<GlucosePoint> {
+        if (!tk.glucodata.QualifiedSourceStock.ENABLED) return ordinary
+        val added = sensorIds.distinct().flatMap { serial ->
+            if (!tk.glucodata.CloneSensorRegistry.isCloneSensor(serial)) return@flatMap emptyList()
+            val occupied = ordinary.asSequence().filter {
+                tk.glucodata.SensorIdentity.matches(it.sensorSerial, serial)
+            }.map { it.timestamp / 60_000L }.toHashSet()
+            tk.glucodata.QualifiedCloneStockBridge.history(serial, startTime, endTime)
+                .filter { it.timestampMs / 60_000L !in occupied }
+                .map { row ->
+                    GlucosePoint(
+                        value = row.stockMgdl, time = formatTime(row.timestampMs), timestamp = row.timestampMs,
+                        rawValue = 0f, sensorSerial = serial, source = tk.glucodata.GlucoseReadingSource.CLONE,
+                    )
+                }
+        }
+        return if (added.isEmpty()) ordinary else (ordinary + added).sortedBy { it.timestamp }
     }
 
     /**
@@ -1732,14 +1771,14 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
         if (serials.isEmpty()) {
             return kotlinx.coroutines.flow.flowOf(emptyList())
         }
-        return withSealedDisplay(
+        return withQualifiedCloneDisplay(sensorIds, startTime, endTime, withSealedDisplay(
             serials,
             startTime,
             withUncertainty(serials, startTime, endTime) { readings, uncertainty ->
                 mapReadings(readings, uncertainty)
             },
             endTime,
-        )
+        ))
     }
 
     /**
@@ -1805,7 +1844,7 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
         if (serials.isEmpty()) {
             return kotlinx.coroutines.flow.flowOf(null)
         }
-        return dao.getLatestReadingFlowForSensors(serials).map { reading ->
+        val ordinary = dao.getLatestReadingFlowForSensors(serials).map { reading ->
             reading?.let {
                 GlucosePoint(
                     value = it.value,
@@ -1818,6 +1857,9 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
                 )
             }
         }.flowOn(Dispatchers.IO)
+        if (!tk.glucodata.QualifiedSourceStock.ENABLED || !tk.glucodata.CloneSensorRegistry.isCloneSensor(serial)) return ordinary
+        return withQualifiedCloneDisplay(listOf(serial), System.currentTimeMillis() - 15L * 24L * 3600_000L,
+            Long.MAX_VALUE, ordinary.map { listOfNotNull(it) }).map { it.maxByOrNull(GlucosePoint::timestamp) }
     }
 
     /**
@@ -1855,17 +1897,19 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
         }
     }
 
-    suspend fun getHistoryForDisplaySensor(serial: String, startTime: Long): List<GlucosePoint> {
+    suspend fun getHistoryForDisplaySensor(serial: String, startTime: Long, includeQualifiedVisual: Boolean = false): List<GlucosePoint> {
         val serials = resolveDisplayQuerySensorSerials(serial)
         if (serials.isEmpty()) return emptyList()
         return withContext(Dispatchers.IO) {
             try {
                 val readings = dao.getReadingsSinceForSensors(serials, startTime)
-                mapReadings(
+                val ordinary = mapReadings(
                     mergeQueryReadings(readings, serial),
                     uncertaintyFor(serials, startTime),
                     displayRecordsFor(startTime)
                 )
+                if (includeQualifiedVisual) mergeQualifiedCloneDisplay(listOf(serial), startTime, Long.MAX_VALUE, ordinary)
+                else ordinary
             } catch (e: Exception) {
                 Log.e(TAG, "Error getting display history for sensor $serial", e)
                 emptyList()

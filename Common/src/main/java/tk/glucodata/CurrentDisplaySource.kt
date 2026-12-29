@@ -75,12 +75,44 @@ object CurrentDisplaySource {
 
     /** Display-only on a follower watch: history sync can advance independently of the
      * native/driver current slot. Never change live publication, alarms or local ownership. */
-    internal fun resolveWearSurfaceCurrent(maxAgeMillis: Long, preferredSensorId: String?): Snapshot? =
-        resolveCurrentInternal(
+    @JvmStatic
+    @JvmOverloads
+    fun resolveWearSurfaceCurrent(maxAgeMillis: Long = Notify.glucosetimeout,
+                                  preferredSensorId: String? = null): Snapshot? {
+        if (!QualifiedSourceStock.ENABLED) return resolveCurrentInternal(
             maxAgeMillis, preferredSensorId, DEFAULT_HISTORY_WINDOW_MS, localSmoothingMode(),
             preferWearMirroredHistory = Applic.isWearable && !preferredSensorId.isNullOrBlank() &&
                 runCatching { !SensorOwnershipRuntime.readsLocally(preferredSensorId) }.getOrDefault(false)
         )?.snapshot
+        val serial = preferredSensorId ?: SensorIdentity.resolveMainSensor()
+        val visualFollower = Applic.isWearable && !serial.isNullOrBlank() &&
+            runCatching { !SensorOwnershipRuntime.readsLocally(serial) }.getOrDefault(false)
+        val revision = CalibrationAccess.getRevision()
+        val profileIdentity = if (visualFollower) NotificationHistorySource.wearVisualProfileIdentity(serial) else null
+        val result = resolveCurrentInternal(
+            maxAgeMillis, serial, DEFAULT_HISTORY_WINDOW_MS, localSmoothingMode(),
+            preferWearMirroredHistory = visualFollower,
+            includeQualifiedVisualHistory = visualFollower && profileIdentity != null
+        )?.snapshot
+        // A profile / selected phone / owner changing mid-resolution must
+        // not expose a stock reading through the generic calibration fallback.
+        if (visualFollower && (
+                revision != CalibrationAccess.getRevision() ||
+                    profileIdentity != NotificationHistorySource.wearVisualProfileIdentity(serial) ||
+                    runCatching { SensorOwnershipRuntime.readsLocally(serial!!) }.getOrDefault(true)
+                )) return resolveCurrent(maxAgeMillis, serial)
+        return result
+    }
+
+    /** New qualified consumers keep their original generic behavior until
+     * the typed record and complete alert/profile contract are activated. */
+    @JvmStatic
+    @JvmOverloads
+    fun resolveQualifiedWearConsumer(
+        maxAgeMillis: Long = Notify.glucosetimeout,
+        preferredSensorId: String? = null,
+    ): Snapshot? = if (QualifiedSourceStock.ENABLED) resolveWearSurfaceCurrent(maxAgeMillis, preferredSensorId)
+        else resolveCurrent(maxAgeMillis, preferredSensorId)
 
     /** Dashboard-only: recovered history is not a new live sample for alerts or exchange. */
     internal fun resolveDashboardCurrent(
@@ -156,6 +188,7 @@ object CurrentDisplaySource {
         dashboardStoredPoint: tk.glucodata.ui.GlucosePoint? = null,
         preferWearMirroredHistory: Boolean = false,
         accepted: CurrentGlucoseSource.Snapshot? = null,
+        includeQualifiedVisualHistory: Boolean = false,
     ): ResolvedReading? {
         val resolvedSensorId = preferredSensorId ?: SensorIdentity.resolveMainSensor()
         // History below would otherwise hand the removed sensor's last reading to every surface
@@ -176,7 +209,8 @@ object CurrentDisplaySource {
             else -> now - liveHistoryWindowMs
         }
         val recentPoints = try {
-            NotificationHistorySource.getDisplayHistory(historyStart, isMmol, resolvedSensorId)
+            if (includeQualifiedVisualHistory) NotificationHistorySource.getWearVisualHistory(historyStart, isMmol, resolvedSensorId, now)
+            else NotificationHistorySource.getDisplayHistory(historyStart, isMmol, resolvedSensorId)
         } catch (_: Throwable) {
             emptyList()
         }

@@ -557,11 +557,23 @@ object WearSync2 {
         val includeSealedTrailer = !Applic.isWearable
         val freezeEnabled = includeSealedTrailer && CalibrationAccess.shouldFreezeDisplayedValues()
         val latestTailTimeMs = if (liveTail) WearLiveTimeWindow.latestAllowedMs(System.currentTimeMillis()) else Long.MAX_VALUE
+        if (QualifiedSourceStock.ENABLED && !Applic.isWearable && repair == null) {
+            sendCalibration(serial)
+            val qualifiedEnd = runCatching { WearQualifiedStockTransfer.sendFromPhone(serial, fromSec, liveTail) }.getOrNull()
+            if (liveTail && qualifiedEnd != null) {
+                val key = tailSensorKey(serial)
+                val awaiting = liveTailQueue.awaitingEnd(key, SystemClock.elapsedRealtime())
+                if (awaiting != null && qualifiedEnd / 1000L == awaiting) {
+                    liveTailQueue.sourceSettled(key, awaiting)
+                }
+            }
+        }
+
         var points = if (liveTail && !Applic.isWearable) {
             phoneLiveTailForSend(serial, fromSec) ?: return true
         } else runCatching { readTailPoints(serial, fromSec, latestTailTimeMs) }
             .getOrElse { if (repair != null) throw it else emptyList() }
-        if (!Applic.isWearable && repair == null) sendCalibration(serial)
+        if (!QualifiedSourceStock.ENABLED && !Applic.isWearable && repair == null) sendCalibration(serial)
         if (repair != null) {
             val missing = repair.request.missing(serial, points.asSequence().map { it.timestamp / 1000L })
             if (missing.isEmpty()) return true
@@ -1219,11 +1231,32 @@ object WearSync2 {
         executor.execute { handleChunkNow(data, nodeId = nodeId) }
     }
 
+    internal fun onQualifiedRequest(data: ByteArray, nodeId: String): com.google.android.gms.tasks.Task<ByteArray> {
+        val answer = com.google.android.gms.tasks.TaskCompletionSource<ByteArray>()
+        if (!QualifiedSourceStock.ENABLED) {
+            answer.setResult(byteArrayOf(0))
+            return answer.task
+        }
+        executor.execute {
+            val accepted = runCatching {
+                val packet = WearQualifiedStockTransfer.decode(data) ?: return@runCatching false
+                !shouldIgnoreRemovedSensor(packet.batch.sensorId) &&
+                    WearQualifiedStockTransfer.accept(data, nodeId) != null
+            }.getOrDefault(false)
+            if (accepted) UiRefreshBus.requestSyncedDataRefresh()
+            answer.trySetResult(byteArrayOf(if (accepted) 1 else 0))
+        }
+        return answer.task
+    }
+
     internal fun handleChunkNow(data: ByteArray?, readsLocallyOverride: Boolean? = null, nodeId: String? = null) {
         runCatching {
             if (!Applic.isWearable && !wearCompanionEnabled()) {
                 return@runCatching
             }
+            // Typed records require the request/response commit path. Never
+            // accept a fire-and-forget typed envelope as an ordinary chunk.
+            if (WearQualifiedStockTransfer.isEnvelope(data)) return
             val buf = ByteBuffer.wrap(data ?: return)
             if (buf.get().toInt() != VERSION) return
             val flags = buf.get().toInt()

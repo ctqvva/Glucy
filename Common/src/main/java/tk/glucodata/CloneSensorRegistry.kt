@@ -587,6 +587,27 @@ object CloneSensorRegistry {
         return CloneSensorKeyCodec.transportForAny(encoded, requested)
     }
 
+    /** Exact persisted authenticated Hybrid source; never infer a causal
+     * source from a single connected host or a similarly named sensor. */
+    internal fun qualifiedSourceIdentity(sensorId: String): String? = synchronized(lock) {
+        val preferences = prefs() ?: return@synchronized null
+        if (!preferences.getBoolean(KEY_RECEPTION_ENABLED, true) ||
+            !isCloneSensor(sensorId) || isTakenOverLocked(preferences, candidateKeys(sensorId))
+        ) return@synchronized null
+        val key = registryKey(sensorId) ?: return@synchronized null
+        val mapped = CloneSensorConnectionCodec.decode(preferences.getString(KEY_SENSOR_CONNECTIONS, null))[key]
+            ?: return@synchronized null
+        // A removed or deactivated host cannot remain display authority merely
+        // because rows were persisted under its old connection identity.
+        mapped.takeIf { identity ->
+            runCatching {
+                (0 until Natives.backuphostNr()).any {
+                    !Natives.getHostDeactivated(it) && Natives.getICElabel(it) == identity
+                }
+            }.getOrDefault(false)
+        }
+    }
+
     /** Whether any configured Clone host currently has an ICE route up, local or relayed. */
     @JvmStatic
     fun hasLiveCloneConnection(): Boolean = connectedCloneTransports().isNotEmpty()

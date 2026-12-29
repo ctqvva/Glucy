@@ -78,6 +78,7 @@ public static void rescheduleLossAlarmFromLastReading(boolean resetSaidLoss) {
     if (lastReading <= 0L) {
         lastReading = Natives.lastglucosetime();
     }
+    lastReading = Math.max(lastReading, WearQualifiedStockTransfer.primaryLossTime());
     if (lastReading <= 0L) return;
     final long now = System.currentTimeMillis();
     final long target = Math.max(now, lastReading + waitmmsec());
