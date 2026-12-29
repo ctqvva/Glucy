@@ -1,6 +1,7 @@
 package tk.glucodata
 
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -163,11 +164,23 @@ class CloneReceptionSafetyTests {
         val screen = source("Common/src/mobile/java/tk/glucodata/ui/MirrorSettingsScreen.kt")
             .replace(Regex("\\s+"), " ")
 
-        val prepare = screen.indexOf("Natives::prepareHostDeactivation")
-        val worker = screen.indexOf("executor.execute")
+        val runner = screen.substringAfter("internal class CloneSerialWorkRunner(")
+            .substringBefore("private object CloneHostTransitionRunner")
+        val prepare = runner.indexOf("prepare()")
+        val worker = runner.indexOf("executor.execute")
         assertTrue(prepare >= 0 && worker > prepare)
-        assertTrue(screen.contains("Natives.setHostDeactivated(index, deactivated)"))
+        val transition = screen.substringAfter("private object CloneHostTransitionRunner")
+            .substringBefore("private enum class ConnTestState")
+        val prepareHost = transition.indexOf("Natives::prepareHostDeactivation")
+        val work = transition.indexOf("Natives.setHostDeactivated(index, deactivated)")
+        assertTrue(prepareHost >= 0 && work > prepareHost)
+        assertTrue(transition.indexOf("beforeNative()") in 0 until prepareHost)
+        assertTrue(transition.indexOf("afterNative()") in (work + 1) until transition.indexOf("reconnectNative(reset = true)"))
         assertTrue(screen.contains("controlsEnabled = cloneConnections.isNotEmpty() && !CloneHostTransitionRunner.isRunning()"))
+        // There is no synchronous native reset left in a click or completion callback.
+        assertEquals(1, Regex("Natives.resetnetwork\\(\\)").findAll(screen).count())
+        assertTrue(transition.contains("runner.start(deferSubmission = true, work = { reconnectNative(reset) }"))
+        assertTrue(screen.contains("onFinished = { syncMirrorService(context)"))
     }
 
     @Test

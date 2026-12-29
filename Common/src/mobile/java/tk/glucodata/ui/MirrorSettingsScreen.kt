@@ -77,26 +77,100 @@ import kotlinx.coroutines.withContext
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.Executor
 import tk.glucodata.ui.symbols.Symbols
 
 private const val UNIFIED_EXTRA_SCAN_TEXT = "tk.glucodata.extra.scan_text"
 private const val UNIFIED_EXTRA_SCAN_CONTEXT = "tk.glucodata.extra.scan_context"
 private const val UNIFIED_SCAN_CONTEXT_MIRROR = 1
 
+/**
+ * Main-thread admission and completion, one worker for all Mirror reconnects. A dropped
+ * duplicate tap must not start another teardown before the accepted one is finished.
+ */
+internal class CloneSerialWorkRunner(
+    private val executor: Executor,
+    private val postToMain: (() -> Unit) -> Unit,
+    private val onError: (Throwable) -> Unit,
+) {
+    var running by mutableStateOf(false)
+        private set
+    var desiredEnabled by mutableStateOf<Boolean?>(null)
+        private set
+
+    fun start(
+        desired: Boolean? = null,
+        prepare: () -> Unit = {},
+        // A pairing action may delete its old sender, then create the replacement in the same
+        // main-thread callback. Submit its reset only after that callback has returned.
+        deferSubmission: Boolean = false,
+        work: () -> Unit,
+        onFinished: (Boolean) -> Unit,
+    ): Boolean {
+        if (running) return false
+        running = true
+        desiredEnabled = desired
+
+        fun finish(success: Boolean) {
+            try {
+                onFinished(success)
+            } finally {
+                desiredEnabled = null
+                running = false
+            }
+        }
+
+        try {
+            prepare()
+        } catch (error: Throwable) {
+            onError(error)
+            finish(false)
+            return false
+        }
+
+        val submit = {
+            try {
+                executor.execute {
+                    val success = try {
+                        work()
+                        true
+                    } catch (error: Throwable) {
+                        onError(error)
+                        false
+                    }
+                    postToMain { finish(success) }
+                }
+            } catch (error: Throwable) {
+                onError(error)
+                finish(false)
+            }
+        }
+        if (deferSubmission) postToMain(submit) else submit()
+        return true
+    }
+}
+
 private object CloneHostTransitionRunner {
-    private val running = AtomicBoolean(false)
     private val mainHandler = Handler(Looper.getMainLooper())
     private val executor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "Clone host transition").apply { isDaemon = true }
     }
+    private val runner = CloneSerialWorkRunner(executor, { action ->
+        mainHandler.post { action() }
+    }, { error ->
+        tk.glucodata.Log.stack("MirrorSettings", "Clone host networking", error)
+    })
 
-    @Volatile
-    private var desiredCloneEnabled: Boolean? = null
+    fun isRunning(): Boolean = runner.running
+    fun desiredEnabled(): Boolean? = runner.desiredEnabled
 
-    fun isRunning(): Boolean = running.get()
+    private fun reconnectNative(reset: Boolean) {
+        if (reset) Natives.resetnetwork()
+        tk.glucodata.Applic.wakemirrors()
+    }
 
-    fun desiredEnabled(): Boolean? = desiredCloneEnabled
+    fun refresh(reset: Boolean = true, onFinished: (Boolean) -> Unit): Boolean =
+        runner.start(deferSubmission = true, work = { reconnectNative(reset) }, onFinished = onFinished)
 
     fun start(
         connectionIndices: () -> List<Int>,
@@ -106,35 +180,24 @@ private object CloneHostTransitionRunner {
         afterNative: () -> Unit,
         onFinished: () -> Unit,
     ): Boolean {
-        if (!running.compareAndSet(false, true)) return false
-        desiredCloneEnabled = cloneEnabledAfterTransition
-
-        val indices = try {
-            beforeNative()
-            connectionIndices().also { resolved ->
-                if (deactivated) resolved.forEach(Natives::prepareHostDeactivation)
-            }
-        } catch (error: Throwable) {
-            tk.glucodata.Log.stack("MirrorSettings", "prepare Clone host transition", error)
-            desiredCloneEnabled = null
-            running.set(false)
-            onFinished()
-            return false
-        }
-
-        executor.execute {
-            try {
-                indices.forEach { index -> Natives.setHostDeactivated(index, deactivated) }
-                afterNative()
-            } catch (error: Throwable) {
-                tk.glucodata.Log.stack("MirrorSettings", "run Clone host transition", error)
-            } finally {
-                desiredCloneEnabled = null
-                running.set(false)
-                mainHandler.post(onFinished)
-            }
-        }
-        return true
+        var indices = emptyList<Int>()
+        return runner.start(
+            desired = cloneEnabledAfterTransition,
+            prepare = {
+                beforeNative()
+                indices = connectionIndices()
+                if (deactivated) indices.forEach(Natives::prepareHostDeactivation)
+            },
+            work = {
+                try {
+                    indices.forEach { index -> Natives.setHostDeactivated(index, deactivated) }
+                    afterNative()
+                } finally {
+                    reconnectNative(reset = true)
+                }
+            },
+            onFinished = { onFinished() },
+        )
     }
 }
 
@@ -195,6 +258,7 @@ fun QRCodeImage(content: String, size: Int, modifier: Modifier = Modifier) {
 }
 
 fun injectMirrorJson(jsonstr: String, context: Context): Boolean {
+    if (CloneHostTransitionRunner.isRunning()) return false
     val receptionWasEnabled = tk.glucodata.CloneSensorRegistry.isReceptionEnabled()
     var previousTurnConfig: HybridQrTurnConfig? = null
     var previousTurnWasPresent = false
@@ -338,11 +402,15 @@ private fun readMirrorConnectionSnapshots(): List<MirrorConnectionSnapshot> =
         )
     }
 
-private fun refreshMirrorNetworking(context: Context, reset: Boolean = true) {
-    if (reset) Natives.resetnetwork()
+private fun syncMirrorService(context: Context) {
     tk.glucodata.CloneBackgroundLiveness.sync()
     tk.glucodata.Applic.updateservice(context, Natives.getusebluetooth())
-    tk.glucodata.Applic.wakemirrors()
+}
+
+private fun refreshMirrorNetworking(context: Context, reset: Boolean = true) {
+    // All callers have already committed the host change on main. A compound pairing
+    // mutation may schedule this twice in one callback; its first reset covers both.
+    CloneHostTransitionRunner.refresh(reset) { syncMirrorService(context) }
 }
 
 private fun finishCloneReceptionDisable() {
@@ -480,7 +548,7 @@ fun MirrorSettingsScreen(navController: NavController) {
     // connection cards current while this screen is open.
     LaunchedEffect(triggerRefresh) {
         while (true) {
-            mirrors = getMirrorsList()
+            if (!CloneHostTransitionRunner.isRunning()) mirrors = getMirrorsList()
             cloneTransitionDesired = CloneHostTransitionRunner.desiredEnabled()
             delay(1_000)
         }
@@ -508,6 +576,7 @@ fun MirrorSettingsScreen(navController: NavController) {
     }
 
     fun startPairing(kind: QuickPairKind) {
+        if (CloneHostTransitionRunner.isRunning()) return
         val previous = pairing
         stopAnnouncing()
         // Switching between "Any network" and "This Wi-Fi only" should not leave the unused
@@ -627,7 +696,8 @@ fun MirrorSettingsScreen(navController: NavController) {
                 }
             },
             confirmButton = {
-                Button(onClick = {
+                Button(enabled = !CloneHostTransitionRunner.isRunning(), onClick = {
+                    if (CloneHostTransitionRunner.isRunning()) return@Button
                     if (injectMirrorJson(scannedQrPayload!!, context)) {
                         triggerRefresh++
                         revealAfter = mirrors.map { it.index }.toSet()
@@ -642,6 +712,7 @@ fun MirrorSettingsScreen(navController: NavController) {
     }
 
     fun getReadings(device: DiscoveredMirror) {
+        if (CloneHostTransitionRunner.isRunning()) return
         if (injectMirrorJson(device.mirrorJson, context)) {
             discoveredMirrors = discoveredMirrors.filterNot { it.name == device.name }
             triggerRefresh++
@@ -659,7 +730,13 @@ fun MirrorSettingsScreen(navController: NavController) {
             text = { Text(stringResource(R.string.mirror_connect_qr_turn_message)) },
             confirmButton = {
                 Button(
-                    onClick = { getReadings(device); pendingNearby = null },
+                    onClick = {
+                        if (!CloneHostTransitionRunner.isRunning()) {
+                            getReadings(device)
+                            pendingNearby = null
+                        }
+                    },
+                    enabled = !CloneHostTransitionRunner.isRunning(),
                     shapes = ButtonDefaults.shapes(),
                     contentPadding = ButtonDefaults.ContentPadding,
                 ) { Text(stringResource(R.string.mirror_connect_action)) }
@@ -687,6 +764,7 @@ fun MirrorSettingsScreen(navController: NavController) {
     CloneSettingsContent(
         cloneEnabled = cloneTransitionDesired ?: cloneConnections.any { !it.isDeactivated },
         controlsEnabled = cloneConnections.isNotEmpty() && !CloneHostTransitionRunner.isRunning(),
+        networkBusy = CloneHostTransitionRunner.isRunning(),
         hasConnections = cloneConnections.isNotEmpty(),
         listsConnections = mirrors.isNotEmpty(),
         backgroundLiveness = backgroundLivenessEnabled,
@@ -700,10 +778,14 @@ fun MirrorSettingsScreen(navController: NavController) {
         },
         onBack = { navController.popBackStack() },
         onRefresh = {
-            Natives.resetnetwork()
-            tk.glucodata.Applic.wakemirrors()
-            Toast.makeText(context, context.getString(R.string.reinit_progress), Toast.LENGTH_SHORT).show()
-            triggerRefresh++
+            if (CloneHostTransitionRunner.refresh { success ->
+                    if (!success) {
+                        Toast.makeText(context, context.getString(R.string.status_connection_failed), Toast.LENGTH_SHORT).show()
+                    }
+                    triggerRefresh++
+                }) {
+                Toast.makeText(context, context.getString(R.string.reinit_progress), Toast.LENGTH_SHORT).show()
+            }
         },
         onMasterChanged = { enabled ->
             // Close the receiver gate before native host shutdown;
@@ -722,7 +804,7 @@ fun MirrorSettingsScreen(navController: NavController) {
                     if (!enabled) finishCloneReceptionDisable()
                 },
                 onFinished = {
-                    refreshMirrorNetworking(context)
+                    syncMirrorService(context)
                     cloneTransitionDesired = null
                     triggerRefresh++
                 },
@@ -731,7 +813,8 @@ fun MirrorSettingsScreen(navController: NavController) {
                 cloneTransitionDesired = enabled
             }
         },
-        onPairMode = { mode ->
+        onPairMode = mode@{ mode ->
+            if (CloneHostTransitionRunner.isRunning()) return@mode
             pairMode = mode
             if (mode == ClonePairMode.SEND) {
                 if (pairing == null) startPairing(QuickPairKind.HYBRID)
@@ -741,8 +824,9 @@ fun MirrorSettingsScreen(navController: NavController) {
             }
         },
         onSendKind = { kind -> startPairing(kind) },
-        onScan = { launchScanner() },
-        onConnectNearby = { device ->
+        onScan = { if (!CloneHostTransitionRunner.isRunning()) launchScanner() },
+        onConnectNearby = nearby@{ device ->
+            if (CloneHostTransitionRunner.isRunning()) return@nearby
             val othersRelyOnSettings = mirrors.any { it.isIce && !it.isWearOs }
             if (othersRelyOnSettings && mirrorJsonChangesNetworkSettings(context, device.mirrorJson)) {
                 pendingNearby = device
@@ -750,12 +834,13 @@ fun MirrorSettingsScreen(navController: NavController) {
                 getReadings(device)
             }
         },
-        onBackgroundChanged = { enabled ->
+        onBackgroundChanged = changed@{ enabled ->
+            if (CloneHostTransitionRunner.isRunning()) return@changed
             backgroundLivenessEnabled = enabled
             tk.glucodata.CloneBackgroundLiveness.setEnabled(enabled)
         },
-        onNetworkSettings = { navController.navigate("settings/turnserver") },
-        onAddManually = { editSheetPos = -1 },
+        onNetworkSettings = { if (!CloneHostTransitionRunner.isRunning()) navController.navigate("settings/turnserver") },
+        onAddManually = { if (!CloneHostTransitionRunner.isRunning()) editSheetPos = -1 },
     ) {
         // ── Connections ──────────────────────────────────────────
         if (mirrors.isNotEmpty()) {
@@ -768,7 +853,7 @@ fun MirrorSettingsScreen(navController: NavController) {
                         top = if (mirror === mirrors.first()) 0.dp else DeviceCardGap - CloneListGap
                     ),
                     controlsEnabled = !CloneHostTransitionRunner.isRunning(),
-                    onEdit = { editSheetPos = mirror.index },
+                    onEdit = { if (!CloneHostTransitionRunner.isRunning()) editSheetPos = mirror.index },
                     onToggle = toggle@{
                         val enabledAfterToggle = mirror.isDeactivated || cloneConnections.any {
                             it.index != mirror.index && !it.isDeactivated
@@ -784,7 +869,7 @@ fun MirrorSettingsScreen(navController: NavController) {
                                 if (!enabledAfterToggle) finishCloneReceptionDisable()
                             },
                             onFinished = {
-                                refreshMirrorNetworking(context)
+                                syncMirrorService(context)
                                 cloneTransitionDesired = null
                                 triggerRefresh++
                             },
@@ -794,7 +879,7 @@ fun MirrorSettingsScreen(navController: NavController) {
                         }
                     },
                     onShowQR = { mirror.index },
-                    onSendHistory = { historyRecoveryMirror = mirror },
+                    onSendHistory = { if (!CloneHostTransitionRunner.isRunning()) historyRecoveryMirror = mirror },
                     onDelete = delete@{
                         if (CloneHostTransitionRunner.isRunning()) return@delete
                         val enabledAfterDelete = cloneConnections.any {
@@ -1203,6 +1288,7 @@ fun MirrorEditSheet(pos: Int, sheetState: SheetState, onDismiss: () -> Unit) {
     LaunchedEffect(hostname, port, connectionType) { testState = ConnTestState.IDLE }
 
     fun save(): Boolean {
+        if (CloneHostTransitionRunner.isRunning()) return false
         val isICE = connectionType == ConnectionType.ICE
         val isDirect = connectionType == ConnectionType.DIRECT
         val isLocal = connectionType == ConnectionType.LOCAL
@@ -1512,18 +1598,19 @@ fun MirrorEditSheet(pos: Int, sheetState: SheetState, onDismiss: () -> Unit) {
                 if (!isNew) {
                     OutlinedButton(
                         onClick = {
+                            if (CloneHostTransitionRunner.isRunning()) return@OutlinedButton
                             Natives.deletebackuphost(pos)
-                            Natives.resetnetwork()
-                            tk.glucodata.Applic.wakemirrors()
+                            refreshMirrorNetworking(context)
                             onDismiss()
                         },
+                        enabled = !CloneHostTransitionRunner.isRunning(),
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                         shapes = ButtonDefaults.shapes(),
                         contentPadding = ButtonDefaults.ContentPadding
                     ) { Text(stringResource(R.string.delete)) }
                 }
-                Button(onClick = { if (save()) onDismiss() }, modifier = Modifier.weight(1f), shapes = ButtonDefaults.shapes(), contentPadding = ButtonDefaults.ContentPadding) {
+                Button(onClick = { if (save()) onDismiss() }, enabled = !CloneHostTransitionRunner.isRunning(), modifier = Modifier.weight(1f), shapes = ButtonDefaults.shapes(), contentPadding = ButtonDefaults.ContentPadding) {
                     Text(stringResource(R.string.save))
                 }
             }
