@@ -155,32 +155,37 @@ services used are the generic managed-sensor mirror and lifecycle services.
 
 ## Patch status
 
-The first seven bytes match a single event record. The current patch state
-and current life count follow it. [Juggluco 12.0.5](https://github.com/j-kaltes/Juggluco/blob/81f59687334771a44a6e348994f95f0065a671b5/Common/src/main/cpp/libre3/bluetooth.cpp#L596-L647)
-logs the event, stores the patch state and returns the current life count
-and event index. [DiaBLE](https://github.com/gui-dos/DiaBLE/blob/e6a909c88faeada49f461d30834174cd95db4042/DiaBLE/Libre3.swift#L878-L892)
+The first seven bytes match a single event record (`lifeCount`, `errorData`,
+`eventDataRaw`, `eventIndex`). The current `patchState` and `currentLifeCount`
+follow it. [Juggluco 12.0.5](https://github.com/j-kaltes/Juggluco/blob/81f59687334771a44a6e348994f95f0065a671b5/Common/src/main/cpp/libre3/bluetooth.cpp#L596-L647)
+logs the event, stores `patchState` and returns the current life count and
+event index. [DiaBLE](https://github.com/gui-dos/DiaBLE/blob/e6a909c88faeada49f461d30834174cd95db4042/DiaBLE/Libre3.swift#L878-L892)
 decodes the two counters as event time and current age. These are independent
 implementations. The exact vendor meaning of event 7 remains unconfirmed.
 
 In a December 2026 field trace the patch reported state 4 and event 7 after
 successful authorization. The event counter lagged by 561 minutes and live
-frames continued. Glucy keeps event 7 in diagnostics while state 4 is active,
-regardless of event age. This leaves current warmup and data-quality messages
-visible. Other states still show Check sensor for event 7.
+frames continued. Glucy now treats current `patchState` as authoritative for
+both user-facing status and termination, matching NFC shutdown handling and
+upstream Juggluco's separation of event telemetry from patch state. All seven
+event bytes stay in `Libre3BLE` diagnostics and `SensorTraceRing`, and never
+persist the ended flag or mask live status on an active patch.
 
-| Event code | Current Glucy behavior | Effect on reconnects from the event alone |
+| Current `patchState` | Glucy subtitle | Effect on reconnects |
 | --- | --- | --- |
-| 3 | Sensor failed to start | None |
-| 5 | Sensor ended | None |
-| 6, 8 | Replace sensor | Persists the ended flag and blocks reconnects |
-| Other nonzero codes except 7 | Shows the numeric error | None |
+| 3 (insertion failed) | Sensor failed to start | None |
+| 4 (active) | Live frame status (warm-up, data quality, condition, range, past wear) | None |
+| 5 (expired) | Sensor ended | None (sensor can keep advertising until shut down) |
+| 6, 8 (terminated / error terminated) | Replace sensor | Persists the ended flag and blocks reconnects (same as NFC) |
+| 7 (error) | Check sensor (error `errorData`, state 7) | None |
+| Other states (0, 1, 2, unknown) | Live frame status | None |
 
 [xDrip4iOS 7.2.0](https://github.com/JohanDegraeve/xdripswift/blob/f7447f1c70a194cee1c9c8eea96ebbadf62027b8/xDrip/BluetoothTransmitter/CGM/Libre/Libre3/Protocol/DataPlane/Libre3PatchStatus.swift#L258-L312)
-also distinguishes expiry from shutdown. Its mapping does not establish that
-an older event is still current. Codes 3 and 5 could mask live status, and a
-historical 6 or 8 with state 4 could prevent reconnection. These combinations
-need field evidence before changing policy. Current patch states 6 and 8
-independently stop reconnects, including when detected over NFC.
+also distinguishes expiry from shutdown, though its event-code mapping does not
+establish that a historical event is still current. Hardware traces have only
+confirmed active state 4 with a lagging event 7; active state 4 combined with
+other nonzero event codes and real sensor fault/shutdown states 3, 5, 6, 7 and
+8 remain software-tested only.
 
 ## Integration limitations and unresolved hardware questions
 

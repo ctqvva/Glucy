@@ -101,33 +101,38 @@ data class Libre3PatchStatus(
 ) {
     val isActive: Boolean get() = patchState == STATE_ACTIVE
 
-    // Existing shutdown policy also trusts event codes 6/8. See the evidence limits in
-    // docs/libre3-managed-handoff.md before changing persistent reconnect behavior.
+    /**
+     * Current patch state is authoritative for shutdown (same states 6 and 8 as NFC).
+     * Bytes 0..6 carry the last event record and stay in diagnostics rather than driving
+     * termination or blocking reconnects.
+     */
     val isTerminated: Boolean
-        get() = patchState == 6 || patchState == 8 || errorData == 6 || errorData == 8
+        get() = patchState == STATE_TERMINATED || patchState == STATE_ERROR_TERMINATED
 
+    /**
+     * Current patch state drives user-facing attention status. Historical event codes in
+     * [errorData] stay in diagnostics so an active patch can surface current warm-up or
+     * live data-quality status without stale event warnings.
+     */
     val attention: Attention
-        get() = when (errorData) {
-            0 -> when (patchState) {
-                3, 7 -> Attention.CHECK_SENSOR
-                5 -> Attention.ENDED
-                6, 8 -> Attention.REPLACE
-                else -> Attention.NONE
-            }
-            3 -> Attention.INSERTION_FAILED
-            5 -> Attention.ENDED
-            6, 8 -> Attention.REPLACE
-            // An active patch can repeat event 7 hours later. Keep it in the trace and let
-            // the current reading's quality or warm-up status drive the subtitle.
-            7 -> if (isActive) Attention.NONE else Attention.CHECK_SENSOR
-            else -> Attention.UNKNOWN_ERROR
+        get() = when (patchState) {
+            STATE_INSERTION_FAILED -> Attention.INSERTION_FAILED
+            STATE_EXPIRED -> Attention.ENDED
+            STATE_TERMINATED, STATE_ERROR_TERMINATED -> Attention.REPLACE
+            STATE_ERROR -> Attention.CHECK_SENSOR
+            else -> Attention.NONE
         }
 
-    enum class Attention { NONE, CHECK_SENSOR, INSERTION_FAILED, ENDED, REPLACE, UNKNOWN_ERROR }
+    enum class Attention { NONE, CHECK_SENSOR, INSERTION_FAILED, ENDED, REPLACE }
 
     companion object {
         const val SIZE = 12
+        const val STATE_INSERTION_FAILED = 3
         const val STATE_ACTIVE = 4
+        const val STATE_EXPIRED = 5
+        const val STATE_TERMINATED = 6
+        const val STATE_ERROR = 7
+        const val STATE_ERROR_TERMINATED = 8
 
         fun parse(p: ByteArray, isLingo: Boolean = false): Libre3PatchStatus? {
             if (p.size != SIZE && !(isLingo && p.size == SIZE + 2)) return null
