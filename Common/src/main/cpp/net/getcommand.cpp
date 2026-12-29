@@ -747,8 +747,13 @@ extern bool setBlueWatch(passhost_t *host,int sensor,int nums) ;
         LOGARTAG("interpret: reject data from deactivated host");
         return {-1,0};
         }
-    const std::string cloneConnectionIdentity =
-        host->ICE ? std::string(host->getICEname()) : std::string();
+    // Distinguish the explicitly authenticated read-only Wear source on both
+    // Home and Hybrid. No identity supplied by incoming sensor data is trusted.
+    const bool wearCloneReceiver = ctx && !host->wearos && host->hasname &&
+        host->haspass() && host->receivedatafrom() && isWearCloneSourceLabel(host->getname());
+    const std::string cloneConnectionIdentity = wearCloneReceiver
+        ? std::string("wear-source:") + host->getname()
+        : (host->ICE ? std::string(host->getICEname()) : std::string());
 
 LOGGERTAG("interpret len=%d \n",len);
 for(int it=0;it<len;) {

@@ -8,6 +8,10 @@ object SyncedWearCalibrationProvider : CalibrationProvider {
     // profile is saved atomically with it and must describe that very payload.
     private const val PROFILE_KEY = "wear_synced_clone_profile_v1."
     private const val PROFILE_NODE_KEY = "wear_synced_clone_profile_node_v1."
+    // Bound to the exact encoded payload and source. Old draft builds may
+    // have exported sensor names containing pairing credentials.
+    private const val PROFILE_READONLY_POLICY_KEY = "wear_synced_clone_profile_readonly_v2."
+    private const val PROFILE_WATERMARK_KEY = "wear_synced_clone_profile_watermark_v1."
     private const val LAST_VERIFIED_SOURCE_NODE_KEY = "wear_synced_clone_profile_last_verified_node_v1"
 
     // Keyed by canonical sensor id. A single slot meant a second sensor's serve
@@ -19,6 +23,21 @@ object SyncedWearCalibrationProvider : CalibrationProvider {
     // the previous node's profile with the new node's provenance.
     private data class ProfileSource(val payload: WearCalibrationPayload, val node: String)
     private val profileSources = java.util.concurrent.ConcurrentHashMap<String, ProfileSource>()
+    // Semantic profile order belongs to a verified companion and survives
+    // invalidating the exact export for a newer display-only/rejected packet.
+    private data class ProfileWatermark(val node: String, val revision: Long, val digest: String)
+    private val profileWatermarks = mutableMapOf<String, ProfileWatermark>()
+
+    private fun profileWatermark(node: String, json: String): ProfileWatermark =
+        ProfileWatermark(node, org.json.JSONObject(json).getLong("revision"), profileDigest(json))
+
+    private fun decodeWatermark(value: String?): ProfileWatermark? {
+        val parts = value?.split(':', limit = 3) ?: return null
+        val semanticRevision = parts.first().toLongOrNull()?.takeIf { it >= 0L } ?: return null
+        val digest = parts.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return null
+        val node = parts.getOrNull(2)?.takeIf { it.isNotBlank() } ?: return null
+        return ProfileWatermark(node, semanticRevision, digest)
+    }
 
     private fun profileNode(payload: WearCalibrationPayload): String? =
         profileSources[keyOf(payload.sensorId)]?.takeIf { it.payload === payload }?.node
@@ -55,6 +74,7 @@ object SyncedWearCalibrationProvider : CalibrationProvider {
         runCatching {
             val prefs = Applic.app?.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE) ?: return@runCatching
             profileSources.clear()
+            profileWatermarks.clear()
             stored(prefs).forEach { (prefKey, base) ->
                 // Older v5 development builds saved an unbound profile. An
                 // unknown origin cannot be assumed to be the selected phone.
@@ -67,10 +87,22 @@ object SyncedWearCalibrationProvider : CalibrationProvider {
                 val extended = if (node != null) decodeStored(prefs, PROFILE_KEY + prefKey) else null
                 // A downgraded build may have written a new base payload
                 // without touching the extra key. Never resurrect its old profile.
-                val exact = extended?.takeIf { it.copy(mirrorProfileJson = null) == base }
+                val bound = extended?.takeIf { SensorIdentity.sharesCalibrations(base.sensorId, it.sensorId) }
                     ?.let(::validatedProfile)
+                val boundWatermark = if (bound != null && node != null)
+                    profileWatermark(node, bound) else null
+                // Migrate an old bound sidecar even if its display base was
+                // subsequently changed by a downgrade. Never migrate unbound
+                // profiles, and never re-authorize one whose base differs.
+                val watermark = decodeWatermark(prefs.getString(PROFILE_WATERMARK_KEY + prefKey, null))
+                    ?: boundWatermark
+                val exact = bound?.takeIf {
+                    extended?.copy(mirrorProfileJson = null) == base && watermark == boundWatermark &&
+                        binding == prefs.getString(PROFILE_READONLY_POLICY_KEY + prefKey, null)
+                }
                 val payload = base.copy(mirrorProfileJson = exact)
                 val key = keyOf(payload.sensorId)
+                if (watermark != null) profileWatermarks[key] = watermark
                 payloads[key] = payload
                 if (exact != null && node != null) profileSources[key] = ProfileSource(payload, node)
                 else profileSources.remove(key)
@@ -121,50 +153,69 @@ object SyncedWearCalibrationProvider : CalibrationProvider {
         val previousNode = current?.let(::profileNode)
         val sourceNode = verifiedSourceNode?.takeIf { it.isNotBlank() }
         val proposed = if (sourceNode != null) validatedProfile(next) else null
-        val sourceChanged = proposed != null && previousNode != null && sourceNode != previousNode
+        val previousWatermark = profileWatermarks[key]
+        val proposedWatermark = if (proposed != null && sourceNode != null) profileWatermark(sourceNode, proposed) else null
+        val sourceChanged = proposedWatermark != null && previousWatermark != null && sourceNode != previousWatermark.node
         // Wire/profile revisions belong to the phone's clock. A verified new
         // companion can replace a known old companion even when its clock is
         // earlier; an ordinary older or same-companion packet cannot.
         if (current != null && next.revision < current.revision && !sourceChanged) return false
         val base = next.copy(mirrorProfileJson = null)
         val duplicateProfile = current?.takeIf {
-            !sourceChanged && previousNode != null && it.copy(mirrorProfileJson = null) == base
+            !sourceChanged && proposed == null && previousNode != null &&
+                (next.mirrorProfileJson == null || sourceNode == null) &&
+                (sourceNode == null || sourceNode == previousNode) && it.copy(mirrorProfileJson = null) == base
         }?.mirrorProfileJson
-        val profile = duplicateProfile ?: proposed?.takeIf { candidate ->
-            val previous = current?.mirrorProfileJson
-            sourceChanged || previous == null || org.json.JSONObject(candidate).optLong("revision") >=
-                org.json.JSONObject(previous).optLong("revision")
+        // The receiver imports strictly newer semantic revisions. At the same
+        // revision only the same exact profile can be safely re-authorized.
+        val profile = duplicateProfile ?: proposed?.takeIf {
+            sourceChanged || previousWatermark == null || proposedWatermark == previousWatermark ||
+                (proposedWatermark != null && proposedWatermark.revision > previousWatermark.revision)
         }
         val acceptedNode = if (profile == null) null else if (duplicateProfile != null) previousNode else sourceNode
         val accepted = base.copy(mirrorProfileJson = profile)
+        val watermark = if (profile != null && acceptedNode != null)
+            profileWatermark(acceptedNode, profile) else previousWatermark
+        val watermarkChanged = watermark != previousWatermark
         // A sensor whose driver was replaced has a second record, and its payload ends here. Revisions
         // come from the phone's clock, so after a correction they cannot tell which of the two is newer.
         val replacedEntries = payloads.entries.filter { it.key != key && replaces(accepted, it.value) }
         val replaced = replacedEntries.isNotEmpty()
         val replacedProfile = replacedEntries.any { it.value.mirrorProfileJson != null }
-        replacedEntries.forEach { profileSources.remove(it.key) }
+        replacedEntries.forEach {
+            profileSources.remove(it.key)
+            profileWatermarks.remove(it.key)
+        }
         payloads.entries.removeAll { it.key != key && replaces(accepted, it.value) }
         val displayChanged = replaced || current?.copy(revision = next.revision, mirrorProfileJson = null) != base
         val profileChanged = current?.mirrorProfileJson != profile || previousNode != acceptedNode || replacedProfile
         payloads[key] = accepted
         if (acceptedNode != null) profileSources[key] = ProfileSource(accepted, acceptedNode)
         else profileSources.remove(key)
+        if (watermark != null) profileWatermarks[key] = watermark
         revision = next.revision
         runCatching {
             val prefs = Applic.app?.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE) ?: return@runCatching
             val edit = prefs.edit()
             stored(prefs).forEach { (prefKey, old) ->
                 if (replaces(accepted, old)) edit.remove(prefKey).remove(PROFILE_KEY + prefKey)
-                    .remove(PROFILE_NODE_KEY + prefKey)
+                    .remove(PROFILE_NODE_KEY + prefKey).remove(PROFILE_WATERMARK_KEY + prefKey)
+                    .remove(PROFILE_READONLY_POLICY_KEY + prefKey)
             }
             val prefKey = "$KEY.$key"
             edit.putString(prefKey, encodeStored(base))
+            if (watermark != null) {
+                edit.putString(PROFILE_WATERMARK_KEY + prefKey, "${watermark.revision}:${watermark.digest}:${watermark.node}")
+            } else edit.remove(PROFILE_WATERMARK_KEY + prefKey)
             if (profile == null || acceptedNode == null) {
                 edit.remove(PROFILE_KEY + prefKey).remove(PROFILE_NODE_KEY + prefKey)
+                    .remove(PROFILE_READONLY_POLICY_KEY + prefKey)
             } else {
                 val encoded = encodeStored(accepted)
+                val binding = profileDigest(encoded) + ":" + acceptedNode
                 edit.putString(PROFILE_KEY + prefKey, encoded)
-                    .putString(PROFILE_NODE_KEY + prefKey, profileDigest(encoded) + ":" + acceptedNode)
+                    .putString(PROFILE_NODE_KEY + prefKey, binding)
+                    .putString(PROFILE_READONLY_POLICY_KEY + prefKey, binding)
             }
             // Remember a newly accepted verified source even when it sends a
             // profile identical to the one already bound to that node. Do not
@@ -172,7 +223,7 @@ object SyncedWearCalibrationProvider : CalibrationProvider {
             val lastNodeChanged = proposed != null && proposed == profile && acceptedNode == sourceNode &&
                 prefs.getString(LAST_VERIFIED_SOURCE_NODE_KEY, null) != acceptedNode
             if (lastNodeChanged) edit.putString(LAST_VERIFIED_SOURCE_NODE_KEY, acceptedNode)
-            if (profileChanged || lastNodeChanged) {
+            if (profileChanged || watermarkChanged || lastNodeChanged) {
                 check(edit.commit()) { "Could not persist exact Clone calibration profile" }
             } else edit.apply()
         }.onFailure { Log.stack("SyncedWearCalibration", "persist", it) }

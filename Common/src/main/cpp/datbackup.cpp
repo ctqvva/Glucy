@@ -849,7 +849,7 @@ int updateone::update() {
     int ret =0;
     LOGGER("updateone::update starttime=%d\n",starttime);
 #ifdef WEAROS
-    if(blueWatch) {
+    if(blueWatch && !wearCloneSource) {
         if(!connect->sendBlueWatch(pass,sendstream,sendnums)) 
             return 0;
          backup->getupdatedata()->allhosts[allindex].receivefrom=3;
@@ -857,7 +857,7 @@ int updateone::update() {
         }
 #endif
     if(starttime) {
-        if(sendnums) {
+        if(sendnums && !wearCloneSource) {
             if(nums[0].lastlastpos==0&&nums[1].lastlastpos==0) {
                 LOGAR("sendnums==true 2*lastlastpos==0");
                 if(starttime==1)  {
@@ -885,7 +885,7 @@ int updateone::update() {
             LOGAR("sendnums==false");
             }
 
-        if(starttime!=1)  {
+        if(starttime!=1 && !wearCloneSource)  {
             if(sendsensors) {
                 if( !sensors->setbackuptime(pass, connect,ind,starttime,starttimeindex))  {
                     LOGAR("updateone::update failed");
@@ -915,7 +915,7 @@ int updateone::update() {
             return 0; 
         ret|=subdid;
         }
-    if(sendnums) {
+    if(sendnums && !wearCloneSource) {
         subdid=sendCalibrate();
         if(!subdid)
             return 0;
@@ -925,7 +925,7 @@ int updateone::update() {
     static bool init=true;
     if(update>updatesettings||init) {
         init=false;
-        if(sendnums) {
+        if(sendnums && !wearCloneSource) {
             std::vector<subdata> vect;
             vect.reserve(3);
             bool nochangenum =true;
@@ -981,7 +981,7 @@ int updateone::update() {
 extern int  updatenums(crypt_t *,Connect *,struct changednums *nums,int);
 
 int     updateone::updatenumsOnly() {
-    if(!sendnums)
+    if(!sendnums || isWearCloneSourceHost(backup->getHosts()[allindex]))
         return 2;
     Connect *connect=getConnect();
     if(!connect || !connect->isConnectedSender())
@@ -1001,7 +1001,7 @@ int     updateone::updatenumsOnly() {
     }
 
 int     updateone::updatenums() {
-    if(!sendnums)
+    if(!sendnums || isWearCloneSourceHost(backup->getHosts()[allindex]))
         return 2;
     if(starttime) {
         return update();

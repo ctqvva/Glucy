@@ -211,9 +211,14 @@ with the paired phone's exact supported calibration profile where available.
 If the required calibration state is missing or cannot be represented safely
 by Clone (for example journal-derived or integrated/precalibrated modes),
 publication for that sensor is withheld rather than silently sending stock
-values in place of calibrated ones. The independent follower cannot write
-calibrations back to the watch. Full phone journal sharing and recovery-package
-transfer are not part of this watch source.
+values in place of calibrated ones. Dexcom sensors are not shared from the
+watch because the existing native sensor identity contains the pairing PIN.
+This connection is read-only: the independent follower does not receive sensor
+radio credentials and cannot take over the sensor or write calibrations back
+to the watch. Update both the watch and the receiving phone together before
+using this feature; older receivers do not enforce its read-only role. Ordinary
+phone-to-phone Clone is unchanged. Full phone journal sharing and
+recovery-package transfer are not part of this watch source.
 
 ## Quick self-hosting
 

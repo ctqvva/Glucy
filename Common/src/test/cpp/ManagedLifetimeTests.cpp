@@ -93,6 +93,74 @@ int main(int, char **argv) {
   const std::filesystem::path root = argv[1];
   const uint32_t now = static_cast<uint32_t>(time(nullptr));
   int number = 0;
+  {
+    const std::string what = "Wear Clone metadata excludes setup bytes";
+    Shell shell(root, number++);
+    shell.open("0D1234ABC", now - day, 3, 15);
+    using Info = SensorGlucoseData::Info;
+    auto &source = *shell.hist->getinfo();
+    // Fill each setup/credential region independently with known markers.
+    std::memset(source.ident.data, 0xA1, sizeof(source.ident.data));
+    std::memset(source.info.data, 0xA2, sizeof(source.info.data));
+    std::memset(source.streamingAuthenticationData, 0xA3, sizeof(source.streamingAuthenticationData));
+    std::memset(source.deviceaddress, 0xA4, sizeof(source.deviceaddress));
+    std::memset(source.kAuth, 0xA5, sizeof(source.kAuth));
+    source.haskAuth = true;
+    source.wearduration2 = 15 * 24 * 60;
+    source.warmup2 = 60;
+    Info safe{};
+    const auto parts = shell.hist->wearCloneMetadataParts(safe);
+    auto contains = [&](size_t offset, size_t length) {
+      for (const auto &part : parts)
+        if (static_cast<size_t>(part.offset) < offset + length &&
+            offset < static_cast<size_t>(part.offset + part.datalen)) return true;
+      return false;
+    };
+    CHECK(!parts.empty());
+    CHECK(safe.starttime == source.starttime && safe.interval == source.interval);
+    CHECK(safe.days == source.days && safe.managedFamilyCode() == 3);
+    CHECK(safe.wearduration2 == source.wearduration2);
+    CHECK(!contains(offsetof(Info, ident) + offsetof(decltype(Info::ident), data), sizeof(source.ident.data)));
+    CHECK(!contains(offsetof(Info, info), sizeof(source.info)));
+    CHECK(!contains(offsetof(Info, streamingAuthenticationData), sizeof(source.streamingAuthenticationData)));
+    CHECK(!contains(offsetof(Info, deviceaddress), sizeof(source.deviceaddress)));
+    CHECK(!contains(offsetof(Info, kAuth), sizeof(source.kAuth)));
+    CHECK(!contains(offsetof(Info, pollcount), sizeof(source.pollcount)));
+    // Legacy Libre 3 has an actual PIN in the first union: never include it.
+    source.interval = SensorGlucoseData::interval5;
+    source.pin = 0xA6A6A6A6u;
+    source.setManagedFamilyCode(0);
+    const auto libre = shell.hist->wearCloneMetadataParts(safe);
+    CHECK(!libre.empty());
+    for (const auto &part : libre)
+      CHECK(part.offset + part.datalen <= offsetof(Info, pin) ||
+            part.offset >= offsetof(Info, pin) + sizeof(source.pin));
+    // Managed L3 may retain legacy NFC setup in the same union during
+    // conversion. Its negotiated lifecycle remains in the second union.
+    source.interval = 60;
+    source.setManagedFamilyCode(SensorGlucoseData::managedLibre3Family);
+    const auto managedLibre = shell.hist->wearCloneMetadataParts(safe);
+    CHECK(!managedLibre.empty() && safe.wearduration2 == source.wearduration2);
+    for (const auto &part : managedLibre)
+      CHECK(part.offset + part.datalen <= offsetof(Info, pin) ||
+            part.offset >= offsetof(Info, pin) + sizeof(source.pin));
+    // Sibionics receives only the public subtype flags, never device/token/QR bytes.
+    source.setManagedFamilyCode(0);
+    source.sibionics = true;
+    source.notchinese = true;
+    source.siType = 3;
+    const auto sibi = shell.hist->wearCloneMetadataParts(safe);
+    CHECK(!sibi.empty() && safe.notchinese && safe.siType == 3);
+    for (const auto &part : sibi)
+      CHECK(part.offset + part.datalen <= offsetof(Info, siDeviceNamelen) ||
+            part.offset >= offsetof(Info, pollcount));
+    // Dexcom's full native identity includes its setup PIN: exclude the
+    // whole lane, not just its setup bytes.
+    source.sibionics = false;
+    source.dexcom = true;
+    CHECK(!shell.hist->canShareWearCloneReadOnly());
+    CHECK(shell.hist->wearCloneMetadataParts(safe).empty());
+  }
   for (int wear : {14, 15}) {
     for (uint32_t edge : {14 * day, 14 * day + day / 2, 15 * day}) {
       for (int offset = -3; offset <= 3; ++offset) {

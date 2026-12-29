@@ -1181,6 +1181,7 @@ public class Natives {
 
         public static native String mirrorStatus(int allindex);
         public static native int getCloneConnectionTransport(String connectionIdentity);
+        public static native boolean isWearCloneReceiverConnection(String connectionIdentity);
         public static native String getCloneRendezvousHost(int allindex);
         public static native int getCloneRendezvousPort(int allindex);
         public static native int getCloneRendezvousCertificateVerification(int allindex);

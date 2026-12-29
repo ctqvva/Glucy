@@ -7,12 +7,16 @@ import android.os.Build
 import android.text.format.DateFormat
 import android.view.WindowManager
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -27,6 +31,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -61,6 +69,7 @@ import kotlinx.coroutines.withContext
 import tk.glucodata.R
 import tk.glucodata.WearClonePeer
 import tk.glucodata.WearCloneSource
+import tk.glucodata.WearCloneSourceController
 import tk.glucodata.ui.WearNavigationRow
 import tk.glucodata.ui.WearSectionTitle
 import tk.glucodata.util.MDnsManager
@@ -102,6 +111,10 @@ private fun CloneSourceError() {
 }
 
 @Composable
+private fun peerName(peer: WearClonePeer): String =
+    peer.alias ?: stringResource(R.string.connection_number, peer.displayNumber)
+
+@Composable
 private fun sourceTransport(peer: WearClonePeer): String = stringResource(
     if (peer.hybrid) R.string.clone_code_any_network else R.string.clone_code_wifi_only,
 )
@@ -124,7 +137,7 @@ internal fun WearCloneSourceScreen(onAdd: () -> Unit, onPeer: (String) -> Unit) 
                 items(peers, key = { it.id }) { peer ->
                     val status = stringResource(if (peer.enabled) R.string.enabled_status else R.string.disabled_status)
                     WearNavigationRow(
-                        title = peer.id,
+                        title = peerName(peer),
                         subtitle = "${sourceTransport(peer)} · $status",
                         onClick = { onPeer(peer.id) },
                     )
@@ -195,6 +208,8 @@ internal fun WearClonePeerScreen(id: String, onQr: () -> Unit, onRemoved: () -> 
     var busy by remember(id) { mutableStateOf(false) }
     var actionFailed by remember(id) { mutableStateOf(false) }
     var confirmingRemoval by remember(id) { mutableStateOf(false) }
+    var editingName by remember(id) { mutableStateOf(false) }
+    var nameDraft by remember(id) { mutableStateOf("") }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var announcement by remember(id) { mutableStateOf<MDnsManager?>(null) }
     var announcedName by remember(id) { mutableStateOf<String?>(null) }
@@ -203,7 +218,7 @@ internal fun WearClonePeerScreen(id: String, onQr: () -> Unit, onRemoved: () -> 
         announcement = null
         announcedName = null
     }
-    val offerPending = peer?.let { it.enabled && it.pending } == true && !busy && !confirmingRemoval
+    val offerPending = peer?.let { it.enabled && it.pending } == true && !busy && !confirmingRemoval && !editingName
     LaunchedEffect(id, lifecycle, offerPending) {
         if (!offerPending) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -259,23 +274,41 @@ internal fun WearClonePeerScreen(id: String, onQr: () -> Unit, onRemoved: () -> 
             else actionFailed = !success
         }
     }
+    fun saveName() {
+        if (busy) return
+        busy = true
+        actionFailed = false
+        scope.launch {
+            val success = withContext(Dispatchers.IO) {
+                runCatching { WearCloneSource.controller.rename(id, nameDraft) }.getOrDefault(false)
+            }
+            busy = false
+            actionFailed = !success
+            if (success) {
+                editingName = false
+                refresh++
+            }
+        }
+    }
     ScreenScaffold(timeText = { TimeText() }) {
         ScalingLazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item { WearSectionTitle(stringResource(when {
-                confirmingRemoval -> R.string.mirror_delete_connection_title
-                peer?.pending == true -> R.string.clone_connect_title
-                else -> R.string.clone_other_phone
-            })) }
+            item { WearSectionTitle(when {
+                confirmingRemoval -> stringResource(R.string.mirror_delete_connection_title)
+                editingName -> stringResource(R.string.label)
+                peer?.pending == true -> stringResource(R.string.clone_connect_title)
+                peer != null -> peerName(peer)
+                else -> stringResource(R.string.clone_other_phone)
+            }) }
             if (load.failed) item { CloneSourceError() }
             else if (load.peers == null) item { CloneSourceHint(stringResource(R.string.loading_data)) }
             else if (peer == null) item { CloneSourceError() }
             if (peer != null) {
                 if (confirmingRemoval) {
-                    item { CloneSourceHint(stringResource(R.string.mirror_delete_connection_message, peer.id)) }
+                    item { CloneSourceHint(stringResource(R.string.mirror_delete_connection_message, peerName(peer))) }
                     item {
                         Button(onClick = { edit(remove = true) }, enabled = !busy,
                             label = { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) },
@@ -284,6 +317,38 @@ internal fun WearClonePeerScreen(id: String, onQr: () -> Unit, onRemoved: () -> 
                     item {
                         Button(onClick = { confirmingRemoval = false }, enabled = !busy,
                             label = { Text(stringResource(R.string.cancel)) }, modifier = Modifier.fillMaxWidth())
+                    }
+                } else if (editingName) {
+                    item {
+                        val focus = remember { FocusRequester() }
+                        BasicTextField(
+                            value = nameDraft,
+                            onValueChange = { nameDraft = it.take(WearCloneSourceController.MAX_ALIAS_LENGTH) },
+                            enabled = !busy,
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                            modifier = Modifier.fillMaxWidth().focusRequester(focus)
+                                .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small)
+                                .padding(12.dp),
+                            decorationBox = { field ->
+                                Box {
+                                    if (nameDraft.isBlank()) CloneSourceHint(stringResource(R.string.connection_number, peer.displayNumber))
+                                    field()
+                                }
+                            },
+                        )
+                        LaunchedEffect(Unit) { focus.requestFocus() }
+                    }
+                    item {
+                        Button(onClick = ::saveName, enabled = !busy,
+                            label = { Text(stringResource(R.string.save)) }, modifier = Modifier.fillMaxWidth())
+                    }
+                    item {
+                        Button(onClick = { editingName = false }, enabled = !busy,
+                            label = { Text(stringResource(R.string.cancel)) },
+                            colors = ButtonDefaults.filledTonalButtonColors(), modifier = Modifier.fillMaxWidth())
                     }
                 } else {
                     if (peer.enabled && peer.pending) {
@@ -297,7 +362,19 @@ internal fun WearClonePeerScreen(id: String, onQr: () -> Unit, onRemoved: () -> 
                         }
                         item { CloneSourceHint(stringResource(R.string.wear_clone_source_nearby_private)) }
                     }
-                    item { CloneSourceHint(peer.id) }
+                    item {
+                        WearNavigationRow(
+                            title = stringResource(R.string.label),
+                            subtitle = peerName(peer),
+                            onClick = {
+                                if (!busy) {
+                                    stopAnnouncing()
+                                    nameDraft = peer.alias.orEmpty()
+                                    editingName = true
+                                }
+                            },
+                        )
+                    }
                     item { CloneSourceHint(sourceTransport(peer)) }
                     if (peer.updatedAtMs > 0) {
                         item {

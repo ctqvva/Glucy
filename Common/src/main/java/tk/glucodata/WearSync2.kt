@@ -954,14 +954,26 @@ object WearSync2 {
         val data = WearCalibrationPayload.encode(payload)
         // The display payload is small and backwards compatible. Carry the original
         // profile only to peers which explicitly understand v5; never truncate it.
-        val profile = CalibrationProfileAccess.exportWearCloneProfileForSensorAsJson(serial)
+        val sourceKind = SensorSourceResolver.resolveSensorKind(serial, SensorSourceResolver.SENSOR_KIND_UNKNOWN)
+        val nativeKind = runCatching { Natives.getSensorUiSnapshot(serial)?.firstOrNull()?.toInt() }.getOrNull()
+        val profile = if (allowsReadOnlyCloneProfile(nativeKind, sourceKind))
+            CalibrationProfileAccess.exportWearCloneProfileForSensorAsJson(serial) else null
+        val safeProfile = profile
             ?.takeIf { it.toByteArray(Charsets.UTF_8).size in 1..WearCalibrationPayload.MAX_MIRROR_PROFILE_BYTES &&
                 CalibrationAccess.getRevision() == sourceRevision }
-        val withProfile = profile?.let { WearCalibrationPayload.encode(payload.copy(mirrorProfileJson = it)) }
+        val withProfile = safeProfile?.let { WearCalibrationPayload.encode(payload.copy(mirrorProfileJson = it)) }
         return if (nodeId == null) MessageSender.sendHistoryCalibration(data, withProfile)
         else MessageSender.sendHistoryRepairTo(nodeId, WearMessagePath.SYNC2_CAL,
             MessageSender.calibrationDataFor(nodeId, data, withProfile))
     }
+
+    // A Dexcom native directory name contains its BLE PIN. An untyped
+    // mirrored shell on Wear cannot tell this from its local native metadata.
+    // Attest only a known non-Dexcom phone source, and keep ordinary display
+    // calibration and sensor ownership transfer untouched.
+    internal fun allowsReadOnlyCloneProfile(nativeKind: Int?, sourceKind: Int): Boolean =
+        nativeKind != null && nativeKind > 0 && nativeKind != SensorSourceResolver.SENSOR_KIND_DEXCOM &&
+            sourceKind > 0 && sourceKind != SensorSourceResolver.SENSOR_KIND_DEXCOM
 
     internal fun calibrationPayload(serial: String, revision: Long): WearCalibrationPayload =
         WearCalibrationPayload(
@@ -1637,7 +1649,9 @@ object WearSync2 {
         }
         // Keep legacy calibration behavior on the paired Data Layer. Only the
         // selected source's exact-profile extension can authorize Clone export.
-        val verifiedSource = nodeId?.takeIf { it == HistorySyncAccess.wearCloneCompanion() }
+        val verifiedSource = nodeId?.takeIf {
+            it == HistorySyncAccess.wearCloneCompanion() && WearProtocol.supportsCloneCalibrationProfile(it)
+        }
         val payload = if (verifiedSource != null) decoded else decoded.copy(mirrorProfileJson = null)
         if (SyncedWearCalibrationProvider.update(payload, verifiedSource)) {
             HistorySyncAccess.wakeWearCloneSourcesAfterReceipt()

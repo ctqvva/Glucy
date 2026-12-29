@@ -1944,6 +1944,7 @@ public:
   int prepareWearCloneLane(crypt_t *pass, Connect *connect, int index,
                            SensorGlucoseData *hist, std::string *preparedProfile = nullptr) {
 #ifdef WEAROS
+    if (!hist->canShareWearCloneReadOnly()) return 2;
     const auto *reading = hist->lastValidStream();
     const char *serial = shortsensorname_chars(index);
     if (!reading || !serial || !*serial || !hist->wearCloneCommitSource(reading->t))
@@ -1978,7 +1979,7 @@ public:
     const auto *serial = shortsensorname_chars(index);
     extern bool javaMaySendWearCloneLane(const char *, long long, int);
     extern std::string javaExportCalibrationProfile(const char *);
-    return current && serial && *serial &&
+    return hist->canShareWearCloneReadOnly() && current && serial && *serial &&
            hist->wearCloneCommitSource(current->t) &&
            javaMaySendWearCloneLane(serial, current->t, hist->wearCloneCommitSource(current->t)) &&
            javaExportCalibrationProfile(serial) == profile;
@@ -2105,8 +2106,9 @@ public:
         }
         if (wearCloneSource) sharedSlots.push_back(i);
         if (upscan) {
-          const int resscan =
-              hist->updatescan(pass, connect, ind, i, i >= startupdate, upstream);
+          const int resscan = wearCloneSource
+              ? hist->updatescanWearClone(pass, connect, ind, i, upstream)
+              : hist->updatescan(pass, connect, ind, i, i >= startupdate, upstream);
           switch (resscan) {
           case 0:
             return did & 0x4;
@@ -2250,8 +2252,10 @@ public:
           javaRefreshManagedPresentationLifecycle(getsensor(i)->name);
         }
 #endif
-        int subdid = wearCloneSource && streaming
-            ? hist->updatestreamWearClone(pass, connect, ind, i, otheralso, sourceProfile)
+        int subdid = wearCloneSource
+            ? (streaming
+                ? hist->updatestreamWearClone(pass, connect, ind, i, otheralso, sourceProfile)
+                : hist->updatescanWearClone(pass, connect, ind, i, otheralso))
             : (hist->*proc)(pass, connect, ind, i, otheralso);
         if (subdid < 0) continue;
         if (!subdid)

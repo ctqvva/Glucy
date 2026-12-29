@@ -6,6 +6,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class WearCloneSourceControllerTests {
+    private class FakeNames : WearClonePeerNames {
+        val names = mutableMapOf<String, WearClonePeerName>()
+        var next = 1
+        override fun getOrCreate(id: String) = names.getOrPut(id) { WearClonePeerName(next++) }
+        override fun rename(id: String, alias: String?) { names[id] = getOrCreate(id).copy(alias = alias) }
+        override fun remove(id: String) { names.remove(id) }
+    }
+
     private class FakeNative : WearCloneSourceGateway {
         val peers = linkedMapOf<String, Boolean>()
         val mutations = mutableListOf<String>()
@@ -33,7 +41,7 @@ class WearCloneSourceControllerTests {
 
     @Test fun listAndActionsUseStableIdsEvenIfEarlierHostWasRemoved() {
         val native = FakeNative()
-        val controller = WearCloneSourceController(native)
+        val controller = WearCloneSourceController(native, FakeNames())
         val first = controller.add(false)
         val second = controller.add(true)
         val stale = controller.list().last().id
@@ -49,9 +57,30 @@ class WearCloneSourceControllerTests {
         assertFalse(controller.list().single().enabled)
     }
 
+    @Test fun displayAliasesKeepStableNativeIdentitiesAndSurviveControllerRecreation() {
+        val native = FakeNative()
+        val names = FakeNames()
+        val controller = WearCloneSourceController(native, names)
+        val first = controller.add(false)
+        val second = controller.add(false)
+        val peers = controller.list()
+        assertNotEquals(peers[0].displayNumber, peers[1].displayNumber)
+        assertTrue(controller.rename(second, "  Pixel 11  "))
+        val recreated = WearCloneSourceController(native, names)
+        assertEquals("Pixel 11", recreated.list().last().alias)
+        assertTrue(recreated.remove(first))
+        assertEquals(peers[1].displayNumber, recreated.list().single().displayNumber)
+        assertEquals(second, recreated.list().single().id)
+        assertFalse(recreated.rename(first, "Removed"))
+        assertTrue(recreated.rename(second, "   "))
+        assertNull(recreated.list().single().alias)
+        assertTrue(recreated.remove(second))
+        assertTrue(names.names.isEmpty())
+    }
+
     @Test fun aNonCloneIdCannotReachNativeMutationOrRevealQr() {
         val native = FakeNative()
-        val controller = WearCloneSourceController(native)
+        val controller = WearCloneSourceController(native, FakeNames())
         listOf("0", "my-companion", "WCS-xyz").forEach { invalid ->
             assertTrue(runCatching { controller.remove(invalid) }.isFailure)
             assertTrue(runCatching { controller.setEnabled(invalid, false) }.isFailure)
@@ -62,7 +91,7 @@ class WearCloneSourceControllerTests {
 
     @Test fun qrRequiresAnAuthenticatedReceiverPayloadAndNoPersistence() {
         val native = FakeNative()
-        val controller = WearCloneSourceController(native)
+        val controller = WearCloneSourceController(native, FakeNames())
         val id = controller.add(true)
         native.qrPayload = JSONObject().put("receive", true).put("pass", "test-only").put("label", id).toString() + " MirrorJuggluco"
         assertEquals(native.qrPayload, controller.qr(id))
@@ -83,7 +112,7 @@ class WearCloneSourceControllerTests {
 
     @Test fun listFailureIsNotReportedAsAnEmptyHealthyRoster() {
         val native = FakeNative()
-        val controller = WearCloneSourceController(native)
+        val controller = WearCloneSourceController(native, FakeNames())
         assertTrue(controller.list().isEmpty())
         native.failList = true
         assertTrue(runCatching { controller.list() }.isFailure)

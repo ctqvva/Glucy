@@ -3330,6 +3330,83 @@ public:
     return 2;
   }
 
+  // Dexcom's native folder/roster identity ends in its four-byte pairing
+  // PIN (getDexPin). Omitting info.dat credentials alone cannot make that
+  // lane read-only. Do not send any part of it until identities are separated.
+  bool canShareWearCloneReadOnly() const { return !isDexcom(); }
+
+  // Explicit read-only schema using existing info.dat offsets. Never send
+  // the raw prefix/union/device address from an authenticated sensor. Sparse
+  // writes also avoid clearing credentials independently provisioned by a
+  // receiver. Keep the native time grid and display/geometry flags unchanged.
+  std::vector<subdata> wearCloneMetadataParts(Info &safe) const {
+    const auto &src = *getinfo();
+    std::memset(&safe, 0, sizeof(safe));
+    safe.starttime = src.starttime;
+    safe.lastscantime = src.lastscantime;
+    safe.starthistory = src.starthistory;
+    safe.endhistory = src.endhistory;
+    safe.scancount = src.scancount;
+    safe.startid = src.startid;
+    safe.interval = src.interval;
+    safe.pollstart = src.pollstart;
+    safe.dupl = src.dupl;
+    safe.days = src.days;
+    safe.sibionics = src.sibionics;
+    safe.lastLifeCountReceived = src.lastLifeCountReceived;
+    safe.lastHistoricLifeCountReceivedPos = src.lastHistoricLifeCountReceivedPos;
+    safe.streamingIsEnabled = src.streamingIsEnabled;
+    safe.aidex = src.aidex;
+    safe.accuChek = src.accuChek;
+    safe.air = src.air;
+    safe.setManagedFamilyCode(src.managedFamilyCode());
+    safe.temporaryStreamStart = src.temporaryStreamStart;
+    std::vector<subdata> parts;
+    if (!canShareWearCloneReadOnly()) return parts;
+    const auto add = [&](int off, int len) {
+      parts.push_back({reinterpret_cast<const senddata_t *>(&safe) + off, off, len});
+    };
+    add(0, offsetof(Info, pin));
+    // Legacy Libre 3 has a real PIN in this union; Sibionics has no
+    // warmup/duration here. Only read the duration union for other kinds.
+    if (!libreviewLibre3() && !isSibionics()) {
+      safe.warmup = src.warmup;
+      safe.wearduration = src.wearduration;
+      add(offsetof(Info, pin), sizeof(Info::pin));
+    }
+    add(offsetof(Info, lastLifeCountReceived),
+        sizeof(Info::lastLifeCountReceived) + sizeof(Info::lastHistoricLifeCountReceivedPos));
+    // This union is ident on native Libre 2 and askEarlier on Air.
+    // Only the explicit duration/warmup slice is meaningful on these lanes.
+    if (!isAir() && (isLibre3() || isSibionics() ||
+                    (src.managedFamilyCode() != 0 && src.wearduration2 >= 24 * 60))) {
+      safe.wearduration2 = src.wearduration2;
+      safe.warmup2 = src.warmup2;
+      add(offsetof(Info, wearduration2), sizeof(Info::wearduration2) + sizeof(Info::warmup2));
+    }
+    if (isSibionics()) {
+      safe.notchinese = src.notchinese;
+      safe.siType = src.siType;
+      add(offsetof(Info, siDeviceNamelen) - 1, 1);
+    }
+    // Family/kind flags sit immediately before the Bluetooth address. The
+    // address, authentication bytes, setup identities, and per-host cursors
+    // are not included. Do not copy pollcount until its actual data is sent.
+    add(offsetof(Info, streamingIsEnabled), sizeof(Info::streamingIsEnabled));
+    // For ordinary native Libre the default family-byte is already zero.
+    // Leave it alone so an independently provisioned receiver retains auth12.
+    if (src.managedFamilyCode() != 0 || src.aidex || src.accuChek)
+      add(offsetof(Info, deviceaddress) - 1, 1);
+    add(offsetof(Info, customCalIndex) + sizeof(Info::customCalIndex), 1);
+    return parts;
+  }
+
+  bool sendWearCloneMetadata(crypt_t *pass, Connect *connect) {
+    Info safe{};
+    const auto parts = wearCloneMetadataParts(safe);
+    return !parts.empty() && connect->senddata(pass, parts, infopath);
+  }
+
   int updatestream(crypt_t *pass, Connect *connect, int ind, int sensindex,
                    int sendscan) {
     return updatestreamInternal(pass, connect, ind, sensindex, sendscan, nullptr);
@@ -3371,6 +3448,7 @@ public:
     }
 #ifdef WEAROS
     if (wearSource) {
+      if (!canShareWearCloneReadOnly()) return -1;
       extern bool javaMaySendWearCloneLane(const char *, long long, int);
       extern std::string javaExportCalibrationProfile(const char *);
       // The copied terminal and the exact forwarded profile must still
@@ -3473,6 +3551,14 @@ public:
         vect.reserve(2);
         break;
       };
+      // A fresh read-only follower needs the same native geometry before
+      // interpreting the stream completion command, not the setup bytes.
+      std::unique_ptr<Info> safeMetadata;
+      if (wearSource) {
+        safeMetadata = std::make_unique<Info>();
+        const auto parts = wearCloneMetadataParts(*safeMetadata);
+        vect.insert(vect.end(), parts.begin(), parts.end());
+      }
       vect.push_back({reinterpret_cast<uint8_t *>(&pollinfo), off, len});
       // Ordinary phone Clone and Wear Clone use the same optional
       // presentation metadata slice, never the native poll-storage origin.
@@ -3482,7 +3568,11 @@ public:
                         static_cast<int>(managedPresentationLifecycleOffset()),
                         static_cast<int>(sizeof(*lifecycle))});
       bool updateStarttime = false;
-      if (isSibionics()) {
+      if (wearSource) {
+        if (wrotehistory)
+          vect.push_back({reinterpret_cast<const senddata_t *>(&endinfo),
+                          offsetof(Info, endStreamhistory), sizeof(endinfo)});
+      } else if (isSibionics()) {
         if (!getinfo()->update[ind].siStream && pollcount() > 0 &&
             getinfo()->siDeviceName[0] && getinfo()->deviceaddress[0] &&
             getinfo()->siDeviceNamelen > 3) {
@@ -3596,6 +3686,8 @@ private:
 public:
   int updatescan(crypt_t *pass, Connect *connect, int ind, int sensorindex, bool,
                  int sendstream);
+  int updatescanWearClone(crypt_t *pass, Connect *connect, int ind,
+                         int sensorindex, int sendstream);
   int updatescanalg(crypt_t *pass, Connect *connect, int ind, int sensorindex,
                     int alsostream) {
     return updatescan(pass, connect, ind, sensorindex, false, alsostream) & 3;

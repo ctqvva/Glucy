@@ -119,14 +119,61 @@ class SyncedWearCalibrationReplacementTests {
 
     @Test
     fun newerWireRevisionDoesNotMakeAnOlderProfileAuthoritative() {
-        updateExact(payload(serial, 500).copy(mirrorProfileJson = profile(serial, 100)))
-        updateExact(payload(serial, 501).copy(mirrorProfileJson = profile(serial, 99)))
+        val accepted = profile(serial, 100)
+        val stale = profile(serial, 99)
+        updateExact(payload(serial, 500).copy(mirrorProfileJson = accepted))
+        // Simulate upgrading from the previous bound-sidecar cache, which did
+        // not yet have a separate semantic revision record.
+        prefs.edit().remove(prefs.all.keys.single { it.startsWith("wear_synced_clone_profile_watermark_v1.") }).commit()
+        restart()
+        assertEquals(accepted, exportExact(serial))
+        assertTrue(updateExact(payload(serial, 501).copy(mirrorProfileJson = stale)))
+        assertNull(exportExact(serial))
+        assertFalse(updateExact(payload(serial, 502).copy(mirrorProfileJson = stale)))
+        assertNull(exportExact(serial))
+        restart()
+        assertFalse(updateExact(payload(serial, 503).copy(mirrorProfileJson = stale)))
+        assertNull(exportExact(serial))
+        // Equal genuine duplicate may re-authorize its matching wire payload.
+        assertTrue(updateExact(payload(serial, 504).copy(mirrorProfileJson = accepted)))
+        assertEquals(accepted, exportExact(serial))
+        assertFalse(updateExact(payload(serial, 504).copy(mirrorProfileJson = accepted)))
+        // A divergent profile with the same semantic revision would be
+        // ignored by an existing Clone follower's strictly-newer import.
+        assertTrue(updateExact(payload(serial, 505).copy(mirrorProfileJson = profile(serial, 100, empty = true))))
         restart()
         assertNull(exportExact(serial))
-        // The genuinely newer phone profile can still arrive with the next serve.
-        val updated = profile(serial, 101)
-        updateExact(payload(serial, 502).copy(mirrorProfileJson = updated))
-        assertEquals(updated, exportExact(serial))
+        assertFalse(updateExact(payload(serial, 506).copy(mirrorProfileJson = profile(serial, 100, empty = true))))
+        assertNull(exportExact(serial))
+        // Explicit deletion is a genuinely newer semantic revision and must
+        // keep its floor even after a legacy/display-only copy clears export.
+        val deleted = profile(serial, 101, empty = true)
+        assertTrue(updateExact(payload(serial, 507).copy(mirrorProfileJson = deleted)))
+        watch.update(payload(serial, 508))
+        restart()
+        assertNull(exportExact(serial))
+        assertFalse(updateExact(payload(serial, 509).copy(mirrorProfileJson = accepted)))
+        assertNull(exportExact(serial))
+        assertTrue(updateExact(payload(serial, 510).copy(mirrorProfileJson = deleted)))
+        assertEquals(deleted, exportExact(serial))
+    }
+
+    @Test
+    fun deliberateNewCompanionMayReplaceTheRevokedExportWithLowerRevisions() {
+        updateExact(payload(serial, 500).copy(mirrorProfileJson = profile(serial, 100)))
+        updateExact(payload(serial, 501).copy(mirrorProfileJson = profile(serial, 99)))
+        assertNull(exportExact(serial))
+        restart()
+        val replacement = profile(serial, 10)
+        assertTrue(updateExact(payload(serial, 20).copy(mirrorProfileJson = replacement), phoneB))
+        assertNull(exportExact(serial, phoneA))
+        assertEquals(replacement, exportExact(serial, phoneB))
+        updateExact(payload(serial, 21).copy(mirrorProfileJson = profile(serial, 9)), phoneB)
+        restart()
+        assertFalse(updateExact(payload(serial, 22).copy(mirrorProfileJson = profile(serial, 9)), phoneB))
+        assertNull(exportExact(serial, phoneB))
+        assertTrue(updateExact(payload(serial, 23).copy(mirrorProfileJson = replacement), phoneB))
+        assertEquals(replacement, exportExact(serial, phoneB))
     }
 
     @Test
@@ -171,6 +218,47 @@ class SyncedWearCalibrationReplacementTests {
         assertNull(exportExact(serial))
         assertEquals(replacement, exportExact(serial, phoneB))
         assertEquals(listOf(100.0, 110.0, 1.0), anchors(serial))
+    }
+
+    @Test
+    fun legacyDraftBoundProfileMigratesRevisionButNotReadOnlyAuthority() {
+        val accepted = profile(serial, 100)
+        val first = payload(serial, 500, 100.0, 120.0, 1.0).copy(mirrorProfileJson = accepted)
+        assertTrue(updateExact(first))
+        // Simulate the prior draft with valid node and exact-payload digest,
+        // but no semantic watermark or read-only capability proof.
+        val keys = prefs.all.keys
+        prefs.edit()
+            .remove(keys.single { it.startsWith("wear_synced_clone_profile_readonly_v2.") })
+            .remove(keys.single { it.startsWith("wear_synced_clone_profile_watermark_v1.") })
+            .commit()
+        restart()
+        assertNull(exportExact(serial))
+        assertTrue(watch.mirrorProfileSensorIds(phoneA).isEmpty())
+        assertEquals(listOf(100.0, 120.0, 1.0), anchors(serial))
+        assertFalse(updateExact(first.copy(revision = 501, mirrorProfileJson = profile(serial, 99))))
+        restart()
+        assertFalse(updateExact(first.copy(revision = 502, mirrorProfileJson = profile(serial, 99))))
+        assertNull(exportExact(serial))
+        assertTrue(updateExact(first.copy(revision = 503)))
+        restart()
+        assertEquals(accepted, exportExact(serial))
+    }
+
+    @Test
+    fun onlyKnownNonDexcomSourceKindMayAttestReadOnlyProfile() {
+        val unknown = SensorSourceResolver.SENSOR_KIND_UNKNOWN
+        val libre = SensorSourceResolver.SENSOR_KIND_LIBRE2
+        val dexcom = SensorSourceResolver.SENSOR_KIND_DEXCOM
+        val ican = SensorSourceResolver.SENSOR_KIND_ICAN
+        assertTrue(WearSync2.allowsReadOnlyCloneProfile(libre, ican))
+        assertTrue(WearSync2.allowsReadOnlyCloneProfile(libre, libre))
+        assertFalse(WearSync2.allowsReadOnlyCloneProfile(dexcom, dexcom))
+        assertFalse(WearSync2.allowsReadOnlyCloneProfile(dexcom, libre))
+        assertFalse(WearSync2.allowsReadOnlyCloneProfile(libre, dexcom))
+        assertFalse(WearSync2.allowsReadOnlyCloneProfile(null, ican))
+        assertFalse(WearSync2.allowsReadOnlyCloneProfile(unknown, ican))
+        assertFalse(WearSync2.allowsReadOnlyCloneProfile(libre, unknown))
     }
 
     @Test

@@ -41,7 +41,7 @@ object WearProtocol {
     private val autoReadingLease = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
     internal fun supportsAutoReadingLease(nodeId: String): Boolean = autoReadingLease[nodeId] == true
 
-    private const val CLONE_PROFILE_CAPABILITY = "clone-calibration-profile-1"
+    private const val CLONE_PROFILE_CAPABILITY = "clone-calibration-profile-2"
     private val cloneProfiles = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
     internal fun supportsCloneCalibrationProfile(nodeId: String): Boolean = cloneProfiles[nodeId] == true
 

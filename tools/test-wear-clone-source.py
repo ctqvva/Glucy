@@ -35,6 +35,8 @@ struct subdata { const senddata_t *data; int offset, length; };
 struct SensorGlucoseData {
     ScanData scan{42};
     WearCloneCommitProof committed;
+    bool shareable = true;
+    bool canShareWearCloneReadOnly() const { return shareable; }
     const ScanData *lastValidStream() const { return &scan; }
     int wearCloneCommitSource(uint32_t t) const { return committed.source(t); }
 };
@@ -131,6 +133,12 @@ int main() {
     lane.committed.note(42, true);
     assert(prepare(lane) == 2 && connection.writes == 6);
     expectedSource = 1;
+    // A native Dexcom identity contains its pairing material. Even a fresh
+    // locally committed lane cannot emit a profile or reach the roster.
+    second.shareable = false;
+    second.committed.note(42, true);
+    assert(prepare(second) == 2 && connection.writes == 6);
+    assert(!sender.wearCloneLaneStillAllowed(0, &second, profile));
     int rosterCursor = 0;
     assert(sender.sendWearCloneRoster(nullptr, &connection, {0, 3}, rosterCursor));
     assert((connection.rosterIds == std::vector<int>{11, 44}));
