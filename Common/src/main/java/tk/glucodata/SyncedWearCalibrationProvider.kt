@@ -7,11 +7,30 @@ object SyncedWearCalibrationProvider : CalibrationProvider {
     // Keep the existing display cache readable by older Wear builds. The exact
     // profile is saved atomically with it and must describe that very payload.
     private const val PROFILE_KEY = "wear_synced_clone_profile_v1."
+    private const val PROFILE_NODE_KEY = "wear_synced_clone_profile_node_v1."
+    private const val LAST_VERIFIED_SOURCE_NODE_KEY = "wear_synced_clone_profile_last_verified_node_v1"
 
     // Keyed by canonical sensor id. A single slot meant a second sensor's serve
     // overwrote the first one's anchors, so whichever sensor reported last was
     // the only one that stayed calibrated.
     private val payloads = java.util.concurrent.ConcurrentHashMap<String, WearCalibrationPayload>()
+    // Bind the node to the exact immutable payload instance, not merely its
+    // sensor key. A reader racing a replacement may fail closed, never pair
+    // the previous node's profile with the new node's provenance.
+    private data class ProfileSource(val payload: WearCalibrationPayload, val node: String)
+    private val profileSources = java.util.concurrent.ConcurrentHashMap<String, ProfileSource>()
+
+    private fun profileNode(payload: WearCalibrationPayload): String? =
+        profileSources[keyOf(payload.sensorId)]?.takeIf { it.payload === payload }?.node
+
+    /** Source provenance only, for the current companion resolver when discovery
+     * is empty and no active Direct route pins a node. Never establishes BLE ownership. */
+    internal fun lastVerifiedSourceNode(): String? = runCatching {
+        Applic.app?.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+            ?.getString(LAST_VERIFIED_SOURCE_NODE_KEY, null)?.takeIf { it.isNotBlank() }
+    }.getOrNull()
+
+
 
     @Volatile
     private var restored = false
@@ -35,26 +54,35 @@ object SyncedWearCalibrationProvider : CalibrationProvider {
         restored = true
         runCatching {
             val prefs = Applic.app?.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE) ?: return@runCatching
-            stored(prefs, includeMirrorProfile = true).values.forEach { payloads[keyOf(it.sensorId)] = it }
+            profileSources.clear()
+            stored(prefs).forEach { (prefKey, base) ->
+                // Older v5 development builds saved an unbound profile. An
+                // unknown origin cannot be assumed to be the selected phone.
+                val encoded = runCatching { prefs.getString(PROFILE_KEY + prefKey, null) }.getOrNull()
+                val binding = runCatching { prefs.getString(PROFILE_NODE_KEY + prefKey, null) }.getOrNull()
+                val node = if (encoded != null && binding != null) {
+                    val prefix = profileDigest(encoded) + ":"
+                    binding.takeIf { it.startsWith(prefix) }?.removePrefix(prefix)?.takeIf { it.isNotBlank() }
+                } else null
+                val extended = if (node != null) decodeStored(prefs, PROFILE_KEY + prefKey) else null
+                // A downgraded build may have written a new base payload
+                // without touching the extra key. Never resurrect its old profile.
+                val exact = extended?.takeIf { it.copy(mirrorProfileJson = null) == base }
+                    ?.let(::validatedProfile)
+                val payload = base.copy(mirrorProfileJson = exact)
+                val key = keyOf(payload.sensorId)
+                payloads[key] = payload
+                if (exact != null && node != null) profileSources[key] = ProfileSource(payload, node)
+                else profileSources.remove(key)
+            }
             revision = payloads.values.maxOfOrNull { it.revision } ?: 0L
         }.onFailure { Log.stack("SyncedWearCalibration", "restore", it) }
     }
 
-    private fun stored(prefs: android.content.SharedPreferences, includeMirrorProfile: Boolean = false): Map<String, WearCalibrationPayload> =
+    private fun stored(prefs: android.content.SharedPreferences): Map<String, WearCalibrationPayload> =
         prefs.all.keys
             .filter { it == KEY || it.startsWith("$KEY.") }
-            .mapNotNull { prefKey ->
-                runCatching {
-                    val payload = decodeStored(prefs, prefKey) ?: return@runCatching null
-                    if (!includeMirrorProfile) payload else {
-                        val extended = decodeStored(prefs, PROFILE_KEY + prefKey)
-                        // A downgraded build may have written a new base payload
-                        // without touching the extra key. Never resurrect its old profile.
-                        if (extended != null && extended.copy(mirrorProfileJson = null) == payload)
-                            payload.copy(mirrorProfileJson = validatedProfile(extended)) else payload
-                    }
-                }.getOrNull()?.let { prefKey to it }
-            }
+            .mapNotNull { prefKey -> decodeStored(prefs, prefKey)?.let { prefKey to it } }
             .toMap()
 
     private fun decodeStored(prefs: android.content.SharedPreferences, prefKey: String): WearCalibrationPayload? =
@@ -78,50 +106,73 @@ object SyncedWearCalibrationProvider : CalibrationProvider {
         return json
     }
 
-    /** @return whether the exact Clone profile changed, not merely its wire revision. */
+    /**
+     * [verifiedSourceNode] is supplied only for the selected authenticated
+     * companion at receipt. Legacy/unselected display packets retain their
+     * existing behavior but cannot attest a new exact Clone profile.
+     * @return whether the exact Clone profile or its source changed.
+     */
     @Synchronized
-    fun update(next: WearCalibrationPayload): Boolean {
+    fun update(next: WearCalibrationPayload, verifiedSourceNode: String? = null): Boolean {
         if (next.sensorId.isBlank()) return false
         restoreLocked()
         val key = keyOf(next.sensorId)
         val current = payloads[key]
-        if (current != null && next.revision < current.revision) return false
-        // The extra profile participates in the same revision/alias acceptance as
-        // the display data. A newer legacy payload makes its old profile unknown,
-        // never an inferred deletion. A duplicate base packet cannot erase a v5 reply.
+        val previousNode = current?.let(::profileNode)
+        val sourceNode = verifiedSourceNode?.takeIf { it.isNotBlank() }
+        val proposed = if (sourceNode != null) validatedProfile(next) else null
+        val sourceChanged = proposed != null && previousNode != null && sourceNode != previousNode
+        // Wire/profile revisions belong to the phone's clock. A verified new
+        // companion can replace a known old companion even when its clock is
+        // earlier; an ordinary older or same-companion packet cannot.
+        if (current != null && next.revision < current.revision && !sourceChanged) return false
         val base = next.copy(mirrorProfileJson = null)
         val duplicateProfile = current?.takeIf {
-            it.copy(mirrorProfileJson = null) == base
+            !sourceChanged && previousNode != null && it.copy(mirrorProfileJson = null) == base
         }?.mirrorProfileJson
-        val profile = duplicateProfile ?: validatedProfile(next)?.takeIf { proposed ->
-            // Wire revisions and the phone's own profile revisions have different
-            // purposes. Never let a delayed, older profile become our new source.
+        val profile = duplicateProfile ?: proposed?.takeIf { candidate ->
             val previous = current?.mirrorProfileJson
-            previous == null || org.json.JSONObject(proposed).optLong("revision") >=
+            sourceChanged || previous == null || org.json.JSONObject(candidate).optLong("revision") >=
                 org.json.JSONObject(previous).optLong("revision")
         }
+        val acceptedNode = if (profile == null) null else if (duplicateProfile != null) previousNode else sourceNode
         val accepted = base.copy(mirrorProfileJson = profile)
         // A sensor whose driver was replaced has a second record, and its payload ends here. Revisions
         // come from the phone's clock, so after a correction they cannot tell which of the two is newer.
         val replacedEntries = payloads.entries.filter { it.key != key && replaces(accepted, it.value) }
         val replaced = replacedEntries.isNotEmpty()
         val replacedProfile = replacedEntries.any { it.value.mirrorProfileJson != null }
+        replacedEntries.forEach { profileSources.remove(it.key) }
         payloads.entries.removeAll { it.key != key && replaces(accepted, it.value) }
         val displayChanged = replaced || current?.copy(revision = next.revision, mirrorProfileJson = null) != base
-        val profileChanged = current?.mirrorProfileJson != profile || replacedProfile
+        val profileChanged = current?.mirrorProfileJson != profile || previousNode != acceptedNode || replacedProfile
         payloads[key] = accepted
+        if (acceptedNode != null) profileSources[key] = ProfileSource(accepted, acceptedNode)
+        else profileSources.remove(key)
         revision = next.revision
         runCatching {
             val prefs = Applic.app?.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE) ?: return@runCatching
             val edit = prefs.edit()
             stored(prefs).forEach { (prefKey, old) ->
                 if (replaces(accepted, old)) edit.remove(prefKey).remove(PROFILE_KEY + prefKey)
+                    .remove(PROFILE_NODE_KEY + prefKey)
             }
             val prefKey = "$KEY.$key"
             edit.putString(prefKey, encodeStored(base))
-            if (profile == null) edit.remove(PROFILE_KEY + prefKey)
-            else edit.putString(PROFILE_KEY + prefKey, encodeStored(accepted))
-            if (profileChanged) {
+            if (profile == null || acceptedNode == null) {
+                edit.remove(PROFILE_KEY + prefKey).remove(PROFILE_NODE_KEY + prefKey)
+            } else {
+                val encoded = encodeStored(accepted)
+                edit.putString(PROFILE_KEY + prefKey, encoded)
+                    .putString(PROFILE_NODE_KEY + prefKey, profileDigest(encoded) + ":" + acceptedNode)
+            }
+            // Remember a newly accepted verified source even when it sends a
+            // profile identical to the one already bound to that node. Do not
+            // advance this on a legacy/unverified or rejected exact payload.
+            val lastNodeChanged = proposed != null && proposed == profile && acceptedNode == sourceNode &&
+                prefs.getString(LAST_VERIFIED_SOURCE_NODE_KEY, null) != acceptedNode
+            if (lastNodeChanged) edit.putString(LAST_VERIFIED_SOURCE_NODE_KEY, acceptedNode)
+            if (profileChanged || lastNodeChanged) {
                 check(edit.commit()) { "Could not persist exact Clone calibration profile" }
             } else edit.apply()
         }.onFailure { Log.stack("SyncedWearCalibration", "persist", it) }
@@ -139,18 +190,31 @@ object SyncedWearCalibrationProvider : CalibrationProvider {
         return profileChanged
     }
 
+    // The node also attests the exact encoded payload on disk. A downgraded
+    // v5 writer that changes only the sidecar cannot inherit the old binding.
+    private fun profileDigest(encoded: String): String = android.util.Base64.encodeToString(
+        java.security.MessageDigest.getInstance("SHA-256").digest(encoded.toByteArray(Charsets.UTF_8)),
+        android.util.Base64.NO_WRAP,
+    )
+
     private fun encodeStored(payload: WearCalibrationPayload): String =
         android.util.Base64.encodeToString(WearCalibrationPayload.encode(payload), android.util.Base64.NO_WRAP)
 
-    internal fun mirrorProfileSensorIds(): Array<String> {
+    internal fun mirrorProfileSensorIds(selectedCompanion: String? = HistorySyncAccess.wearCloneCompanion()): Array<String> {
+        if (selectedCompanion == null) return emptyArray()
         restoreLocked()
-        return payloads.values.filter { it.mirrorProfileJson != null }.map { it.sensorId }.distinct().toTypedArray()
+        return payloads.values.filter { it.mirrorProfileJson != null && profileNode(it) == selectedCompanion }
+            .map { it.sensorId }.distinct().toTypedArray()
     }
 
-    internal fun exportMirrorProfile(sensorId: String): String? {
-        if (!SensorIdentity.isUsableSensorId(sensorId)) return null
+    internal fun exportMirrorProfile(sensorId: String, selectedCompanion: String? = HistorySyncAccess.wearCloneCompanion()): String? {
+        if (!SensorIdentity.isUsableSensorId(sensorId) || selectedCompanion == null) return null
         restoreLocked()
         val payload = selectPayload(payloads.values, sensorId, null) ?: return null
+        // A persisted selected Direct route is still authoritative while its
+        // phone is away. An absent/ambiguous route or a different selected
+        // node must not export the old node's profile.
+        if (profileNode(payload) != selectedCompanion) return null
         val profile = payload.mirrorProfileJson ?: return null
         val root = org.json.JSONObject(profile)
         val rows = root.getJSONArray("calibrations")

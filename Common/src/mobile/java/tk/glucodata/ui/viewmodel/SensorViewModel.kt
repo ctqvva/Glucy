@@ -614,9 +614,10 @@ class SensorViewModel : ViewModel() {
                         mapManagedSensorInfo(snapshot)
                     } else {
                         // LEGACY NATIVE SENSOR LOGIC
-                        val officialEndMs = Natives.getSensorEndTime(gatt.dataptr, true)
-                        val expectedEndMs = Natives.getSensorEndTime(gatt.dataptr, false)
-                        val startMs = Natives.getSensorStartmsec(gatt.dataptr)
+                        val nativePresentation = runCatching { Natives.getSensorUiSnapshotFromDataPtr(gatt.dataptr) }.getOrNull()
+                        val officialEndMs = nativePresentation?.getOrNull(4) ?: Natives.getSensorEndTime(gatt.dataptr, true)
+                        val expectedEndMs = nativePresentation?.getOrNull(3) ?: Natives.getSensorEndTime(gatt.dataptr, false)
+                        val startMs = nativePresentation?.getOrNull(2) ?: Natives.getSensorStartmsec(gatt.dataptr)
                         val nativeViewMode = Natives.getViewMode(gatt.dataptr)
                         var autoResetDays = Natives.getAutoResetDays(gatt.dataptr)
                         val isSi2 = Natives.isSibionics2(gatt.dataptr)
@@ -634,7 +635,8 @@ class SensorViewModel : ViewModel() {
                         // record this phone never paired with is not evidence of anything,
                         // so it claims nothing rather than claiming wrongly.
                         val nativeFamily = ManagedSensorUiFamily.fromNativeCode(
-                            runCatching { Natives.getSensorManagedFamily(gatt.dataptr) }.getOrDefault(0)
+                            nativePresentation?.getOrNull(7)?.takeIf { it > 0L }?.toInt()
+                                ?: runCatching { Natives.getSensorManagedFamily(gatt.dataptr) }.getOrDefault(0)
                         )
                         val mirrored = tk.glucodata.CloneSensorRegistry.isCloneSensor(gatt.SerialNumber) ||
                             (gatt.mActiveDeviceAddress == null && !gatt.hasLocallyConnectedGatt())

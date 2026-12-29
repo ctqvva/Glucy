@@ -26,6 +26,11 @@ class SyncedWearCalibrationReplacementTests {
     private val prefs get() =
         RuntimeEnvironment.getApplication().getSharedPreferences("tk.glucodata_preferences", Context.MODE_PRIVATE)
     private val watch = SyncedWearCalibrationProvider
+    private val phoneA = "source-phone-A"
+    private val phoneB = "source-phone-B"
+    private fun updateExact(payload: WearCalibrationPayload, node: String = phoneA) = watch.update(payload, node)
+    private fun exportExact(sensorId: String, node: String? = phoneA) = watch.exportMirrorProfile(sensorId, node)
+
 
     @Before
     fun setUp() {
@@ -75,71 +80,165 @@ class SyncedWearCalibrationReplacementTests {
         val firstJson = profile(serial, 100)
         val otherJson = profile(other, 900)
         val first = payload(serial, 500, 100.0, 120.0, 1.0).copy(mirrorProfileJson = firstJson)
-        assertTrue(watch.update(first))
-        assertTrue(watch.update(payload(other, 501).copy(mirrorProfileJson = otherJson)))
+        assertTrue(updateExact(first))
+        assertTrue(updateExact(payload(other, 501).copy(mirrorProfileJson = otherJson)))
         // Repeated display-only copy of the exact accepted wire event cannot erase it.
-        assertFalse(watch.update(first.copy(mirrorProfileJson = null)))
+        assertFalse(updateExact(first.copy(mirrorProfileJson = null)))
         restart()
-        assertEquals(firstJson, watch.exportMirrorProfile(serial))
-        assertEquals(otherJson, watch.exportMirrorProfile(other))
+        assertEquals(firstJson, exportExact(serial))
+        assertEquals(otherJson, exportExact(other))
         assertEquals(listOf(100.0, 120.0, 1.0), anchors(serial))
-        assertNull(watch.exportMirrorProfile("unrelated"))
-        assertFalse(watch.update(first.copy(revision = 499, mirrorProfileJson = profile(serial, 99))))
+        assertNull(exportExact("unrelated"))
+        assertFalse(updateExact(first.copy(revision = 499, mirrorProfileJson = profile(serial, 99))))
         val deleted = profile(serial, 101, empty = true)
-        assertTrue(watch.update(payload(serial, 502).copy(mirrorProfileJson = deleted)))
+        assertTrue(updateExact(payload(serial, 502).copy(mirrorProfileJson = deleted)))
         restart()
-        assertEquals(deleted, watch.exportMirrorProfile(serial))
-        assertEquals(otherJson, watch.exportMirrorProfile(other))
-        assertTrue(watch.mirrorProfileSensorIds().any { SensorIdentity.matches(it, serial) })
+        assertEquals(deleted, exportExact(serial))
+        assertEquals(otherJson, exportExact(other))
+        assertTrue(watch.mirrorProfileSensorIds(phoneA).any { SensorIdentity.matches(it, serial) })
         assertFalse(watch.hasActiveCalibration(false, serial))
     }
 
     @Test
     fun aNewLegacyPayloadOrForeignProfileCannotExportOldCalibration() {
         val first = payload(serial, 500).copy(mirrorProfileJson = profile(serial, 100))
-        watch.update(first)
-        watch.update(payload(serial, 501).copy(mirrorProfileJson = profile(other, 101)))
+        updateExact(first)
+        updateExact(payload(serial, 501).copy(mirrorProfileJson = profile(other, 101)))
         restart()
-        assertNull(watch.exportMirrorProfile(serial))
-        watch.update(payload(serial, 502).copy(mirrorProfileJson = profile(serial, 102)))
+        assertNull(exportExact(serial))
+        updateExact(payload(serial, 502).copy(mirrorProfileJson = profile(serial, 102)))
         // Simulate an older app updating only its v4 cache during downgrade.
         val key = prefs.all.keys.single { it.startsWith("wear_synced_calibration_v1.") }
         prefs.edit().putString(key, android.util.Base64.encodeToString(
             WearCalibrationPayload.encode(payload(serial, 503)), android.util.Base64.NO_WRAP,
         )).commit()
         restart()
-        assertNull(watch.exportMirrorProfile(serial))
+        assertNull(exportExact(serial))
         assertFalse(watch.hasActiveCalibration(false, serial))
     }
 
     @Test
     fun newerWireRevisionDoesNotMakeAnOlderProfileAuthoritative() {
-        watch.update(payload(serial, 500).copy(mirrorProfileJson = profile(serial, 100)))
-        watch.update(payload(serial, 501).copy(mirrorProfileJson = profile(serial, 99)))
+        updateExact(payload(serial, 500).copy(mirrorProfileJson = profile(serial, 100)))
+        updateExact(payload(serial, 501).copy(mirrorProfileJson = profile(serial, 99)))
         restart()
-        assertNull(watch.exportMirrorProfile(serial))
+        assertNull(exportExact(serial))
         // The genuinely newer phone profile can still arrive with the next serve.
         val updated = profile(serial, 101)
-        watch.update(payload(serial, 502).copy(mirrorProfileJson = updated))
-        assertEquals(updated, watch.exportMirrorProfile(serial))
+        updateExact(payload(serial, 502).copy(mirrorProfileJson = updated))
+        assertEquals(updated, exportExact(serial))
     }
 
     @Test
     fun integratedSettingWithoutAnAppliedCalibrationIsSafeButActualCorrectedRowsAreNot() {
         val emptyJson = profile(serial, 100, empty = true)
-        watch.update(payload(serial, 500).copy(mirrorProfileJson = emptyJson, autoIntegratedByDriver = true))
-        assertEquals(emptyJson, watch.exportMirrorProfile(serial))
-        watch.update(payload(serial, 501, 100.0, 120.0, 1.0).copy(
+        updateExact(payload(serial, 500).copy(mirrorProfileJson = emptyJson, autoIntegratedByDriver = true))
+        assertEquals(emptyJson, exportExact(serial))
+        updateExact(payload(serial, 501, 100.0, 120.0, 1.0).copy(
             mirrorProfileJson = profile(serial, 101), autoIntegratedByDriver = true,
         ))
-        assertNull(watch.exportMirrorProfile(serial))
+        assertNull(exportExact(serial))
         val manualJson = profile(serial, 102)
-        watch.update(payload(serial, 502, 100.0, 120.0, 1.0).copy(mirrorProfileJson = manualJson))
-        assertEquals(manualJson, watch.exportMirrorProfile(serial))
-        watch.update(payload(serial, 503, 100.0, 120.0, 1.0).copy(
+        updateExact(payload(serial, 502, 100.0, 120.0, 1.0).copy(mirrorProfileJson = manualJson))
+        assertEquals(manualJson, exportExact(serial))
+        updateExact(payload(serial, 503, 100.0, 120.0, 1.0).copy(
             mirrorProfileJson = manualJson, overwriteSensorValues = true,
         ))
-        assertNull(watch.exportMirrorProfile(serial))
+        assertNull(exportExact(serial))
+    }
+
+    @Test
+    fun exactProfileCannotFollowAChangedOrUnknownCompanion() {
+        val firstJson = profile(serial, 100)
+        val first = payload(serial, 500, 100.0, 120.0, 1.0).copy(mirrorProfileJson = firstJson)
+        assertTrue(updateExact(first))
+        assertEquals(firstJson, exportExact(serial))
+        assertNull(exportExact(serial, phoneB))
+        assertNull(exportExact(serial, null))
+        restart()
+        assertEquals(firstJson, exportExact(serial))
+        assertNull(exportExact(serial, phoneB))
+        assertTrue(watch.mirrorProfileSensorIds(phoneB).isEmpty())
+        // Both independently ordered wire/profile clocks may be lower on the
+        // newly selected phone. A same-node older edit remains rejected.
+        val replacement = profile(serial, 10)
+        assertTrue(updateExact(payload(serial, 20, 100.0, 110.0, 1.0)
+            .copy(mirrorProfileJson = replacement), phoneB))
+        assertFalse(updateExact(payload(serial, 19).copy(mirrorProfileJson = profile(serial, 9)), phoneB))
+        assertNull(exportExact(serial))
+        assertEquals(replacement, exportExact(serial, phoneB))
+        restart()
+        assertNull(exportExact(serial))
+        assertEquals(replacement, exportExact(serial, phoneB))
+        assertEquals(listOf(100.0, 110.0, 1.0), anchors(serial))
+    }
+
+    @Test
+    fun oldV5WithoutProvenanceOrRewrittenSidecarCannotAuthorizeExport() {
+        val first = payload(serial, 500, 100.0, 120.0, 1.0).copy(mirrorProfileJson = profile(serial, 100))
+        assertFalse(watch.update(first)) // unverified source may update display only
+        assertEquals(listOf(100.0, 120.0, 1.0), anchors(serial))
+        assertNull(exportExact(serial))
+        assertTrue(updateExact(first))
+        val nodeKey = prefs.all.keys.single { it.startsWith("wear_synced_clone_profile_node_v1.") }
+        val profileKey = prefs.all.keys.single { it.startsWith("wear_synced_clone_profile_v1.") }
+        val savedBinding = prefs.getString(nodeKey, null)!!
+        prefs.edit().remove(nodeKey).commit() // previous v5 build never supplied it
+        restart()
+        assertNull(exportExact(serial))
+        assertEquals(listOf(100.0, 120.0, 1.0), anchors(serial))
+        // An older writer changes the exact sidecar but not the existing base
+        // payload or source binding. The persisted digest must reject it.
+        prefs.edit().putString(nodeKey, savedBinding).putString(profileKey,
+            android.util.Base64.encodeToString(WearCalibrationPayload.encode(
+                first.copy(mirrorProfileJson = profile(serial, 101))), android.util.Base64.NO_WRAP)).commit()
+        restart()
+        assertNull(exportExact(serial))
+        assertEquals(listOf(100.0, 120.0, 1.0), anchors(serial))
+    }
+
+    @Test
+    fun selectedPersistedDirectCompanionCanExportWhileStandalone() {
+        org.junit.Assume.assumeTrue(Applic.isWearable)
+        val routePrefs = Applic.app.getSharedPreferences("wear_direct_set", Context.MODE_PRIVATE)
+        val savedNode = routePrefs.getString("watch.node", null)
+        val savedSnapshot = routePrefs.getString("watch.snapshot", null)
+        fun route(node: String, enabled: Boolean) {
+            val bytes = WearDirectSet.encode(WearDirectSet.Snapshot(7L, enabled,
+                if (enabled) mapOf(serial to 7L) else emptyMap()))
+            routePrefs.edit().putString("watch.node", node).putString("watch.snapshot",
+                bytes.copyOfRange(1, bytes.size).toString(Charsets.UTF_8)).commit()
+        }
+        val sender = MessageSender::class.java.getDeclaredField("messagesender").apply { isAccessible = true }
+        val savedSender = sender.get(null)
+        try {
+            sender.set(null, null) // no discovered peers while standalone
+            route(phoneA, true)
+            val json = profile(serial, 100)
+            assertTrue(updateExact(payload(serial, 500).copy(mirrorProfileJson = json)))
+            restart()
+            assertEquals(phoneA, HistorySyncAccess.wearCloneCompanion())
+            assertEquals(json, watch.exportMirrorProfile(serial))
+            // Change the selected Direct route (still no discovery). The old
+            // profile did not become the new node's merely by changing routes.
+            route(phoneB, true)
+            assertNull(watch.exportMirrorProfile(serial))
+            val newProfile = profile(serial, 10)
+            assertTrue(updateExact(payload(serial, 20).copy(mirrorProfileJson = newProfile), phoneB))
+            restart()
+            assertEquals(phoneB, watch.lastVerifiedSourceNode())
+            // Old OFF tombstone is not an active route; persist the most
+            // recently verified source when the new paired phone goes away.
+            route(phoneA, false)
+            assertEquals(phoneB, HistorySyncAccess.wearCloneCompanion())
+            assertEquals(newProfile, watch.exportMirrorProfile(serial))
+        } finally {
+            val editor = routePrefs.edit()
+            if (savedNode == null) editor.remove("watch.node") else editor.putString("watch.node", savedNode)
+            if (savedSnapshot == null) editor.remove("watch.snapshot") else editor.putString("watch.snapshot", savedSnapshot)
+            editor.commit()
+            sender.set(null, savedSender)
+        }
     }
 
     @Test

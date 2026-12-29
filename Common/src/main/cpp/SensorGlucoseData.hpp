@@ -53,6 +53,7 @@ inline int getpagesize(void) {
 #include "inout.hpp"
 #include "wearhistoryorigin.hpp"
 #include "wearclonesource.hpp"
+#include "managedpresentationlifecycle.hpp"
 #include "wearsyncedprecision.hpp"
 #include "nightscouthistoryprogress.hpp"
 
@@ -261,9 +262,20 @@ public:
   bool hasWearCloneLocalCommit(uint32_t timestamp) const {
     return wearCloneCommitProof.matches(timestamp);
   }
+  int wearCloneCommitSource(uint32_t timestamp) const {
+    return wearCloneCommitProof.source(timestamp);
+  }
+  bool noteWearCloneCompanionCommit(uint32_t timestamp) {
+    const auto *terminal = lastValidStream();
+    if (!terminal || terminal->t != timestamp) return false;
+    wearCloneCommitProof.noteCompanion(timestamp);
+    return wearCloneCommitProof.source(timestamp) == 2;
+  }
 #else
   void noteWearCloneCommit(time_t, bool) {}
   bool hasWearCloneLocalCommit(uint32_t) const { return false; }
+  int wearCloneCommitSource(uint32_t) const { return 0; }
+  bool noteWearCloneCompanionCommit(uint32_t) { return false; }
 #endif
 
   mutable WearSyncedPrecision wearSyncedPrecision;
@@ -1552,6 +1564,51 @@ static int getgeneration(const char *info) {
     return info && isLibre2() && !isAiDex() && !hasLibrePatchInfo() &&
            !info->scancount && !info->endhistory;
   }
+  // The slot overlaps vendor authentication/QR data on real native sensors.
+  // Only a generic, credential-free poll shell can read or write it. A known
+  // native managed family must agree; a pure mirror may not have its stamp yet.
+  bool supportsManagedPresentationLifecycle(unsigned family) const {
+    const auto *info = getinfo();
+    return info && family > 0 && family <= 15 && isMirrorShell() &&
+        !info->haskAuth && !info->siIdlen &&
+        (!info->managedFamilyCode() || info->managedFamilyCode() == family);
+  }
+  static constexpr size_t managedPresentationLifecycleOffset() {
+    static_assert(sizeof(Info::reservedS) >= sizeof(ManagedPresentationLifecycle));
+    return offsetof(Info, reservedS);
+  }
+  std::optional<ManagedPresentationLifecycle> managedPresentationLifecycle() const {
+    const std::lock_guard<std::recursive_mutex> lock(pollWriteMutex());
+    if (!getinfo()) return std::nullopt;
+    ManagedPresentationLifecycle record{};
+    memcpy(&record, getinfo()->reservedS, sizeof(record));
+    if (!record.valid() || !supportsManagedPresentationLifecycle(record.family()))
+      return std::nullopt;
+    return record;
+  }
+  bool setManagedPresentationLifecycle(const ManagedPresentationLifecycle &record) {
+    const std::lock_guard<std::recursive_mutex> lock(pollWriteMutex());
+    if (!record.valid() || !supportsManagedPresentationLifecycle(record.family())) return false;
+    auto *slot = getinfo()->reservedS;
+    if (!memcmp(slot, &record, sizeof(record))) return false;
+    memcpy(slot, &record, sizeof(record));
+    return true;
+  }
+  // Explicit sensor removal only; do not zero unowned/reserved credential bytes.
+  bool clearManagedPresentationLifecycle() {
+    const std::lock_guard<std::recursive_mutex> lock(pollWriteMutex());
+    if (!managedPresentationLifecycle()) return false;
+    memset(getinfo()->reservedS, 0, sizeof(ManagedPresentationLifecycle));
+    return true;
+  }
+  bool managedPresentationLifecycleHoldsRoster(uint32_t now, bool inactive) const {
+    if (inactive) return false;
+    const std::lock_guard<std::recursive_mutex> lock(pollWriteMutex());
+    const auto lifecycle = managedPresentationLifecycle();
+    if (!lifecycle) return false;
+    const auto *terminal = lastValidStream();
+    return terminal && lifecycle->holdsRoster(now, terminal->gettime(), inactive, maxbluetoothage);
+  }
   bool hasTemporaryStreamOrigin() const {
     const auto *info = getinfo();
     // An older writer can change the origin without clearing the new bit.
@@ -2385,7 +2442,8 @@ uint32_t getlastpolltime() const {
     if (pollcount() || getstarttime() != start || slot < 0 ||
         !dexTimeFitsSlot(slot, tim))
       return false;
-    return savepollallIDs<300>(tim, slot, glu, trend, change);
+    // The setup anchor was measured by the peer, not this device's radio.
+    return savepollallIDs<300>(tim, slot, glu, trend, change, 0, 0, false);
   }
   // Before #767 was fixed, readings mirrored from the paired watch were
   // stored here at minute indices, padding the stream days past the live
@@ -3298,6 +3356,7 @@ public:
     constexpr const int len = offsetof(Info, streamingIsEnabled) +
                               sizeof(Info::streamingIsEnabled) - off;
     WearClonePollSnapshot<ScanData, RawData> snapshot;
+    int capturedSource = 0;
     int streamend;
     {
       std::unique_lock<std::recursive_mutex> writing(pollWriteMutex(),
@@ -3307,17 +3366,17 @@ public:
       streamend = std::min<int>(pollinfo.pollcount, pollStorageCapacity());
       if (wearSource && !snapshot.capture(polls.data(), rawpolls.data(),
                                            temppolls.data(), streamstart, streamend,
-                                           [this](uint32_t t) { return hasWearCloneLocalCommit(t); }))
+                                           [this, &capturedSource](uint32_t t) { return (capturedSource = wearCloneCommitSource(t)) != 0; }))
         return -1;
     }
 #ifdef WEAROS
     if (wearSource) {
-      extern bool javaMaySendWearCloneLane(const char *, long long);
+      extern bool javaMaySendWearCloneLane(const char *, long long, int);
       extern std::string javaExportCalibrationProfile(const char *);
       // The copied terminal and the exact forwarded profile must still
       // authorize this transfer. -1 is a deferred lane, not "unchanged".
-      if (!hasWearCloneLocalCommit(snapshot.terminal) ||
-          !javaMaySendWearCloneLane(shortsensorname()->data(), snapshot.terminal) ||
+      if (!capturedSource || wearCloneCommitSource(snapshot.terminal) != capturedSource ||
+          !javaMaySendWearCloneLane(shortsensorname()->data(), snapshot.terminal, capturedSource) ||
           javaExportCalibrationProfile(shortsensorname()->data()) != *sourceProfile)
         return -1;
     }
@@ -3415,6 +3474,13 @@ public:
         break;
       };
       vect.push_back({reinterpret_cast<uint8_t *>(&pollinfo), off, len});
+      // Ordinary phone Clone and Wear Clone use the same optional
+      // presentation metadata slice, never the native poll-storage origin.
+      const auto lifecycle = managedPresentationLifecycle();
+      if (lifecycle)
+        vect.push_back({reinterpret_cast<const senddata_t *>(&*lifecycle),
+                        static_cast<int>(managedPresentationLifecycleOffset()),
+                        static_cast<int>(sizeof(*lifecycle))});
       bool updateStarttime = false;
       if (isSibionics()) {
         if (!getinfo()->update[ind].siStream && pollcount() > 0 &&

@@ -69,7 +69,8 @@ struct Shell {
     sent = 0;
     int first = 0;
     all.update(nullptr, nullptr, 0, first, 1,
-               static_cast<int (SensorGlucoseData::*)(crypt_t *, Connect *, int, int, int)>(&Probe::count));
+               static_cast<int (SensorGlucoseData::*)(crypt_t *, Connect *, int, int, int)>(&Probe::count),
+               false, true); // Probe represents ordinary Clone's streaming walk.
     return sent;
   }
   bool cloneReaches() { return cloneCount() == 1; }
@@ -153,6 +154,56 @@ int main(int, char **argv) {
     CHECK(shell.entry()->maxtime() == now - age + 14 * day + day / 2);
     CHECK(!shell.all.isSibionics(shell.hist->sensorIndex));
     CHECK(shell.cloneReaches() == (age < 28 * day));
+  }
+  // GS1 has a default native shell duration, but the actual source may still
+  // be reading after day 14.5. Exercise the real Clone walk and active roster
+  // on both a family-stamped source and a pure receiver with the same info.dat
+  // metadata bytes. No native poll chronology or capacity is changed.
+  for (unsigned family : {6u, 0u}) {
+    const std::string what = family ? "GS1 real source lifecycle" : "GS1 Clone receiver lifecycle";
+    const uint32_t start = now - 20 * day;
+    const auto source = ManagedPresentationLifecycle::fromMillis(6, int64_t(start) * 1000,
+        int64_t(start + 14 * day) * 1000, int64_t(start + 24 * day) * 1000);
+    CHECK(source);
+    Shell shell(root, number++);
+    shell.open("GS1LIFETIME0001", start, family, 0);
+    CHECK(shell.hist);
+    const auto oldMax = shell.hist->getmaxtime(false);
+    const auto oldCapacity = shell.hist->pollStorageCapacity();
+    CHECK(oldMax < now);
+    CHECK(shell.entry()->maxtime() < now);
+    // The real transfer is a single slice at this unchanged info.dat offset.
+    if (family) CHECK(shell.hist->setManagedPresentationLifecycle(*source));
+    else std::memcpy(reinterpret_cast<char *>(shell.hist->getinfo()) +
+                    SensorGlucoseData::managedPresentationLifecycleOffset(), &*source, sizeof(*source));
+    CHECK(shell.hist->managedPresentationLifecycle()->expectedEndSec == start + 24 * day);
+    CHECK(shell.hist->getstarttime() == start);
+    CHECK(shell.hist->getmaxtime(false) == oldMax);
+    CHECK(shell.hist->pollStorageCapacity() == oldCapacity);
+    CHECK(shell.cloneCount() == 0); // dates alone are not freshness
+    CHECK(shell.retiredAt(now));
+    shell.entry()->reactivateFromData();
+    const uint32_t terminal = now - minute;
+    CHECK(shell.hist->savepollallIDsQuiet<60>(terminal, (terminal - start) / minute,
+          110, 0, 0.0f, 0, 0, family != 0));
+    CHECK(shell.hist->lastValidStream()->gettime() == terminal);
+    CHECK(shell.hist->getstarttime() == start);
+    CHECK(shell.cloneReaches());
+    CHECK(!shell.retiredAt(now));
+    CHECK(shell.retiredAt(now + 600)); // otherwise current metadata + stale reading
+    shell.entry()->reactivateFromData();
+    shell.hist->getinfo()->setManagedFamilyCode(3); // a different sensor family cannot use it
+    CHECK(!shell.hist->managedPresentationLifecycle());
+    CHECK(shell.cloneCount() == 0);
+    CHECK(shell.retiredAt(now));
+    shell.entry()->reactivateFromData();
+    shell.hist->getinfo()->setManagedFamilyCode(family);
+    CHECK(shell.all.removesensor(shell.hist->sensorIndex));
+    CHECK(shell.entry()->wasRemovedByUser());
+    CHECK(!shell.hist->managedPresentationLifecycle());
+    CHECK(shell.cloneCount() == 0);
+    shell.all.checkinfo(shell.hist->sensorIndex, now);
+    CHECK(shell.entry()->wasRemovedByUser()); // no revival from current terminal
   }
   {
     // A newer, already expired entry must not stop live updates for an

@@ -8,6 +8,7 @@ internal data class WearClonePeer(
     val id: String,
     val hybrid: Boolean,
     val enabled: Boolean,
+    val pending: Boolean,
     val updatedAtMs: Long,
 )
 
@@ -35,6 +36,7 @@ internal class WearCloneSourceController(private val gateway: WearCloneSourceGat
                 checkedId(row.getString("id")),
                 row.getBoolean("hybrid"),
                 row.getBoolean("enabled"),
+                row.getBoolean("pending"),
                 row.getLong("updatedAtMs").coerceAtLeast(0L),
             )
         }

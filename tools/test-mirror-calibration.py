@@ -86,6 +86,8 @@ struct SensorGlucoseData {
     }
     bool error() const { return err; }
     uint32_t getmaxtime(bool = true) const { return maxTime; }
+    // These profile-delivery cases have no source lifecycle metadata.
+    bool managedPresentationLifecycleHoldsRoster(uint32_t, bool) const { return false; }
 };
 struct Sensor {
     std::string id;

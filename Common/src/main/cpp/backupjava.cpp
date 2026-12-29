@@ -785,9 +785,9 @@ fromjava(wearCloneSourceList)(JNIEnv *env, jclass) {
           !data->tosend[host.index].sendstream)
         continue;
       if (json.size() > 1) json += ',';
-      json += std::format(R"({{"id":"{}","hybrid":{},"enabled":{},"updatedAtMs":{}}})",
+      json += std::format(R"({{"id":"{}","hybrid":{},"enabled":{},"pending":{},"updatedAtMs":{}}})",
                           host.getname(), bool(host.ICE),
-                          !host.deactivated, lastuptodate[i] * 1000LL);
+                          !host.deactivated, bool(host.newconnection), lastuptodate[i] * 1000LL);
     }
   }
   json += ']';
