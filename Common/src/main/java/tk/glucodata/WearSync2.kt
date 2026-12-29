@@ -485,9 +485,17 @@ object WearSync2 {
         return allCompleted
     }
 
+    private fun wireValue(mgdl: Float): Long = Math.round(mgdl * 10.0)
+
+    // Stored canonical mg/dL stock is not a calibrated display value. Bound only by the
+    // receiving native poll representation (ScanData::valid and WearSyncedPrecision):
+    // tenths below 5 round to the absent zero; 5520 and above are invalid native polls.
+    private fun isTransportableStock(value: Float): Boolean =
+        value.isFinite() && wireValue(value) in 5L..5519L
+
     private fun readTailPoints(serial: String, fromSec: Long, latestTimeMs: Long): List<GlucosePoint> =
         NotificationHistorySource.getRawHistory(fromSec * 1000L, serial)
-            .filter { it.timestamp in 1L..latestTimeMs && GlucoseValuePlausibility.isPlausibleMgdl(it.value) }
+            .filter { it.timestamp in 1L..latestTimeMs && isTransportableStock(it.value) }
             .sortedBy { it.timestamp }
 
     /**
@@ -573,11 +581,8 @@ object WearSync2 {
             val floorSec = sanitizeFrom(0L)
             if (fromSec > floorSec) {
                 points = runCatching {
-                    NotificationHistorySource.getRawHistory(floorSec * 1000L, serial)
+                    readTailPoints(serial, floorSec, latestTailTimeMs).takeLast(1)
                 }.getOrDefault(emptyList())
-                    .filter { it.timestamp in 1L..latestTailTimeMs && GlucoseValuePlausibility.isPlausibleMgdl(it.value) }
-                    .sortedBy { it.timestamp }
-                    .takeLast(1)
             }
         }
         val iCanLifecycle = if (repair == null) runCatching { WearICanLifecycleStore.phoneSnapshot(serial) }.getOrNull() else null
@@ -593,7 +598,6 @@ object WearSync2 {
         // snap was not a measured fix: native storage still stores whole mg/dL,
         // so snapping to 1.80182 mg/dL steps changed the calibration input
         // without preserving that step after ingest.
-        fun wireValue(mgdl: Float): Long = Math.round(mgdl * 10.0)
         val triples = LongArray(points.size * 3)
         val sealedMgdl10 = if (includeSealedTrailer) IntArray(points.size) else null
         val sealedViewModes = if (includeSealedTrailer) ByteArray(points.size) else null
@@ -1072,9 +1076,9 @@ object WearSync2 {
         return saved == true
     }
 
-    private fun storedStamps(serial: String, window: WearHistoryRepair.Window): Set<Long> =
+    internal fun storedStamps(serial: String, window: WearHistoryRepair.Window): Set<Long> =
         NotificationHistorySource.getRawHistory(window.start * 1000L, serial).asSequence()
-            .filter { GlucoseValuePlausibility.isPlausibleMgdl(it.value) }
+            .filter { isTransportableStock(it.value) }
             .map { it.timestamp / 1000L }
             .filter { it in window }
             .toSet()
