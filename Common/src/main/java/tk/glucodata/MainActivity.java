@@ -882,7 +882,9 @@ public class MainActivity extends AppCompatActivity implements NfcAdapter.Reader
         if (!Applic.Nativesloaded)
             return;
         selectionSystemUI();
-        hidekeyboard(this);
+        if (isWearable || !composeUIActive || getCurrentFocus() != null) {
+            hidekeyboard(this);
+        }
         active = true;
         if (curve != null) {
             Natives.setpaused(curve);

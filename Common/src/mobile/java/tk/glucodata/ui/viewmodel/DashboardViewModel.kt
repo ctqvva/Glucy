@@ -239,8 +239,19 @@ class DashboardViewModel(
         FULL_HISTORY
     }
 
+    data class DashboardResolvedReadingState(
+        val reading: CurrentDisplaySource.ResolvedReading? = null,
+        val resolveMs: Long = 0L,
+        val preferredSensorId: String? = null,
+        val latestStoredTimestamp: Long = 0L,
+        val resolved: Boolean = false,
+    )
+
     private val _currentGlucose = MutableStateFlow("---")
     val currentGlucose = _currentGlucose.asStateFlow()
+
+    private val _dashboardReadingState = MutableStateFlow(DashboardResolvedReadingState())
+    val dashboardReadingState: StateFlow<DashboardResolvedReadingState> = _dashboardReadingState.asStateFlow()
 
     @Volatile
     private var lastUiRecoverySyncAtMs = 0L
@@ -1411,11 +1422,57 @@ class DashboardViewModel(
         }
     }
 
-    private fun resolveAndPublishCurrentDisplay(fallbackPoint: tk.glucodata.ui.GlucosePoint?) {
-        val resolved = CurrentDisplaySource.resolveCurrent(
+    fun refreshDashboardReading(
+        preferredSensorId: String?,
+        latestStored: tk.glucodata.ui.GlucosePoint?,
+    ) {
+        viewModelScope.launch(currentDisplayDispatcher) {
+            resolveAndPublishDashboardReading(preferredSensorId, latestStored)
+        }
+    }
+
+    private fun resolveAndPublishDashboardReading(
+        preferredSensorId: String?,
+        latestStored: tk.glucodata.ui.GlucosePoint?,
+    ) {
+        val startedMs = SystemClock.elapsedRealtime()
+        val reading = CurrentDisplaySource.resolveDashboardCurrent(
             maxAgeMillis = Notify.glucosetimeout,
-            preferredSensorId = preferredDashboardSensorId()
+            preferredSensorId = preferredSensorId,
+            latestStored = latestStored,
         )
+        val elapsedMs = SystemClock.elapsedRealtime() - startedMs
+        _dashboardReadingState.value = DashboardResolvedReadingState(
+            reading = reading,
+            resolveMs = elapsedMs,
+            preferredSensorId = preferredSensorId,
+            latestStoredTimestamp = latestStored?.timestamp ?: 0L,
+            resolved = true,
+        )
+    }
+
+    private fun resolveAndPublishCurrentDisplay(fallbackPoint: tk.glucodata.ui.GlucosePoint?) {
+        val preferredSensorId = preferredDashboardSensorId()
+        val candidateStored = (fallbackPoint ?: _currentSensorLatestReading.value)?.takeIf { point ->
+            preferredSensorId.isNullOrBlank() ||
+                point.sensorSerial.isNullOrBlank() ||
+                SensorIdentity.matches(point.sensorSerial, preferredSensorId)
+        }
+        val startedMs = SystemClock.elapsedRealtime()
+        val dashboardResolved = CurrentDisplaySource.resolveDashboardCurrent(
+            maxAgeMillis = Notify.glucosetimeout,
+            preferredSensorId = preferredSensorId,
+            latestStored = candidateStored,
+        )
+        val elapsedMs = SystemClock.elapsedRealtime() - startedMs
+        _dashboardReadingState.value = DashboardResolvedReadingState(
+            reading = dashboardResolved,
+            resolveMs = elapsedMs,
+            preferredSensorId = preferredSensorId,
+            latestStoredTimestamp = candidateStored?.timestamp ?: 0L,
+            resolved = true,
+        )
+        val resolved = dashboardResolved?.snapshot
         if (resolved != null) {
             _currentGlucose.value = resolved.primaryStr
             _currentRate.value = resolved.rate.takeIf { it.isFinite() } ?: 0f

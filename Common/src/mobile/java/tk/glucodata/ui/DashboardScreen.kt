@@ -257,6 +257,7 @@ enum class TimeRange(val labelResId: Int, val hours: Int, val labelAmount: Int =
 fun DashboardScreen(
     viewModel: DashboardViewModel = viewModel(),
     calibrations: List<tk.glucodata.data.calibration.CalibrationEntity> = emptyList(),
+    isActiveRoute: Boolean = true,
     onNavigateToCalibrations: () -> Unit = {},
     onNavigateToHistory: () -> Unit = {},
     onNavigateToMqAccount: () -> Unit = {},
@@ -437,7 +438,7 @@ fun DashboardScreen(
             onNavigateToSensors()
         }
     }
-    BackHandler(enabled = canManageSensorsHere && sensorControlsExpanded, onBack = dismissSensorControls)
+    BackHandler(enabled = isActiveRoute && canManageSensorsHere && sensorControlsExpanded, onBack = dismissSensorControls)
     val sensorSetupSkipped by viewModel.sensorSetupSkipped.collectAsStateWithLifecycle()
     val hasSensorContext = sensorName.isNotBlank() || activeSensorList.isNotEmpty()
     val sensorHoursRemaining by viewModel.sensorHoursRemaining.collectAsStateWithLifecycle()
@@ -539,6 +540,14 @@ fun DashboardScreen(
     val markerShortcut by viewModel.journalChartShortcutEnabled.collectAsStateWithLifecycle()
     val canToggleMarkers = markerShortcut && journalEnabled && journalEditable
     var markersHidden by remember(canToggleMarkers) { mutableStateOf(false) }
+    LaunchedEffect(isActiveRoute) {
+        if (!isActiveRoute) {
+            sensorControlsExpanded = false
+            dashboardFabExpanded = false
+            markersHidden = false
+            journalActionTimestamp = null
+        }
+    }
     val showHealthConnectActivity = journalEnabled && healthConnectActivityEnabled &&
         JournalEntryType.ACTIVITY !in journalDashboardHiddenTypes
     val healthConnectExerciseEntries = remember(dashboardJournalEntries) {
@@ -1232,27 +1241,36 @@ fun DashboardScreen(
             }
             val latestPoint = remember(heroHistory) { heroHistory.maxByOrNull { it.timestamp } }
             val refreshRevision by UiRefreshBus.revision.collectAsStateWithLifecycle(initialValue = 0L)
-            // Resolved in composition, on the main thread; how long it took goes to the trace.
-            val (dashboardReading, dashboardResolveMs) = remember(
+            val preferredDashboardSensorId = sensorName.ifBlank { activeSensorList.firstOrNull() }
+            val dashboardReadingState by viewModel.dashboardReadingState.collectAsStateWithLifecycle()
+            LaunchedEffect(
                 refreshRevision,
-                sensorName,
-                activeSensorList,
+                preferredDashboardSensorId,
                 latestPoint,
                 viewMode,
                 calibrationRevision,
                 evaluationSmoothingMinutes,
                 evaluationCollapseMinutes
             ) {
-                val startedMs = android.os.SystemClock.elapsedRealtime()
-                CurrentDisplaySource.resolveDashboardCurrent(
-                    maxAgeMillis = Notify.glucosetimeout,
-                    preferredSensorId = sensorName.ifBlank { activeSensorList.firstOrNull() },
+                viewModel.refreshDashboardReading(
+                    preferredSensorId = preferredDashboardSensorId,
                     latestStored = latestPoint
-                ) to android.os.SystemClock.elapsedRealtime() - startedMs
+                )
             }
+            val dashboardReading = remember(dashboardReadingState, preferredDashboardSensorId) {
+                val expected = preferredDashboardSensorId?.takeIf { it.isNotBlank() }
+                val cached = dashboardReadingState.preferredSensorId?.takeIf { it.isNotBlank() }
+                if (expected == null || cached == null || SensorIdentity.matches(expected, cached)) {
+                    dashboardReadingState.reading
+                } else {
+                    null
+                }
+            }
+            val dashboardResolveMs = dashboardReadingState.resolveMs
             val dashboardCurrentSnapshot = dashboardReading?.snapshot
             // Diagnostics: the reading the dashboard shows once this composition is applied.
-            LaunchedEffect(dashboardCurrentSnapshot?.timeMillis, latestPoint?.timestamp) {
+            LaunchedEffect(dashboardReadingState.resolved, dashboardCurrentSnapshot?.timeMillis, latestPoint?.timestamp) {
+                if (!dashboardReadingState.resolved) return@LaunchedEffect
                 tk.glucodata.ReadingPipelineTrace.displayed(
                     dashboardCurrentSnapshot?.timeMillis ?: 0L,
                     dashboardCurrentSnapshot?.primaryStr,
@@ -1335,6 +1353,16 @@ fun DashboardScreen(
             }
             val listState = rememberLazyListState()
             val heroRevealGeneration = remember { mutableIntStateOf(0) }
+            var wasActiveRoute by remember { mutableStateOf(isActiveRoute) }
+            LaunchedEffect(isActiveRoute) {
+                if (isActiveRoute && !wasActiveRoute) {
+                    heroRevealGeneration.intValue++
+                    dashboardChartViewport[0]?.let { viewport ->
+                        onDashboardVisibleRangeChanged(viewport.startMillis, viewport.endMillis)
+                    }
+                }
+                wasActiveRoute = isActiveRoute
+            }
             LaunchedEffect(listState, isLandscape) {
                 if (isLandscape) return@LaunchedEffect
                 var heroScrolledOff = listState.firstVisibleItemIndex > 0
@@ -1858,6 +1886,7 @@ fun DashboardScreen(
                                 history = heroHistory,
                                 calibratedValue = calibratedValue,
                                 currentReading = dashboardReading,
+                                allowFallbackResolve = false,
                                 dataState = dashboardDataState,
                                 peerReadings = peerCurrentReadings,
                                 lastReadingsBySensor = lastReadingsBySensor,
@@ -2215,6 +2244,7 @@ fun DashboardScreen(
                                 history = heroHistory,
                                 calibratedValue = calibratedValue,
                                 currentReading = dashboardReading,
+                                allowFallbackResolve = false,
                                 dataState = dashboardDataState,
                                 peerReadings = peerCurrentReadings,
                                 lastReadingsBySensor = lastReadingsBySensor,

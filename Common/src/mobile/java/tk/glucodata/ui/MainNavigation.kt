@@ -8,6 +8,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -129,6 +130,7 @@ internal data class JournalEditorRequest(
 private fun DashboardRoute(
     dashboardViewModel: DashboardViewModel,
     navController: androidx.navigation.NavController,
+    isActiveRoute: Boolean = true,
     onTriggerCalibration: (CalibrationSheetState) -> Unit
 ) {
     val calibrations by tk.glucodata.data.calibration.CalibrationManager.calibrations.collectAsStateWithLifecycle()
@@ -136,6 +138,7 @@ private fun DashboardRoute(
     DashboardScreen(
         viewModel = dashboardViewModel,
         calibrations = calibrations,
+        isActiveRoute = isActiveRoute,
         onNavigateToCalibrations = { navController.navigate("calibrations") },
         onNavigateToHistory = { navController.navigate("history") },
         onNavigateToMqAccount = { navController.navigate("settings/mq-account") },
@@ -1227,33 +1230,51 @@ fun MainApp(themeMode: ThemeMode, onThemeChanged: (ThemeMode) -> Unit) {
             }
             val insulinLibraryEnabled by dashboardViewModel.journalInsulinLibraryEnabled.collectAsStateWithLifecycle()
             val insulinPresets by dashboardViewModel.journalInsulinPresets.collectAsStateWithLifecycle()
+            val isDashboardRoute = currentRoute == null || currentRoute == "dashboard"
+            val dashboardAllowedWhileLocked = !restricted.locked ||
+                RestrictedModeRoutes.isOpenWhileLocked("dashboard", restricted.config)
             CompositionLocalProvider(
                 LocalJournalInsulinUi provides JournalInsulinUi(insulinLibraryEnabled, insulinPresets.any { !it.isArchived }),
                 LocalNavigationTapCatcher provides navigationTapCatcher,
                 LocalRequestFullMode provides requestFullMode,
                 LocalActivityChartHistory provides activityChartHistory,
             ) {
-                NavHost(
-                    navController = navController,
-                    startDestination = "dashboard",
+                Box(
                     modifier = Modifier
                         .weight(1f)
                         .padding(innerPadding)
-                        .consumeWindowInsets(innerPadding),
-                    // A short fade between destinations. NavHost's own default is a 700ms
-                    // crossfade; landscape used to have none at all and portrait this one.
-                    enterTransition = { fadeIn(animationSpec = tween(200)) },
-                    exitTransition = { fadeOut(animationSpec = tween(200)) },
-                    popEnterTransition = { fadeIn(animationSpec = tween(200)) },
-                    popExitTransition = { fadeOut(animationSpec = tween(200)) }
+                        .consumeWindowInsets(innerPadding)
                 ) {
-                    appDestinations(
+                    KeepAliveLayer(
+                        active = isDashboardRoute && dashboardAllowedWhileLocked,
+                        exitHandoffMs = if (dashboardAllowedWhileLocked) KEEP_ALIVE_EXIT_HANDOFF_MS else 0L,
+                    ) { dashboardActive ->
+                        DashboardRoute(
+                            dashboardViewModel = dashboardViewModel,
+                            navController = navController,
+                            isActiveRoute = dashboardActive,
+                            onTriggerCalibration = onTriggerCalibration,
+                        )
+                    }
+                    NavHost(
                         navController = navController,
-                        dashboardViewModel = dashboardViewModel,
-                        themeMode = themeMode,
-                        onThemeChanged = onThemeChanged,
-                        onTriggerCalibration = onTriggerCalibration,
-                    )
+                        startDestination = "dashboard",
+                        modifier = Modifier.fillMaxSize(),
+                        // A short fade between destinations. NavHost's own default is a 700ms
+                        // crossfade; landscape used to have none at all and portrait this one.
+                        enterTransition = { fadeIn(animationSpec = tween(200)) },
+                        exitTransition = { fadeOut(animationSpec = tween(200)) },
+                        popEnterTransition = { fadeIn(animationSpec = tween(200)) },
+                        popExitTransition = { fadeOut(animationSpec = tween(200)) }
+                    ) {
+                        appDestinations(
+                            navController = navController,
+                            dashboardViewModel = dashboardViewModel,
+                            themeMode = themeMode,
+                            onThemeChanged = onThemeChanged,
+                            onTriggerCalibration = onTriggerCalibration,
+                        )
+                    }
                 }
             }
         }
@@ -1303,14 +1324,24 @@ private fun LockableTabIcon(locked: Boolean, icon: @Composable () -> Unit) {
  */
 private fun NavGraphBuilder.gatedComposable(
     route: String,
+    opaqueBackdrop: Boolean = true,
     content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit,
 ) = composable(route) { entry ->
     // Collected so a change recomposes; the live state decides, so a relock the collector
     // has not delivered yet still draws nothing.
     val restricted by RestrictedMode.state.collectAsStateWithLifecycle()
     val live = restricted.let { RestrictedMode.current() }
+    val backdropModifier = if (opaqueBackdrop) {
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+    } else {
+        Modifier.fillMaxSize()
+    }
     if (live.locked && !RestrictedModeRoutes.isOpenWhileLocked(route, live.config)) {
-        Box(Modifier.fillMaxSize())
+        Box(backdropModifier)
+    } else if (opaqueBackdrop) {
+        Box(backdropModifier) {
+            content(entry)
+        }
     } else {
         content(entry)
     }
@@ -1323,12 +1354,11 @@ private fun NavGraphBuilder.appDestinations(
     onThemeChanged: (ThemeMode) -> Unit,
     onTriggerCalibration: (CalibrationSheetState) -> Unit,
 ) {
-    gatedComposable("dashboard") {
-        DashboardRoute(
-            dashboardViewModel = dashboardViewModel,
-            navController = navController,
-            onTriggerCalibration = onTriggerCalibration
-        )
+    // DashboardRoute stays composed in KeepAliveLayer behind NavHost so returning from sibling
+    // tabs skips re-inflating the full dashboard tree; this transparent slot keeps the nav graph,
+    // backstack, deep links, and 200ms crossfade over Dashboard intact.
+    gatedComposable("dashboard", opaqueBackdrop = false) {
+        Box(Modifier.fillMaxSize())
     }
     gatedComposable("history") {
         HistoryRoute(
