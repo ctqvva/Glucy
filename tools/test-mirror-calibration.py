@@ -19,7 +19,10 @@ def main():
         return (ROOT / path).read_text()
 
     sender = source('Common/src/main/cpp/sensoren.hpp')
-    sender = sender[sender.index('  int sendCalibrates('):sender.index('  int update(', sender.index('  int sendCalibrates('))]
+    start = sender.index('  int sendCalibrates(')
+    # Extract the method itself, not unrelated class members inserted before update().
+    end = sender.index('\n  }', start) + len('\n  }')
+    sender = sender[start:end]
     backup_hpp = source('Common/src/main/cpp/datbackup.hpp')
     doupdates = backup_hpp[backup_hpp.index('  void doupdates('):backup_hpp.index('  void lockwait(', backup_hpp.index('  void doupdates('))]
     request = source('Common/src/main/cpp/calibrate/java.cpp')
