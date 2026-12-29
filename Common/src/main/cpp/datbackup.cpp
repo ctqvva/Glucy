@@ -1,3 +1,4 @@
+#include "wearclonesource.hpp"
 /*      This file is part of Juggluco, an Android app to receive and display         */
 /*      glucose values from Freestyle Libre 2 and 3 sensors.                         */
 /*                                                                                   */
@@ -844,6 +845,7 @@ int updateone::update() {
     crypt_t *pass=getcrypt();
 
     bool sendsensors=(sendstream||sendscans) ;
+    const bool wearCloneSource = isWearCloneSourceHost(backup->getHosts()[allindex]);
     int ret =0;
     LOGGER("updateone::update starttime=%d\n",starttime);
 #ifdef WEAROS
@@ -904,7 +906,7 @@ int updateone::update() {
         return 0;
     ret|=subdid;
     if(sendsensors) {
-        subdid=sensors->update(pass,connect,ind,startsensors,firstsensor,sendstream,sendscans,restore,resetdevices);
+        subdid=sensors->update(pass,connect,ind,startsensors,firstsensor,sendstream,sendscans,restore,resetdevices,wearCloneSource);
         if(subdid&4) {
             resetdevices=true;
             subdid&=3;
@@ -939,6 +941,7 @@ int updateone::update() {
         ret=1;
         }
     updatesettings=update;
+    if (!wearCloneSource) {
     if(int iobret=updateiob()) {
         ret|=iobret;
         }
@@ -954,6 +957,7 @@ int updateone::update() {
         }
     else
         return 0;
+    }
 #ifndef WEAROS
     if(int numret=numbertypes())
         ret|=numret;
@@ -1020,7 +1024,7 @@ int  updateone::updatestreamu() {
     Connect *connect=getConnect();
     if(!connect || !connect->isConnectedSender())
         return 0;
-    return sensors->updatestreams(getcrypt(),connect,ind,firstsensor,sendscans?2:1);
+    return sensors->updatestreams(getcrypt(),connect,ind,firstsensor,sendscans?2:1, isWearCloneSourceHost(backup->getHosts()[allindex]));
      } 
 int updateone::updatescansu() {
     if(!sendscans)
@@ -1031,7 +1035,7 @@ int updateone::updatescansu() {
     Connect *connect=getConnect();
     if(!connect || !connect->isConnectedSender())
         return 0;
-    return sensors->updatescanss(getcrypt(),connect,ind,firstsensor,sendstream);
+    return sensors->updatescanss(getcrypt(),connect,ind,firstsensor,sendstream, isWearCloneSourceHost(backup->getHosts()[allindex]));
      } 
 /* updateBeforeSwitch is an Air-sensor-specific feature not ported here */
 void wakeupall(){

@@ -763,13 +763,22 @@ companion object {
         return sender.nodes != null && sender.historyTargets().isEmpty()
     }
 
-    internal fun sendHistoryCalibration(data: ByteArray): Boolean {
+    internal fun calibrationDataFor(nodeId: String, data: ByteArray, withProfile: ByteArray?): ByteArray =
+        if (WearProtocol.supportsCloneCalibrationProfile(nodeId)) withProfile ?: data else data
+
+    internal fun sendHistoryCalibration(data: ByteArray, withProfile: ByteArray? = null): Boolean {
         val sender = messagesender ?: return false
         if (!outgoingAllowed()) return false
         val advertised = sender.nodes
-        if (!advertised.isNullOrEmpty()) return sendSyncMessage(WearMessagePath.SYNC2_CAL, data)
+        if (!advertised.isNullOrEmpty()) {
+            advertised.forEach { node ->
+                sender.nameSendMessage(node.id, WearMessagePath.SYNC2_CAL, calibrationDataFor(node.id, data, withProfile))
+            }
+            return true
+        }
         val requester = sender.historyPeer.get() ?: return false
-        return sender.sendHistoryTo(requester, WearMessagePath.SYNC2_CAL, data, timeoutSeconds = 5L)
+        return sender.sendHistoryTo(requester, WearMessagePath.SYNC2_CAL,
+            calibrationDataFor(requester, data, withProfile), timeoutSeconds = 5L)
     }
 
     /** Discovered ownership peers only; history requesters are not route evidence. */

@@ -128,6 +128,37 @@ class MirrorCalibrationTransferTests {
     }
 
     @Test
+    fun wearCloneRequiresEveryAppliedCalibrationToBeRepresentedByTheManualProfile() = runBlocking {
+        val dao = CalibrationDatabase.getInstance(Applic.app).calibrationDao()
+        dao.insert(CalibrationEntity(
+            timestamp = 1_000L, sensorId = sensor, sensorValue = 100f, sensorValueRaw = 90f,
+            userValue = 110f, journalEntryId = 42L,
+        ))
+        CalibrationManager.loadCalibrations()
+        assertNull(CalibrationProfileAccess.exportWearCloneProfileForSensorAsJson(sensor))
+        assertEquals(0, JSONObject(exported(sensor)).getJSONArray("calibrations").length())
+        assertNotNull(CalibrationProfileAccess.exportWearCloneProfileForSensorAsJson("another-sensor"))
+        CalibrationManager.setEnabledForMode(false, false, sensor)
+        // Journal points count in both lanes, regardless of which one was first shown.
+        assertNull(CalibrationProfileAccess.exportWearCloneProfileForSensorAsJson(sensor))
+        CalibrationManager.setEnabledForMode(true, false, sensor)
+        assertNotNull(CalibrationProfileAccess.exportWearCloneProfileForSensorAsJson(sensor))
+        CalibrationManager.setEnabledForMode(false, true, sensor)
+        CalibrationManager.setEnabledForMode(true, true, sensor)
+        val journal = dao.getAllSync().single()
+        dao.update(journal.copy(isEnabled = false))
+        CalibrationManager.loadCalibrations()
+        CalibrationManager.setLockPastHistory(true)
+        CalibrationManager.setKeepDisabledHistory(true)
+        // Retained disabled points don't affect a lane with no active points.
+        assertNotNull(CalibrationProfileAccess.exportWearCloneProfileForSensorAsJson(sensor))
+        CalibrationManager.addCalibration(121_000L, 100f, 90f, 120f, sensorId = sensor)
+        assertNull(CalibrationProfileAccess.exportWearCloneProfileForSensorAsJson(sensor))
+        CalibrationManager.setKeepDisabledHistory(false)
+        assertNotNull(CalibrationProfileAccess.exportWearCloneProfileForSensorAsJson(sensor))
+    }
+
+    @Test
     fun transferredManualProfileDoesNotLoseToOrDeleteNewerLocalJournalPoints() = runBlocking {
         CalibrationManager.addCalibration(1_000L, 6f, 5f, 7f, sensorId = sensor)
         val profile = requireNotNull(CalibrationProfileAccess.exportProfileForSensorAsJson(sensor))

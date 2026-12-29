@@ -1379,6 +1379,27 @@ object CalibrationManager {
             .distinct().sorted().toTypedArray()
     }
 
+    /** A standalone watch cannot reproduce journal-derived calibrations on a
+     * remote Clone follower from the manual profile alone. The regular Clone
+     * profile is still valid for peers that derive their own points from journal.
+     * Do not turn a missing exact Wear source profile into an empty profile. */
+    internal fun exportWearCloneProfileForSensorAsJson(sensorId: String): String? {
+        if (!ensureCalibrationStateLoaded()) return null
+        val target = normalizeSensorId(sensorId).takeIf { it.isNotBlank() } ?: return null
+        val rows = _calibrations.value.filter { sensorMatches(it.sensorId, target) }
+        val retainDisabled = _lockPastHistory.value && _keepDisabledHistory.value
+        val journalAffectsCalibration = listOf(false, true).any { raw ->
+            if (!isEnabledForMode(raw, target)) false else {
+                val lane = rows.filter { matchesMode(it, raw) }
+                lane.any { it.journalEntryId != null && it.isEnabled } ||
+                    (retainDisabled && lane.any { it.isEnabled } &&
+                        lane.any { it.journalEntryId != null && !it.isEnabled })
+            }
+        }
+        if (journalAffectsCalibration) return null
+        return exportProfileForSensorAsJson(target, forMirror = true)
+    }
+
     fun exportProfileForSensorAsJson(
         sensorId: String,
         forMirror: Boolean = false,

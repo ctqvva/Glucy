@@ -168,6 +168,50 @@ useful while validating Clone, but leaving both enabled can make duplicated or
 relabelled glucose and treatment history harder to understand because the two
 sources arrive at different times.
 
+## Clone from a Wear OS watch
+
+A watch that reads the physical sensor can also send glucose readings directly
+to other Android phones running Glucy. The usual paired phone continues to
+receive readings over the Wear Data Layer; additional phones use separate
+Clone connections. There is no need to change the paired-phone connection, and
+no Clone receiver setup on the watch.
+
+1. On the watch, open **Settings > Exchange > Clone from watch** and tap
+   **Connect another phone**.
+2. Choose **This Wi-Fi only** for a local connection or **Any network** for
+   Hybrid Clone. The watch itself must remain on Wi-Fi for the local option;
+   the paired phone's Wi-Fi connection is not a substitute. Hybrid uses the
+   watch's own available network and the normal ICE/rendezvous/TURN routes.
+   Physical LTE/remote-network operation has not yet been verified.
+3. On the additional phone, open **Settings > Exchange data > Mirror > Get
+   readings**, then scan the code shown on the watch. Do not pair the physical
+   sensor with this phone. Use a dedicated Clone follower with no unrelated
+   active native sensor roster or other Clone master. The native Mirror file
+   protocol preserves the source's slot identities; it is not a general
+   database merge between unrelated collectors.
+4. Check that the independent phone receives a fresh reading while the watch
+   is collecting. Repeat with a new code for each additional phone. Codes are
+   confidential and contain the connection password. Use the individual
+   connection's controls on the watch to pause or remove it; removing it
+   revokes that pairing without changing the paired phone.
+
+This is a watch-local glucose source, not a new sensor-ownership mode. Direct
+and automatic sensor hand-back still work independently. New Clone publication
+pauses when the watch stops collecting that sensor; it resumes only after a new
+eligible local reading. If the paired phone takes over, an independent follower
+may need a separate Clone connection to that phone. There is no automatic
+fallback between the two independent Clone sources, and using both at once may
+create confusing duplicate history. Check the age of the receiver's reading.
+
+The watch shares eligible native glucose readings and their associated history,
+with the paired phone's exact supported calibration profile where available.
+If the required calibration state is missing or cannot be represented safely
+by Clone (for example journal-derived or integrated/precalibrated modes),
+publication for that sensor is withheld rather than silently sending stock
+values in place of calibrated ones. The independent follower cannot write
+calibrations back to the watch. Full phone journal sharing and recovery-package
+transfer are not part of this watch source.
+
 ## Quick self-hosting
 
 The following deployment runs:

@@ -25,6 +25,20 @@ class WearProtocolTests {
     }
 
     @Test
+    fun cloneProfileExtensionIsOnlySentToCapableNode() {
+        val legacy = byteArrayOf(4)
+        val extended = byteArrayOf(5)
+        assertTrue(MessageSender.calibrationDataFor("unknown", legacy, extended).contentEquals(legacy))
+        WearProtocol.onPeerVersionReport("v:1".toByteArray(), "old")
+        WearProtocol.onPeerVersionReport(WearProtocol.handshake(), "new")
+        assertTrue(MessageSender.calibrationDataFor("old", legacy, extended).contentEquals(legacy))
+        assertTrue(MessageSender.calibrationDataFor("new", legacy, extended).contentEquals(extended))
+        assertTrue(MessageSender.calibrationDataFor("new", legacy, null).contentEquals(legacy))
+        WearProtocol.onPeerVersionReport("v:1".toByteArray(), "new")
+        assertTrue(MessageSender.calibrationDataFor("new", legacy, extended).contentEquals(legacy))
+    }
+
+    @Test
     fun aPayloadWithoutTheLineIsLegacy() {
         assertNull(WearProtocol.declaredVersion("i:dashboard_prediction_horizon_minutes=120\n"))
         assertNull(WearProtocol.declaredVersion(""))

@@ -1801,15 +1801,15 @@ static bool storeGlucoseStreamSample(SensorGlucoseData *hist, const char *sensor
   const bool stored =
       dexslots ? (quiet ? hist->savepollallIDsQuiet<300>(
                               timestamp, lifeCount, storedGlucose, trend, change,
-                              preservedRaw, preservedTemp)
+                              preservedRaw, preservedTemp, localSource)
                         : hist->savepollallIDs<300>(timestamp, lifeCount,
                                                     storedGlucose, trend, change,
-                                                    preservedRaw, preservedTemp))
+                                                    preservedRaw, preservedTemp, localSource))
       : quiet ? hist->savepollallIDsQuiet<60>(timestamp, lifeCount, storedGlucose,
                                               trend, change, preservedRaw,
-                                              preservedTemp)
+                                              preservedTemp, localSource)
               : hist->savepollallIDs<60>(timestamp, lifeCount, storedGlucose, trend,
-                                         change, preservedRaw, preservedTemp);
+                                         change, preservedRaw, preservedTemp, localSource);
   if (stored && recordWearPrecision && (autoMgdl10 > 0 || rawMgdl10 > 0)) {
     hist->wearSyncedPrecision.set(hist->getsensordir(),
                                   hist->pollStorageCapacity(), lifeCount,
@@ -2415,7 +2415,7 @@ fromjava(addRawGlucoseStream)(JNIEnv *env, jclass cl, jlong timestamp,
                                                    preserved.getmgdL(), timestamp,
                                                    preserved.hasResolvedGlucose());
         hist->savepollallIDs<60>(timestamp, lifeCount, preservedAuto, 0, change,
-                                 rawVal, preservedTemp);
+                                 rawVal, preservedTemp, false);
         if (backup) {
           // See addGlucoseStream(): raw-lane rewrites need the same mirror
           // resend range so follower Room data can be corrected too.
