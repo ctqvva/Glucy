@@ -250,6 +250,40 @@ class CloneCurrentGlucoseProductionRouteTests {
     }
 
     @Test
+    fun unstampedManagedPresentationShellCannotAcquireNativeTakeover() {
+        val watchSensor = "0102030405060708"
+        val ordinarySensor = "1213141516171819"
+        val preferences = Applic.app.getSharedPreferences("tk.glucodata_preferences", Context.MODE_PRIVATE)
+        val native = CloneCurrentNativeInputs
+        // Native [0] defaults to Libre2 for these unprovisioned shells,
+        // [5] has no local stamp; [7] carries the authoritative source family.
+        native.snapshotKind = SensorSourceResolver.SENSOR_KIND_LIBRE2
+        native.presentationFamilies[watchSensor] = 3
+        native.presentationFamilies[ordinarySensor] = 3
+        assertTrue(CloneSensorRegistry.markCloneSensor(watchSensor, CloneTransport.UNKNOWN.code, "wear-source:WCS-0123456789a"))
+        registerClone(ordinarySensor)
+        registerClone(peer)
+        assertFalse(CloneSensorRegistry.canTakeOver(watchSensor))
+        assertFalse(CloneSensorRegistry.takeOver(watchSensor))
+        assertFalse(CloneSensorRegistry.canTakeOver(ordinarySensor))
+        assertFalse(CloneSensorRegistry.takeOver(ordinarySensor))
+        assertTrue(CloneSensorRegistry.isCloneSensor(ordinarySensor))
+        assertTrue(CloneSensorRegistry.canTakeOver(peer))
+
+        // Actual independently provisioned managed record authorizes normal
+        // Clone takeover, but not a read-only Watch source connection.
+        preferences.edit().putStringSet("icanhealth_sensors", setOf(
+            "$watchSensor|02:00:00:00:00:40|iCan",
+            "$ordinarySensor|02:00:00:00:00:41|iCan",
+        )).commit()
+        SensorIdentity.invalidateCaches()
+        assertTrue(CloneSensorRegistry.canTakeOver(ordinarySensor))
+        assertTrue(CloneSensorRegistry.takeOver(ordinarySensor))
+        assertFalse(CloneSensorRegistry.canTakeOver(watchSensor))
+        assertFalse(CloneSensorRegistry.takeOver(watchSensor))
+    }
+
+    @Test
     fun existingHybridMappingAcquiresReadOnlyRoleFromExactNativeHostOnly() {
         registerClone(selected)
         registerClone(peer)
@@ -309,10 +343,12 @@ class CloneCurrentNativeInputs {
         val namedReads = mutableListOf<String>()
         var globalReads = 0
         var snapshotKind = SensorSourceResolver.SENSOR_KIND_UNKNOWN
+        val presentationFamilies = mutableMapOf<String, Int>()
         var watchReceiverIdentity: String? = null
 
         fun reset() {
             snapshotKind = SensorSourceResolver.SENSOR_KIND_UNKNOWN
+            presentationFamilies.clear()
             watchReceiverIdentity = null
             selected = null
             global = null
@@ -349,6 +385,8 @@ class CloneCurrentNativeInputs {
         fun isWearCloneReceiverConnection(identity: String): Boolean = identity == watchReceiverIdentity
 
         @JvmStatic @Implementation
-        fun getSensorUiSnapshot(sensor: String?): LongArray = longArrayOf(snapshotKind.toLong(), 0, 0, 0, 0, 0)
+        fun getSensorUiSnapshot(sensor: String?): LongArray = longArrayOf(
+            snapshotKind.toLong(), 0, 0, 0, 0, 0, 0, sensor?.let(presentationFamilies::get)?.toLong() ?: 0,
+        )
     }
 }

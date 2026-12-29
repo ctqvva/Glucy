@@ -356,11 +356,19 @@ internal fun WearClonePeerScreen(id: String, onQr: () -> Unit, onRemoved: () -> 
                             CloneSourceHint(stringResource(R.string.clone_qr_instruction,
                                 stringResource(R.string.mirror), stringResource(R.string.clone_get_readings)))
                         }
-                        item { CloneSourceHint(stringResource(R.string.clone_pairing_waiting)) }
-                        announcedName?.let { name ->
-                            item { CloneSourceHint(stringResource(R.string.clone_pairing_announced, name)) }
+                        item {
+                            CloneSourceHint(announcedName?.let { name ->
+                                stringResource(R.string.clone_pairing_announced, name)
+                            } ?: stringResource(R.string.clone_pairing_waiting))
                         }
-                        item { CloneSourceHint(stringResource(R.string.wear_clone_source_nearby_private)) }
+                    }
+                    if (peer.pending) item {
+                        Button(onClick = { stopAnnouncing(); onQr() }, enabled = peer.enabled && !busy,
+                            label = { Text(stringResource(R.string.qr_code)) }, colors = ButtonDefaults.filledTonalButtonColors(),
+                            modifier = Modifier.fillMaxWidth())
+                    }
+                    if (peer.enabled && peer.pending) item {
+                        CloneSourceHint(stringResource(R.string.wear_clone_source_nearby_private))
                     }
                     item {
                         WearNavigationRow(
@@ -386,11 +394,6 @@ internal fun WearClonePeerScreen(id: String, onQr: () -> Unit, onRemoved: () -> 
                     item {
                         SwitchButton(checked = peer.enabled, onCheckedChange = { edit(remove = false, enabled = it) },
                             enabled = !busy, label = { Text(stringResource(R.string.clone_send_readings)) },
-                            modifier = Modifier.fillMaxWidth())
-                    }
-                    if (peer.pending) item {
-                        Button(onClick = { stopAnnouncing(); onQr() }, enabled = peer.enabled && !busy,
-                            label = { Text(stringResource(R.string.qr_code)) }, colors = ButtonDefaults.filledTonalButtonColors(),
                             modifier = Modifier.fillMaxWidth())
                     }
                     item {

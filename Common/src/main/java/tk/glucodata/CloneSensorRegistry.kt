@@ -465,7 +465,12 @@ object CloneSensorRegistry {
         val fullName = runCatching { Natives.resolveFullSensorName(id) }.getOrNull()
         return CloneTakeOverPolicy.canTakeOver(
             hasLocalManagedRecord = hasLocalRecord,
-            stampedFamilyCode = snapshot?.getOrNull(5)?.toInt() ?: 0,
+            // [7] is source presentation metadata, not local driver
+            // provisioning. For an unstamped relay shell it may only deny
+            // native takeover; an independently provisioned managed record
+            // still wins in CloneTakeOverPolicy.
+            stampedFamilyCode = snapshot?.getOrNull(5)?.toInt()?.takeIf { it != 0 }
+                ?: snapshot?.getOrNull(7)?.toInt() ?: 0,
             nativeKind = snapshot?.getOrNull(0)?.toInt() ?: SensorSourceResolver.SENSOR_KIND_UNKNOWN,
             fullNativeName = fullName,
         )
