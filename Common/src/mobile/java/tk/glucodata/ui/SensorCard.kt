@@ -2211,8 +2211,9 @@ fun SensorCard(
             .catch { emit(Result.failure(it)) }
     }.collectAsStateWithLifecycle(initialValue = null)
     val latestPersistedReading = persistedReadingResult?.getOrNull()
+    val warmup = rememberWarmupNotice(sensor.warmup)
     val currentSnapshot = remember(
-        refreshRevision,
+        warmup != null, refreshRevision,
         sensor.serial,
         sensor.viewMode,
         latestPersistedReading,
@@ -2238,7 +2239,9 @@ fun SensorCard(
                 source = "sensor-card-history",
             )?.takeIf { it.primaryStr.isNotBlank() }
         }
-        listOfNotNull(freshSnapshot, persistedSnapshot).maxByOrNull { it.timeMillis }
+        if (warmup != null) null else listOfNotNull(freshSnapshot, persistedSnapshot)
+            .filterNot { tk.glucodata.SensorWarmup.hidden(sensor.serial, it.timeMillis) }
+            .maxByOrNull { it.timeMillis }
     }
     // Keep the last known timestamp across tab recreation. A pending Room query
     // and a completed query with no reading must not select the same reach state.
@@ -2621,8 +2624,8 @@ fun SensorCard(
                         }
                         }
                     }
-                    if (isLocallyEnabled && !sensor.isCloneSource && !outOfReach && !quiet) {
-                        rememberWarmupNotice(sensor.warmup, currentSnapshot)?.let { WarmupRow(it, restricted) }
+                    if (warmup != null && isLocallyEnabled && !sensor.isCloneSource) {
+                        WarmupRow(warmup, restricted)
                     }
                     if (isLocallyEnabled && !isHandedOff && !sensor.isCloneSource && sensor.recoveryHint.isNotBlank()) {
                         Text(

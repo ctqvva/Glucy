@@ -1,5 +1,7 @@
 package tk.glucodata.ui.warmup
 
+import tk.glucodata.warmup.*
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,6 +30,7 @@ import tk.glucodata.R
 import tk.glucodata.ui.components.AppScaffold
 import tk.glucodata.ui.components.AppTopBar
 import tk.glucodata.ui.components.MasterSwitchCard
+import tk.glucodata.ui.components.SettingsSwitchItem
 import tk.glucodata.ui.components.scrollsUnderTopBar
 import tk.glucodata.ui.symbols.Symbols
 
@@ -41,7 +44,7 @@ internal val WarmupMode.title: Int get() = when (this) {
 @Composable
 internal fun WarmupScreen(onBack: () -> Unit) {
     val preferences = rememberWarmupPreferences()
-    WarmupContent(preferences.observe(), preferences::enable, preferences::select, onBack)
+    WarmupContent(preferences.observe(), preferences::enable, preferences::select, preferences::delayOutputs, onBack)
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -50,6 +53,7 @@ internal fun WarmupContent(
     settings: WarmupSettings,
     onEnable: (Boolean) -> Unit,
     onSelect: (WarmupMode) -> Unit,
+    onDelayOutputs: (Boolean) -> Unit,
     onBack: () -> Unit,
 ) {
     AppScaffold(topBar = {
@@ -102,6 +106,14 @@ internal fun WarmupContent(
                         }
                     }
                 }
+                SettingsSwitchItem(
+                    title = stringResource(R.string.warmup_outputs),
+                    subtitle = stringResource(R.string.warmup_outputs_detail),
+                    checked = settings.delayOutputs,
+                    onCheckedChange = onDelayOutputs,
+                    icon = Symbols.ShareFilled,
+                    modifier = Modifier.widthIn(max = 600.dp),
+                )
             }
         }
     }

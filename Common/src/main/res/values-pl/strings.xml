@@ -3905,8 +3905,10 @@
     <string name="health_connect_resting_heart_rate_permission_needed">Zezwól na dostęp do tętna spoczynkowego w Health Connect</string>
     <string name="resting_heart_rate_tooltip_value">Spoczynkowe %1$d bpm</string>
     <string name="warmup_title">Rozgrzewanie sensora</string>
-    <string name="warmup_notice">Oznaczaj pierwsze odczyty</string>
-    <string name="warmup_description">Pierwsze odczyty mogą się wahać. Glucy wyświetla je i wysyła alerty jak zwykle.</string>
+    <string name="warmup_notice">Wstrzymaj odczyty i alarmy</string>
+    <string name="warmup_description">Podczas rozgrzewania odczyty i alarmy glukozy są wstrzymane. Pierwsze odczyty nie trafiają na wykresy ani do statystyk.</string>
+    <string name="warmup_outputs">Wstrzymaj udostępnianie</string>
+    <string name="warmup_outputs_detail">Nie wysyłaj odczytów z rozgrzewania do Nightscout ani innych usług. Wyłącz, aby wysyłać je od razu.</string>
     <string name="warmup_light">Krótkie</string>
     <string name="warmup_balanced">Zrównoważone</string>
     <string name="warmup_full">Pełne</string>

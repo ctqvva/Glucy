@@ -3957,8 +3957,10 @@ Durch Drücken von „OK“ wird eine Verbindung auf diesem Telefon hergestellt 
     <string name="health_connect_resting_heart_rate_permission_needed">Ruhepuls-Zugriff in Health Connect erlauben</string>
     <string name="resting_heart_rate_tooltip_value">Ruhepuls %1$d bpm</string>
     <string name="warmup_title">Sensoraufwärmphase</string>
-    <string name="warmup_notice">Erste Messwerte kennzeichnen</string>
-    <string name="warmup_description">Anfangs können die Werte schwanken. Glucy zeigt sie wie gewohnt an und gibt weiterhin Alarme aus.</string>
+    <string name="warmup_notice">Messwerte und Alarme verzögern</string>
+    <string name="warmup_description">Während der Aufwärmphase pausieren Glukoseanzeige und Glukosealarme. Die ersten Werte bleiben aus Diagrammen und Statistiken ausgeschlossen.</string>
+    <string name="warmup_outputs">Übertragung verzögern</string>
+    <string name="warmup_outputs_detail">Aufwärmwerte von Nightscout und anderen Ausgaben ausschließen. Zum sofortigen Senden ausschalten.</string>
     <string name="warmup_light">Kurz</string>
     <string name="warmup_balanced">Ausgewogen</string>
     <string name="warmup_full">Vollständig</string>

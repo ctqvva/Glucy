@@ -26,6 +26,8 @@ import tk.glucodata.HistoryWriteListener
 import tk.glucodata.HistoryWriteOutcome
 import tk.glucodata.Natives
 import tk.glucodata.SensorIdentity
+import tk.glucodata.SensorWarmup
+import kotlinx.coroutines.flow.combine
 import tk.glucodata.UiRefreshBus
 import tk.glucodata.WearLiveTimeWindow
 import tk.glucodata.XdripBackfill
@@ -860,9 +862,10 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
      */
     private fun forwardBackfillToExchanges(readings: List<HistoryReading>) {
         readings.groupBy(HistoryReading::sensorSerial).forEach { (serial, rows) ->
-            val backfillRows = rows.map {
-                XdripBackfill.Row(it.timestamp, it.value, it.rawValue, it.rate, it.firstStoredAt)
-            }
+            val newest = rows.asSequence().filter { it.source == GlucoseReadingSource.SENSOR }.maxByOrNull { it.timestamp }
+            newest?.let { SensorWarmup.prepare(serial, it.timestamp) }
+            fun HistoryReading.asRow() = XdripBackfill.Row(timestamp, value, rawValue, rate, firstStoredAt)
+            val backfillRows = rows.filterNot { SensorWarmup.hidden(serial, it.timestamp, exchange = true) }.map { it.asRow() }
             XdripBackfill.onHistoryStored(serial, backfillRows)
             // Resolving a row to the value a live send would carry costs a native snapshot,
             // smoothing and calibration per row, so it is skipped for the many users who never
@@ -875,6 +878,14 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
                 )
             }
             if (app != null && LumiflexCloudSettings.isEnabled(app)) {
+                if (newest != null && backfillRows.none { it.timeMs == newest.timestamp }) {
+                    SensorWarmup.whenShareable(serial, newest.timestamp, SensorWarmup.Output.LUMIFLEX) {
+                        val released = listOf(newest.asRow())
+                        LumiflexCloudUploader.onHistoryStored(
+                            serial, lumiflexRows(serial, released, XdripBackfill.displayedRows(serial, released)),
+                        )
+                    }
+                }
                 LumiflexCloudUploader.onHistoryStored(
                     serial,
                     lumiflexRows(serial, backfillRows, XdripBackfill.displayedRows(serial, backfillRows)),
@@ -1538,6 +1549,10 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
         )
     }
 
+    private fun List<HistoryReading>.visibleReadings() = filterNot {
+        it.source == GlucoseReadingSource.SENSOR && SensorWarmup.hidden(it.sensorSerial, it.timestamp)
+    }
+
     /**
      * Joins a readings flow with the credible intervals recorded for the same
      * sensors, for the paths that actually draw a chart.
@@ -1557,7 +1572,9 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
         map: (List<HistoryReading>, Map<Long, ReadingUncertainty>) -> List<GlucosePoint>
     ): kotlinx.coroutines.flow.Flow<List<GlucosePoint>> =
         uncertaintyDao.getReadingsWithUncertaintyFlow(serials, startTime, endTime, sensorOnly)
-            .map { joined -> map(joined.map { it.toReading() }, joined.indexedUncertainty()) }
+            .combine(SensorWarmup.revision) { joined, _ ->
+                map(joined.map { it.toReading() }.visibleReadings(), joined.indexedUncertainty())
+            }
             .flowOn(Dispatchers.IO)
 
     /**
@@ -1650,8 +1667,9 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
             val points = kotlinx.coroutines.flow.combine(
                 dao.getHistoryFlowForSensors(serials, 0L),
                 uncertaintyDao.getFlowForSensors(serials, 0L),
-            ) { readings, intervals ->
-                mapReadings(HistoryDisplayMerge.collapseSensorLines(readings), intervals.indexed())
+                SensorWarmup.revision,
+            ) { readings, intervals, _ ->
+                mapReadings(HistoryDisplayMerge.collapseSensorLines(readings.visibleReadings()), intervals.indexed())
             }
             withSealedDisplay(serials, 0L, points)
         }.flowOn(Dispatchers.IO)
@@ -1755,8 +1773,8 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
         if (serials.isEmpty()) {
             return kotlinx.coroutines.flow.flowOf(emptyList())
         }
-        return dao.getHistoryFlowForSensors(serials, startTime).map { readings ->
-            mergeQueryReadings(readings, serial).map { reading ->
+        return dao.getHistoryFlowForSensors(serials, startTime).combine(SensorWarmup.revision) { readings, _ ->
+            mergeQueryReadings(readings.visibleReadings(), serial).map { reading ->
                 GlucosePoint(
                     value = reading.value,
                     time = "",
@@ -1785,7 +1803,7 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
         // the user was never shown would disagree with the chart it summarises.
         val from = statsQueryStart(startTime)
         return kotlinx.coroutines.flow.combine(
-            dao.getHistoryFlow(from),
+            dao.getHistoryFlow(from).combine(SensorWarmup.revision) { rows, _ -> rows.visibleReadings() },
             displayDao.getFlow(from),
         ) { readings, display ->
             val indexed = display.indexedDisplay()
@@ -1805,8 +1823,10 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
         if (serials.isEmpty()) {
             return kotlinx.coroutines.flow.flowOf(null)
         }
-        return dao.getLatestReadingFlowForSensors(serials).map { reading ->
-            reading?.let {
+        return dao.getLatestReadingFlowForSensors(serials).combine(SensorWarmup.revision) { reading, _ ->
+            reading?.takeUnless {
+                it.source == GlucoseReadingSource.SENSOR && SensorWarmup.hidden(it.sensorSerial, it.timestamp)
+            }?.let {
                 GlucosePoint(
                     value = it.value,
                     time = formatTime(it.timestamp),
@@ -1881,7 +1901,7 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
                 val display = displayRecordsFor(from)
                 val nowMs = System.currentTimeMillis()
                 val graceMs = ReadingDisplay.sealGraceMs()
-                statsHistory(readings, preferredSerial, display, nowMs, graceMs, startTime)
+                statsHistory(readings.visibleReadings(), preferredSerial, display, nowMs, graceMs, startTime)
             } catch (e: Exception) {
                 Log.e(TAG, "Error getting stats display history", e)
                 emptyList()
@@ -2069,7 +2089,7 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
         return withContext(Dispatchers.IO) {
             try {
                 val readings = dao.getReadingsSince(startTime)
-                mapReadings(readings)
+                mapReadings(readings.visibleReadings())
             } catch (e: Exception) {
                 Log.e(TAG, "Error getting history", e)
                 emptyList()
@@ -2107,7 +2127,7 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
                         startTime,
                     )
                 }.getOrDefault(emptyList())
-                mapDisplayReadings(readings, preferredSerial, uncertainty.indexed(), displayRecordsFor(startTime))
+                mapDisplayReadings(readings.visibleReadings(), preferredSerial, uncertainty.indexed(), displayRecordsFor(startTime))
             } catch (e: Exception) {
                 Log.e(TAG, "Error getting display history", e)
                 emptyList()
@@ -2125,7 +2145,7 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
         startTime: Long = 0L
     ): kotlinx.coroutines.flow.Flow<List<GlucosePoint>> {
         return kotlinx.coroutines.flow.combine(
-            dao.getHistoryFlow(startTime),
+            dao.getHistoryFlow(startTime).combine(SensorWarmup.revision) { rows, _ -> rows.visibleReadings() },
             uncertaintyDao.getFlow(startTime),
             displayDao.getFlow(ReadingDisplay.minuteOf(startTime)),
         ) { readings, uncertainty, display ->
@@ -2176,7 +2196,7 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
         val paddedStart = padded.first
         val paddedEnd = padded.last
         return kotlinx.coroutines.flow.combine(
-            dao.getReadingsBetweenFlow(paddedStart, paddedEnd),
+            dao.getReadingsBetweenFlow(paddedStart, paddedEnd).combine(SensorWarmup.revision) { rows, _ -> rows.visibleReadings() },
             uncertaintyDao.getBetweenFlow(paddedStart, paddedEnd),
             displayDao.getBetweenFlow(paddedStart, paddedEnd),
         ) { readings, uncertainty, display ->
@@ -2211,7 +2231,7 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
     ): List<GlucosePoint> =
         withContext(Dispatchers.IO) {
             val padded = HistoryDisplayMerge.paddedWindow(startTime, endTime)
-            val readings = dao.getReadingsBetween(padded.first, padded.last)
+            val readings = dao.getReadingsBetween(padded.first, padded.last).visibleReadings()
             val uncertainty = runCatching { uncertaintyDao.getBetween(padded.first, padded.last) }.getOrDefault(emptyList())
             val display = runCatching { displayDao.getBetween(padded.first, padded.last) }.getOrDefault(emptyList())
             if (allowProvisional && !timestampIndex.isReady) {
@@ -2253,7 +2273,7 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
                 HistoryReading(id = it.id, timestamp = it.timestamp, sensorSerial = it.sensorSerial, value = 1f, rawValue = 1f, rate = null)
             }
             val merged = timestampIndex.withIndex { coverage ->
-                HistoryDisplayMerge.mergeWindow(rows, preferredSerial, coverage)
+                HistoryDisplayMerge.mergeWindow(rows.visibleReadings(), preferredSerial, coverage)
             }.filter { it.timestamp in startTime..endTime }
             if (merged.isEmpty()) null else TimelineRangeSummary(merged.size, merged.first().timestamp, merged.last().timestamp)
         }

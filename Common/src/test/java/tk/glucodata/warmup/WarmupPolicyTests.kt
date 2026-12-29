@@ -1,4 +1,5 @@
-package tk.glucodata.ui.warmup
+package tk.glucodata.warmup
+
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

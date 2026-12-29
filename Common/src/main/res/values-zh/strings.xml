@@ -4006,8 +4006,10 @@
     <string name="health_connect_resting_heart_rate_permission_needed">请在 Health Connect 中允许读取静息心率</string>
     <string name="resting_heart_rate_tooltip_value">静息 %1$d bpm</string>
     <string name="warmup_title">传感器预热</string>
-    <string name="warmup_notice">标记初始读数</string>
-    <string name="warmup_description">初始读数可能会波动。Glucy 仍会照常显示读数并发送提醒。</string>
+    <string name="warmup_notice">延后显示读数和发送警报</string>
+    <string name="warmup_description">预热期间暂停显示葡萄糖读数和发送葡萄糖警报。预热期间的读数不会计入图表和统计数据。</string>
+    <string name="warmup_outputs">延后分享</string>
+    <string name="warmup_outputs_detail">不向 Nightscout 和其他平台发送预热期间的读数。关闭此选项可立即发送。</string>
     <string name="warmup_light">轻度</string>
     <string name="warmup_balanced">均衡</string>
     <string name="warmup_full">充分</string>

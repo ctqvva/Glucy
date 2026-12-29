@@ -161,7 +161,9 @@ object CurrentDisplaySource {
         // History below would otherwise hand the removed sensor's last reading to every surface
         // as current. A watch can show the phone's readings without a native sensor.
         if (resolvedSensorId == null && !Applic.isWearable) return null
-        val current = accepted ?: CurrentGlucoseSource.getFresh(maxAgeMillis, resolvedSensorId)
+        val current = (accepted ?: CurrentGlucoseSource.getFresh(maxAgeMillis, resolvedSensorId))?.takeUnless {
+            SensorWarmup.hidden(it.sensorId ?: resolvedSensorId, it.timeMillis, preferIncomingSample)
+        }
         val isMmol = Applic.unit == 1
         val now = System.currentTimeMillis()
         val liveHistoryWindowMs = liveHistoryWindowMs(
@@ -176,7 +178,7 @@ object CurrentDisplaySource {
             else -> now - liveHistoryWindowMs
         }
         val recentPoints = try {
-            NotificationHistorySource.getDisplayHistory(historyStart, isMmol, resolvedSensorId)
+            NotificationHistorySource.getDisplayHistory(historyStart, isMmol, resolvedSensorId, preferIncomingSample)
         } catch (_: Throwable) {
             emptyList()
         }

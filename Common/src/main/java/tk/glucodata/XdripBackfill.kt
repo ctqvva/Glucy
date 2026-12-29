@@ -190,6 +190,7 @@ object XdripBackfill {
         if (!DataSmoothing.shouldSmoothExchangeOutputs(app)) return null
         val start = rows.minOf { it.timeMs } - CausalGlucoseFilter.WINDOW_MS
         return NotificationHistorySource.getRawHistory(start, sensorSerial)
+            .filterNot { SensorWarmup.hidden(sensorSerial, it.timestamp, exchange = true) }
     }
 
     /**
@@ -230,7 +231,9 @@ object XdripBackfill {
         val rawPrimary = viewMode == RAW_ONLY_VIEW_MODE || viewMode == RAW_PRIMARY_VIEW_MODE
         fun usesRaw(row: Row) = rawPrimary && row.rawValue.isFinite() && row.rawValue > 0f
         fun base(row: Row) = if (usesRaw(row)) row.rawValue else row.value
-        val valid = rows.sortedBy(Row::timeMs).filter { base(it).isFinite() && base(it) > 0f }
+        val valid = rows.sortedBy(Row::timeMs).filter {
+            base(it).isFinite() && base(it) > 0f && !SensorWarmup.hidden(sensorSerial, it.timeMs, exchange = true)
+        }
         val smoothed = when {
             smoothingMinutes <= 0 -> valid.map(::base)
             causalHistory != null -> {

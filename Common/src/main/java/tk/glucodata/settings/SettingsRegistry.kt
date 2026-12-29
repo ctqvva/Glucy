@@ -222,11 +222,14 @@ object SettingsRegistry {
         KEY_PREDICTION_ADAPTIVE, SettingType.BOOL, DEFAULT_PREDICTION_ADAPTIVE,
         SettingScope.PHONE, SettingBackup.INCLUDED,
     )
+    val WARMUP_DELAY_OUTPUTS = SettingDefinition(
+        "sensor_warmup_delay_outputs", SettingType.BOOL, true, SettingScope.MIRRORED, SettingBackup.INCLUDED,
+    )
     val WARMUP_ENABLED = SettingDefinition(
-        "sensor_warmup_enabled", SettingType.BOOL, true, SettingScope.PHONE, SettingBackup.INCLUDED,
+        "sensor_warmup_enabled", SettingType.BOOL, true, SettingScope.MIRRORED, SettingBackup.INCLUDED,
     )
     val WARMUP_MODE = SettingDefinition(
-        "sensor_warmup_mode", SettingType.STRING, "BALANCED", SettingScope.PHONE, SettingBackup.INCLUDED,
+        "sensor_warmup_mode", SettingType.STRING, "BALANCED", SettingScope.MIRRORED, SettingBackup.INCLUDED,
     )
     val SENSOR_SELECTION = SettingDefinition(
         KEY_SENSOR_SELECTION, SettingType.STRING, "",
@@ -264,6 +267,7 @@ object SettingsRegistry {
         PREDICTION_HORIZON,
         PREDICTION_ANALYSIS,
         PREDICTION_ADAPTIVE,
+        WARMUP_DELAY_OUTPUTS,
         WARMUP_ENABLED,
         WARMUP_MODE,
         SENSOR_SELECTION,

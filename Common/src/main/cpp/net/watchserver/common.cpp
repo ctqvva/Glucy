@@ -10,6 +10,7 @@
 #include "SensorGlucoseData.hpp"
 #include "gltype.hpp"
 #include "common.hpp"
+#include "exchangeWarmup.hpp"
 #include "logs.hpp"
 #include "nightnumcategories.hpp"
 extern JNIEnv *getenv();
@@ -39,6 +40,45 @@ static bool ensureexportvalueclass(JNIEnv *env) {
     LOGGER("FindClass(%s) failed\n",calibrationclassstr);
     return false;
     }
+
+// One immutable snapshot per sensor pass. A pending warm-up leaves its cursor
+// untouched, including the recent-first and individual conflict-retry paths.
+bool loadWarmupWindows(const SensorGlucoseData *sens,std::vector<jlong> &windows) {
+    auto env=getenv();
+#ifndef __ANDROID__
+    if(!env) return true; // Standalone command-line builds have no app preferences.
+#endif
+    if(!env || !ensureexportvalueclass(env)) return false;
+    static const jmethodID method=env->GetStaticMethodID(exportvalueclass,
+        "warmupWindows","(Ljava/lang/String;J)[J");
+    if(!method) {
+        if(env->ExceptionCheck()) env->ExceptionClear();
+        return false;
+    }
+    const std::string id(sens->sensid());
+    auto name=env->NewStringUTF(id.c_str());
+    if(!name) {
+        env->ExceptionClear();
+        return false;
+    }
+    auto result=static_cast<jlongArray>(env->CallStaticObjectMethod(exportvalueclass,
+        method,name,static_cast<jlong>(sens->getstarttime())*1000));
+    env->DeleteLocalRef(name);
+    if(env->ExceptionCheck()) {
+        env->ExceptionClear();
+        return false;
+    }
+    if(!result) return false;
+    const auto count=env->GetArrayLength(result);
+    windows.resize(count);
+    if(count) env->GetLongArrayRegion(result,0,count,windows.data());
+    env->DeleteLocalRef(result);
+    if(env->ExceptionCheck()) {
+        env->ExceptionClear();
+        return false;
+    }
+    return count%2==0;
+}
 
 //Value-based entry point, for outputs whose records are not ScanData: the LibreView
 //history stream carries Glucose records, which live outside the polls array and so have

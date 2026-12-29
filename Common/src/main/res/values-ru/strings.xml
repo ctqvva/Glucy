@@ -3975,8 +3975,10 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="health_connect_resting_heart_rate_permission_needed">Разрешите доступ к пульсу в покое в Health Connect</string>
     <string name="resting_heart_rate_tooltip_value">В покое %1$d уд/мин</string>
     <string name="warmup_title">Прогрев сенсора</string>
-    <string name="warmup_notice">Отмечать первые показания</string>
-    <string name="warmup_description">Первые показания могут быть нестабильными. Glucy показывает их и подаёт сигналы как обычно.</string>
+    <string name="warmup_notice">Отложить показания и сигналы</string>
+    <string name="warmup_description">Во время прогрева Glucy не показывает показания и не подаёт сигналы об уровне глюкозы. Первые показания не попадут на графики и в статистику.</string>
+    <string name="warmup_outputs">Отложить отправку</string>
+    <string name="warmup_outputs_detail">Не отправлять показания за время прогрева в Nightscout и другие сервисы. Выключите, чтобы отправлять их сразу.</string>
     <string name="warmup_light">Лёгкий</string>
     <string name="warmup_balanced">Сбалансированный</string>
     <string name="warmup_full">Полный</string>

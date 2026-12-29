@@ -751,6 +751,11 @@ public abstract class SuperGattCallback extends BluetoothGattCallback {
     /** Managed drivers with a known activation preserve it for the exchange feeds. */
     public static void processExternalCurrentReading(String sensorSerial, LiveReadingLanes reading, float rate,
             long timmsec, int sensorgen, long sensorStartMs) {
+        processExternalCurrentReading(sensorSerial, reading, rate, timmsec, sensorgen, sensorStartMs, true);
+    }
+
+    static void processExternalCurrentReading(String sensorSerial, LiveReadingLanes reading, float rate,
+            long timmsec, int sensorgen, long sensorStartMs, boolean sendOutputs) {
         if (reading == null || !reading.getHasValue() || timmsec <= 0L) {
             return;
         }
@@ -784,7 +789,7 @@ public abstract class SuperGattCallback extends BluetoothGattCallback {
         }
         final int mgdlValue = Math.round(glucoseValue * (Applic.unit == 1 ? mgdLmult : 1.0f));
         dowithglucose(resolvedSensorSerial, mgdlValue, glucoseValue, rate, 0, timmsec,
-                sensorStartMs, Notify.glucosetimeout, sensorgen, reading);
+                sensorStartMs, Notify.glucosetimeout, sensorgen, reading, sendOutputs);
     }
 
     private static float stockPrimaryValue(LiveReadingLanes reading) {
@@ -926,6 +931,11 @@ public abstract class SuperGattCallback extends BluetoothGattCallback {
     static void dowithglucose(String SerialNumber, int mgdl, float gl, float rate, int alarm, long timmsec,
             long sensorstartmsec, long showtime, int sensorgen, LiveReadingLanes reading) {
 
+        dowithglucose(SerialNumber, mgdl, gl, rate, alarm, timmsec, sensorstartmsec, showtime, sensorgen, reading, true);
+    }
+
+    private static void dowithglucose(String SerialNumber, int mgdl, float gl, float rate, int alarm, long timmsec,
+            long sensorstartmsec, long showtime, int sensorgen, LiveReadingLanes reading, boolean sendOutputs) {
         if (gl == 0.0)
             return;
         if (glucosealarms == null) {
@@ -933,6 +943,8 @@ public abstract class SuperGattCallback extends BluetoothGattCallback {
             return;
         }
 
+        // Observe secondary sensors too. Selection and loss monitoring still see the real traffic.
+        SensorWarmup.onReading(SerialNumber, sensorstartmsec, timmsec, reading, rate, sensorgen);
         // Multi-sensor fix: Check if this sensor is the user-selected main sensor.
         // Non-main sensors still store data (already done before this call), but should
         // NOT trigger notifications, alarms, broadcasts, or exchange data — those should
@@ -1013,6 +1025,14 @@ public abstract class SuperGattCallback extends BluetoothGattCallback {
 
         glucosealarms.setagealarm(timmsec, showtime);
         GlucoseUpdateBroadcaster.armFreshnessDeadline(timmsec);
+        if (SensorWarmup.hidden(SerialNumber, timmsec)) {
+            tk.glucodata.alerts.AlertRuntimeManager.INSTANCE.onWarmupReading(timmsec);
+            Applic.updatescreen();
+            UiRefreshBus.requestDataRefresh();
+            emitExchangeOutputs(SerialNumber, gl, rate, 0, timmsec, sensorstartmsec, timmsec / 1000L,
+                    sensorgen, String.format(Applic.usedlocale, Notify.pureglucoseformat, gl), true, null);
+            return;
+        }
         final var alertEvaluation = tk.glucodata.alerts.AlertRuntimeManager.INSTANCE.onNewReading(SerialNumber,
                 reading, rate, timmsec, sensorgen);
         final boolean runtimeHandledStandardGlucoseAlert = alertEvaluation.getStandardGlucoseAlertHandled();
@@ -1113,8 +1133,10 @@ public abstract class SuperGattCallback extends BluetoothGattCallback {
                 }
             }
         }
-        emitExchangeOutputs(SerialNumber, gl, rate, alarm, timmsec, sensorstartmsec, tim, sensorgen,
-                sglucose.value, true, null);
+        if (sendOutputs) {
+            emitExchangeOutputs(SerialNumber, gl, rate, alarm, timmsec, sensorstartmsec, tim, sensorgen,
+                    sglucose.value, true, null);
+        }
     }
 
     /**
@@ -1140,6 +1162,10 @@ public abstract class SuperGattCallback extends BluetoothGattCallback {
         final Applic app = Applic.app;
         if (app == null)
             return;
+        if (SensorWarmup.hidden(SerialNumber, timmsec, true)) {
+            if (pushToPeer) WearSync2.pushTail(SerialNumber, timmsec);
+            return;
+        }
         final boolean shouldBroadcastMinuteUpdate = tim > nexttime;
         final boolean outboundApiEnabled = OutboundApiSettings.isEnabled(app);
         // Credentials and the pending queue live on the phone, so the watch never sends.

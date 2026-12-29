@@ -17,6 +17,7 @@
 #include "sensoren.hpp"
 #include "nums/numdata.hpp"
 #include "common.hpp"
+#include "exchangeWarmup.hpp"
 #include "nightscoutbacklog.hpp"
 extern Settings *settings;
 extern Sensoren *sensors;
@@ -308,7 +309,14 @@ static int uploadIntervalSeconds=0;
 //the rest of that interval is not. It depends on the stored readings only, so the live upload, a
 //history pass, a resend and a conflict retry all pick the same readings.
 //Read-only: never calls ScanData::valid(), which patches a zero timestamp.
-static bool isThinnedOutUpload(std::span<const ScanData> gdata,const int pos) {
+static bool isThinnedOutUpload(std::span<const ScanData> gdata,const int pos,
+                               std::span<const jlong> warmup=std::span<const jlong>()) {
+    const auto excluded=[warmup](uint32_t time) {
+        for(size_t i=0;i+1<warmup.size();i+=2)
+            if(time>=warmup[i] && time<warmup[i+1]) return true;
+        return false;
+    };
+    if(pos>=0 && pos<(int)gdata.size() && excluded(gdata[pos].gettime())) return true;
     if(uploadIntervalSeconds<=0||pos<=0||pos>=(int)gdata.size())
         return false;
     const uint32_t tim=gdata[pos].gettime();
@@ -323,6 +331,7 @@ static bool isThinnedOutUpload(std::span<const ScanData> gdata,const int pos) {
             continue;
         if(eltime<intervalStart)
             return false;
+        if(excluded(eltime)) continue;
         if(const int g=el.getmgdL();g>0&&g<552)
             return true;
         }
@@ -926,9 +935,32 @@ static float uploadChange(SensorGlucoseData *sens,const char *sensornameStr,std:
     return effectivechange(gdata,pos,item);
     }
 
+// Keep the stored poll pointers intact for getRawForPoll. Limit both the smoothing
+// and rate inputs to the uninterrupted visible run containing this reading.
+static void limitUploadHistory(std::span<const ScanData> &data,int &pos,std::span<const jlong> warmup) {
+    if(warmup.empty()) return;
+    const auto time=data[pos].gettime();
+    jlong from=0,to=0;
+    for(size_t i=0;i+1<warmup.size();i+=2) {
+        if(warmup[i+1]<=time) from=std::max(from,warmup[i+1]);
+        if(warmup[i]>time && (!to || warmup[i]<to)) to=warmup[i];
+    }
+    int first=0;
+    while(first<pos && data[first].gettime()<from) ++first;
+    size_t end=data.size();
+    if(to) {
+        end=pos+1;
+        while(end<data.size() && data[end].gettime()<to) ++end;
+    }
+    data=data.subspan(first,end-first);
+    pos-=first;
+}
+
 //gdata/pos locate item inside the poll series so a rate can be derived when the driver reported
 //none (AiDex, Libre 3 backfill). Without it those sensors upload direction:"" and delta:0 forever.
-template <class T> int mkuploaditem(SensorGlucoseData *sens,char *buf,const sensorname_t *sensorname,const T &item,std::span<const ScanData> gdata,const int pos,const bool trailingComma=true) {
+template <class T> int mkuploaditem(SensorGlucoseData *sens,char *buf,const sensorname_t *sensorname,const T &item,std::span<const ScanData> gdata,int pos,const bool trailingComma=true,
+        std::span<const jlong> warmup=std::span<const jlong>()) {
+    limitUploadHistory(gdata,pos,warmup);
     const time_t tim=item.gettime();
     const std::string_view sensornameView=fixedsensorview(sensorname);
     char sensornameStr[64];
@@ -985,10 +1017,10 @@ template <class T> int mkuploaditemv3(SensorGlucoseData *sens,char *buf,const ch
 extern  const int nighttimeback;
 const int nighttimeback=60*60*24*30;
 
-static bool uploadRecentV1(const int sensorid,SensorGlucoseData *sens,const sensorname_t *sensorname,std::span<const ScanData> gdata,const uint32_t mintime) {
+static bool uploadRecentV1(std::span<const jlong> warmup,const int sensorid,SensorGlucoseData *sens,const sensorname_t *sensorname,std::span<const ScanData> gdata,const uint32_t mintime) {
     for(int iter=gdata.size()-1;iter>=0;--iter) {
         const ScanData &el=gdata[iter];
-        if(!el.valid(iter) || el.gettime()<=mintime || isThinnedOutUpload(gdata,iter))
+        if(!el.valid(iter) || el.gettime()<=mintime || isThinnedOutUpload(gdata,iter,warmup))
             continue;
         //Not pruned here: the newest reading is far ahead of the cursor, and a range is only
         //finished with once the cursor has passed it.
@@ -997,7 +1029,7 @@ static bool uploadRecentV1(const int sensorid,SensorGlucoseData *sens,const sens
         char buf[512];
         char *ptr=buf;
         *ptr++='[';
-        ptr+=mkuploaditem(sens,ptr,sensorname,el,gdata,iter,false);
+        ptr+=mkuploaditem(sens,ptr,sensorname,el,gdata,iter,false,warmup);
         *ptr++=']';
         *ptr='\0';
         const int res=nightuploadEntries(buf,ptr-buf);
@@ -1018,13 +1050,13 @@ static bool liveWakePending();
    by one instead, each its own request and each a place to give way to a live reading: up to
    120 of them would otherwise go out before it. The cursor moves with every reading, so a pass
    that stops here starts at the next one. */
-static nightscout_backlog::Turn uploadV1ChunkIndividually(const int sensorid,SensorGlucoseData *sens,const sensorname_t *sensorname,std::span<const ScanData> gdata,const int startiter,const int chunkend,const uint32_t mintime,const NightscoutHistoryProgress::Batch &batch) {
+static nightscout_backlog::Turn uploadV1ChunkIndividually(std::span<const jlong> warmup,const int sensorid,SensorGlucoseData *sens,const sensorname_t *sensorname,std::span<const ScanData> gdata,const int startiter,const int chunkend,const uint32_t mintime,const NightscoutHistoryProgress::Batch &batch) {
     using namespace nightscout_backlog;
     return drainEach(startiter,chunkend,
         [&]()->int {return loadNightiter(sens);},
         [&](const int iter)->Item {
             const ScanData &el=gdata[iter];
-            if(!el.valid(iter) || el.gettime()<=mintime || isThinnedOutUpload(gdata,iter))
+            if(!el.valid(iter) || el.gettime()<=mintime || isThinnedOutUpload(gdata,iter,warmup))
                 return Item::skip;
             pruneRecentNightUpload(sensorid,el.gettime());
             if(isRecentNightUploadCovered(sensorid,el.gettime()))
@@ -1032,7 +1064,7 @@ static nightscout_backlog::Turn uploadV1ChunkIndividually(const int sensorid,Sen
             char buf[512];
             char *ptr=buf;
             *ptr++='[';
-            ptr+=mkuploaditem(sens,ptr,sensorname,el,gdata,iter,false);
+            ptr+=mkuploaditem(sens,ptr,sensorname,el,gdata,iter,false,warmup);
             *ptr++=']';
             *ptr='\0';
             const int res=nightuploadEntries(buf,ptr-buf);
@@ -1042,7 +1074,9 @@ static nightscout_backlog::Turn uploadV1ChunkIndividually(const int sensorid,Sen
         [&] {return liveWakePending() || nightHistoryChanged(sens,batch);});
     }
 
-static const char *writeNightscoutV3UploadEntry(char *buf,SensorGlucoseData *sens,const sensorname_t *sensorname,const ScanData *el,std::span<const ScanData> gdata,const int pos) {
+static const char *writeNightscoutV3UploadEntry(char *buf,SensorGlucoseData *sens,const sensorname_t *sensorname,const ScanData *el,std::span<const ScanData> gdata,int pos,
+        std::span<const jlong> warmup=std::span<const jlong>()) {
+    limitUploadHistory(gdata,pos,warmup);
 extern char * writev3entry(char *outin,const ScanData *val, const sensorname_t *sensorname,bool server=true,
 	const std::string_view &uploadid={});
     char sensornameStr[64];
@@ -1054,17 +1088,17 @@ extern char * writev3entry(char *outin,const ScanData *val, const sensorname_t *
     return writev3entry(buf,&outel,sensorname,false,sens->sensid());
     }
 
-static bool uploadRecentV3(const int sensorid,SensorGlucoseData *sens,const sensorname_t *sensorname,std::span<const ScanData> gdata,const uint32_t mintime) {
+static bool uploadRecentV3(std::span<const jlong> warmup,const int sensorid,SensorGlucoseData *sens,const sensorname_t *sensorname,std::span<const ScanData> gdata,const uint32_t mintime) {
     for(int iter=gdata.size()-1;iter>=0;--iter) {
         const ScanData &el=gdata[iter];
-        if(!el.valid(iter) || el.gettime()<=mintime || isThinnedOutUpload(gdata,iter))
+        if(!el.valid(iter) || el.gettime()<=mintime || isThinnedOutUpload(gdata,iter,warmup))
             continue;
         //Not pruned here: the newest reading is far ahead of the cursor, and a range is only
         //finished with once the cursor has passed it.
         if(isRecentNightUploadCovered(sensorid,el.gettime()))
             return true;
         char buf[320];
-        const char *ptr=writeNightscoutV3UploadEntry(buf,sens,sensorname,&el,gdata,iter);
+        const char *ptr=writeNightscoutV3UploadEntry(buf,sens,sensorname,&el,gdata,iter,warmup);
         const int res=nightuploadEntries3(buf,ptr-buf);
         if(!isNightUploadAccepted(res))
             return false;
@@ -1353,7 +1387,9 @@ static nightscout_backlog::Pass uploadCGM3(const bool prioritizeRecent=false,con
             diag.recordVisited(sensorid,sens,len,maxTail,positer,"stale_only",true);
             return Turn::idle;
             }
-        if(prioritizeRecent && left>1 && !uploadRecentV3(sensorid,sens,sensorname,gdata,mintime)) {
+        std::vector<jlong> warmup;
+        if(!loadWarmupWindows(sens,warmup)) return Turn::idle;
+        if(prioritizeRecent && left>1 && !uploadRecentV3(warmup,sensorid,sens,sensorname,gdata,mintime)) {
             diag.recordVisited(sensorid,sens,len,maxTail,positer,"failed");
             return Turn::failed;
             }
@@ -1365,7 +1401,7 @@ static nightscout_backlog::Pass uploadCGM3(const bool prioritizeRecent=false,con
                 const ScanData *el= &gdata[pos];
                 if(!(el->valid(pos)&&el->gettime()>mintime))
                     return Item::skip;
-                if(isThinnedOutUpload(gdata,pos)) {
+                if(isThinnedOutUpload(gdata,pos,warmup)) {
                     sawThinned=true;
                     return Item::skip;
                     }
@@ -1376,7 +1412,7 @@ static nightscout_backlog::Pass uploadCGM3(const bool prioritizeRecent=false,con
                     }
                 constexpr const int max3entry=320;
                 char buf[max3entry];
-                const char *ptr=writeNightscoutV3UploadEntry(buf,sens,sensorname,el,gdata,pos);
+                const char *ptr=writeNightscoutV3UploadEntry(buf,sens,sensorname,el,gdata,pos,warmup);
                 const int buflen=ptr-buf;
                 logwriter(buf,buflen);
                 auto res=nightuploadEntries3(buf,buflen);
@@ -1467,7 +1503,9 @@ static nightscout_backlog::Pass uploadCGM(const bool prioritizeRecent=false,cons
             diag.recordVisited(sensorid,sens,totallen,maxTail,positer,"stale_only",true);
             return Turn::idle;
             }
-        if(prioritizeRecent && left>1 && !uploadRecentV1(sensorid,sens,sensorname,gdata,mintime)) {
+        std::vector<jlong> warmup;
+        if(!loadWarmupWindows(sens,warmup)) return Turn::idle;
+        if(prioritizeRecent && left>1 && !uploadRecentV1(warmup,sensorid,sens,sensorname,gdata,mintime)) {
             diag.recordVisited(sensorid,sens,totallen,maxTail,positer,"failed");
             return Turn::failed;
             }
@@ -1491,7 +1529,7 @@ static nightscout_backlog::Pass uploadCGM(const bool prioritizeRecent=false,cons
                 for(int iter=pos;iter<chunkend;iter++) { //Geen overlappende data?
                     const ScanData &el= gdata[iter];
                     if(el.valid(iter)&&el.gettime()>mintime) {
-                        if(isThinnedOutUpload(gdata,iter)) {
+                        if(isThinnedOutUpload(gdata,iter,warmup)) {
                             sawThinned=true;
                             continue;
                             }
@@ -1500,7 +1538,7 @@ static nightscout_backlog::Pass uploadCGM(const bool prioritizeRecent=false,cons
                             sawCovered=true;
                             continue;
                             }
-                        ptr+=mkuploaditem(sens,ptr,sensorname,el,gdata,iter,true);
+                        ptr+=mkuploaditem(sens,ptr,sensorname,el,gdata,iter,true,warmup);
                         }
                     }
                 LOGGER("%d new positer=%d\n",sensorid,chunkend);
@@ -1528,7 +1566,7 @@ static nightscout_backlog::Pass uploadCGM(const bool prioritizeRecent=false,cons
                 return Chunk::nothing;
                 },
             [&](const int pos,const int chunkend)->Turn {
-                return uploadV1ChunkIndividually(sensorid,sens,sensorname,gdata,pos,chunkend,mintime,batch);
+                return uploadV1ChunkIndividually(warmup,sensorid,sens,sensorname,gdata,pos,chunkend,mintime,batch);
                 },
             [&](const int next) {advanceNightiter(sens,batch,next);},
             [&] {return liveWakePending() || nightHistoryChanged(sens,batch);});

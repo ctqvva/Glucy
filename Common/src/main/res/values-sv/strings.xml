@@ -3844,8 +3844,10 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="health_connect_resting_heart_rate_permission_needed">Tillåt åtkomst till vilopuls i Health Connect</string>
     <string name="resting_heart_rate_tooltip_value">Vilopuls %1$d bpm</string>
     <string name="warmup_title">Sensoruppvärmning</string>
-    <string name="warmup_notice">Markera de första värdena</string>
-    <string name="warmup_description">De första värdena kan variera. Glucy visar dem och skickar larm som vanligt.</string>
+    <string name="warmup_notice">Vänta med värden och larm</string>
+    <string name="warmup_description">Glukosvärden och glukoslarm pausas under uppvärmningen. De första värdena tas inte med i diagram eller statistik.</string>
+    <string name="warmup_outputs">Vänta med delning</string>
+    <string name="warmup_outputs_detail">Uteslut värden från uppvärmningen i Nightscout och andra tjänster. Stäng av för att skicka dem direkt.</string>
     <string name="warmup_light">Kort</string>
     <string name="warmup_balanced">Balanserad</string>
     <string name="warmup_full">Fullständig</string>

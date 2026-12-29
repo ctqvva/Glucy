@@ -1236,7 +1236,6 @@ fun DashboardScreen(
             val warmupSession by viewModel.warmupSessionState.collectAsStateWithLifecycle()
             val warmup = rememberWarmupNotice(
                 warmupSession?.takeIf { SensorIdentity.matches(sensorName, it.serial) },
-                dashboardCurrentSnapshot?.takeIf { dashboardDataState.isFresh },
             )
             val warmupSensorName = sensorName.takeIf { selectedSensorIds.size > 1 }
             val lastReadingsBySensor = selectedSensorIds.associateWith { id ->
@@ -1786,14 +1785,14 @@ fun DashboardScreen(
                                 daysRemaining = daysRemaining,
                                 activeSensors = activeSensorList,
                                 selectedSensorIds = selectedSensorIds,
-                                sensorStatus = sensorStatus,
+                                sensorStatus = if (warmup == null) sensorStatus else stringResource(R.string.sensor_warming_up),
                                 sensorProgress = sensorProgress,
                                 sensorHoursRemaining = sensorHoursRemaining,
                                 currentDay = currentDay,
                                 history = heroHistory,
                                 calibratedValue = calibratedValue,
                                 currentReading = dashboardReading,
-                                dataState = dashboardDataState,
+                                dataState = if (warmup == null) dashboardDataState else DisplayDataState.resolve(true, 0L, 0L),
                                 peerReadings = peerCurrentReadings,
                                 lastReadingsBySensor = lastReadingsBySensor,
                                 onPeerReadingClick = { viewModel.promoteSensorToPrimary(it) },
@@ -2150,14 +2149,14 @@ fun DashboardScreen(
                                 daysRemaining = daysRemaining,
                                 activeSensors = activeSensorList,
                                 selectedSensorIds = selectedSensorIds,
-                                sensorStatus = sensorStatus,
+                                sensorStatus = if (warmup == null) sensorStatus else stringResource(R.string.sensor_warming_up),
                                 sensorProgress = sensorProgress,
                                 sensorHoursRemaining = sensorHoursRemaining,
                                 currentDay = currentDay,
                                 history = heroHistory,
                                 calibratedValue = calibratedValue,
                                 currentReading = dashboardReading,
-                                dataState = dashboardDataState,
+                                dataState = if (warmup == null) dashboardDataState else DisplayDataState.resolve(true, 0L, 0L),
                                 peerReadings = peerCurrentReadings,
                                 lastReadingsBySensor = lastReadingsBySensor,
                                 onPeerReadingClick = { viewModel.promoteSensorToPrimary(it) },

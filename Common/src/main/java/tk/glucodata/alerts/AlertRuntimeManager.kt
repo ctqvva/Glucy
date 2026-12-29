@@ -121,6 +121,17 @@ object AlertRuntimeManager {
     ): AlertRuntimeEvaluation =
         onNewReading(sensorId, LiveReadingLanes.stock(glucoseValue, Float.NaN), rate, readingTimeMs, sensorGen)
 
+    /** Liveness only. No glucose, rate, or forecast evidence from a withheld reading. */
+    fun onWarmupReading(timeMs: Long) = synchronized(lock) {
+        lastReadingTimeMs = maxOf(lastReadingTimeMs, timeMs)
+        lastGlucoseValue = Float.NaN
+        lastRate = Float.NaN
+        lastDisplaySnapshot = null
+        preLowConfidence.reset()
+        preLowReturnToBaseline.clear()
+        ensureTaskLocked()
+    }
+
     /** [reading] says whether the value was already calibrated; see [LiveReadingLanes]. */
     fun onNewReading(
         sensorId: String?,

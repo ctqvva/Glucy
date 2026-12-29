@@ -7,6 +7,11 @@ public final class NightscoutCalibration {
 
     private NightscoutCalibration() {}
 
+    @Keep
+    public static long[] warmupWindows(String sensorId, long startMs) {
+        return SensorWarmup.exchangeWindows(sensorId, startMs);
+    }
+
     private static boolean isRawPrimary(int viewMode) {
         return viewMode == 1 || viewMode == 3;
     }

@@ -4173,8 +4173,10 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="health_connect_resting_heart_rate_permission_needed">Allow resting heart rate access in Health Connect</string>
     <string name="resting_heart_rate_tooltip_value">Resting %1$d bpm</string>
     <string name="warmup_title">Sensor warm-up</string>
-    <string name="warmup_notice">Flag early readings</string>
-    <string name="warmup_description">Early readings may vary. Glucy still shows readings and sends alerts as usual.</string>
+    <string name="warmup_notice">Delay readings and alerts</string>
+    <string name="warmup_description">Glucose readings and alerts pause during warm-up. Early readings stay out of charts and statistics.</string>
+    <string name="warmup_outputs">Delay sharing</string>
+    <string name="warmup_outputs_detail">Keep warm-up readings out of Nightscout and other outputs. Turn off to send them immediately.</string>
     <string name="warmup_light">Light</string>
     <string name="warmup_balanced">Balanced</string>
     <string name="warmup_full">Full</string>

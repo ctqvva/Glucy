@@ -32,6 +32,14 @@ def main():
             "tk/glucodata/Applic.java": "package tk.glucodata; public class Applic { public static int unit; public static Object app; }",
             "tk/glucodata/Natives.java": 'package tk.glucodata; public class Natives { public static String lastsensorname() { throw new AssertionError("unexpected current sensor lookup"); } }',
             "tk/glucodata/SensorIdentity.java": "package tk.glucodata; public class SensorIdentity { public static String resolveAppSensorId(String id) { return id; } }",
+            "tk/glucodata/SensorWarmup.java": """package tk.glucodata;
+public class SensorWarmup {
+    public static long[] exchangeWindows(String id, long startMs) {
+        if (!id.equals(CalibrationAccess.expectedId) || startMs != 1759999000000L)
+            throw new AssertionError("incorrect warmup identity or clock");
+        return id.startsWith("LEGACY:") ? null : new long[]{1759999000L, 1759999900L};
+    }
+}""",
             "tk/glucodata/CurrentDisplaySource.java": """package tk.glucodata;
 public class CurrentDisplaySource {
     public static int selectedMode = -1;
@@ -101,6 +109,7 @@ public class CausalGlucoseFilter {
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 #include <system_error>
 using namespace std;
 #define LOGGER(...) ((void)0)
@@ -121,6 +130,7 @@ struct SensorGlucoseData {
     Info *getinfo() { return &info; }
     bool error() const { return false; }
     string_view sensid() const { return id; }
+    uint32_t getstarttime() const { return 1759999000; }
     int getRawForPoll(const ScanData *p) const {
         assert(p >= polls && p < polls+3); return raw[p-polls];
     }
@@ -169,6 +179,8 @@ SensorIndex *sensors = &sensorIndex;
         for signature in ["static int smoothedUploadMgdl(", "static int smoothedUploadRaw(",
                           "static int uploadValueMgdl(", "static float uploadChange("]:
             code += extract("net/watchserver/uploader.cpp", signature)
+        code += extract("net/watchserver/common.cpp", "bool loadWarmupWindows(")
+        code += extract("net/watchserver/uploader.cpp", "static void limitUploadHistory(")
         code += "template <class T>\n" + extract("net/watchserver/uploader.cpp", "int mkuploaditem(")
         code += extract("net/watchserver/uploader.cpp", "static const char *writeNightscoutV3UploadEntry(")
         code += r'''
@@ -209,6 +221,10 @@ int main(int argc, char **argv) {
         auto jid = javaEnv->NewStringUTF(id);
         javaEnv->SetStaticObjectField(calibration, idField, jid);
         javaEnv->DeleteLocalRef(jid);
+        vector<jlong> windows;
+        const bool ready = loadWarmupWindows(&sensor, windows);
+        if (sensor.id.starts_with("LEGACY:")) assert(!ready && windows.empty());
+        else assert(ready && windows == vector<jlong>({1759999000L, 1759999900L}));
         // A stale mirror must lose to every selected mode, including a switch
         // from Auto to Raw; absent managed state must preserve every native mode.
         for (int selected : {0, 1, 2, 3, -1}) for (int nativeMode : {0, 1, 2, 3}) for (bool missingRaw : {false, true}) {

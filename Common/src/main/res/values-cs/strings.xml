@@ -3963,8 +3963,10 @@ Stlačením OK se v tomto telefonu vytvoří připojení a zobrazí se QR kód, 
     <string name="wear_medtrum_setup_rejected">Příprava senzoru Medtrum %1$s se nezdařila. Hodinky podporují pouze jedno nastavení Medtrum. Pokud již starý vysílač nepoužíváte, podržte jej v části Senzory na hodinkách a vyberte možnost Zapomenout. Tím se z hodinek odstraní i jeho naměřené hodnoty. Poté to zkuste znovu.</string>
     <string name="wear_sensor_setup_rejected">Senzor %1$s se nepodařilo připravit. Zkontrolujte jeho nastavení v hodinkách a zkuste to znovu.</string>
     <string name="warmup_title">Zahřívání senzoru</string>
-    <string name="warmup_notice">Označit první hodnoty</string>
-    <string name="warmup_description">První hodnoty mohou kolísat. Glucy je zobrazuje a odesílá upozornění jako obvykle.</string>
+    <string name="warmup_notice">Odložit hodnoty a upozornění</string>
+    <string name="warmup_description">Během zahřívání se pozastaví zobrazení hodnot a upozornění na glykémii. První hodnoty se nezahrnou do grafů ani statistik.</string>
+    <string name="warmup_outputs">Odložit sdílení</string>
+    <string name="warmup_outputs_detail">Neposílat hodnoty ze zahřívání do Nightscoutu ani jinam. Vypnutím povolíte okamžité odesílání.</string>
     <string name="warmup_light">Krátké</string>
     <string name="warmup_balanced">Vyvážené</string>
     <string name="warmup_full">Úplné</string>

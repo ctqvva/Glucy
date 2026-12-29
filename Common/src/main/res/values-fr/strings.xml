@@ -3851,8 +3851,10 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="health_connect_resting_heart_rate_permission_needed">Autorisez la fréquence au repos dans Santé Connect</string>
     <string name="resting_heart_rate_tooltip_value">Repos %1$d bpm</string>
     <string name="warmup_title">Préchauffage du capteur</string>
-    <string name="warmup_notice">Signaler les premières mesures</string>
-    <string name="warmup_description">Les premières mesures peuvent varier. Glucy les affiche et émet les alertes comme d’habitude.</string>
+    <string name="warmup_notice">Différer les mesures et les alertes</string>
+    <string name="warmup_description">Les mesures et alertes de glucose sont suspendues pendant le préchauffage. Les premières mesures restent exclues des graphiques et des statistiques.</string>
+    <string name="warmup_outputs">Différer le partage</string>
+    <string name="warmup_outputs_detail">Exclure les mesures du préchauffage de Nightscout et des autres destinations. Désactivez cette option pour les envoyer immédiatement.</string>
     <string name="warmup_light">Léger</string>
     <string name="warmup_balanced">Équilibré</string>
     <string name="warmup_full">Complet</string>

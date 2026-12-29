@@ -73,6 +73,7 @@ object WearPrefsSync {
     @JvmStatic
     fun apply(context: Context?, data: ByteArray?): Int =
         applyToPrefs(context, data) { sensorSelectionChanged, sensorColorsChanged, sensorDisplayNamesChanged ->
+            if (context != null) SensorWarmup.settingsChanged(tk.glucodata.warmup.WarmupPreferences(context).read())
             if (sensorColorsChanged) SensorVisuals.invalidateOverrides()
             if (sensorDisplayNamesChanged) SensorDisplayName.invalidateCache()
             if (sensorSelectionChanged) {

@@ -3835,8 +3835,10 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="health_connect_resting_heart_rate_permission_needed">Consenti la frequenza a riposo in Connessione Salute</string>
     <string name="resting_heart_rate_tooltip_value">A riposo %1$d bpm</string>
     <string name="warmup_title">Riscaldamento del sensore</string>
-    <string name="warmup_notice">Segnala le prime letture</string>
-    <string name="warmup_description">Le prime letture possono variare. Glucy le mostra e invia gli avvisi come sempre.</string>
+    <string name="warmup_notice">Ritarda letture e avvisi</string>
+    <string name="warmup_description">Durante il riscaldamento le letture e gli avvisi del glucosio sono sospesi. Le prime letture restano escluse dai grafici e dalle statistiche.</string>
+    <string name="warmup_outputs">Ritarda la condivisione</string>
+    <string name="warmup_outputs_detail">Escludi le letture del riscaldamento da Nightscout e dalle altre destinazioni. Disattiva per inviarle subito.</string>
     <string name="warmup_light">Leggero</string>
     <string name="warmup_balanced">Bilanciato</string>
     <string name="warmup_full">Completo</string>

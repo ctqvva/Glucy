@@ -3886,8 +3886,10 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="health_connect_resting_heart_rate_permission_needed">Sta toegang tot rusthartslag toe in Health Connect</string>
     <string name="resting_heart_rate_tooltip_value">Rust %1$d bpm</string>
     <string name="warmup_title">Sensor opwarmen</string>
-    <string name="warmup_notice">Eerste metingen markeren</string>
-    <string name="warmup_description">De eerste waarden kunnen schommelen. Glucy toont ze en geeft zoals gewoonlijk alarmen.</string>
+    <string name="warmup_notice">Metingen en alarmen uitstellen</string>
+    <string name="warmup_description">Tijdens het opwarmen worden glucosewaarden en alarmen gepauzeerd. De eerste metingen blijven buiten grafieken en statistieken.</string>
+    <string name="warmup_outputs">Delen uitstellen</string>
+    <string name="warmup_outputs_detail">Houd metingen tijdens het opwarmen buiten Nightscout en andere bestemmingen. Zet uit om ze direct te versturen.</string>
     <string name="warmup_light">Licht</string>
     <string name="warmup_balanced">Gebalanceerd</string>
     <string name="warmup_full">Volledig</string>

@@ -1,7 +1,7 @@
 package tk.glucodata.ui.viewmodel
 
-import tk.glucodata.ui.warmup.WarmupSession
-import tk.glucodata.ui.warmup.warmupSession
+import tk.glucodata.warmup.WarmupSession
+import tk.glucodata.warmup.warmupSession
 import android.os.SystemClock
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel

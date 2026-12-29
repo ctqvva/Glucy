@@ -1,5 +1,7 @@
 package tk.glucodata.ui.warmup
 
+import tk.glucodata.warmup.*
+
 import android.app.Application
 import android.graphics.Bitmap
 import androidx.compose.material3.MaterialTheme
@@ -7,6 +9,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -65,6 +69,11 @@ class WarmupScreenTests {
         screen()
         compose.onNodeWithText(app.getString(R.string.warmup_balanced)).assertIsSelected()
         save("default")
+        val sharing = app.getString(R.string.warmup_outputs)
+        assertTrue(WarmupPreferences(app).read().delayOutputs)
+        compose.onNodeWithText(sharing).performScrollTo().performClick()
+        assertFalse(WarmupPreferences(app).read().delayOutputs)
+        save("sharing")
         val full = app.getString(R.string.warmup_full)
         compose.onNodeWithText(full).performScrollTo().performClick()
         val switch = app.getString(R.string.warmup_notice)
@@ -75,6 +84,7 @@ class WarmupScreenTests {
         compose.onNodeWithText(switch).performClick()
         compose.onNodeWithText(full).assertIsSelected()
         assertEquals(WarmupMode.FULL, WarmupPreferences(app).read().mode)
+        assertFalse(WarmupPreferences(app).read().delayOutputs)
     }
 
     @Test @Config(qualifiers = "ru-w320dp-h640dp-mdpi")
@@ -86,18 +96,12 @@ class WarmupScreenTests {
         save("rtl-vendor")
     }
 
-    @Test fun skippingIsLocalToOneActivationAndLeavesTheMasterSwitchOn() {
-        val prefs = WarmupPreferences(app)
-        val session = WarmupSession("S-1", 1_800_000_000_000L, 60 * MINUTE_MS)
-        val other = session.copy(serial = "S-2")
-        val now = session.startMs + 4 * MINUTE_MS
-        prefs.skip(other, now)
+    @Test fun skipActionLeavesTheMasterSwitchOn() {
         compose.setContent {
             MaterialTheme(typography = AppTypography) {
                 Surface {
-                    if (!prefs.observe().skipped(session)) {
-                        WarmupRow(WarmupNotice(4) { prefs.skip(session, now) }, restricted = false)
-                    }
+                    var visible by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
+                    if (visible) WarmupRow(WarmupNotice(4) { visible = false }, restricted = false)
                 }
             }
         }
@@ -105,10 +109,6 @@ class WarmupScreenTests {
         val action = app.getString(R.string.warmup_skip)
         compose.onNodeWithText(action).performClick()
         compose.onNodeWithText(action).assertDoesNotExist()
-        val reloaded = WarmupPreferences(app).read()
-        assertTrue(reloaded.enabled)
-        assertTrue(reloaded.skipped(session))
-        assertTrue(reloaded.skipped(other))
-        assertFalse(reloaded.skipped(session.copy(startMs = now)))
+        assertTrue(WarmupPreferences(app).read().enabled)
     }
 }

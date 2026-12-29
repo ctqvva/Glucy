@@ -3945,8 +3945,10 @@ OK дарснаар энэ утсан дээр холболт үүсч, өөр A
     <string name="health_connect_resting_heart_rate_permission_needed">Health Connect-д амрах үеийн пульсийн хандалтыг зөвшөөрнө үү</string>
     <string name="resting_heart_rate_tooltip_value">Амрах %1$d уд/мин</string>
     <string name="warmup_title">Мэдрэгч халаах</string>
-    <string name="warmup_notice">Эхний заалтуудыг тэмдэглэх</string>
-    <string name="warmup_description">Эхний заалтууд хэлбэлзэж болно. Glucy заалтуудыг харуулж, дохиоллыг хэвийн илгээнэ.</string>
+    <string name="warmup_notice">Заалт болон дохиоллыг хойшлуулах</string>
+    <string name="warmup_description">Халаах үед глюкозын заалт болон дохиолол түр зогсоно. Эхний заалтуудыг график болон статистикт оруулахгүй.</string>
+    <string name="warmup_outputs">Хуваалцахыг хойшлуулах</string>
+    <string name="warmup_outputs_detail">Халаах үеийн заалтыг Nightscout болон бусад үйлчилгээнд илгээхгүй. Шууд илгээхийн тулд унтраана уу.</string>
     <string name="warmup_light">Богино</string>
     <string name="warmup_balanced">Тэнцвэртэй</string>
     <string name="warmup_full">Бүрэн</string>

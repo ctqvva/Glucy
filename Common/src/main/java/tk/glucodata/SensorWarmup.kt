@@ -1,0 +1,295 @@
+package tk.glucodata
+
+import android.content.Context
+import android.content.SharedPreferences
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONArray
+import tk.glucodata.drivers.ManagedSensorRuntime
+import tk.glucodata.ui.GlucosePoint
+import tk.glucodata.warmup.*
+
+/** Durable exclusions are separate from glucose storage. All readers use the same half-open
+ * window, including retries. Only live samples advance the adaptive decision. */
+object SensorWarmup {
+    private val lock = Any()
+    private val changes = MutableStateFlow(0L)
+    val revision = changes.asStateFlow()
+    @Volatile private var windows = emptyMap<String, List<WarmupWindow>>()
+    private val samples = mutableMapOf<String, MutableList<GlucosePoint>>()
+    private lateinit var storage: SharedPreferences
+    private lateinit var preferences: WarmupPreferences
+    private val pending = mutableMapOf<String, Pending>()
+    private val waiting = mutableMapOf<Pair<String, Output>, Deferred>()
+    internal enum class Output { SYAI, LUMIFLEX }
+    private data class Deferred(val time: Long, val send: () -> Unit)
+    private data class Pending(val time: Long, val lanes: LiveReadingLanes, val rate: Float, val gen: Int, val unit: Int)
+
+    @JvmStatic fun initialize(context: Context) {
+        preferences = WarmupPreferences(context)
+        storage = context.getSharedPreferences("sensor_warmup_history", Context.MODE_PRIVATE)
+        val restored = storage.all.values.mapNotNull { raw -> runCatching { decode(raw as String) }.getOrNull() }
+        synchronized(lock) {
+            windows = emptyMap()
+            samples.clear()
+            pending.clear()
+            waiting.clear()
+            restored.forEach(::index)
+            restored.filterNot { it.finished }.forEach(::schedule)
+        }
+        settingsChanged(preferences.read())
+    }
+
+    internal fun encode(w: WarmupWindow): String = JSONArray().apply {
+        put(w.session.serial)
+        put(w.session.startMs)
+        put(w.session.vendorDurationMs)
+        put(w.mode.name)
+        put(w.until)
+        put(w.finished)
+        put(w.last)
+        put(JSONArray(w.session.aliases))
+        put(JSONArray(w.delayed.flatMap { listOf(it.first, it.last) }))
+    }.toString()
+
+    internal fun decode(raw: String): WarmupWindow = JSONArray(raw).let { a ->
+        val aliases = a.getJSONArray(7)
+        val session = WarmupSession(a.getString(0), a.getLong(1), a.getLong(2),
+            (0 until aliases.length()).map { aliases.getString(it) }.toSet())
+        val spans = a.getJSONArray(8)
+        val ranges = (0 until spans.length() step 2).map { spans.getLong(it)..spans.getLong(it + 1) }
+        WarmupWindow(session, WarmupMode.valueOf(a.getString(3)), a.getLong(4), ranges,
+            a.getBoolean(5), a.getLong(6))
+    }
+
+    private val WarmupSession.key get() = "${startMs / 1000}/$serial"
+    private fun index(w: WarmupWindow) {
+        val updated = windows.toMutableMap()
+        for (alias in w.session.aliases) {
+            val key = alias.uppercase()
+            updated[key] = updated[key].orEmpty().filterNot { it.session.key == w.session.key } + w
+        }
+        windows = updated
+    }
+
+    private fun save(w: WarmupWindow, invalidate: Boolean = true) {
+        index(w)
+        storage.edit().putString(w.session.key, encode(w)).apply()
+        if (invalidate) changes.value++
+        if (w.finished) {
+            for (output in Output.entries) {
+                val row = waiting.remove(w.session.key to output) ?: continue
+                if (row.time / 1000 == w.last / 1000 && !w.hides(row.time, exchange = true)) {
+                    Applic.scheduler.execute {
+                        runCatching(row.send).onFailure { Log.stack("SensorWarmup", "release $output", it) }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun records(id: String?) = if (id == null || windows.isEmpty()) emptyList()
+        else windows[id] ?: windows[id.uppercase()].orEmpty()
+    internal fun window(session: WarmupSession) = records(session.serial).find { it.session.key == session.key }
+
+    @JvmStatic @JvmOverloads fun hidden(id: String?, time: Long, exchange: Boolean = false): Boolean =
+        records(id).any { it.hides(time, exchange) }
+
+    /** These destinations consume the original record before live dispatch. Keep at most
+     * its newest candidate until the decision, without blocking acquisition or replaying a batch. */
+    internal fun whenShareable(id: String, time: Long, output: Output, send: () -> Unit) {
+        synchronized(lock) {
+            val window = records(id).firstOrNull { it.hides(time, exchange = true) }
+            if (window != null) {
+                val key = window.session.key to output
+                if (!window.finished && time > (waiting[key]?.time ?: 0L)) waiting[key] = Deferred(time, send)
+                return
+            }
+        }
+        send()
+    }
+
+    /** Called outside driver locks. Ignore expired clocks, followers and unknown sources. */
+    internal fun register(session: WarmupSession, now: Long = System.currentTimeMillis()): WarmupWindow? {
+        if (!::preferences.isInitialized) return null
+        window(session)?.let { return it }
+        val settings = preferences.read()
+        if (!session.activeAt(settings.mode, now)) return null
+        return synchronized(lock) {
+            window(session) ?: WarmupWindow.begin(session, settings).let {
+                // A session that already published normally must not disappear on re-enable.
+                val initial = if (settings.enabled) it else it.finish(it.start)
+                save(initial)
+                if (!initial.finished) schedule(initial)
+                initial
+            }
+        }
+    }
+
+    private fun discover(id: String, startHint: Long, now: Long): WarmupWindow? {
+        if (!::preferences.isInitialized || startHint > 0 && now - startHint >= 255 * MINUTE_MS) return null
+        val known = records(id).lastOrNull { now - it.session.startMs in 0 until 255 * MINUTE_MS }
+        if (known != null && (startHint <= 0 || startHint / 1000 == known.start / 1000)) return known
+        if (CloneSensorRegistry.isCloneSensor(id)) return null
+        val native = runCatching { Natives.getSensorUiSnapshot(id) }.getOrNull()
+        val nativeStart = native?.getOrNull(2) ?: startHint
+        if (nativeStart > 0 && now - nativeStart >= 255 * MINUTE_MS) return null
+        val managed = ManagedSensorRuntime.resolveUiSnapshot(id, id)
+        // A managed history shell looks like Libre 2 by elimination, even for cloud followers.
+        if (managed == null && (native?.getOrNull(5) ?: 0L) != 0L) return null
+        val vendor = SensorVendor.fromNativeKind(native?.firstOrNull()?.toInt() ?: -1)
+        return warmupSession(id, managed, nativeStart, vendor, now)?.let { register(it, now) }
+    }
+
+    /** Carry the decision with raw Wear history, including after a reconnect. Never use a
+     * mirror shell's first stored sample as a new insertion clock. */
+    internal fun peerWindow(id: String): ByteArray? {
+        val w = records(id).maxByOrNull { it.start } ?: return null
+        return encode(w.copy(session = w.session.copy(aliases = setOf(w.session.serial)))).toByteArray()
+    }
+
+    internal fun receiveWindow(id: String, data: ByteArray, localOwner: Boolean) {
+        if (!::preferences.isInitialized) return
+        val w = runCatching { decode(data.decodeToString()) }.getOrNull() ?: return
+        val now = System.currentTimeMillis()
+        if (!SensorIdentity.matches(w.session.serial, id) || w.start !in 1..now ||
+            w.session.vendorDurationMs !in MINUTE_MS..255 * MINUTE_MS ||
+            w.until !in w.start..(w.session.startMs + w.session.durationMs(w.mode)) ||
+            w.delayed.any { it.first < w.start || it.last >= w.until || it.isEmpty() } ||
+            (w.last != 0L && w.last !in w.start..now)) return
+        // Never import a peer's aliases or supersede an already completed local decision.
+        val session = w.session.copy(serial = id, aliases = setOf(id) + SensorIdentity.resolveRoomQuerySensorIds(id))
+        val current = window(session)
+        if (current?.finished == true) return
+        if (localOwner) {
+            // Skip on the phone can release a watch-owned reading. The owner alone
+            // can promote its pending sample and evaluate local glucose alerts.
+            if (w.finished && current != null) skip(current.session)
+            return
+        }
+        synchronized(lock) {
+            val existing = window(session)
+            if (existing?.finished == true || (!w.finished && existing != null && existing.last >= w.last)) return
+            val incoming = w.copy(session = existing?.session ?: session)
+            val next = if (!incoming.finished && now >= incoming.until) incoming.finish(now) else incoming
+            save(next, invalidate = existing == null || next.finished || existing.until != next.until)
+            if (!next.finished && existing?.until != next.until) schedule(next)
+            if (next.finished) {
+                pending.remove(session.key)
+                samples.remove(session.key)
+            }
+        }
+    }
+
+    /** A null reply parks just this sensor's Nightscout cursor. Advancing it while the
+     * boundary can move would lose the fresh reading released by Skip or timeout. */
+    @JvmStatic fun exchangeWindows(id: String, startMs: Long): LongArray? {
+        val now = System.currentTimeMillis()
+        if (startMs > 0 && now - startMs in 0 until 255 * MINUTE_MS) discover(id, startMs, now)
+        val rows = records(id)
+        if (rows.any { it.delaying }) return null
+        return rows.flatMap { it.delayed }.flatMap { listOf(it.first / 1000, it.last / 1000 + 1) }.toLongArray()
+    }
+
+    @JvmStatic fun prepare(id: String?, sampleMs: Long) {
+        if (id.isNullOrBlank() || System.currentTimeMillis() - sampleMs !in 0..Notify.glucosetimeout) return
+        runCatching { discover(id, 0L, System.currentTimeMillis()) }
+            .onFailure { Log.stack("SensorWarmup", "prepare", it) }
+    }
+
+    @JvmStatic fun onReading(id: String?, startHint: Long, time: Long, lanes: LiveReadingLanes,
+                             rate: Float, gen: Int) {
+        if (id.isNullOrBlank()) return
+        val now = System.currentTimeMillis()
+        if (now - time !in 0..Notify.glucosetimeout) return
+        val session = runCatching { discover(id, startHint, now)?.session }
+            .onFailure { Log.stack("SensorWarmup", "session lookup", it) }.getOrNull() ?: return
+        synchronized(lock) {
+            val w = window(session) ?: return
+            if (w.finished || time < w.start || time <= w.last) return
+            val series = samples.getOrPut(session.key) { mutableListOf() }
+            // Never mix calibrated or already smoothed values into the insertion noise estimate.
+            val mgdl = lanes.stockAuto * if (Applic.unit == 1) Applic.mgdLmult else 1f
+            if (GlucoseValuePlausibility.isPlausibleMgdl(mgdl)) {
+                series.add(GlucosePoint(mgdl, "", time, sensorSerial = session.serial))
+            } else {
+                series.clear()
+            }
+            if (series.size > 5) series.removeAt(0)
+            val next = w.copy(last = time)
+            if (time >= w.until || now >= w.until || session.settled(w.mode, series, time)) {
+                pending.remove(session.key)
+                samples.remove(session.key)
+                save(next.finish(now))
+            } else {
+                pending[session.key] = Pending(time, lanes, rate, gen, Applic.unit)
+                save(next, invalidate = false)
+            }
+        }
+    }
+
+    private fun schedule(w: WarmupWindow) {
+        val delay = (w.until - System.currentTimeMillis()).coerceAtLeast(0)
+        Applic.scheduler.schedule(checkDeadline@{
+            val current = window(w.session) ?: return@checkDeadline
+            if (!current.finished && current.until == w.until) {
+                if (System.currentTimeMillis() < w.until) schedule(w) else skip(w.session)
+            }
+        }, delay, TimeUnit.MILLISECONDS)
+    }
+
+    internal fun settingsChanged(settings: WarmupSettings) {
+        val active = windows.values.flatten().filterNot { it.finished }.distinctBy { it.session.key }
+        active.forEach { w ->
+            synchronized(lock) {
+                val current = window(w.session) ?: return@forEach
+                if (current.finished) return@forEach
+                val changed = current.change(settings, System.currentTimeMillis())
+                if (changed.finished) skip(current.session)
+                else if (changed != current) {
+                    save(changed)
+                    if (changed.until != current.until) schedule(changed)
+                }
+            }
+        }
+    }
+
+    internal fun skip(session: WarmupSession) {
+        val now = System.currentTimeMillis()
+        val (last, sendOutputs) = synchronized(lock) {
+            val w = window(session) ?: return
+            if (w.finished) return
+            save(w.finish(now))
+            samples.remove(session.key)
+            pending.remove(session.key) to w.hides(w.last, exchange = true)
+        }
+        Applic.scheduler.execute {
+            UiRefreshBus.requestImmediateDataRefresh()
+            val id = session.serial
+            WearSync2.pushWarmupDecision(id)
+            val time = window(session)?.last ?: return@execute
+            if (time <= 0 || System.currentTimeMillis() - time !in 0..Notify.glucosetimeout ||
+                !SensorIdentity.matches(SensorIdentity.resolveMainSensor(), id) || hidden(id, time)
+            ) return@execute
+            if (!SensorOwnershipRuntime.readsLocally(id)) {
+                if (!Applic.isWearable && sendOutputs) {
+                    WearSync2.resumeSyncedReading(id, time)
+                    NightscoutUploadWake.afterLiveNativeWrite("warmup-peer", time)
+                }
+                return@execute
+            }
+            if (last != null && last.time == time && last.unit == Applic.unit) {
+                SuperGattCallback.processExternalCurrentReading(id, last.lanes, last.rate, time, last.gen, session.startMs, sendOutputs)
+            } else {
+                val fresh = CurrentGlucoseSource.getFresh(Notify.glucosetimeout, id) ?: return@execute
+                if (fresh.timeMillis / 1000 != time / 1000 || !SensorIdentity.matches(fresh.sensorId, id)) return@execute
+                val lanes = if (fresh.calibratedNumericValue.isFinite() && fresh.calibratedNumericValue > 0f)
+                    LiveReadingLanes.resolved(fresh.calibratedNumericValue)
+                else LiveReadingLanes.stock(fresh.numericValue, fresh.rawNumericValue)
+                SuperGattCallback.processExternalCurrentReading(id, lanes, fresh.rate, fresh.timeMillis, fresh.sensorGen, session.startMs, sendOutputs)
+            }
+            NightscoutUploadWake.afterLiveNativeWrite("warmup", time)
+        }
+    }
+}

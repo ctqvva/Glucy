@@ -237,6 +237,52 @@ class WearSyncedExchangeTests {
         }
     }
 
+    @Test fun warmupPreservesRoomButExcludesHeldRowsFromHistoryStatsAndDelayedExchange() {
+        val a = "WARMDELAY"
+        NativeInputs.primary = a
+        NativeInputs.sensors = arrayOf(a)
+        SensorIdentity.invalidateCaches()
+        SensorWarmup.initialize(app)
+        val session = tk.glucodata.warmup.WarmupSession(a, (now - 360) * 1000, 3_600_000L, setOf(a, roomId(a)))
+        SensorWarmup.register(session)
+        receive(a, now - 120 to 1790)
+        receive(a, now - 60 to 1130)
+        flush()
+        assertTrue(events().isEmpty())
+        assertTrue(numdata.isEmpty())
+        assertEquals(listOf(179f, 113f), stored(a).map { it.value })
+        val repo = HistoryRepository()
+        fun stats() = runBlocking { repo.getDisplayHistoryForStats(a, 0).map { it.timestamp } }
+        fun chart() = runBlocking { repo.getDisplayHistory(a, 0).map { it.timestamp } }
+        assertTrue(chart().isEmpty())
+        assertTrue(stats().isEmpty())
+        val window = SensorWarmup.window(session)!!
+        val released = window.finish(now * 1000)
+        SensorWarmup.receiveWindow(a, SensorWarmup.encode(released).toByteArray(), localOwner = false)
+        SensorWarmup.initialize(app)
+        receive(a, now to 1170)
+        flush()
+        assertEquals(listOf(Triple(a, now, 117)), events())
+        assertEquals(listOf((now - 60) * 1000, now * 1000), chart())
+        assertEquals(chart(), stats())
+        assertEquals(3, stored(a).size)
+    }
+
+    @Test fun immediateExchangeLeavesLocalWarmupInEffect() {
+        val a = "WARMNOW"
+        NativeInputs.primary = a
+        NativeInputs.sensors = arrayOf(a)
+        SensorIdentity.invalidateCaches()
+        tk.glucodata.warmup.WarmupPreferences(app).delayOutputs(false)
+        SensorWarmup.initialize(app)
+        val session = tk.glucodata.warmup.WarmupSession(a, (now - 360) * 1000, 3_600_000L)
+        SensorWarmup.register(session)
+        receive(a, now - 60 to 1230)
+        assertEquals(listOf(Triple(a, now - 60, 123)), events())
+        assertTrue(NotificationHistorySource.getDisplayHistory(0, false, a).isEmpty())
+        assertEquals(1, NotificationHistorySource.getRawHistory(0, a).size)
+    }
+
     @Test fun secondaryWatchTailStoresBothLanesButOnlySelectedPrimaryReachesExchange() {
         NativeInputs.nativeHeadSec = now - 5 * 60 // old local current must not replace the committed event
         receive(b, now - 240L to 1010)

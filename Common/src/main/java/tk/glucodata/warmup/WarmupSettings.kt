@@ -1,0 +1,45 @@
+package tk.glucodata.warmup
+
+import android.content.Context
+import android.content.SharedPreferences
+import tk.glucodata.SensorWarmup
+import tk.glucodata.Applic
+import tk.glucodata.WearPrefsSync
+import tk.glucodata.settings.SettingsRegistry
+
+internal data class WarmupSettings(val enabled: Boolean, val mode: WarmupMode, val delayOutputs: Boolean)
+
+internal class WarmupPreferences(context: Context) {
+    private val prefs = context.getSharedPreferences(SettingsRegistry.FILE, Context.MODE_PRIVATE)
+
+    fun read(): WarmupSettings {
+        val stored = SettingsRegistry.WARMUP_MODE.readString(prefs)
+        return WarmupSettings(
+            SettingsRegistry.WARMUP_ENABLED.readBool(prefs),
+            WarmupMode.entries.firstOrNull { it.name == stored } ?: WarmupMode.BALANCED,
+            SettingsRegistry.WARMUP_DELAY_OUTPUTS.readBool(prefs),
+        )
+    }
+
+    private fun update(edit: SharedPreferences.Editor) {
+        edit.apply()
+        if (Applic.app != null) {
+            SensorWarmup.settingsChanged(read())
+            WearPrefsSync.push()
+        }
+    }
+
+    fun enable(enabled: Boolean) = update(prefs.edit().putBoolean(SettingsRegistry.WARMUP_ENABLED.key, enabled))
+    fun select(mode: WarmupMode) = update(prefs.edit().putString(SettingsRegistry.WARMUP_MODE.key, mode.name))
+    fun delayOutputs(delay: Boolean) = update(prefs.edit().putBoolean(SettingsRegistry.WARMUP_DELAY_OUTPUTS.key, delay))
+
+    fun observeChanges(refresh: () -> Unit): () -> Unit {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == SettingsRegistry.WARMUP_DELAY_OUTPUTS.key ||
+                key == SettingsRegistry.WARMUP_ENABLED.key || key == SettingsRegistry.WARMUP_MODE.key
+            ) refresh()
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        return { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+}

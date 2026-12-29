@@ -4112,8 +4112,10 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
     <string name="health_connect_resting_heart_rate_permission_needed">Permite el acceso a frecuencia en reposo en Health Connect</string>
     <string name="resting_heart_rate_tooltip_value">En reposo %1$d lpm</string>
     <string name="warmup_title">Calentamiento del sensor</string>
-    <string name="warmup_notice">Marcar las primeras lecturas</string>
-    <string name="warmup_description">Las primeras lecturas pueden variar. Glucy las muestra y envía alertas como de costumbre.</string>
+    <string name="warmup_notice">Retrasar lecturas y alertas</string>
+    <string name="warmup_description">Durante el calentamiento se pausan las lecturas y alertas de glucosa. Las lecturas iniciales no se incluyen en gráficos ni estadísticas.</string>
+    <string name="warmup_outputs">Retrasar el envío</string>
+    <string name="warmup_outputs_detail">Excluir las lecturas del calentamiento de Nightscout y otros destinos. Desactiva esta opción para enviarlas de inmediato.</string>
     <string name="warmup_light">Ligero</string>
     <string name="warmup_balanced">Equilibrado</string>
     <string name="warmup_full">Completo</string>

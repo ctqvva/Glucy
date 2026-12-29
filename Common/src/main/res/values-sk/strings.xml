@@ -4001,8 +4001,10 @@ Stlačením OK sa v tomto telefóne vytvorí pripojenie a zobrazí sa QR kód, k
     <string name="health_connect_resting_heart_rate_permission_needed">Povoľte prístup k pokojovému tepu v Health Connect</string>
     <string name="resting_heart_rate_tooltip_value">Pokojový %1$d bpm</string>
     <string name="warmup_title">Zahrievanie senzora</string>
-    <string name="warmup_notice">Označiť prvé hodnoty</string>
-    <string name="warmup_description">Prvé hodnoty môžu kolísať. Glucy ich zobrazuje a posiela upozornenia ako zvyčajne.</string>
+    <string name="warmup_notice">Odložiť hodnoty a upozornenia</string>
+    <string name="warmup_description">Počas zahrievania sa pozastaví zobrazovanie hodnôt a upozornení na glykémiu. Prvé hodnoty sa nezahrnú do grafov ani štatistík.</string>
+    <string name="warmup_outputs">Odložiť zdieľanie</string>
+    <string name="warmup_outputs_detail">Neposielať hodnoty zo zahrievania do Nightscoutu ani inam. Vypnutím povolíte okamžité odosielanie.</string>
     <string name="warmup_light">Krátke</string>
     <string name="warmup_balanced">Vyvážené</string>
     <string name="warmup_full">Úplné</string>

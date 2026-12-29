@@ -4029,8 +4029,10 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="wear_sensor_setup_rejected">Dareemaha %1$s lama diyaarin karin. Hubi in lagu dejiyey saacadda, ka dibna mar kale isku day.</string>
     <string name="wear_medtrum_setup_rejected">Medtrum %1$s lama diyaarin karin. Saacaddu waxay taageertaa dejinta hal Medtrum oo keliya. Haddii aadan isticmaalin gudbiyihii hore, farta ku hay qaybta Dareemayaasha ee saacadda oo dooro Illow. Cabbirradiisa sidoo kale waa laga saarayaa saacadda. Ka dib mar kale isku day.</string>
     <string name="warmup_title">Kululaynta dareemaha</string>
-    <string name="warmup_notice">Calaamadee cabbirrada hore</string>
-    <string name="warmup_description">Cabbirrada hore way isbedbeddeli karaan. Glucy waxay weli muujisaa cabbirrada oo dirtaa digniinaha sidii caadiga ahayd.</string>
+    <string name="warmup_notice">Dib u dhig cabbirrada iyo digniinaha</string>
+    <string name="warmup_description">Cabbirrada gulukoosta iyo digniinaha waa la hakiyaa inta dareemuhu kululaanayo. Cabbirrada hore kuma jiraan jaantusyada iyo tirakoobka.</string>
+    <string name="warmup_outputs">Dib u dhig wadaagista</string>
+    <string name="warmup_outputs_detail">Ha u dirin cabbirrada kululaynta Nightscout iyo adeegyada kale. Dami si isla markiiba loo diro.</string>
     <string name="warmup_light">Fudud</string>
     <string name="warmup_balanced">Dheellitiran</string>
     <string name="warmup_full">Buuxda</string>

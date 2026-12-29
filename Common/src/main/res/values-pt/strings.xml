@@ -3846,8 +3846,10 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="health_connect_resting_heart_rate_permission_needed">Permitir acesso à frequência em repouso no Health Connect</string>
     <string name="resting_heart_rate_tooltip_value">Repouso %1$d bpm</string>
     <string name="warmup_title">Aquecimento do sensor</string>
-    <string name="warmup_notice">Assinalar as primeiras leituras</string>
-    <string name="warmup_description">As primeiras leituras podem variar. A Glucy mostra as leituras e envia alertas como habitualmente.</string>
+    <string name="warmup_notice">Adiar leituras e alertas</string>
+    <string name="warmup_description">As leituras e os alertas de glicose ficam em pausa durante o aquecimento. As primeiras leituras ficam fora dos gráficos e das estatísticas.</string>
+    <string name="warmup_outputs">Adiar partilha</string>
+    <string name="warmup_outputs_detail">Excluir as leituras do aquecimento do Nightscout e de outros destinos. Desative para as enviar de imediato.</string>
     <string name="warmup_light">Ligeiro</string>
     <string name="warmup_balanced">Equilibrado</string>
     <string name="warmup_full">Completo</string>

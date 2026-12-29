@@ -151,6 +151,17 @@ object WearSync2 {
 
     internal fun lastTailOfferForTests(serial: String): Long = liveTailQueue.lastOfferForTests(tailSensorKey(serial))
 
+    private const val WARMUP_TRAILER = 0x57555031 // WUP1
+    private const val MAX_WARMUP_BYTES = 4096
+
+    /** A skip may have no new glucose timestamp to offer the live-tail queue. */
+    internal fun pushWarmupDecision(serial: String) {
+        if (MessageSender.getMessageSender() == null || MessageSender.historyPeerUnreachable()) return
+        executor.execute {
+            sendChunk(serial, LongArray(0), 0, 0, true, 0L, false, false, null, null, 0L, null)
+        }
+    }
+
     /** Tell the watch a sensor was removed on the phone. */
     @JvmStatic
     fun pushRemoval(serial: String?) {
@@ -684,6 +695,7 @@ object WearSync2 {
         val repairTicket: Long = 0L,
         val iCanLifecycle: WearICanLifecycle? = null,
         val sibionicsTimes: SibionicsPeerTimes? = null,
+        val warmup: ByteArray? = null,
     )
 
     private fun sendChunk(
@@ -776,7 +788,10 @@ object WearSync2 {
         val ticketBytes = if (repairTicket != 0L) 12 else 0
         val lifecycleBytes = if (iCanLifecycle != null) 20 else 0
         val sequenceTrailer = SibionicsPeerTimeline.encode(sibionicsTimes, triples, offset, count)
-        val buf = ByteBuffer.allocate(5 + serialBytes.size + count * 16 + libre3TrailerBytes + sealedTrailerBytes + originBytes + ticketBytes + lifecycleBytes + sequenceTrailer.size)
+        val warmup = SensorWarmup.peerWindow(canonical)?.takeIf { it.size <= MAX_WARMUP_BYTES }
+        val warmupBytes = if (warmup == null) 0 else 8 + warmup.size
+        val buf = ByteBuffer.allocate(5 + serialBytes.size + count * 16 + libre3TrailerBytes + sealedTrailerBytes +
+            originBytes + ticketBytes + lifecycleBytes + sequenceTrailer.size + warmupBytes)
         buf.put(VERSION.toByte())
         val flags = (if (final) 1 else 0) or
             (if (repairTicket != 0L) WearHistoryRepair.FLAG_REPAIR else 0) or
@@ -823,6 +838,7 @@ object WearSync2 {
         if (iCanLifecycle != null) buf.putInt(ICAN_LIFECYCLE_TRAILER).putLong(iCanLifecycle.startMs).putLong(iCanLifecycle.expectedEndMs)
         // New optional trailer remains after all existing fields for older peers.
         buf.put(sequenceTrailer)
+        if (warmup != null) buf.putInt(WARMUP_TRAILER).putInt(warmup.size).put(warmup)
         return buf.array()
     }
 
@@ -836,6 +852,7 @@ object WearSync2 {
         var repairTicket = 0L
         var iCanLifecycle: WearICanLifecycle? = null
         var sibionicsTimes: SibionicsPeerTimes? = null
+        var warmup: ByteArray? = null
         while (pos + 4 <= buf.limit()) {
             when (buf.getInt(pos)) {
                 LIBRE3_GRID_TRAILER -> {
@@ -877,6 +894,13 @@ object WearSync2 {
                     iCanLifecycle = WearICanLifecycle.validated(buf.getLong(pos + 4), buf.getLong(pos + 12))
                     pos += 20
                 }
+                WARMUP_TRAILER -> {
+                    if (pos + 8 > buf.limit()) break
+                    val length = buf.getInt(pos + 4)
+                    if (length !in 1..MAX_WARMUP_BYTES || length > buf.limit() - pos - 8) break
+                    warmup = ByteArray(length).also { buf.duplicate().apply { position(pos + 8) }.get(it) }
+                    pos += 8 + length
+                }
                 SibionicsPeerTimeline.TRAILER -> {
                     val (times, end) = SibionicsPeerTimeline.decode(buf, pos, trailerStart - count * 16, count) ?: break
                     sibionicsTimes = times
@@ -892,6 +916,7 @@ object WearSync2 {
             sealedEntries = sealedEntries,
             sourceOrigin = sourceOrigin,
             repairTicket = repairTicket,
+            warmup = warmup,
             iCanLifecycle = iCanLifecycle,
             sibionicsTimes = sibionicsTimes,
         )
@@ -1220,6 +1245,10 @@ object WearSync2 {
             if (trailerAt > buf.limit()) return
             val trailers = decodeTrailers(buf, trailerAt, count)
             if (count == 0) {
+                if (final && !repair) trailers.warmup?.let {
+                    SensorWarmup.receiveWindow(serial, it, readsLocallyOverride ?: SensorOwnershipRuntime.readsLocally(serial))
+                    UiRefreshBus.requestSyncedDataRefresh()
+                }
                 // Metadata-only ordinary chunks cannot create a native history shell,
                 // change current sensor selection, write samples, or start repair.
                 if (Applic.isWearable && final && !repair &&
@@ -1287,6 +1316,7 @@ object WearSync2 {
             // this watch's history must be protected. Keep phone/native
             // echo guards (Libre BLE cursors and Dexcom's Room lane).
             val localOwner = readsLocallyOverride ?: SensorOwnershipRuntime.readsLocally(serial)
+            if (!localOwner) trailers.warmup?.let { SensorWarmup.receiveWindow(serial, it, false) }
             val managedWatchImport = Applic.isWearable &&
                 SensorIdentity.usesNativeDirectStreamShell(serial)
             if (localOwner && !managedWatchImport) {
@@ -1493,6 +1523,13 @@ object WearSync2 {
      *
      * @param valueMgdl the reading in mg/dL, as the chunk carries it.
      */
+    internal fun resumeSyncedReading(serial: String, time: Long) {
+        val point = NotificationHistorySource.getRawHistory(time / 1000 * 1000, serial).lastOrNull() ?: return
+        if (point.timestamp / 1000 == time / 1000 && watchReadingArrivalMs(serial, time) != null) {
+            emitExchangeOutputsForSyncedReading(serial, point.timestamp, point.value, point.rawValue)
+        }
+    }
+
     private fun emitExchangeOutputsForSyncedReading(
         serial: String,
         timestampMs: Long,
@@ -1516,7 +1553,7 @@ object WearSync2 {
             val rate = runCatching {
                 val from = timestampMs - TREND_WINDOW_MS
                 val window = NotificationHistorySource
-                    .getDisplayHistory(from, isMmol, serial)
+                    .getDisplayHistory(from, isMmol, serial, exchange = true)
                     .filter { it.timestamp in from..timestampMs }
                 if (window.size >= 2) TrendAccess.calculateVelocity(window, false, isMmol) else Float.NaN
             }.getOrDefault(Float.NaN).takeIf { it.isFinite() } ?: 0f
@@ -1533,6 +1570,7 @@ object WearSync2 {
             val accepted = CurrentGlucoseSource.Snapshot.of(
                 LiveReadingLanes.stock(displayValue, rawDisplay), timestampMs, "", rate, serial, generation, 0, "wear",
             )
+            SensorWarmup.onReading(serial, sensorStartMs, timestampMs, LiveReadingLanes.stock(displayValue, rawDisplay), rate, generation)
             SuperGattCallback.emitExchangeOutputs(
                 serial,
                 displayValue,

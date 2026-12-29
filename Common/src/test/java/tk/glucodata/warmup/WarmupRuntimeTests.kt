@@ -1,0 +1,95 @@
+package tk.glucodata.warmup
+
+import android.app.Application
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.ConscryptMode
+import tk.glucodata.Applic
+import tk.glucodata.LiveReadingLanes
+import tk.glucodata.SensorWarmup
+import tk.glucodata.WearSync2
+import java.nio.ByteBuffer
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class)
+@ConscryptMode(ConscryptMode.Mode.OFF)
+class WarmupRuntimeTests {
+    private val context get() = RuntimeEnvironment.getApplication()
+    private val now = System.currentTimeMillis() / 1000 * 1000
+    private val session = WarmupSession("TESTA", now - 7 * MINUTE_MS, 60 * MINUTE_MS, setOf("TESTA", "ALIAS"))
+
+    @Test fun liveDecisionSurvivesRestartAndKeepsOtherSensorsIndependent() {
+        SensorWarmup.initialize(context)
+        SensorWarmup.register(session)
+        val other = session.copy(serial = "TESTB", aliases = setOf("TESTB"))
+        SensorWarmup.register(other)
+        val unit = Applic.unit
+        try {
+            for (minute in 3..7) {
+                val time = session.startMs + minute * MINUTE_MS
+                Applic.unit = minute % 2
+                val lanes = LiveReadingLanes.stock(if (Applic.unit == 1) 5f else 90f, Float.NaN)
+                SensorWarmup.onReading("TESTA", session.startMs, time, lanes, 0f, 0)
+                SensorWarmup.onReading("TESTA", session.startMs, time, lanes, 0f, 0)
+                assertEquals(minute < 7, SensorWarmup.hidden("alias", time))
+            }
+        } finally {
+            Applic.unit = unit
+        }
+        SensorWarmup.initialize(context)
+        assertTrue(SensorWarmup.hidden("ALIAS", now - MINUTE_MS, true))
+        assertFalse(SensorWarmup.hidden("TESTA", now))
+        assertTrue(SensorWarmup.hidden("TESTB", now))
+        assertNull(SensorWarmup.exchangeWindows("TESTB", other.startMs))
+        assertArrayEquals(longArrayOf(session.startMs / 1000, now / 1000),
+            SensorWarmup.exchangeWindows("TESTA", session.startMs))
+        val replacement = session.copy(startMs = now)
+        assertFalse(SensorWarmup.register(replacement)!!.finished)
+    }
+
+    @Test fun storesThatRunBeforeLiveDispatchSendOnlyTheReadingThatEndsWarmup() {
+        SensorWarmup.initialize(context)
+        SensorWarmup.register(session)
+        val sent = java.util.concurrent.LinkedBlockingQueue<Long>()
+        for (minute in 3..7) {
+            val time = session.startMs + minute * MINUTE_MS
+            SensorWarmup.whenShareable("ALIAS", time, SensorWarmup.Output.SYAI) { sent.add(time) }
+            SensorWarmup.onReading("TESTA", session.startMs, time, LiveReadingLanes.stock(90f, Float.NaN), 0f, 0)
+        }
+        assertEquals(now, sent.poll(3, java.util.concurrent.TimeUnit.SECONDS))
+        SensorWarmup.whenShareable("TESTA", now - MINUTE_MS, SensorWarmup.Output.SYAI) { fail("held row replayed") }
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test fun disabledSessionCannotBeRetroactivelyHidden() {
+        val prefs = WarmupPreferences(context)
+        prefs.enable(false)
+        SensorWarmup.initialize(context)
+        SensorWarmup.register(session)
+        prefs.enable(true)
+        assertTrue(SensorWarmup.register(session)!!.finished)
+        assertFalse(SensorWarmup.hidden("TESTA", now))
+        assertFalse(SensorWarmup.hidden("TESTA", now, exchange = true))
+    }
+
+    @Test fun peerHistoryCarriesOnlyItsOwnExclusionsAndCannotReopenAClosedWindow() {
+        SensorWarmup.initialize(context)
+        val w = SensorWarmup.register(session)!!
+        val data = WearSync2.encodeChunk("TESTA", longArrayOf(now / 1000, 900, 0), 0, 1, true,
+            0L, false, false, null, null)
+        val trailer = WearSync2.decodeTrailers(ByteBuffer.wrap(data), 5 + "TESTA".length + 16, 1)
+        val wire = SensorWarmup.decode(trailer.warmup!!.decodeToString())
+        assertEquals(setOf("TESTA"), wire.session.aliases)
+        assertEquals(w.until, wire.until)
+        val closed = SensorWarmup.encode(w.copy(last = now).finish(now)).toByteArray()
+        SensorWarmup.receiveWindow("TESTA", closed, false)
+        SensorWarmup.receiveWindow("TESTA", trailer.warmup, false)
+        assertTrue(SensorWarmup.window(session)!!.finished)
+        assertFalse(SensorWarmup.hidden("ALIAS", now))
+        assertTrue(SensorWarmup.hidden("ALIAS", now - MINUTE_MS))
+    }
+}

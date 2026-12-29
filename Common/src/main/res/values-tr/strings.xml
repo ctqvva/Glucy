@@ -3871,8 +3871,10 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="health_connect_resting_heart_rate_permission_needed">Health Connect\'te dinlenme nabzı erişimine izin verin</string>
     <string name="resting_heart_rate_tooltip_value">Dinlenme %1$d bpm</string>
     <string name="warmup_title">Sensör ısınması</string>
-    <string name="warmup_notice">İlk ölçümleri işaretle</string>
-    <string name="warmup_description">İlk ölçümler dalgalanabilir. Glucy ölçümleri her zamanki gibi gösterir ve uyarı gönderir.</string>
+    <string name="warmup_notice">Ölçümleri ve uyarıları ertele</string>
+    <string name="warmup_description">Isınma sırasında glikoz ölçümleri ve uyarıları duraklatılır. İlk ölçümler grafiklere ve istatistiklere alınmaz.</string>
+    <string name="warmup_outputs">Paylaşımı ertele</string>
+    <string name="warmup_outputs_detail">Isınma sırasındaki ölçümleri Nightscout ve diğer hedeflere gönderme. Hemen göndermek için kapatın.</string>
     <string name="warmup_light">Hafif</string>
     <string name="warmup_balanced">Dengeli</string>
     <string name="warmup_full">Tam</string>

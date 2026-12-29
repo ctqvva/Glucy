@@ -1,4 +1,4 @@
-package tk.glucodata.ui.warmup
+package tk.glucodata.warmup
 
 import tk.glucodata.CloneSensorRegistry
 import tk.glucodata.Natives
@@ -24,13 +24,20 @@ internal fun warmupSession(
     if (CloneSensorRegistry.isCloneSensor(serial) || CloneSensorRegistry.isCloneSensor(id)) return null
     val reported = managed?.vendorWarmupMs ?: (Natives.getSensorWarmupMinutesByName(serial).toLong() * MINUTE_MS)
     val duration = vendorWarmupDuration(vendor, reported)
-    return WarmupSession(id, startMs, duration)
+    val aliases = buildSet {
+        add(id)
+        add(serial)
+        addAll(SensorIdentity.resolveRoomQuerySensorIds(id))
+        SensorIdentity.resolveNativeSensorName(id)?.let(::add)
+        SensorIdentity.resolveRoomStorageSensorId(id)?.let(::add)
+    }
+    return WarmupSession(id, startMs, duration, aliases)
 }
 
 internal fun vendorWarmupDuration(vendor: SensorVendor, reportedMs: Long): Long {
     if (reportedMs in MINUTE_MS..255 * MINUTE_MS) return reportedMs
     return when (vendor) {
-        SensorVendor.OTTAI -> OttaiConstants.DEFAULT_WARMUP_SECONDS * 1000L
+        SensorVendor.OTTAI -> OttaiConstants.DEFAULT_PREHEAT_PERIOD_MS
         SensorVendor.SINOCARE -> 120 * MINUTE_MS
         SensorVendor.DEXCOM, SensorVendor.ISENS -> 30 * MINUTE_MS
         else -> 60 * MINUTE_MS

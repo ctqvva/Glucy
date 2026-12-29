@@ -1,4 +1,4 @@
-package tk.glucodata.ui.warmup
+package tk.glucodata.warmup
 
 import tk.glucodata.GlucoseReadingSource
 import tk.glucodata.GlucoseValuePlausibility
@@ -9,7 +9,7 @@ import kotlin.math.abs
 
 internal const val MINUTE_MS = 60_000L
 
-/** Only the early-reading notice. Never a source of glucose validity or alarm eligibility. */
+/** Adaptive limits use the dashboard noise bands. The drivers still own measurement validity. */
 internal enum class WarmupMode(val minimumMinutes: Int, val limitMinutes: Int, val samples: Int, val noiseLimit: Float) {
     LIGHT(5, 10, 4, 60f),
     BALANCED(7, 15, 5, 25f),
@@ -17,7 +17,10 @@ internal enum class WarmupMode(val minimumMinutes: Int, val limitMinutes: Int, v
     VENDOR(0, 0, 0, 0f),
 }
 
-data class WarmupSession(val serial: String, val startMs: Long, val vendorDurationMs: Long) {
+data class WarmupSession(
+    val serial: String, val startMs: Long, val vendorDurationMs: Long,
+    val aliases: Set<String> = setOf(serial),
+) {
     internal fun durationMs(mode: WarmupMode): Long =
         if (mode == WarmupMode.VENDOR) vendorDurationMs else mode.limitMinutes * MINUTE_MS
 
@@ -25,9 +28,8 @@ data class WarmupSession(val serial: String, val startMs: Long, val vendorDurati
         serial.isNotBlank() && startMs > 0 && nowMs - startMs in 0 until durationMs(mode)
 
     /**
-     * Replay the short insertion window, so reopening the app or a later noisy patch
-     * cannot restart a completed warm-up. Input is a single sensor's unthinned Room
-     * history in mg/dL, independent of calibration, chart zoom and display unit.
+     * Evaluate the recent live samples in mg/dL, independent of calibration, chart zoom
+     * and display unit. Historical imports cannot advance the decision.
      */
     internal fun settled(mode: WarmupMode, history: List<GlucosePoint>, throughMs: Long): Boolean {
         if (mode == WarmupMode.VENDOR) return false
