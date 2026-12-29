@@ -23,13 +23,47 @@ object SyncedWearCalibrationProvider : CalibrationProvider {
     // the previous node's profile with the new node's provenance.
     private data class ProfileSource(val payload: WearCalibrationPayload, val node: String)
     private val profileSources = java.util.concurrent.ConcurrentHashMap<String, ProfileSource>()
-    // Semantic profile order belongs to a verified companion and survives
-    // invalidating the exact export for a newer display-only/rejected packet.
+    // Semantic revision/digest is the highest forwarded profile for this
+    // sensor, even across companion changes. Node tracks wire ordering only;
+    // the active exact export is bound separately in profileSources.
     private data class ProfileWatermark(val node: String, val revision: Long, val digest: String)
     private val profileWatermarks = mutableMapOf<String, ProfileWatermark>()
+    // Only a verified old bound sidecar may serve as a comparison reference
+    // during the transition to the safe producer. Never expose it as a profile.
+    private val draftMigrationProfiles = mutableMapOf<String, String>()
 
+    private val pointValues = listOf("sensorValue", "sensorValueRaw", "sensorValueStock", "userValue")
+
+    // The WCS producer serializes stored points in mg/dL independent of
+    // display units, so its exact JSON digest is the semantic fingerprint.
+    // Avoid rounding on the watch, where it could mask a real same-unit edit.
     private fun profileWatermark(node: String, json: String): ProfileWatermark =
         ProfileWatermark(node, org.json.JSONObject(json).getLong("revision"), profileDigest(json))
+
+    // An old draft's mg/dL->mmol conversion can lose a Float bit. Compare
+    // exact cross-unit conversions in either direction when the old bound
+    // profile is still available. No same-unit tolerance or rounding.
+    private fun equivalentDraftUnits(previous: String?, next: String): Boolean = runCatching {
+        val a = org.json.JSONObject(previous ?: return@runCatching false)
+        val b = org.json.JSONObject(next)
+        if (a.getString("units") == b.getString("units")) return@runCatching false
+        val mmol = if (a.getString("units") == "mmol/L") a else b
+        val mgdl = if (mmol === a) b else a
+        val x = mmol.getJSONArray("calibrations")
+        val y = mgdl.getJSONArray("calibrations")
+        if (x.length() != y.length()) return@runCatching false
+        for (i in 0 until x.length()) for (field in pointValues) {
+            val xv = x.getJSONObject(i).getDouble(field).toFloat()
+            val yv = y.getJSONObject(i).getDouble(field).toFloat()
+            if (!xv.isFinite() || !yv.isFinite() ||
+                (xv * MGDL_PER_MMOL != yv && yv * (1f / MGDL_PER_MMOL) != xv)) return@runCatching false
+            x.getJSONObject(i).remove(field)
+            y.getJSONObject(i).remove(field)
+        }
+        mmol.remove("units")
+        mgdl.remove("units")
+        mmol.toString() == mgdl.toString()
+    }.getOrDefault(false)
 
     private fun decodeWatermark(value: String?): ProfileWatermark? {
         val parts = value?.split(':', limit = 3) ?: return null
@@ -75,6 +109,7 @@ object SyncedWearCalibrationProvider : CalibrationProvider {
             val prefs = Applic.app?.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE) ?: return@runCatching
             profileSources.clear()
             profileWatermarks.clear()
+            draftMigrationProfiles.clear()
             stored(prefs).forEach { (prefKey, base) ->
                 // Older v5 development builds saved an unbound profile. An
                 // unknown origin cannot be assumed to be the selected phone.
@@ -103,6 +138,9 @@ object SyncedWearCalibrationProvider : CalibrationProvider {
                 val payload = base.copy(mirrorProfileJson = exact)
                 val key = keyOf(payload.sensorId)
                 if (watermark != null) profileWatermarks[key] = watermark
+                if (exact == null && bound != null && watermark == boundWatermark) {
+                    draftMigrationProfiles[key] = bound
+                }
                 payloads[key] = payload
                 if (exact != null && node != null) profileSources[key] = ProfileSource(payload, node)
                 else profileSources.remove(key)
@@ -153,12 +191,16 @@ object SyncedWearCalibrationProvider : CalibrationProvider {
         val previousNode = current?.let(::profileNode)
         val sourceNode = verifiedSourceNode?.takeIf { it.isNotBlank() }
         val proposed = if (sourceNode != null) validatedProfile(next) else null
-        val previousWatermark = profileWatermarks[key]
+        // The driver-replacement path already establishes that two records
+        // share one calibration table. Keep its revision floor when the old
+        // record is retired, rather than letting an alias reset it.
+        val replacedEntries = payloads.entries.filter { it.key != key && replaces(next, it.value) }
+        val previousWatermark = (listOfNotNull(profileWatermarks[key]) +
+            replacedEntries.mapNotNull { profileWatermarks[it.key] }).maxByOrNull { it.revision }
         val proposedWatermark = if (proposed != null && sourceNode != null) profileWatermark(sourceNode, proposed) else null
         val sourceChanged = proposedWatermark != null && previousWatermark != null && sourceNode != previousWatermark.node
-        // Wire/profile revisions belong to the phone's clock. A verified new
-        // companion can replace a known old companion even when its clock is
-        // earlier; an ordinary older or same-companion packet cannot.
+        // A newly selected companion may supply display data under an earlier
+        // wire clock. It cannot reset the semantic Clone receiver revision.
         if (current != null && next.revision < current.revision && !sourceChanged) return false
         val base = next.copy(mirrorProfileJson = null)
         val duplicateProfile = current?.takeIf {
@@ -166,26 +208,37 @@ object SyncedWearCalibrationProvider : CalibrationProvider {
                 (next.mirrorProfileJson == null || sourceNode == null) &&
                 (sourceNode == null || sourceNode == previousNode) && it.copy(mirrorProfileJson = null) == base
         }?.mirrorProfileJson
-        // The receiver imports strictly newer semantic revisions. At the same
-        // revision only the same exact profile can be safely re-authorized.
-        val profile = duplicateProfile ?: proposed?.takeIf {
-            sourceChanged || previousWatermark == null || proposedWatermark == previousWatermark ||
-                (proposedWatermark != null && proposedWatermark.revision > previousWatermark.revision)
+        // The ordinary Clone receiver imports strictly newer revisions, even
+        // after changing the watch's paired phone. Equal revisions are safe
+        // only for unchanged physical calibrations and settings.
+        val profile = duplicateProfile ?: proposed?.takeIf { candidate ->
+            previousWatermark == null || (proposedWatermark != null &&
+                (proposedWatermark.revision > previousWatermark.revision ||
+                    (proposedWatermark.revision == previousWatermark.revision &&
+                        (proposedWatermark.digest == previousWatermark.digest ||
+                            equivalentDraftUnits(
+                                current?.mirrorProfileJson ?: draftMigrationProfiles[key]?.takeIf {
+                                    profileDigest(it) == previousWatermark.digest
+                                }, candidate,
+                            )))))
         }
         val acceptedNode = if (profile == null) null else if (duplicateProfile != null) previousNode else sourceNode
         val accepted = base.copy(mirrorProfileJson = profile)
         val watermark = if (profile != null && acceptedNode != null)
-            profileWatermark(acceptedNode, profile) else previousWatermark
+            profileWatermark(acceptedNode, profile)
+        else if (sourceChanged) previousWatermark?.copy(node = requireNotNull(sourceNode))
+        else previousWatermark
         val watermarkChanged = watermark != previousWatermark
         // A sensor whose driver was replaced has a second record, and its payload ends here. Revisions
         // come from the phone's clock, so after a correction they cannot tell which of the two is newer.
-        val replacedEntries = payloads.entries.filter { it.key != key && replaces(accepted, it.value) }
         val replaced = replacedEntries.isNotEmpty()
         val replacedProfile = replacedEntries.any { it.value.mirrorProfileJson != null }
         replacedEntries.forEach {
             profileSources.remove(it.key)
             profileWatermarks.remove(it.key)
+            draftMigrationProfiles.remove(it.key)
         }
+        if (profile != null) draftMigrationProfiles.remove(key)
         payloads.entries.removeAll { it.key != key && replaces(accepted, it.value) }
         val displayChanged = replaced || current?.copy(revision = next.revision, mirrorProfileJson = null) != base
         val profileChanged = current?.mirrorProfileJson != profile || previousNode != acceptedNode || replacedProfile

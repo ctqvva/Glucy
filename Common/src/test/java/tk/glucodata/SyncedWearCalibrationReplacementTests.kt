@@ -159,21 +159,91 @@ class SyncedWearCalibrationReplacementTests {
     }
 
     @Test
-    fun deliberateNewCompanionMayReplaceTheRevokedExportWithLowerRevisions() {
-        updateExact(payload(serial, 500).copy(mirrorProfileJson = profile(serial, 100)))
+    fun newCompanionCannotResetTheForwardedSemanticRevision() {
+        val accepted = profile(serial, 100)
+        updateExact(payload(serial, 500).copy(mirrorProfileJson = accepted))
         updateExact(payload(serial, 501).copy(mirrorProfileJson = profile(serial, 99)))
         assertNull(exportExact(serial))
         restart()
-        val replacement = profile(serial, 10)
-        assertTrue(updateExact(payload(serial, 20).copy(mirrorProfileJson = replacement), phoneB))
+        // The new phone's earlier display clock may be accepted, but every
+        // old follower would reject the older calibration revision.
+        assertFalse(updateExact(payload(serial, 20, 100.0, 110.0, 1.0)
+            .copy(mirrorProfileJson = profile(serial, 10)), phoneB))
+        assertEquals(listOf(100.0, 110.0, 1.0), anchors(serial))
         assertNull(exportExact(serial, phoneA))
-        assertEquals(replacement, exportExact(serial, phoneB))
-        updateExact(payload(serial, 21).copy(mirrorProfileJson = profile(serial, 9)), phoneB)
-        restart()
-        assertFalse(updateExact(payload(serial, 22).copy(mirrorProfileJson = profile(serial, 9)), phoneB))
         assertNull(exportExact(serial, phoneB))
-        assertTrue(updateExact(payload(serial, 23).copy(mirrorProfileJson = replacement), phoneB))
-        assertEquals(replacement, exportExact(serial, phoneB))
+        restart()
+        assertFalse(updateExact(payload(serial, 19, 100.0, 90.0, 1.0)
+            .copy(mirrorProfileJson = profile(serial, 9)), phoneB))
+        assertEquals(listOf(100.0, 110.0, 1.0), anchors(serial))
+        assertFalse(updateExact(payload(serial, 21).copy(mirrorProfileJson = profile(serial, 100, empty = true)), phoneB))
+        assertNull(exportExact(serial, phoneB))
+        restart()
+        assertTrue(updateExact(payload(serial, 22).copy(mirrorProfileJson = accepted), phoneB))
+        assertEquals(accepted, exportExact(serial, phoneB))
+        assertTrue(updateExact(payload(serial, 23).copy(mirrorProfileJson = profile(serial, 101)), phoneB))
+        restart()
+        assertEquals(profile(serial, 101), exportExact(serial, phoneB))
+    }
+
+    @Test
+    fun replacingAnAliasCannotResetTheSharedCloneCalibrationRevision() {
+        val first = profile(legacy, 100)
+        assertTrue(updateExact(payload(legacy, 500).copy(mirrorProfileJson = first)))
+        updateExact(payload(serial, 20).copy(mirrorProfileJson = profile(serial, 10)), phoneB)
+        assertNull(exportExact(serial, phoneB))
+        assertNull(exportExact(serial, phoneA))
+        restart()
+        assertFalse(updateExact(payload(serial, 21).copy(mirrorProfileJson = profile(serial, 11)), phoneB))
+        assertNull(exportExact(serial, phoneB))
+        val next = profile(serial, 101)
+        assertTrue(updateExact(payload(serial, 22).copy(mirrorProfileJson = next), phoneB))
+        assertEquals(next, exportExact(serial, phoneB))
+    }
+
+    @Test
+    fun profileUnitChangeKeepsEquivalentPhysicalRowsAndEmptyRevision() {
+        fun mgdl(json: String): String {
+            val root = org.json.JSONObject(json)
+            root.put("units", "mg/dL")
+            val rows = root.getJSONArray("calibrations")
+            for (i in 0 until rows.length()) {
+                val row = rows.getJSONObject(i)
+                for (field in listOf("sensorValue", "sensorValueRaw", "sensorValueStock", "userValue")) {
+                    row.put(field, (row.getDouble(field).toFloat() * 18.0182f).toDouble())
+                }
+            }
+            return root.toString(2)
+        }
+        val original = profile(serial, 100)
+        val converted = mgdl(original)
+        assertTrue(updateExact(payload(serial, 500).copy(mirrorProfileJson = original)))
+        // Old draft watermark was the hash of the unnormalized JSON.
+        val watermarkKey = prefs.all.keys.single { it.startsWith("wear_synced_clone_profile_watermark_v1.") }
+        val oldDigest = android.util.Base64.encodeToString(java.security.MessageDigest.getInstance("SHA-256")
+            .digest(original.toByteArray(Charsets.UTF_8)), android.util.Base64.NO_WRAP)
+        prefs.edit().putString(watermarkKey, "100:$oldDigest:$phoneA").commit()
+        restart()
+        assertTrue(updateExact(payload(serial, 501).copy(mirrorProfileJson = converted)))
+        assertEquals(converted, exportExact(serial))
+        restart()
+        assertTrue(updateExact(payload(serial, 502).copy(mirrorProfileJson = original)))
+        assertEquals(original, exportExact(serial))
+        assertTrue(updateExact(payload(serial, 503).copy(mirrorProfileJson = converted)))
+        val divergent = org.json.JSONObject(converted).apply {
+            getJSONArray("calibrations").getJSONObject(0).put("userValue", 123.0)
+        }.toString(2)
+        assertTrue(updateExact(payload(serial, 504).copy(mirrorProfileJson = divergent)))
+        assertNull(exportExact(serial))
+        restart()
+        assertFalse(updateExact(payload(serial, 505).copy(mirrorProfileJson = divergent)))
+        assertTrue(updateExact(payload(serial, 506).copy(mirrorProfileJson = converted)))
+        val empty = profile(serial, 101, empty = true)
+        assertTrue(updateExact(payload(serial, 507).copy(mirrorProfileJson = empty)))
+        restart()
+        assertTrue(updateExact(payload(serial, 508).copy(mirrorProfileJson = mgdl(empty))))
+        assertTrue(updateExact(payload(serial, 509).copy(mirrorProfileJson = empty)))
+        assertEquals(empty, exportExact(serial))
     }
 
     @Test
@@ -206,9 +276,9 @@ class SyncedWearCalibrationReplacementTests {
         assertEquals(firstJson, exportExact(serial))
         assertNull(exportExact(serial, phoneB))
         assertTrue(watch.mirrorProfileSensorIds(phoneB).isEmpty())
-        // Both independently ordered wire/profile clocks may be lower on the
-        // newly selected phone. A same-node older edit remains rejected.
-        val replacement = profile(serial, 10)
+        // The new phone may use a lower wire clock, but the semantic floor
+        // must advance (or exactly match the last accepted profile).
+        val replacement = profile(serial, 101)
         assertTrue(updateExact(payload(serial, 20, 100.0, 110.0, 1.0)
             .copy(mirrorProfileJson = replacement), phoneB))
         assertFalse(updateExact(payload(serial, 19).copy(mirrorProfileJson = profile(serial, 9)), phoneB))
@@ -262,6 +332,31 @@ class SyncedWearCalibrationReplacementTests {
     }
 
     @Test
+    fun boundOldDraftCanCompareCanonicalNewProfileWithoutExportingOldJson() {
+        val oldJson = profile(serial, 100)
+        val old = payload(serial, 500, 100.0, 120.0, 1.0).copy(mirrorProfileJson = oldJson)
+        assertTrue(updateExact(old))
+        val keys = prefs.all.keys
+        prefs.edit()
+            .remove(keys.single { it.startsWith("wear_synced_clone_profile_readonly_v2.") })
+            .commit()
+        restart()
+        assertNull(exportExact(serial))
+        assertTrue(watch.mirrorProfileSensorIds(phoneA).isEmpty())
+        val canonical = org.json.JSONObject(oldJson).apply {
+            put("units", "mg/dL")
+            val row = getJSONArray("calibrations").getJSONObject(0)
+            for (field in listOf("sensorValue", "sensorValueRaw", "sensorValueStock", "userValue")) {
+                row.put(field, (row.getDouble(field).toFloat() * 18.0182f).toDouble())
+            }
+        }.toString(2)
+        assertTrue(updateExact(old.copy(revision = 501, mirrorProfileJson = canonical)))
+        restart()
+        assertEquals(canonical, exportExact(serial))
+        assertEquals(listOf(100.0, 120.0, 1.0), anchors(serial))
+    }
+
+    @Test
     fun oldV5WithoutProvenanceOrRewrittenSidecarCannotAuthorizeExport() {
         val first = payload(serial, 500, 100.0, 120.0, 1.0).copy(mirrorProfileJson = profile(serial, 100))
         assertFalse(watch.update(first)) // unverified source may update display only
@@ -311,7 +406,7 @@ class SyncedWearCalibrationReplacementTests {
             // profile did not become the new node's merely by changing routes.
             route(phoneB, true)
             assertNull(watch.exportMirrorProfile(serial))
-            val newProfile = profile(serial, 10)
+            val newProfile = profile(serial, 101)
             assertTrue(updateExact(payload(serial, 20).copy(mirrorProfileJson = newProfile), phoneB))
             restart()
             assertEquals(phoneB, watch.lastVerifiedSourceNode())

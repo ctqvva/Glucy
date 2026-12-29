@@ -205,6 +205,9 @@ object CalibrationManager {
     
     // Reactive list of calibrations
     private val _calibrations = MutableStateFlow<List<CalibrationEntity>>(emptyList())
+    // Authoritative DAO snapshot, before display-unit conversion. Published
+    // under boundaryLock alongside the same accepted display snapshot.
+    private var storedCalibrationRows = emptyList<CalibrationEntity>()
     val calibrations: StateFlow<List<CalibrationEntity>>
         get() {
             ensureCalibrationStateLoaded()
@@ -375,13 +378,14 @@ object CalibrationManager {
                 runBlocking(Dispatchers.IO) {
                     migrateCalibrationSensorIdsIfPossible()
                     dao.labelLegacyUnits(if (Applic.unit == 1) 1 else 0)
-                    dao.getAllSync().map { it.inUnit(Applic.unit) }
+                    dao.getAllSync()
                 }
             }.onFailure {
                 Log.w(TAG, "Failed to load calibrations for background access", it)
             }.getOrNull() ?: return false
             synchronized(boundaryLock) {
-                _calibrations.value = relabelBeforeBoundaries(list)
+                storedCalibrationRows = relabelBeforeBoundaries(list)
+                _calibrations.value = storedCalibrationRows.map { it.inUnit(Applic.unit) }
                 calibrationStateLoaded = true
             }
             invalidateComputationCache("ensureCalibrationStateLoaded")
@@ -828,8 +832,11 @@ object CalibrationManager {
     }
 
     /** How recent this device's calibration profile for [sensorId] is. */
-    private fun localProfileRevision(sensorId: String): Long {
-        val newestRow = _calibrations.value
+    private fun localProfileRevision(
+        sensorId: String,
+        rows: List<CalibrationEntity> = _calibrations.value,
+    ): Long {
+        val newestRow = rows
             .asSequence()
             .filter { it.journalEntryId == null && sensorMatches(it.sensorId, sensorId) }
             .maxOfOrNull { it.timestamp } ?: 0L
@@ -1383,10 +1390,13 @@ object CalibrationManager {
      * remote Clone follower from the manual profile alone. The regular Clone
      * profile is still valid for peers that derive their own points from journal.
      * Do not turn a missing exact Wear source profile into an empty profile. */
-    internal fun exportWearCloneProfileForSensorAsJson(sensorId: String): String? {
+    internal fun exportWearCloneProfileForSensorAsJson(sensorId: String): String? = synchronized(mirrorProfileLock) {
         if (!ensureCalibrationStateLoaded()) return null
         val target = normalizeSensorId(sensorId).takeIf { it.isNotBlank() } ?: return null
-        val rows = _calibrations.value.filter { sensorMatches(it.sensorId, target) }
+        val (snapshot, revision) = synchronized(boundaryLock) {
+            storedCalibrationRows to localProfileRevision(target, storedCalibrationRows)
+        }
+        val rows = snapshot.filter { sensorMatches(it.sensorId, target) }
         val retainDisabled = _lockPastHistory.value && _keepDisabledHistory.value
         val journalAffectsCalibration = listOf(false, true).any { raw ->
             if (!isEnabledForMode(raw, target)) false else {
@@ -1397,7 +1407,10 @@ object CalibrationManager {
             }
         }
         if (journalAffectsCalibration) return null
-        return exportProfileForSensorAsJson(target, forMirror = true)
+        // The display cache already converted these rows and may have lost
+        // Float precision after repeated unit toggles. The WCS profile is
+        // canonical mg/dL directly from the accepted stored-value snapshot.
+        return serializeProfile(target, true, 0, snapshot, revision)
     }
 
     fun exportProfileForSensorAsJson(
@@ -1407,20 +1420,27 @@ object CalibrationManager {
         val normalizedSensorId = normalizeSensorId(sensorId)
         if (normalizedSensorId.isBlank()) return null
         ensureCalibrationStateLoaded()
+        return serializeProfile(normalizedSensorId, forMirror,
+            if (Applic.unit == 1) 1 else 0, _calibrations.value, localProfileRevision(normalizedSensorId))
+    }
 
+    private fun serializeProfile(
+        normalizedSensorId: String,
+        forMirror: Boolean,
+        exportUnit: Int,
+        snapshot: List<CalibrationEntity>,
+        revision: Long,
+    ): String {
         // Journal-derived points are left out on purpose: the receiving device
         // derives its own from the journal it already syncs, and a copied one
         // would outlive the entry it came from — no entry to track it back to.
-        val rows = _calibrations.value
+        val rows = snapshot
             .filter { it.journalEntryId == null && sensorMatches(it.sensorId, normalizedSensorId) }
             .sortedByDescending { it.timestamp }
-
-        val exportUnit = if (Applic.unit == 1) 1 else 0
         val root = JSONObject()
         root.put("version", 2)
         root.put("units", if (exportUnit == 1) "mmol/L" else "mg/dL")
         root.put("sensorId", normalizedSensorId)
-        val revision = localProfileRevision(normalizedSensorId)
         // The wire profile's creation stamp follows the revision, not the
         // serialization time. Explicit user exports retain the current time.
         root.put("createdAt", if (forMirror) revision else System.currentTimeMillis())
@@ -1619,13 +1639,16 @@ object CalibrationManager {
                 // the read and its number: a higher number has seen a newer table.
                 database.withTransaction {
                     dao.labelLegacyUnits(if (Applic.unit == 1) 1 else 0)
-                    calibrationLoadOrder.begin() to dao.getAllSync().map { it.inUnit(Applic.unit) }
+                    calibrationLoadOrder.begin() to dao.getAllSync()
                 }
             }
             val changed = synchronized(boundaryLock) {
                 if (!calibrationLoadOrder.mayApply(load)) return@synchronized false
-                val relabeled = relabelBeforeBoundaries(list)
-                if (calibrationStateLoaded && _calibrations.value == relabeled) return@synchronized false
+                val stored = relabelBeforeBoundaries(list)
+                val relabeled = stored.map { it.inUnit(Applic.unit) }
+                val storedChanged = stored != storedCalibrationRows
+                storedCalibrationRows = stored
+                if (calibrationStateLoaded && !storedChanged && _calibrations.value == relabeled) return@synchronized false
                 if (calibrationStateLoaded) {
                     _presentationRevision.value = null
                     unsettledChanges.addLast(_calibrations.value to relabeled)
@@ -2099,6 +2122,7 @@ object CalibrationManager {
             unsettledChanges.clear()
             _presentationRevision.value = calibrationRevision
             calibrationStateLoaded = false
+            storedCalibrationRows = emptyList()
             _calibrations.value = emptyList()
         }
     }
@@ -2139,6 +2163,7 @@ object CalibrationManager {
         val changed = synchronized(boundaryLock) {
             if (sessionBoundaries.put(target, boundary) == boundary) return@synchronized false
             if (!calibrationStateLoaded) return@synchronized false // the loaders apply it when the rows arrive
+            storedCalibrationRows = relabelBeforeBoundaries(storedCalibrationRows)
             val current = _calibrations.value
             val relabeled = relabelBeforeBoundaries(current)
             if (relabeled == current) return@synchronized false
