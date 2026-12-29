@@ -34,18 +34,35 @@ object SyncedWearCalibrationProvider : CalibrationProvider {
 
     private val pointValues = listOf("sensorValue", "sensorValueRaw", "sensorValueStock", "userValue")
 
-    // The WCS producer serializes stored points in mg/dL independent of
-    // display units, so its exact JSON digest is the semantic fingerprint.
-    // Avoid rounding on the watch, where it could mask a real same-unit edit.
-    private fun profileWatermark(node: String, json: String): ProfileWatermark =
-        ProfileWatermark(node, org.json.JSONObject(json).getLong("revision"), profileDigest(json))
+    // The watermark is already scoped to a shared calibration lane. History
+    // and current sync can use different names for that lane (e.g. Libre 3
+    // legacy and managed records). Ignore only those equivalent identity
+    // labels; retain every value and setting, with no numerical tolerance.
+    private fun normalizeProfileIdentity(root: org.json.JSONObject): org.json.JSONObject {
+        val sensor = root.getString("sensorId")
+        root.remove("sensorId")
+        val rows = root.getJSONArray("calibrations")
+        for (i in 0 until rows.length()) {
+            val row = rows.optJSONObject(i) ?: continue
+            if (SensorIdentity.sharesCalibrations(row.optString("sensorId"), sensor)) {
+                row.remove("sensorId")
+            }
+        }
+        return root
+    }
+
+    private fun profileWatermark(node: String, json: String): ProfileWatermark {
+        val root = org.json.JSONObject(json)
+        return ProfileWatermark(node, root.getLong("revision"),
+            "lane." + profileDigest(normalizeProfileIdentity(root).toString()))
+    }
 
     // An old draft's mg/dL->mmol conversion can lose a Float bit. Compare
     // exact cross-unit conversions in either direction when the old bound
     // profile is still available. No same-unit tolerance or rounding.
     private fun equivalentDraftUnits(previous: String?, next: String): Boolean = runCatching {
-        val a = org.json.JSONObject(previous ?: return@runCatching false)
-        val b = org.json.JSONObject(next)
+        val a = normalizeProfileIdentity(org.json.JSONObject(previous ?: return@runCatching false))
+        val b = normalizeProfileIdentity(org.json.JSONObject(next))
         if (a.getString("units") == b.getString("units")) return@runCatching false
         val mmol = if (a.getString("units") == "mmol/L") a else b
         val mgdl = if (mmol === a) b else a
@@ -129,8 +146,12 @@ object SyncedWearCalibrationProvider : CalibrationProvider {
                 // Migrate an old bound sidecar even if its display base was
                 // subsequently changed by a downgrade. Never migrate unbound
                 // profiles, and never re-authorize one whose base differs.
-                val watermark = decodeWatermark(prefs.getString(PROFILE_WATERMARK_KEY + prefKey, null))
-                    ?: boundWatermark
+                val savedWatermark = decodeWatermark(prefs.getString(PROFILE_WATERMARK_KEY + prefKey, null))
+                // Upgrade a raw-JSON digest only when the old source-bound
+                // profile proves its exact revision and content.
+                val watermark = if (bound != null && boundWatermark != null &&
+                    savedWatermark == boundWatermark.copy(digest = profileDigest(bound))
+                ) boundWatermark else savedWatermark ?: boundWatermark
                 val exact = bound?.takeIf {
                     extended?.copy(mirrorProfileJson = null) == base && watermark == boundWatermark &&
                         binding == prefs.getString(PROFILE_READONLY_POLICY_KEY + prefKey, null)
@@ -216,10 +237,17 @@ object SyncedWearCalibrationProvider : CalibrationProvider {
                 (proposedWatermark.revision > previousWatermark.revision ||
                     (proposedWatermark.revision == previousWatermark.revision &&
                         (proposedWatermark.digest == previousWatermark.digest ||
+                            profileDigest(candidate) == previousWatermark.digest ||
                             equivalentDraftUnits(
-                                current?.mirrorProfileJson ?: draftMigrationProfiles[key]?.takeIf {
-                                    profileDigest(it) == previousWatermark.digest
-                                }, candidate,
+                                (listOfNotNull(current?.mirrorProfileJson, draftMigrationProfiles[key]) +
+                                    replacedEntries.flatMap {
+                                        listOfNotNull(it.value.mirrorProfileJson, draftMigrationProfiles[it.key])
+                                    }).firstOrNull {
+                                        val fingerprint = profileWatermark(previousWatermark.node, it)
+                                        fingerprint.revision == previousWatermark.revision &&
+                                            (fingerprint.digest == previousWatermark.digest ||
+                                                profileDigest(it) == previousWatermark.digest)
+                                    }, candidate,
                             )))))
         }
         val acceptedNode = if (profile == null) null else if (duplicateProfile != null) previousNode else sourceNode

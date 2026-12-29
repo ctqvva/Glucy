@@ -202,6 +202,65 @@ class SyncedWearCalibrationReplacementTests {
     }
 
     @Test
+    fun equivalentLibre3AliasesKeepSharingAtSameRevisionAcrossRestart() {
+        val history = profile(legacy, 100)
+        val current = profile(serial, 100)
+        assertTrue(updateExact(payload(legacy, 500).copy(mirrorProfileJson = history)))
+        restart()
+        assertTrue(updateExact(payload(serial, 501).copy(mirrorProfileJson = current)))
+        assertEquals(current, exportExact(serial))
+        restart()
+        assertEquals(current, exportExact(serial))
+
+        // A genuinely different profile at the same revision must still fail
+        // closed, and a later identical profile can restore sharing.
+        val changed = org.json.JSONObject(history).apply {
+            getJSONArray("calibrations").getJSONObject(0).put("userValue", 6.0)
+        }.toString(2)
+        updateExact(payload(legacy, 502).copy(mirrorProfileJson = changed))
+        assertNull(exportExact(serial))
+        restart()
+        assertTrue(updateExact(payload(serial, 503).copy(mirrorProfileJson = current)))
+        assertEquals(current, exportExact(serial))
+        updateExact(payload(legacy, 504).copy(mirrorProfileJson = profile(legacy, 99)))
+        assertNull(exportExact(serial))
+        restart()
+        assertTrue(updateExact(payload(serial, 505).copy(mirrorProfileJson = current)))
+        assertEquals(current, exportExact(serial))
+    }
+
+    @Test
+    fun legacyExactAliasDigestMigratesWithoutLoweringRevision() {
+        val old = profile(legacy, 100)
+        val current = profile(serial, 100)
+        assertTrue(updateExact(payload(legacy, 500).copy(mirrorProfileJson = old)))
+        val watermarkKey = prefs.all.keys.single { it.startsWith("wear_synced_clone_profile_watermark_v1.") }
+        val oldDigest = android.util.Base64.encodeToString(java.security.MessageDigest.getInstance("SHA-256")
+            .digest(old.toByteArray(Charsets.UTF_8)), android.util.Base64.NO_WRAP)
+        prefs.edit().putString(watermarkKey, "100:$oldDigest:$phoneA").commit()
+        restart()
+        assertTrue(updateExact(payload(serial, 501).copy(mirrorProfileJson = current)))
+        assertEquals(current, exportExact(serial))
+        restart()
+        assertEquals(current, exportExact(serial))
+
+        // An older draft can also have serialized the historical alias in
+        // display units rather than the current canonical mg/dL.
+        val next = profile(legacy, 101)
+        val canonical = org.json.JSONObject(profile(serial, 101)).apply {
+            put("units", "mg/dL")
+            val row = getJSONArray("calibrations").getJSONObject(0)
+            for (field in listOf("sensorValue", "sensorValueRaw", "sensorValueStock", "userValue")) {
+                row.put(field, (row.getDouble(field).toFloat() * 18.0182f).toDouble())
+            }
+        }.toString(2)
+        assertTrue(updateExact(payload(legacy, 502).copy(mirrorProfileJson = next)))
+        restart()
+        assertTrue(updateExact(payload(serial, 503).copy(mirrorProfileJson = canonical)))
+        assertEquals(canonical, exportExact(serial))
+    }
+
+    @Test
     fun profileUnitChangeKeepsEquivalentPhysicalRowsAndEmptyRevision() {
         fun mgdl(json: String): String {
             val root = org.json.JSONObject(json)
