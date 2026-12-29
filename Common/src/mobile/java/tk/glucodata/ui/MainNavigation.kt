@@ -1383,6 +1383,7 @@ private fun NavGraphBuilder.appDestinations(
     gatedComposable("settings/phone-apps") { PhoneAppsSettingsScreen(navController, dashboardViewModel) }
     gatedComposable("settings/health-connect") { HealthConnectSettingsScreen(navController, dashboardViewModel) }
     gatedComposable("settings/sensor-connection") { SensorConnectionSettingsScreen(navController) }
+    gatedComposable("settings/warmup") { tk.glucodata.ui.warmup.WarmupScreen { navController.popBackStack() } }
     // Keep legacy route for backward compatibility.
     gatedComposable("settings/weartransport") { WatchSettingsScreen(navController) }
     gatedComposable("settings/watch/wearos-config") { WearOsConfigScreen(navController) }

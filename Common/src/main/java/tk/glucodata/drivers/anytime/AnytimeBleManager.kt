@@ -6075,6 +6075,7 @@ class AnytimeBleManager(
         )
     }
 
+    override val vendorWarmupMs: Long get() = profile.warmupMs()
     override fun getStartTimeMs(): Long = sensorStartAtMs
     override fun getOfficialEndMs(): Long = when {
         sensorStartAtMs <= 0L || isCt5() -> 0L

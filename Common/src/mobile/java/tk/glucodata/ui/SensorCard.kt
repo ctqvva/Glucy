@@ -2,6 +2,9 @@
 
 package tk.glucodata.ui
 
+import tk.glucodata.ui.warmup.WarmupRow
+import tk.glucodata.ui.warmup.rememberWarmupNotice
+
 import tk.glucodata.ui.util.readableOn
 import tk.glucodata.ui.util.semanticReadableOn
 import tk.glucodata.ui.util.formatUiPercent
@@ -2617,6 +2620,9 @@ fun SensorCard(
                         }
                         }
                         }
+                    }
+                    if (isLocallyEnabled && !sensor.isCloneSource && !outOfReach && !quiet) {
+                        rememberWarmupNotice(sensor.warmup, currentSnapshot)?.let { WarmupRow(it, restricted) }
                     }
                     if (isLocallyEnabled && !isHandedOff && !sensor.isCloneSource && sensor.recoveryHint.isNotBlank()) {
                         Text(

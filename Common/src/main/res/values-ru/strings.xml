@@ -3974,4 +3974,16 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="health_connect_import_resting_heart_rate_desc">Показывать маркеры пульса в покое и пульс с тонометра</string>
     <string name="health_connect_resting_heart_rate_permission_needed">Разрешите доступ к пульсу в покое в Health Connect</string>
     <string name="resting_heart_rate_tooltip_value">В покое %1$d уд/мин</string>
+    <string name="warmup_title">Прогрев сенсора</string>
+    <string name="warmup_notice">Отмечать первые показания</string>
+    <string name="warmup_description">Первые показания могут быть нестабильными. Glucy показывает их и подаёт сигналы как обычно.</string>
+    <string name="warmup_light">Лёгкий</string>
+    <string name="warmup_balanced">Сбалансированный</string>
+    <string name="warmup_full">Полный</string>
+    <string name="warmup_vendor">По рекомендации производителя</string>
+    <string name="warmup_light_detail">%1$d–%2$d мин · Дождаться окончания первого скачка.</string>
+    <string name="warmup_balanced_detail">%1$d–%2$d мин · Дождаться серии стабильных показаний с низким шумом.</string>
+    <string name="warmup_full_detail">%1$d–%2$d мин · Дождаться очень низкого уровня шума.</string>
+    <string name="warmup_vendor_detail">Использовать время прогрева для этой модели сенсора.</string>
+    <string name="warmup_skip">Пропустить прогрев</string>
 </resources>

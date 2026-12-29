@@ -1,0 +1,108 @@
+package tk.glucodata.ui.warmup
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import tk.glucodata.R
+import tk.glucodata.ui.components.AppScaffold
+import tk.glucodata.ui.components.AppTopBar
+import tk.glucodata.ui.components.MasterSwitchCard
+import tk.glucodata.ui.components.scrollsUnderTopBar
+import tk.glucodata.ui.symbols.Symbols
+
+internal val WarmupMode.title: Int get() = when (this) {
+    WarmupMode.LIGHT -> R.string.warmup_light
+    WarmupMode.BALANCED -> R.string.warmup_balanced
+    WarmupMode.FULL -> R.string.warmup_full
+    WarmupMode.VENDOR -> R.string.warmup_vendor
+}
+
+@Composable
+internal fun WarmupScreen(onBack: () -> Unit) {
+    val preferences = rememberWarmupPreferences()
+    WarmupContent(preferences.observe(), preferences::enable, preferences::select, onBack)
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun WarmupContent(
+    settings: WarmupSettings,
+    onEnable: (Boolean) -> Unit,
+    onSelect: (WarmupMode) -> Unit,
+    onBack: () -> Unit,
+) {
+    AppScaffold(topBar = {
+        AppTopBar(title = stringResource(R.string.warmup_title), onNavigateBack = onBack)
+    }) { padding ->
+        Column(
+            Modifier.fillMaxSize().padding(padding)
+                .verticalScroll(rememberScrollState().scrollsUnderTopBar())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(24.dp),
+        ) {
+            MasterSwitchCard(
+                title = stringResource(R.string.warmup_notice),
+                subtitle = stringResource(R.string.warmup_description),
+                checked = settings.enabled,
+                onCheckedChange = onEnable,
+                icon = Symbols.HourglassEmptyFilled,
+                modifier = Modifier.widthIn(max = 600.dp),
+            )
+            if (settings.enabled) {
+                Column(
+                    Modifier.widthIn(max = 600.dp).fillMaxWidth().selectableGroup(),
+                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                ) {
+                    WarmupMode.entries.forEachIndexed { index, mode ->
+                        val chosen = mode == settings.mode
+                        SegmentedListItem(
+                            onClick = { onSelect(mode) },
+                            modifier = Modifier.fillMaxWidth().semantics {
+                                role = Role.RadioButton
+                                selected = chosen
+                            },
+                            shapes = ListItemDefaults.segmentedShapes(index, WarmupMode.entries.size),
+                            colors = ListItemDefaults.segmentedColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            ),
+                            verticalAlignment = Alignment.CenterVertically,
+                            leadingContent = { RadioButton(selected = chosen, onClick = null) },
+                            supportingContent = {
+                                Text(when (mode) {
+                                    WarmupMode.LIGHT -> stringResource(R.string.warmup_light_detail, mode.minimumMinutes, mode.limitMinutes)
+                                    WarmupMode.BALANCED -> stringResource(R.string.warmup_balanced_detail, mode.minimumMinutes, mode.limitMinutes)
+                                    WarmupMode.FULL -> stringResource(R.string.warmup_full_detail, mode.minimumMinutes, mode.limitMinutes)
+                                    WarmupMode.VENDOR -> stringResource(R.string.warmup_vendor_detail)
+                                })
+                            },
+                        ) {
+                            Text(stringResource(mode.title), style = MaterialTheme.typography.titleMediumEmphasized)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

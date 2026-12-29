@@ -3912,4 +3912,16 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="health_connect_import_resting_heart_rate_desc">Nyugalmi pulzusjelzők és vérnyomás-pulzus megjelenítése</string>
     <string name="health_connect_resting_heart_rate_permission_needed">Engedélyezze a nyugalmi pulzus elérését a Health Connectben</string>
     <string name="resting_heart_rate_tooltip_value">Nyugalmi %1$d bpm</string>
+    <string name="warmup_title">Szenzor bemelegítése</string>
+    <string name="warmup_notice">Kezdeti értékek megjelölése</string>
+    <string name="warmup_description">A kezdeti értékek ingadozhatnak. A Glucy a megszokott módon jeleníti meg őket és küld riasztásokat.</string>
+    <string name="warmup_light">Rövid</string>
+    <string name="warmup_balanced">Kiegyensúlyozott</string>
+    <string name="warmup_full">Teljes</string>
+    <string name="warmup_vendor">Gyári beállítás</string>
+    <string name="warmup_light_detail">%1$d–%2$d perc · Várja meg a kezdeti kiugrás végét.</string>
+    <string name="warmup_balanced_detail">%1$d–%2$d perc · Várjon egy stabil, kis zajú méréssorozatra.</string>
+    <string name="warmup_full_detail">%1$d–%2$d perc · Várja meg, amíg a zaj nagyon alacsony lesz.</string>
+    <string name="warmup_vendor_detail">A szenzormodellhez megadott bemelegítési idő használata.</string>
+    <string name="warmup_skip">Bemelegítés kihagyása</string>
 </resources>

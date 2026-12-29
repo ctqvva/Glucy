@@ -4028,4 +4028,16 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="resting_heart_rate_tooltip_value">Nasasho %1$d bpm</string>
     <string name="wear_sensor_setup_rejected">Dareemaha %1$s lama diyaarin karin. Hubi in lagu dejiyey saacadda, ka dibna mar kale isku day.</string>
     <string name="wear_medtrum_setup_rejected">Medtrum %1$s lama diyaarin karin. Saacaddu waxay taageertaa dejinta hal Medtrum oo keliya. Haddii aadan isticmaalin gudbiyihii hore, farta ku hay qaybta Dareemayaasha ee saacadda oo dooro Illow. Cabbirradiisa sidoo kale waa laga saarayaa saacadda. Ka dib mar kale isku day.</string>
+    <string name="warmup_title">Kululaynta dareemaha</string>
+    <string name="warmup_notice">Calaamadee cabbirrada hore</string>
+    <string name="warmup_description">Cabbirrada hore way isbedbeddeli karaan. Glucy waxay weli muujisaa cabbirrada oo dirtaa digniinaha sidii caadiga ahayd.</string>
+    <string name="warmup_light">Fudud</string>
+    <string name="warmup_balanced">Dheellitiran</string>
+    <string name="warmup_full">Buuxda</string>
+    <string name="warmup_vendor">Sida soo-saaruhu dejiyey</string>
+    <string name="warmup_light_detail">%1$d–%2$d daqiiqo · Sug inta isbeddelka kediska ah ee hore ka dhammaanayo.</string>
+    <string name="warmup_balanced_detail">%1$d–%2$d daqiiqo · Sug cabbirro xiriir ah oo deggan oo faragelintu yar tahay.</string>
+    <string name="warmup_full_detail">%1$d–%2$d daqiiqo · Sug ilaa faragelintu aad u yaraato.</string>
+    <string name="warmup_vendor_detail">Isticmaal waqtiga kululaynta ee noocan dareemaha.</string>
+    <string name="warmup_skip">Ka bood kululaynta</string>
 </resources>

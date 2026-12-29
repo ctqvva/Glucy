@@ -4000,4 +4000,16 @@ Stlačením OK sa v tomto telefóne vytvorí pripojenie a zobrazí sa QR kód, k
     <string name="health_connect_import_resting_heart_rate_desc">Zobrazovať značky pokojového tepu a pulz z tlakomeru</string>
     <string name="health_connect_resting_heart_rate_permission_needed">Povoľte prístup k pokojovému tepu v Health Connect</string>
     <string name="resting_heart_rate_tooltip_value">Pokojový %1$d bpm</string>
+    <string name="warmup_title">Zahrievanie senzora</string>
+    <string name="warmup_notice">Označiť prvé hodnoty</string>
+    <string name="warmup_description">Prvé hodnoty môžu kolísať. Glucy ich zobrazuje a posiela upozornenia ako zvyčajne.</string>
+    <string name="warmup_light">Krátke</string>
+    <string name="warmup_balanced">Vyvážené</string>
+    <string name="warmup_full">Úplné</string>
+    <string name="warmup_vendor">Podľa výrobcu</string>
+    <string name="warmup_light_detail">%1$d–%2$d min · Počkať, kým odznie počiatočný výkyv.</string>
+    <string name="warmup_balanced_detail">%1$d–%2$d min · Počkať na stabilnú sériu hodnôt s nízkym šumom.</string>
+    <string name="warmup_full_detail">%1$d–%2$d min · Počkať, kým bude šum veľmi nízky.</string>
+    <string name="warmup_vendor_detail">Použiť čas zahrievania pre daný model senzora.</string>
+    <string name="warmup_skip">Preskočiť zahrievanie</string>
 </resources>

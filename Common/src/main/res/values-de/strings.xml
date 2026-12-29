@@ -3956,4 +3956,16 @@ Durch Drücken von „OK“ wird eine Verbindung auf diesem Telefon hergestellt 
     <string name="health_connect_import_resting_heart_rate_desc">Ruhepuls-Marker und Blutdruck-Puls anzeigen</string>
     <string name="health_connect_resting_heart_rate_permission_needed">Ruhepuls-Zugriff in Health Connect erlauben</string>
     <string name="resting_heart_rate_tooltip_value">Ruhepuls %1$d bpm</string>
+    <string name="warmup_title">Sensoraufwärmphase</string>
+    <string name="warmup_notice">Erste Messwerte kennzeichnen</string>
+    <string name="warmup_description">Anfangs können die Werte schwanken. Glucy zeigt sie wie gewohnt an und gibt weiterhin Alarme aus.</string>
+    <string name="warmup_light">Kurz</string>
+    <string name="warmup_balanced">Ausgewogen</string>
+    <string name="warmup_full">Vollständig</string>
+    <string name="warmup_vendor">Herstellervorgabe</string>
+    <string name="warmup_light_detail">%1$d–%2$d Min. · Den ersten Ausschlag abwarten.</string>
+    <string name="warmup_balanced_detail">%1$d–%2$d Min. · Auf eine stabile Messreihe mit wenig Rauschen warten.</string>
+    <string name="warmup_full_detail">%1$d–%2$d Min. · Warten, bis das Rauschen sehr gering ist.</string>
+    <string name="warmup_vendor_detail">Die Aufwärmzeit für das jeweilige Sensormodell verwenden.</string>
+    <string name="warmup_skip">Aufwärmen überspringen</string>
 </resources>

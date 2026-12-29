@@ -4172,4 +4172,16 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="health_connect_import_resting_heart_rate_desc">Show resting heart rate markers and blood pressure pulse</string>
     <string name="health_connect_resting_heart_rate_permission_needed">Allow resting heart rate access in Health Connect</string>
     <string name="resting_heart_rate_tooltip_value">Resting %1$d bpm</string>
+    <string name="warmup_title">Sensor warm-up</string>
+    <string name="warmup_notice">Flag early readings</string>
+    <string name="warmup_description">Early readings may vary. Glucy still shows readings and sends alerts as usual.</string>
+    <string name="warmup_light">Light</string>
+    <string name="warmup_balanced">Balanced</string>
+    <string name="warmup_full">Full</string>
+    <string name="warmup_vendor">Vendor default</string>
+    <string name="warmup_light_detail">%1$d–%2$d min · Wait for the initial jump to pass.</string>
+    <string name="warmup_balanced_detail">%1$d–%2$d min · Wait for a steady series with little noise.</string>
+    <string name="warmup_full_detail">%1$d–%2$d min · Wait for very low noise.</string>
+    <string name="warmup_vendor_detail">Use the warm-up time for the sensor model.</string>
+    <string name="warmup_skip">Skip warm-up</string>
 </resources>

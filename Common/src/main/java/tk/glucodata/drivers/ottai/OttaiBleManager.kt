@@ -5864,6 +5864,7 @@ class OttaiBleManager(
         return OttaiCurrentSnapshot(lastGlucoseAtMs, displayValue, lastRawCurrent, Float.NaN, SENSOR_GEN)
     }
 
+    override val vendorWarmupMs: Long get() = materials.preheatPeriodMs
     override fun getStartTimeMs(): Long = effectiveActiveTimeMs()
     // Rated/"official" end = activation + the cloud-reported rated lifetime (activeExpireTime ms;
     // ~14d for these units), falling back to the local default. Uses the effective activation so a

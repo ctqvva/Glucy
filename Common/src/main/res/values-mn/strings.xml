@@ -3944,4 +3944,16 @@ OK дарснаар энэ утсан дээр холболт үүсч, өөр A
     <string name="health_connect_import_resting_heart_rate_desc">Амрах үеийн пульсийн тэмдэг ба даралтын пульс харуулах</string>
     <string name="health_connect_resting_heart_rate_permission_needed">Health Connect-д амрах үеийн пульсийн хандалтыг зөвшөөрнө үү</string>
     <string name="resting_heart_rate_tooltip_value">Амрах %1$d уд/мин</string>
+    <string name="warmup_title">Мэдрэгч халаах</string>
+    <string name="warmup_notice">Эхний заалтуудыг тэмдэглэх</string>
+    <string name="warmup_description">Эхний заалтууд хэлбэлзэж болно. Glucy заалтуудыг харуулж, дохиоллыг хэвийн илгээнэ.</string>
+    <string name="warmup_light">Богино</string>
+    <string name="warmup_balanced">Тэнцвэртэй</string>
+    <string name="warmup_full">Бүрэн</string>
+    <string name="warmup_vendor">Үйлдвэрлэгчийн тохиргоо</string>
+    <string name="warmup_light_detail">%1$d–%2$d мин · Эхний огцом өөрчлөлт намжихыг хүлээнэ.</string>
+    <string name="warmup_balanced_detail">%1$d–%2$d мин · Шуугиан багатай тогтвортой заалтууд дараалан гарахыг хүлээнэ.</string>
+    <string name="warmup_full_detail">%1$d–%2$d мин · Шуугиан маш бага болтол хүлээнэ.</string>
+    <string name="warmup_vendor_detail">Мэдрэгчийн загварт заасан халаах хугацааг ашиглана.</string>
+    <string name="warmup_skip">Халаалтыг алгасах</string>
 </resources>

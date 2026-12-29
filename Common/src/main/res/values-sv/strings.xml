@@ -3843,4 +3843,16 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="health_connect_import_resting_heart_rate_desc">Visa markörer för vilopuls och blodtryckspuls</string>
     <string name="health_connect_resting_heart_rate_permission_needed">Tillåt åtkomst till vilopuls i Health Connect</string>
     <string name="resting_heart_rate_tooltip_value">Vilopuls %1$d bpm</string>
+    <string name="warmup_title">Sensoruppvärmning</string>
+    <string name="warmup_notice">Markera de första värdena</string>
+    <string name="warmup_description">De första värdena kan variera. Glucy visar dem och skickar larm som vanligt.</string>
+    <string name="warmup_light">Kort</string>
+    <string name="warmup_balanced">Balanserad</string>
+    <string name="warmup_full">Fullständig</string>
+    <string name="warmup_vendor">Tillverkarens standard</string>
+    <string name="warmup_light_detail">%1$d–%2$d min · Vänta tills den första svängningen har gått över.</string>
+    <string name="warmup_balanced_detail">%1$d–%2$d min · Vänta på en stabil följd av värden med lite brus.</string>
+    <string name="warmup_full_detail">%1$d–%2$d min · Vänta tills bruset är mycket lågt.</string>
+    <string name="warmup_vendor_detail">Använd uppvärmningstiden för sensormodellen.</string>
+    <string name="warmup_skip">Hoppa över uppvärmning</string>
 </resources>

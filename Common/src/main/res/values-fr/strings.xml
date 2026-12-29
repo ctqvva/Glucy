@@ -3850,4 +3850,16 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="health_connect_import_resting_heart_rate_desc">Afficher les marqueurs de pouls au repos et de tension</string>
     <string name="health_connect_resting_heart_rate_permission_needed">Autorisez la fréquence au repos dans Santé Connect</string>
     <string name="resting_heart_rate_tooltip_value">Repos %1$d bpm</string>
+    <string name="warmup_title">Préchauffage du capteur</string>
+    <string name="warmup_notice">Signaler les premières mesures</string>
+    <string name="warmup_description">Les premières mesures peuvent varier. Glucy les affiche et émet les alertes comme d’habitude.</string>
+    <string name="warmup_light">Léger</string>
+    <string name="warmup_balanced">Équilibré</string>
+    <string name="warmup_full">Complet</string>
+    <string name="warmup_vendor">Réglage du fabricant</string>
+    <string name="warmup_light_detail">%1$d–%2$d min · Attendre la fin du pic initial.</string>
+    <string name="warmup_balanced_detail">%1$d–%2$d min · Attendre une série stable avec peu de bruit.</string>
+    <string name="warmup_full_detail">%1$d–%2$d min · Attendre que le bruit soit très faible.</string>
+    <string name="warmup_vendor_detail">Utiliser la durée de préchauffage prévue pour ce modèle de capteur.</string>
+    <string name="warmup_skip">Passer le préchauffage</string>
 </resources>

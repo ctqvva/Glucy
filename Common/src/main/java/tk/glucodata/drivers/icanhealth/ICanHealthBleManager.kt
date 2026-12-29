@@ -1125,6 +1125,7 @@ class ICanHealthBleManager(
             applyViewModeToNative()
         }
 
+    override val vendorWarmupMs: Long get() = warmupMinutes() * 60_000L
     override fun getStartTimeMs(): Long {
         if (sessionStartEpochMs > 0L) return sessionStartEpochMs
         if (sensorstartmsec > 0L) return sensorstartmsec

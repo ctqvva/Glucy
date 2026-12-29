@@ -3870,4 +3870,16 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="health_connect_import_resting_heart_rate_desc">Dinlenme nabzı işaretlerini ve tansiyon nabzını göster</string>
     <string name="health_connect_resting_heart_rate_permission_needed">Health Connect\'te dinlenme nabzı erişimine izin verin</string>
     <string name="resting_heart_rate_tooltip_value">Dinlenme %1$d bpm</string>
+    <string name="warmup_title">Sensör ısınması</string>
+    <string name="warmup_notice">İlk ölçümleri işaretle</string>
+    <string name="warmup_description">İlk ölçümler dalgalanabilir. Glucy ölçümleri her zamanki gibi gösterir ve uyarı gönderir.</string>
+    <string name="warmup_light">Hafif</string>
+    <string name="warmup_balanced">Dengeli</string>
+    <string name="warmup_full">Tam</string>
+    <string name="warmup_vendor">Üretici ayarı</string>
+    <string name="warmup_light_detail">%1$d–%2$d dk · İlk dalgalanmanın geçmesini bekle.</string>
+    <string name="warmup_balanced_detail">%1$d–%2$d dk · Gürültüsü düşük, kararlı bir ölçüm dizisi bekle.</string>
+    <string name="warmup_full_detail">%1$d–%2$d dk · Gürültünün çok azalmasını bekle.</string>
+    <string name="warmup_vendor_detail">Sensör modeli için belirtilen ısınma süresini kullan.</string>
+    <string name="warmup_skip">Isınmayı atla</string>
 </resources>

@@ -3904,4 +3904,16 @@
     <string name="health_connect_import_resting_heart_rate_desc">Pokazuj znaczniki tętna spoczynkowego i tętno z ciśnieniomierza</string>
     <string name="health_connect_resting_heart_rate_permission_needed">Zezwól na dostęp do tętna spoczynkowego w Health Connect</string>
     <string name="resting_heart_rate_tooltip_value">Spoczynkowe %1$d bpm</string>
+    <string name="warmup_title">Rozgrzewanie sensora</string>
+    <string name="warmup_notice">Oznaczaj pierwsze odczyty</string>
+    <string name="warmup_description">Pierwsze odczyty mogą się wahać. Glucy wyświetla je i wysyła alerty jak zwykle.</string>
+    <string name="warmup_light">Krótkie</string>
+    <string name="warmup_balanced">Zrównoważone</string>
+    <string name="warmup_full">Pełne</string>
+    <string name="warmup_vendor">Według producenta</string>
+    <string name="warmup_light_detail">%1$d–%2$d min · Poczekaj, aż minie początkowy skok.</string>
+    <string name="warmup_balanced_detail">%1$d–%2$d min · Poczekaj na stabilną serię odczytów z niewielkim szumem.</string>
+    <string name="warmup_full_detail">%1$d–%2$d min · Poczekaj, aż szum będzie bardzo niski.</string>
+    <string name="warmup_vendor_detail">Użyj czasu rozgrzewania przewidzianego dla danego modelu sensora.</string>
+    <string name="warmup_skip">Pomiń rozgrzewanie</string>
 </resources>

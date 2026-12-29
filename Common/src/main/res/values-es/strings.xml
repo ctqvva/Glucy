@@ -4111,4 +4111,16 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
     <string name="health_connect_import_resting_heart_rate_desc">Mostrar marcadores de pulso en reposo y pulso de presión arterial</string>
     <string name="health_connect_resting_heart_rate_permission_needed">Permite el acceso a frecuencia en reposo en Health Connect</string>
     <string name="resting_heart_rate_tooltip_value">En reposo %1$d lpm</string>
+    <string name="warmup_title">Calentamiento del sensor</string>
+    <string name="warmup_notice">Marcar las primeras lecturas</string>
+    <string name="warmup_description">Las primeras lecturas pueden variar. Glucy las muestra y envía alertas como de costumbre.</string>
+    <string name="warmup_light">Ligero</string>
+    <string name="warmup_balanced">Equilibrado</string>
+    <string name="warmup_full">Completo</string>
+    <string name="warmup_vendor">Según el fabricante</string>
+    <string name="warmup_light_detail">%1$d–%2$d min · Esperar a que pase el salto inicial.</string>
+    <string name="warmup_balanced_detail">%1$d–%2$d min · Esperar una serie estable con poco ruido.</string>
+    <string name="warmup_full_detail">%1$d–%2$d min · Esperar hasta que el ruido sea muy bajo.</string>
+    <string name="warmup_vendor_detail">Usar el tiempo de calentamiento previsto para el modelo de sensor.</string>
+    <string name="warmup_skip">Omitir calentamiento</string>
 </resources>

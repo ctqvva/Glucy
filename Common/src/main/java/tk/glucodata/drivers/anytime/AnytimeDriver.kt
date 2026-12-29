@@ -118,6 +118,7 @@ interface AnytimeDriver : ManagedBluetoothSensorDriver, ManagedSensorMaintenance
             detailedStatus = detailedStatus,
             subtitleStatus = detailedStatus.ifBlank { passiveStatus },
             showConnectionStatusInDetails = true,
+            vendorWarmupMs = vendorWarmupMs,
             startTimeMs = runCatching { getStartTimeMs() }.getOrDefault(0L),
             officialEndMs = runCatching { getOfficialEndMs() }.getOrDefault(0L),
             expectedEndMs = runCatching { getExpectedEndMs() }.getOrDefault(0L),
@@ -162,6 +163,7 @@ interface AnytimeDriver : ManagedBluetoothSensorDriver, ManagedSensorMaintenance
         )
     }
 
+    val vendorWarmupMs: Long get() = 0L
     fun getStartTimeMs(): Long
     fun getOfficialEndMs(): Long
     fun getExpectedEndMs(): Long
