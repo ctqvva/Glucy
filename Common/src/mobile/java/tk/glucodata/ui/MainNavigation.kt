@@ -1051,6 +1051,9 @@ fun MainApp(themeMode: ThemeMode, onThemeChanged: (ThemeMode) -> Unit) {
                 .first()
             tk.glucodata.data.PreviousSensors.updateLastKnownAvailable(available)
         }
+        runCatching {
+            warmCgmReadinessSnapshot(context)
+        }
     }
 
     BackHandler(enabled = currentRoute == "dashboard") {
