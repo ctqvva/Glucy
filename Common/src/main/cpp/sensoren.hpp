@@ -1934,7 +1934,7 @@ public:
   // 0: a transport failure, 1: prepared exact authority/profile, 2: do not
   // advance this lane's cursor. A later local reading can retry it.
   int prepareWearCloneLane(crypt_t *pass, Connect *connect, int index,
-                           SensorGlucoseData *hist) {
+                           SensorGlucoseData *hist, std::string *preparedProfile = nullptr) {
 #ifdef WEAROS
     const auto *reading = hist->lastValidStream();
     const char *serial = shortsensorname_chars(index);
@@ -1954,12 +1954,28 @@ public:
       return 0;
     // Recheck after a potentially slow connection/profile write. A completed
     // handback cannot start a new source transfer.
-    const auto *current = hist->lastValidStream();
-    return current && hist->hasWearCloneLocalCommit(current->t) &&
-                   javaMaySendWearCloneLane(serial, current->t) &&
-                   javaExportCalibrationProfile(serial) == profile ? 1 : 2;
+    if (!wearCloneLaneStillAllowed(index, hist, profile))
+      return 2;
+    if (preparedProfile) *preparedProfile = profile;
+    return 1;
 #else
     return 2;
+#endif
+  }
+
+  bool wearCloneLaneStillAllowed(int index, SensorGlucoseData *hist,
+                                 const std::string &profile) {
+#ifdef WEAROS
+    const auto *current = hist->lastValidStream();
+    const auto *serial = shortsensorname_chars(index);
+    extern bool javaMaySendWearCloneLane(const char *, long long);
+    extern std::string javaExportCalibrationProfile(const char *);
+    return current && serial && *serial &&
+           hist->hasWearCloneLocalCommit(current->t) &&
+           javaMaySendWearCloneLane(serial, current->t) &&
+           javaExportCalibrationProfile(serial) == profile;
+#else
+    return false;
 #endif
   }
 
@@ -2032,19 +2048,23 @@ public:
           newfirst = i;
         }
 
+        std::string sourceProfile;
         if (wearCloneSource) {
-          const int prepared = prepareWearCloneLane(pass, connect, i, hist);
+          const int prepared = prepareWearCloneLane(pass, connect, i, hist, &sourceProfile);
           if (!prepared) return 0;
           if (prepared == 2) {
             hist->getinfo()->update[ind].sendstreaming = true;
             continue;
           }
         }
-        if (wearCloneSource) sharedSlots.push_back(i);
         if (upstream) {
           const int resstream = wearCloneSource
-              ? hist->updatestreamWearClone(pass, connect, ind, i, 0)
+              ? hist->updatestreamWearClone(pass, connect, ind, i, 0, sourceProfile)
               : hist->updatestream(pass, connect, ind, i, 0);
+          if (resstream < 0) {
+            hist->getinfo()->update[ind].sendstreaming = true;
+            continue;
+          }
           switch (resstream) {
           case 0:
             return did & 0x4;
@@ -2056,7 +2076,7 @@ public:
             lastlast = i;
 #endif
           did |= resstream;
-          if (hist->isSibionics()) {
+          if (!wearCloneSource && hist->isSibionics()) {
             int jsonres = hist->sendSibionicsState(pass, connect,
                                                    ind); // TODO send less often
             if (!jsonres) {
@@ -2066,6 +2086,11 @@ public:
           }
         }
 
+        if (wearCloneSource && !wearCloneLaneStillAllowed(i, hist, sourceProfile)) {
+          hist->getinfo()->update[ind].sendstreaming = true;
+          continue;
+        }
+        if (wearCloneSource) sharedSlots.push_back(i);
         if (upscan) {
           const int resscan =
               hist->updatescan(pass, connect, ind, i, i >= startupdate, upstream);
@@ -2191,12 +2216,17 @@ public:
         alignMirrorRemoteBase(hist, i);
         if (hist->error())
           continue;
+        std::string sourceProfile;
         if (wearCloneSource) {
-          const int prepared = prepareWearCloneLane(pass, connect, i, hist);
+          const int prepared = prepareWearCloneLane(pass, connect, i, hist, &sourceProfile);
           if (!prepared) return 0;
-          if (prepared == 2) continue;
+          if (prepared == 2 || !wearCloneLaneStillAllowed(i, hist, sourceProfile))
+            continue;
         }
-        int subdid = (hist->*proc)(pass, connect, ind, i, otheralso);
+        int subdid = wearCloneSource && proc == &SensorGlucoseData::updatestream
+            ? hist->updatestreamWearClone(pass, connect, ind, i, otheralso, sourceProfile)
+            : (hist->*proc)(pass, connect, ind, i, otheralso);
+        if (subdid < 0) continue;
         if (!subdid)
           return 0;
         did |= subdid;
@@ -2216,8 +2246,7 @@ public:
                     int &firstsensor, int scanalso, bool wearCloneSource = false) {
     LOGGER("updatestreams sock=%d ind=%d\n", connect->getSenderIdent(), ind);
     int res = update(pass, connect, ind, firstsensor, scanalso,
-                     wearCloneSource ? &SensorGlucoseData::updatestreamWearClone
-                                  : &SensorGlucoseData::updatestream, wearCloneSource);
+                     &SensorGlucoseData::updatestream, wearCloneSource);
 
     return res;
   }

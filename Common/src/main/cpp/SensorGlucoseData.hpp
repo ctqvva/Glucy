@@ -2201,6 +2201,9 @@ uint32_t getlastpolltime() const {
 
   bool savepoll(time_t tim, int id, int glu, int trend, float change,
                 int raw = 0) {
+#ifdef WEAROS
+    const std::lock_guard<std::recursive_mutex> writing(pollWriteMutex());
+#endif
     if (pollcount()) {
       int count = pollcount() - 1;
       int previd = polls[count].id;
@@ -2229,6 +2232,9 @@ uint32_t getlastpolltime() const {
 
   bool savestreamonly(time_t tim, int id, int glu, int trend, float change,
                       int raw = 0, uint16_t temp = 0) {
+#ifdef WEAROS
+    const std::lock_guard<std::recursive_mutex> writing(pollWriteMutex());
+#endif
     if (pollcount()) {
       const int prev = pollcount() - 1;
       if (polls[prev].id >= id)
@@ -2240,6 +2246,9 @@ uint32_t getlastpolltime() const {
 
   void savestream(time_t tim, int id, int glu, int trend, float change,
                   int raw = 0, uint16_t temp = 0) {
+#ifdef WEAROS
+    const std::lock_guard<std::recursive_mutex> writing(pollWriteMutex());
+#endif
     if (isInResetMode()) {
       // In reset mode, use special insert logic that doesn't corrupt history
       saveStreamAgain(tim, id, glu, trend, change, raw, temp);
@@ -2252,6 +2261,9 @@ uint32_t getlastpolltime() const {
 
   bool saveStreamAgain(time_t tim, int id, int glu, int trend, float change,
                        int raw = 0, uint16_t temp = 0) {
+#ifdef WEAROS
+    const std::lock_guard<std::recursive_mutex> writing(pollWriteMutex());
+#endif
     auto *info = getinfo();
     const size_t capacity = pollStorageCapacity();
     if (!info || capacity == 0)
@@ -2293,6 +2305,9 @@ uint32_t getlastpolltime() const {
   bool saveglucosedata(Mmap<ScanData> &streamscans, uint32_t &count, time_t tim,
                        int id, int glu, int trend, float change, int raw = 0,
                        uint16_t temp = 0) {
+#ifdef WEAROS
+    const std::lock_guard<std::recursive_mutex> writing(pollWriteMutex());
+#endif
     const size_t capacity =
         &streamscans == &polls ? pollStorageCapacity() : streamscans.size();
     if (count >= capacity) {
@@ -3259,14 +3274,15 @@ public:
 
   int updatestream(crypt_t *pass, Connect *connect, int ind, int sensindex,
                    int sendscan) {
-    return updatestreamInternal(pass, connect, ind, sensindex, sendscan, false);
+    return updatestreamInternal(pass, connect, ind, sensindex, sendscan, nullptr);
   }
   int updatestreamWearClone(crypt_t *pass, Connect *connect, int ind,
-                             int sensindex, int sendscan) {
-    return updatestreamInternal(pass, connect, ind, sensindex, sendscan, true);
+                             int sensindex, int sendscan, const std::string &profile) {
+    return updatestreamInternal(pass, connect, ind, sensindex, sendscan, &profile);
   }
   int updatestreamInternal(crypt_t *pass, Connect *connect, int ind,
-                           int sensindex, int sendscan, bool wearSource) {
+                           int sensindex, int sendscan, const std::string *sourceProfile) {
+    const bool wearSource = sourceProfile != nullptr;
     getinfo()->update[ind].changedstreamstart = false;
     int streamstart = getinfo()->update[ind].streamstart;
     LOGGER(
@@ -3292,19 +3308,21 @@ public:
       if (wearSource && !snapshot.capture(polls.data(), rawpolls.data(),
                                            temppolls.data(), streamstart, streamend,
                                            [this](uint32_t t) { return hasWearCloneLocalCommit(t); }))
-        return 2;
+        return -1;
     }
 #ifdef WEAROS
     if (wearSource) {
       extern bool javaMaySendWearCloneLane(const char *, long long);
-      // The copied terminal must still be the local accepted source when
-      // starting transmission. No peer/native append can grow this snapshot.
+      extern std::string javaExportCalibrationProfile(const char *);
+      // The copied terminal and the exact forwarded profile must still
+      // authorize this transfer. -1 is a deferred lane, not "unchanged".
       if (!hasWearCloneLocalCommit(snapshot.terminal) ||
-          !javaMaySendWearCloneLane(shortsensorname()->data(), snapshot.terminal))
-        return 2;
+          !javaMaySendWearCloneLane(shortsensorname()->data(), snapshot.terminal) ||
+          javaExportCalibrationProfile(shortsensorname()->data()) != *sourceProfile)
+        return -1;
     }
 #else
-    if (wearSource) return 2;
+    if (wearSource) return -1;
 #endif
     if (streamstart < streamend) {
       const struct ScanData *startstreambuf = polls.data();

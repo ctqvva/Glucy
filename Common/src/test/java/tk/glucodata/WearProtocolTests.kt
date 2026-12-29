@@ -34,6 +34,10 @@ class WearProtocolTests {
         assertTrue(MessageSender.calibrationDataFor("old", legacy, extended).contentEquals(legacy))
         assertTrue(MessageSender.calibrationDataFor("new", legacy, extended).contentEquals(extended))
         assertTrue(MessageSender.calibrationDataFor("new", legacy, null).contentEquals(legacy))
+        WearProtocol.forgetBareV1(setOf("new"))
+        assertTrue(MessageSender.calibrationDataFor("new", legacy, extended).contentEquals(legacy))
+        WearProtocol.onPeerVersionReport(WearProtocol.handshake(), "new")
+        assertTrue(MessageSender.calibrationDataFor("new", legacy, extended).contentEquals(extended))
         WearProtocol.onPeerVersionReport("v:1".toByteArray(), "new")
         assertTrue(MessageSender.calibrationDataFor("new", legacy, extended).contentEquals(legacy))
     }

@@ -109,7 +109,13 @@ int main() {
     connection.after = [] { profile = "new"; };
     assert(prepare(lane) == 2 && connection.writes == 3);
     connection.after = {};
-    assert(prepare(lane) == 1 && connection.writes == 4);
+    std::string exactProfile;
+    assert(sender.prepareWearCloneLane(nullptr, &connection, 0, &lane, &exactProfile) == 1 &&
+           connection.writes == 4);
+    assert(exactProfile == "new");
+    profile = "changed";
+    assert(!sender.wearCloneLaneStillAllowed(0, &lane, exactProfile));
+    profile = "new";
     connection.ok = false;
     assert(prepare(lane) == 0 && connection.writes == 5);
     connection.ok = true; profile = "";
@@ -144,4 +150,4 @@ with tempfile.TemporaryDirectory() as temp:
     subprocess.run([os.environ.get("CXX", "c++"), "-std=c++20", "-DWEAROS",
                     "-I", str(CPP), str(src), "-o", str(out)], check=True)
     subprocess.run([str(out)], check=True)
-print("Wear Clone host role, commit, peer, handback, profile and transport checks passed")
+print("Wear Clone host role, exact commit, handback, calibration, sparse roster and immutable capture checks passed")
