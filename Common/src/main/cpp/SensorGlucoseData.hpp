@@ -3330,6 +3330,75 @@ public:
     return 2;
   }
 
+  // WCS-only preflight of each pending clinical wire range.
+  // Never infer that a positive low history word is absent because legacy
+  // Glucose::valid() excludes it: oldsendhistory copies the bytes anyway.
+  bool wearCloneLegacyLaneSafe(int ind, bool stream, bool scan,
+                               int streamHistoryMode = 0, bool scanWithStream = false) {
+    const std::lock_guard<std::recursive_mutex> reading(pollWriteMutex());
+    const auto &cursor = getinfo()->update[ind];
+    const int count = pollcount();
+    const bool precise = stream && wearSyncedPrecision.openExisting(getsensordir());
+    const int pollStart = stream ? std::min<uint32_t>(cursor.streamstart, count) : count;
+    for (int i = pollStart; i < count; ++i) {
+      const auto &point = polls.data()[i];
+      uint16_t verified = 0;
+      if (precise) {
+        const auto entry = wearSyncedPrecision.readSlot(i);
+        if (WearSyncedPrecision::matchesAuto(entry, point.t, point.getmgdL()))
+          verified = entry.autoMgdl10;
+      }
+      if (!wearCloneLegacyStockAllowed(point.getmgdL(), verified)) return false;
+    }
+    const int scansEnd = scancount();
+    if (scansEnd < 0 || static_cast<size_t>(scansEnd) > scans.size()) return false;
+    const int scanStart = scan ? std::min<uint32_t>(cursor.scanstart, scansEnd) : scansEnd;
+    for (int i = scanStart; i < scansEnd; ++i)
+      if (!wearCloneLegacyStockAllowed(scans.data()[i].getmgdL())) return false;
+    // Mirror the actual sender paths; do not indefinitely block a lane
+    // because an alternate history cursor refers to rows that this pass
+    // would never transmit (e.g. scan-only managed metadata paths).
+    int histEnd = 0;
+    if (stream) {
+      if (streamHistoryMode) histEnd = getStreamendhistory();
+      if (isLibre3() || isDexcom() || isAir())
+        histEnd = std::max(histEnd, getScanendhistory());
+    }
+    if (scan && !isDexcom() && !isSibionics() && !isAccuChek() && !isAir() && !isLibre3())
+      histEnd = std::max(histEnd, scanWithStream ? getAllendhistory() : getScanendhistory());
+    // Alternate history senders can copy the end slot as well.
+    if (histEnd > 0 && cursor.histstart < static_cast<uint32_t>(histEnd)) {
+      if (histEnd >= maxpos() || getelsize() <= 0) return false;
+      constexpr size_t stockOffset = offsetof(Glucose, glu) + sizeof(uint16_t);
+      const size_t stride = getelsize();
+      if (stride < stockOffset + sizeof(uint16_t) ||
+          static_cast<size_t>(histEnd + 1) > historydata.size() / stride) return false;
+      const int historyStart = cursor.histstart > 0 ? cursor.histstart - 1 : 0;
+      for (int i = historyStart; i <= histEnd; ++i) {
+        uint16_t stock10 = 0;
+        memcpy(&stock10, elstart(i) + stockOffset, sizeof(stock10));
+        if (!wearCloneLegacyHistoryStockAllowed(stock10)) return false;
+      }
+    }
+    return true;
+  }
+
+  // Capture exact history bytes before a WCS send. No lock over transport;
+  // inspect the owned copy which will actually be passed to senddata.
+  bool captureWearCloneHistory(int start, int end, std::vector<uint8_t> &copy) {
+    constexpr size_t stockOffset = offsetof(Glucose, glu) + sizeof(uint16_t);
+    const int stride = getelsize();
+    if (start < 0 || end < start || stride < static_cast<int>(stockOffset + sizeof(uint16_t)) ||
+        static_cast<size_t>(end) > historydata.size() / stride) return false;
+    copy.assign(elstart(start), elstart(start) + static_cast<size_t>(end - start) * stride);
+    for (size_t pos = 0; pos < copy.size(); pos += stride) {
+      uint16_t stock10 = 0;
+      memcpy(&stock10, copy.data() + pos + stockOffset, sizeof(stock10));
+      if (!wearCloneLegacyHistoryStockAllowed(stock10)) return false;
+    }
+    return true;
+  }
+
   int updatestream(crypt_t *pass, Connect *connect, int ind, int sensindex,
                    int sendscan) {
     return updatestreamInternal(pass, connect, ind, sensindex, sendscan, nullptr);
@@ -3361,7 +3430,10 @@ public:
     {
       std::unique_lock<std::recursive_mutex> writing(pollWriteMutex(),
                                                       std::defer_lock);
-      if (wearSource) writing.lock();
+      if (wearSource) {
+        writing.lock();
+        if (!wearCloneLegacyLaneSafe(ind, true, false, sendscan)) return -1;
+      }
       memcpy(&pollinfo, meminfo.data() + off, len);
       streamend = std::min<int>(pollinfo.pollcount, pollStorageCapacity());
       if (wearSource && !snapshot.capture(polls.data(), rawpolls.data(),
@@ -3439,8 +3511,10 @@ public:
       case 1: {
         memcpy(&endinfo, &getinfo()->endStreamhistory, sizeof(endinfo));
         int res = newsendhistory(pass, connect, ind, sensindex, true,
-                                 endinfo.endStreamhistory);
+                                 endinfo.endStreamhistory, wearSource);
         switch (res) {
+        case -1:
+          return -1;
         case 0:
           return 0;
         case 1: {
@@ -3455,8 +3529,10 @@ public:
       case 2: {
         memcpy(&endinfo, &getinfo()->endStreamhistory, sizeof(endinfo));
         int res = oldsendhistory(pass, connect, ind, sensindex, false,
-                                 endinfo.endStreamhistory);
+                                 endinfo.endStreamhistory, wearSource);
         switch (res) {
+        case -1:
+          return -1;
         case 0:
           return 0;
         case 1: {
@@ -3552,6 +3628,11 @@ public:
         getinfo()->update[ind].siStream = true;
       }
 
+      if (wearSource && (isLibre3() || isDexcom() || isAir())) {
+        const int checked = oldsendhistory(pass, connect, ind, sensindex, true,
+                                           getScanendhistory(), true);
+        if (checked <= 0) return checked;
+      }
       if (!getinfo()->update[ind].changedstreamstart) {
         LOGGER("streamstart=%d\n", streamend);
         getinfo()->update[ind].streamstart = streamend;
@@ -3561,7 +3642,7 @@ public:
       }
       if (sendhiststart)
         getinfo()->update[ind].sendhiststart = false;
-      if (isLibre3() || isDexcom() || isAir()) {
+      if (!wearSource && (isLibre3() || isDexcom() || isAir())) {
         int endhistory = getScanendhistory();
         if (oldsendhistory(pass, connect, ind, sensindex, true, endhistory))
           return 1;
@@ -3589,13 +3670,13 @@ private:
                       uint32_t histstart, uint32_t endhistory);
   // int sendhistory(crypt_t *pass,int sock,int ind,int sendindex,bool) ;
   int oldsendhistory(crypt_t *pass, Connect *connect, int ind, int sensorindex,
-                     bool sendinfo, int histend);
+                     bool sendinfo, int histend, bool wearSource = false);
   int newsendhistory(crypt_t *pass, Connect *connect, int ind, int sensorindex,
-                     bool sendStream, int histend);
+                     bool sendStream, int histend, bool wearSource = false);
 
 public:
   int updatescan(crypt_t *pass, Connect *connect, int ind, int sensorindex, bool,
-                 int sendstream);
+                 int sendstream, bool wearSource = false);
   int updatescanalg(crypt_t *pass, Connect *connect, int ind, int sensorindex,
                     int alsostream) {
     return updatescan(pass, connect, ind, sensorindex, false, alsostream) & 3;

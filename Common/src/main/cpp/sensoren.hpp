@@ -1942,11 +1942,14 @@ public:
   // 0: a transport failure, 1: prepared exact authority/profile, 2: do not
   // advance this lane's cursor. A later local reading can retry it.
   int prepareWearCloneLane(crypt_t *pass, Connect *connect, int index,
-                           SensorGlucoseData *hist, std::string *preparedProfile = nullptr) {
+                           SensorGlucoseData *hist, int ind, bool stream, bool scan,
+                           int streamHistoryMode, bool scanWithStream,
+                           std::string *preparedProfile = nullptr) {
 #ifdef WEAROS
     const auto *reading = hist->lastValidStream();
     const char *serial = shortsensorname_chars(index);
-    if (!reading || !serial || !*serial || !hist->wearCloneCommitSource(reading->t))
+    if (!reading || !serial || !*serial || !hist->wearCloneLegacyLaneSafe(ind, stream, scan, streamHistoryMode, scanWithStream) ||
+        !hist->wearCloneCommitSource(reading->t))
       return 2;
     extern bool javaMaySendWearCloneLane(const char *, long long, int);
     if (!javaMaySendWearCloneLane(serial, reading->t, hist->wearCloneCommitSource(reading->t)))
@@ -1962,7 +1965,8 @@ public:
       return 0;
     // Recheck after a potentially slow connection/profile write. A completed
     // handback cannot start a new source transfer.
-    if (!wearCloneLaneStillAllowed(index, hist, profile))
+    if (!wearCloneLaneStillAllowed(index, hist, profile, ind, stream, scan,
+                                   streamHistoryMode, scanWithStream))
       return 2;
     if (preparedProfile) *preparedProfile = profile;
     return 1;
@@ -1972,13 +1976,14 @@ public:
   }
 
   bool wearCloneLaneStillAllowed(int index, SensorGlucoseData *hist,
-                                 const std::string &profile) {
+                                 const std::string &profile, int ind, bool stream, bool scan,
+                                 int streamHistoryMode, bool scanWithStream) {
 #ifdef WEAROS
     const auto *current = hist->lastValidStream();
     const auto *serial = shortsensorname_chars(index);
     extern bool javaMaySendWearCloneLane(const char *, long long, int);
     extern std::string javaExportCalibrationProfile(const char *);
-    return current && serial && *serial &&
+    return current && serial && *serial && hist->wearCloneLegacyLaneSafe(ind, stream, scan, streamHistoryMode, scanWithStream) &&
            hist->wearCloneCommitSource(current->t) &&
            javaMaySendWearCloneLane(serial, current->t, hist->wearCloneCommitSource(current->t)) &&
            javaExportCalibrationProfile(serial) == profile;
@@ -2059,7 +2064,7 @@ public:
 
         std::string sourceProfile;
         if (wearCloneSource) {
-          const int prepared = prepareWearCloneLane(pass, connect, i, hist, &sourceProfile);
+          const int prepared = prepareWearCloneLane(pass, connect, i, hist, ind, upstream, upscan, 0, upstream, &sourceProfile);
           if (!prepared) return 0;
           if (prepared == 2) {
             hist->getinfo()->update[ind].sendstreaming = true;
@@ -2099,15 +2104,18 @@ public:
           }
         }
 
-        if (wearCloneSource && !wearCloneLaneStillAllowed(i, hist, sourceProfile)) {
+        if (wearCloneSource && !wearCloneLaneStillAllowed(i, hist, sourceProfile, ind, upstream, upscan, 0, upstream)) {
           hist->getinfo()->update[ind].sendstreaming = true;
           continue;
         }
-        if (wearCloneSource) sharedSlots.push_back(i);
         if (upscan) {
           const int resscan =
-              hist->updatescan(pass, connect, ind, i, i >= startupdate, upstream);
+              hist->updatescan(pass, connect, ind, i, i >= startupdate, upstream,
+                               wearCloneSource);
           switch (resscan) {
+          case -1:
+            hist->getinfo()->update[ind].sendstreaming = true;
+            continue;
           case 0:
             return did & 0x4;
           case 5:
@@ -2120,6 +2128,7 @@ public:
           };
           did |= resscan;
         }
+        if (wearCloneSource) sharedSlots.push_back(i);
       } else {
         // A slot with no sensor behind it is a hole in the list, not a failed
         // transfer. Blank entries collect at the front of sensors.dat when
@@ -2239,9 +2248,9 @@ public:
           continue;
         std::string sourceProfile;
         if (wearCloneSource) {
-          const int prepared = prepareWearCloneLane(pass, connect, i, hist, &sourceProfile);
+          const int prepared = prepareWearCloneLane(pass, connect, i, hist, ind, streaming, !streaming, streaming ? otheralso : 0, !streaming && otheralso, &sourceProfile);
           if (!prepared) return 0;
-          if (prepared == 2 || !wearCloneLaneStillAllowed(i, hist, sourceProfile))
+          if (prepared == 2 || !wearCloneLaneStillAllowed(i, hist, sourceProfile, ind, streaming, !streaming, streaming ? otheralso : 0, !streaming && otheralso))
             continue;
         }
 #ifdef __ANDROID__
@@ -2250,8 +2259,10 @@ public:
           javaRefreshManagedPresentationLifecycle(getsensor(i)->name);
         }
 #endif
-        int subdid = wearCloneSource && streaming
-            ? hist->updatestreamWearClone(pass, connect, ind, i, otheralso, sourceProfile)
+        int subdid = wearCloneSource
+            ? (streaming
+                ? hist->updatestreamWearClone(pass, connect, ind, i, otheralso, sourceProfile)
+                : hist->updatescan(pass, connect, ind, i, false, otheralso, true))
             : (hist->*proc)(pass, connect, ind, i, otheralso);
         if (subdid < 0) continue;
         if (!subdid)
