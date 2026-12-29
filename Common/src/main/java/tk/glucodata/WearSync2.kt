@@ -488,6 +488,14 @@ object WearSync2 {
         return allCompleted
     }
 
+    private fun wireValue(mgdl: Float): Long = Math.round(mgdl * 10.0)
+
+    // Stored canonical mg/dL stock is not a calibrated display value. Bound only by the
+    // receiving native poll representation (ScanData::valid and WearSyncedPrecision):
+    // tenths below 5 round to the absent zero; 5520 and above are invalid native polls.
+    private fun isTransportableStock(value: Float): Boolean =
+        value.isFinite() && wireValue(value) in 5L..5519L
+
     private fun readTailPoints(serial: String, fromSec: Long, latestTimeMs: Long): List<GlucosePoint> =
         NotificationHistorySource.getRawHistory(fromSec * 1000L, serial)
             .filter { it.timestamp in 1L..latestTimeMs && GlucoseValuePlausibility.isPlausibleMgdl(it.value) }
@@ -601,7 +609,6 @@ object WearSync2 {
         // snap was not a measured fix: native storage still stores whole mg/dL,
         // so snapping to 1.80182 mg/dL steps changed the calibration input
         // without preserving that step after ingest.
-        fun wireValue(mgdl: Float): Long = Math.round(mgdl * 10.0)
         val triples = LongArray(points.size * 3)
         val sealedMgdl10 = if (includeSealedTrailer) IntArray(points.size) else null
         val sealedViewModes = if (includeSealedTrailer) ByteArray(points.size) else null
@@ -1344,6 +1351,7 @@ object WearSync2 {
             val mirrorNative = Applic.isWearable || !isLibre2NativeSensor(serial)
             var written = 0
             var endDecoded = false
+            var relayEndDecoded = false
             val stamps = LongArray(count)
             val values = FloatArray(count)
             val raws = FloatArray(count)
@@ -1354,7 +1362,11 @@ object WearSync2 {
                 val auto10 = buf.int
                 val raw10 = buf.int
                 if (t !in 1L..(Long.MAX_VALUE / 1000L) || auto10 <= 0) continue
-                if (i == count - 1) endDecoded = GlucoseValuePlausibility.isPlausibleMgdl(auto10 / 10f)
+                if (i == count - 1) {
+                    endDecoded = GlucoseValuePlausibility.isPlausibleMgdl(auto10 / 10f)
+                    // A companion relay forwards committed stock, not a resolved live exchange output.
+                    relayEndDecoded = isTransportableStock(auto10 / 10f)
+                }
                 val rawMgdl = if (raw10 > 0) raw10 / 10f else 0f
                 // Native multiplies its glucose argument by 10. Raw is plain mg/dL.
                 nativeSecs[written] = t
@@ -1391,7 +1403,7 @@ object WearSync2 {
                 final = final,
                 repair = repair,
                 acceptedLiveEnd = markedLive && nodeId != null && WearProtocol.supportsAutoReadingLease(nodeId),
-                freshDecodedEnd = endDecoded && written > 0 && isFreshWatchEnd(stamps[written - 1]),
+                freshDecodedEnd = relayEndDecoded && written > 0 && isFreshWatchEnd(stamps[written - 1]),
                 externalClone = CloneSensorRegistry.isCloneSensor(serial),
             )
             var nativeStored = 0

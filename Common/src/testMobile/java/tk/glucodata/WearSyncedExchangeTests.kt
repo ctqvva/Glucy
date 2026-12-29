@@ -255,6 +255,15 @@ class WearSyncedExchangeTests {
         assertEquals(4, NativeInputs.wakes.size)
     }
 
+    @Test fun lowStockWatchTailStillStoresHistoryWithoutChangingLiveExchangePolicy() {
+        receive(a, now - 60L to 144)
+        flush()
+        assertEquals(listOf(14.4f), stored(a).map { it.value })
+        assertTrue(events().isEmpty())
+        assertTrue(numdata.isEmpty())
+        assertNull(WearSync2.watchReadingArrivalMs(a, (now - 60L) * 1000L))
+    }
+
     @Test fun legacyPartialStaleFutureAndOwnEchoAreNotLiveEvenForTheSelectedPrimary() {
         receive(a, now - 720L to 1110) // delayed, still annotated
         receive(a, now - 240L to 1120, marker = false) // old peer or ordinary backfill
