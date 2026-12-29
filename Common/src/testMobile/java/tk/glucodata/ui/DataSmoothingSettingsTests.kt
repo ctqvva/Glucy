@@ -52,6 +52,22 @@ class DataSmoothingSettingsTests {
     }
 
     @Test
+    fun movingAverageShowsTheWindowValueAndRangeWithoutAMethodHeading() {
+        causal = false
+        targets = initial.copy(fewerSent = false)
+        show()
+        compose.onNodeWithText(app.getString(R.string.data_smoothing_method)).assertDoesNotExist()
+        compose.onNodeWithText(app.getString(R.string.data_smoothing_window_desc)).assertExists()
+        for (minutes in listOf(2, 3, 13)) {
+            compose.onNodeWithText(app.getString(R.string.minutes_short_format, minutes)).assertExists()
+        }
+        compose.onNodeWithText(app.getString(R.string.data_smoothing_causal_title)).performClick()
+        compose.onNodeWithText(app.getString(R.string.data_smoothing_method)).assertDoesNotExist()
+        compose.onNodeWithText(app.getString(R.string.data_smoothing_window_desc)).assertDoesNotExist()
+        compose.onNodeWithText(app.getString(R.string.data_smoothing_causal_desc)).assertExists()
+    }
+
+    @Test
     @Config(qualifiers = "ru-w360dp-h720dp-mdpi")
     fun switchingMethodsPreservesChartOnlySmoothingAndIndependentSentThinning() {
         show(minutes = 13)

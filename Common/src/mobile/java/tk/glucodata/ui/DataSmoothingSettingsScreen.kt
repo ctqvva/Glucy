@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import tk.glucodata.ui.util.ConnectedButtonGroup
@@ -26,6 +27,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -52,7 +55,6 @@ import tk.glucodata.ui.components.scrollsUnderTopBar
 import tk.glucodata.ui.components.CardPosition
 import tk.glucodata.ui.components.MasterSwitchCard
 import tk.glucodata.ui.components.SectionLabel
-import tk.glucodata.ui.components.SettingsControlsCard
 import tk.glucodata.ui.components.SettingsSlider
 import tk.glucodata.ui.components.SettingsSwitchItem
 import tk.glucodata.ui.components.settingsSearchAnchor
@@ -150,44 +152,110 @@ internal fun DataSmoothingSettingsContent(
 
             Column(modifier = Modifier.alpha(contentAlpha)) {
                 Spacer(Modifier.height(16.dp))
-                SettingsControlsCard(
-                    modifier = Modifier.settingsSearchAnchor(SettingsSearchAnchors.SMOOTHING_CAUSAL),
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                ) {
-                    Text(stringResource(R.string.data_smoothing_method), style = MaterialTheme.typography.titleMedium)
-                    ConnectedButtonGroup(
-                        options = listOf(false, true),
-                        selectedOption = causal,
-                        onOptionSelected = onCausalChange,
-                        label = {},
-                        labelText = { if (it) kalman else average },
-                        itemHeight = 48.dp,
-                        enabled = isEnabled,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                ConnectedButtonGroup(
+                    options = listOf(false, true),
+                    selectedOption = causal,
+                    onOptionSelected = onCausalChange,
+                    label = {},
+                    labelText = { if (it) kalman else average },
+                    itemHeight = 48.dp,
+                    enabled = isEnabled,
+                    modifier = Modifier.fillMaxWidth().settingsSearchAnchor(SettingsSearchAnchors.SMOOTHING_CAUSAL),
+                )
+                if (causal) {
                     Text(
-                        text = stringResource(
-                            if (causal) R.string.data_smoothing_causal_desc else R.string.data_smoothing_window_desc
-                        ),
+                        text = stringResource(R.string.data_smoothing_causal_desc),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp),
                     )
-                    if (causal) {
-                        Spacer(Modifier.height(4.dp))
-                    } else {
-                        SettingsSlider(
-                            title = stringResource(R.string.data_smoothing_window_title),
-                            valueText = selectedLabel,
-                            value = sliderIndex,
-                            onValueChange = { sliderIndex = it },
-                            onValueChangeFinished = {
-                                val next = options[sliderIndex.roundToInt().coerceIn(0, options.lastIndex)]
-                                if (next != smoothingMinutes) onMinutesChange(next)
-                            },
-                            range = 0f..options.lastIndex.toFloat(),
-                            steps = options.size - 2,
-                            enabled = isEnabled,
-                        )
+                } else {
+                    Spacer(Modifier.height(16.dp))
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (isEnabled) {
+                                MaterialTheme.colorScheme.surfaceContainerLow
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerLowest
+                            }
+                        ),
+                        shape = MaterialTheme.shapes.extraLarge,
+                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.data_smoothing_window_title),
+                                        style = MaterialTheme.typography.titleMediumEmphasized
+                                    )
+
+                                    Text(
+                                        text = stringResource(R.string.data_smoothing_window_desc),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (isEnabled) {
+                                        MaterialTheme.colorScheme.surfaceContainerHighest
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerHigh
+                                    }
+                                ) {
+                                    Text(
+                                        text = selectedLabel,
+                                        style = MaterialTheme.typography.labelLargeEmphasized,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                    )
+                                }
+                            }
+
+                            Slider(
+                                value = sliderIndex,
+                                onValueChange = { sliderIndex = it },
+                                onValueChangeFinished = {
+                                    val nextMinutes = options[sliderIndex.roundToInt().coerceIn(0, options.lastIndex)]
+                                    if (nextMinutes != smoothingMinutes) {
+                                        onMinutesChange(nextMinutes)
+                                    }
+                                },
+                                valueRange = 0f..options.lastIndex.toFloat(),
+                                steps = (options.size - 2).coerceAtLeast(0),
+                                enabled = isEnabled
+                            )
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.minutes_short_format, options.first()),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = stringResource(R.string.minutes_short_format, options.last()),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                     }
                 }
 
