@@ -391,8 +391,10 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
                     Log.w(TAG, "getHistoryForNotificationForSensor: no sensor serial, returning empty list")
                     return@runBlocking emptyList()
                 }
+                // The shared history source also feeds Wear transport and immediate
+                // exchange. It applies the destination's policy after loading both stores.
                 HistoryRepository()
-                    .getHistoryForDisplaySensor(serial, startTime)
+                    .getHistoryForDisplaySensor(serial, startTime, includeWarmup = true)
                     .inDisplayUnit(isMmol)
                     .map { p ->
                         p.toSharedGlucosePoint()
@@ -452,7 +454,7 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
                 val serial = SensorIdentity.resolveMainSensor() ?: ""
                 val repo = HistoryRepository()
                 val uiPoints = if (serial.isNotEmpty()) {
-                    repo.getHistoryForDisplaySensor(serial, startTime)
+                    repo.getHistoryForDisplaySensor(serial, startTime, includeWarmup = true)
                 } else {
                     Log.w(TAG, "getHistoryRawForNotification: no main sensor serial, returning empty list")
                     emptyList()
@@ -492,6 +494,13 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
         /** Only explicit primary changes can reassign off-screen minutes. */
         internal suspend fun primaryChanged(sensor: String) {
             EditableDisplayHistory(HistoryDatabase.getInstance(Applic.app)).changePrimary(sensor)
+        }
+
+        // Establish the exclusion before Room observers can see a first sample. Never
+        // ask a driver for activation metadata under the writer or database lock.
+        private fun prepareWarmup(serial: String, rows: List<HistoryReading>) {
+            rows.asSequence().filter { it.source == GlucoseReadingSource.SENSOR }
+                .maxOfOrNull { it.timestamp }?.let { SensorWarmup.prepare(serial, it) }
         }
 
         /** Every asynchronous batch write; the direct writes below keep their order with it. */
@@ -630,6 +639,7 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
                     )
                 )
             }
+            prepareWarmup(sensorSerial, readings)
             return batchWriter.submit(roomSerial, readings, listener)
         }
 
@@ -804,6 +814,7 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
         reportIfFutureTimestamp(serial, timestamp, writer = "storeReading")
         withContext(Dispatchers.IO) {
             try {
+                if (source == GlucoseReadingSource.SENSOR) SensorWarmup.prepare(rawSerial, timestamp)
                 batchWriter.exclusive {
                     // A direct live write can wait behind removal without entering the batch queue.
                     if (dao.isReadingDeleted(serial, timestamp) > 0) {
@@ -862,8 +873,6 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
      */
     private fun forwardBackfillToExchanges(readings: List<HistoryReading>) {
         readings.groupBy(HistoryReading::sensorSerial).forEach { (serial, rows) ->
-            val newest = rows.asSequence().filter { it.source == GlucoseReadingSource.SENSOR }.maxByOrNull { it.timestamp }
-            newest?.let { SensorWarmup.prepare(serial, it.timestamp) }
             fun HistoryReading.asRow() = XdripBackfill.Row(timestamp, value, rawValue, rate, firstStoredAt)
             val backfillRows = rows.filterNot { SensorWarmup.hidden(serial, it.timestamp, exchange = true) }.map { it.asRow() }
             XdripBackfill.onHistoryStored(serial, backfillRows)
@@ -878,6 +887,7 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
                 )
             }
             if (app != null && LumiflexCloudSettings.isEnabled(app)) {
+                val newest = rows.asSequence().filter { it.source == GlucoseReadingSource.SENSOR }.maxByOrNull { it.timestamp }
                 if (newest != null && backfillRows.none { it.timeMs == newest.timestamp }) {
                     SensorWarmup.whenShareable(serial, newest.timestamp, SensorWarmup.Output.LUMIFLEX) {
                         val released = listOf(newest.asRow())
@@ -969,11 +979,13 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
                 filteredReadings.maxByOrNull { it.timestamp }?.let { newest ->
                     reportIfFutureTimestamp(newest.sensorSerial, newest.timestamp, writer = "storeReadings")
                 }
+                val bySensor = filteredReadings.groupBy(HistoryReading::sensorSerial)
+                bySensor.forEach { (serial, rows) -> prepareWarmup(serial, rows) }
                 // With their stored provenance: the backfill tells live rows from late ones by it.
                 var earliestReleasedMinuteMs = Long.MAX_VALUE
                 val storedReadings = database.withTransaction {
                     val existingByKey = HashMap<Pair<String, Long>, HistoryReading>()
-                    filteredReadings.groupBy(HistoryReading::sensorSerial).forEach { (serial, rows) ->
+                    bySensor.forEach { (serial, rows) ->
                         rows.map(HistoryReading::timestamp).distinct().chunked(DELETED_TIMESTAMP_QUERY_CHUNK)
                             .forEach { timestamps ->
                                 dao.getSensorReadingsAtTimestamps(serial, timestamps).forEach { existing ->
@@ -1052,6 +1064,7 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
     ): BucketReplaceOutcome {
         if (sensorSerial.isBlank() || readings.isEmpty()) return BucketReplaceOutcome.NOTHING_TO_STORE
         val ticket = batchWriter.ticket()
+        prepareWarmup(sensorSerial, readings)
         val stored = batchWriter.exclusive {
             writeBuckets(
                 sensorSerial, readings, bucketDurationMs,
@@ -1106,6 +1119,7 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
             HistoryReading(timestamp = timestamps[i], sensorSerial = roomId, value = values[i], rawValue = raws[i], rate = null)
         }
         val ticket = batchWriter.ticket()
+        prepareWarmup(serial, rows)
         val committed = batchWriter.exclusive {
             writeBuckets(roomId, rows, SENSOR_MINUTE_BUCKET_MS, watchEnd = rows.last()).also { written ->
                 batchWriter.supersede(roomId, written.rows.map(HistoryReading::timestamp), ticket)
@@ -1875,14 +1889,16 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
         }
     }
 
-    suspend fun getHistoryForDisplaySensor(serial: String, startTime: Long): List<GlucosePoint> {
+    suspend fun getHistoryForDisplaySensor(
+        serial: String, startTime: Long, includeWarmup: Boolean = false,
+    ): List<GlucosePoint> {
         val serials = resolveDisplayQuerySensorSerials(serial)
         if (serials.isEmpty()) return emptyList()
         return withContext(Dispatchers.IO) {
             try {
                 val readings = dao.getReadingsSinceForSensors(serials, startTime)
                 mapReadings(
-                    mergeQueryReadings(readings, serial),
+                    mergeQueryReadings(if (includeWarmup) readings else readings.visibleReadings(), serial),
                     uncertaintyFor(serials, startTime),
                     displayRecordsFor(startTime)
                 )

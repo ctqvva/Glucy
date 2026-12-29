@@ -209,9 +209,6 @@ class GlucoseRepository {
             historyRepository.getHistoryForDisplaySensor(resolvedSerial, startTime)
         } else {
             historyRepository.getDisplayHistory(null, startTime)
-        }.filterNot {
-            it.source == tk.glucodata.GlucoseReadingSource.SENSOR &&
-                tk.glucodata.SensorWarmup.hidden(it.sensorSerial ?: resolvedSerial, it.timestamp)
         }
     }
 

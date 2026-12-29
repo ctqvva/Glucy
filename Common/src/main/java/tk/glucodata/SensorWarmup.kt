@@ -186,7 +186,9 @@ object SensorWarmup {
      * boundary can move would lose the fresh reading released by Skip or timeout. */
     @JvmStatic fun exchangeWindows(id: String, startMs: Long): LongArray? {
         val now = System.currentTimeMillis()
-        if (startMs > 0 && now - startMs in 0 until 255 * MINUTE_MS) discover(id, startMs, now)
+        if (startMs > 0 && now - startMs in 0 until 255 * MINUTE_MS) {
+            runCatching { discover(id, startMs, now) }.onFailure { Log.stack("SensorWarmup", "export lookup", it) }
+        }
         val rows = records(id)
         if (rows.any { it.delaying }) return null
         return rows.flatMap { it.delayed }.flatMap { listOf(it.first / 1000, it.last / 1000 + 1) }.toLongArray()
@@ -232,9 +234,11 @@ object SensorWarmup {
     private fun schedule(w: WarmupWindow) {
         val delay = (w.until - System.currentTimeMillis()).coerceAtLeast(0)
         Applic.scheduler.schedule(checkDeadline@{
-            val current = window(w.session) ?: return@checkDeadline
-            if (!current.finished && current.until == w.until) {
-                if (System.currentTimeMillis() < w.until) schedule(w) else skip(w.session)
+            synchronized(lock) {
+                val current = window(w.session) ?: return@checkDeadline
+                if (!current.finished && current.until == w.until) {
+                    if (System.currentTimeMillis() < w.until) schedule(w) else skip(w.session)
+                }
             }
         }, delay, TimeUnit.MILLISECONDS)
     }

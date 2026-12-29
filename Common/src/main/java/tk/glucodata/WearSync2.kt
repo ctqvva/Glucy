@@ -1509,6 +1509,13 @@ object WearSync2 {
         )
     }
 
+    internal fun resumeSyncedReading(serial: String, time: Long) {
+        val point = NotificationHistorySource.getRawHistory(time / 1000 * 1000, serial).lastOrNull() ?: return
+        if (point.timestamp / 1000 == time / 1000 && watchReadingArrivalMs(serial, time) != null) {
+            emitExchangeOutputsForSyncedReading(serial, point.timestamp, point.value, point.rawValue)
+        }
+    }
+
     /**
      * Runs the newest synced reading through the same outbound path a locally
      * read one takes: Nightscout and LibreView through numdata, the outbound
@@ -1523,13 +1530,6 @@ object WearSync2 {
      *
      * @param valueMgdl the reading in mg/dL, as the chunk carries it.
      */
-    internal fun resumeSyncedReading(serial: String, time: Long) {
-        val point = NotificationHistorySource.getRawHistory(time / 1000 * 1000, serial).lastOrNull() ?: return
-        if (point.timestamp / 1000 == time / 1000 && watchReadingArrivalMs(serial, time) != null) {
-            emitExchangeOutputsForSyncedReading(serial, point.timestamp, point.value, point.rawValue)
-        }
-    }
-
     private fun emitExchangeOutputsForSyncedReading(
         serial: String,
         timestampMs: Long,

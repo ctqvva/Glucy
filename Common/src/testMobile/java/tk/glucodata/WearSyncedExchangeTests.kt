@@ -47,6 +47,10 @@ class WearSyncedExchangeTests {
             var primary: String? = null
             var sensors = emptyArray<String>()
             var nativeHeadSec = 0L // Simulate an unchanged phone cache even after a watch import.
+            var activation: Long = 0L
+            @JvmStatic @Implementation fun getSensorUiSnapshot(serial: String): LongArray? =
+                if (activation > 0 && serial == primary) longArrayOf(0x10, 0, activation, 0, 0, 0, 0) else null
+            @JvmStatic @Implementation fun getSensorWarmupMinutesByName(serial: String) = 60
             var nativeHistory: LongArray? = null
             @JvmStatic @Implementation fun getGlucoseHistoryForSensor(serial: String, fromSec: Long): LongArray? =
                 nativeHistory?.toList()?.chunked(3)?.filter { it.first() > fromSec }?.flatten()?.toLongArray()
@@ -112,6 +116,7 @@ class WearSyncedExchangeTests {
         flush()
         WearProtocol.resetForTest()
         bridgeField.set(null, oldBridge)
+        NativeInputs.activation = 0L
         NativeInputs.primary = null; NativeInputs.sensors = emptyArray(); NativeInputs.nativeHeadSec = 0L
         ManagedCurrentSensor.invalidate(); SensorIdentity.invalidateCaches()
         Notify.pureglucoseformat = oldFormat; Applic.unit = oldUnit; Applic.app = oldApp
@@ -235,6 +240,23 @@ class WearSyncedExchangeTests {
             if (original == null) receipts.remove(key) else receipts[key] = original
             SensorIdentity.invalidateCaches()
         }
+    }
+
+    @Test fun firstRoomWriteDiscoversActivationBeforeAnyLiveCallbackOrScreen() {
+        val serial = "WARMFIRST"
+        NativeInputs.primary = serial
+        NativeInputs.sensors = arrayOf(serial)
+        NativeInputs.activation = (now - 300) * 1000
+        SensorIdentity.invalidateCaches()
+        SensorWarmup.initialize(app)
+        runBlocking(Dispatchers.IO) {
+            val repo = HistoryRepository()
+            repo.storeReading(now * 1000, 117f, 90f, 0f, serial)
+            assertEquals(117f, repo.getHistoryForSensor(serial, 0).single().value)
+            assertTrue(repo.getHistoryForDisplaySensor(serial, 0).isEmpty())
+            assertTrue(repo.getDisplayHistoryForStats(serial, 0).isEmpty())
+        }
+        assertNull(SensorWarmup.exchangeWindows(serial, NativeInputs.activation))
     }
 
     @Test fun warmupPreservesRoomButExcludesHeldRowsFromHistoryStatsAndDelayedExchange() {
