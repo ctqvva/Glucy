@@ -921,8 +921,11 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="data_smoothing_window_title">Ventana de suavizado</string>
      <string name="data_smoothing_graph_only_title">Solo gráfico</string>
      <string name="data_smoothing_exchange_only_title">Solo lecturas enviadas</string>
-     <string name="data_smoothing_causal_title">Filtro de Kalman para el valor actual</string>
-     <string name="data_smoothing_causal_desc">Estima la lectura más reciente solo a partir de las anteriores, por lo que no cambia después. El gráfico y Nightscout conservan la ventana de suavizado</string>
+     <string name="data_smoothing_causal_title">Filtro de Kalman</string>
+     <string name="data_smoothing_causal_desc">Sustituye el promedio para la glucosa actual y las lecturas enviadas si se seleccionan arriba</string>
+     <string name="data_smoothing_causal_active">%1$s. Suaviza la última lectura con las anteriores</string>
+     <string name="data_smoothing_causal_inactive">Inactivo. Activa «%1$s» o «%2$s» arriba</string>
+     <string name="data_smoothing_causal_window">Define el periodo del promedio para los gráficos y Nightscout y el intervalo de «%1$s»</string>
      <string name="data_smoothing_collapse_title">Menos lecturas</string>
      <string name="data_smoothing_collapse_summary_format">Cada %1$d min</string>
      <string name="preview_window_title">Ventana de vista previa</string>

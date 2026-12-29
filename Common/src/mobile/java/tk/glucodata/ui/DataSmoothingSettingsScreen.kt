@@ -115,13 +115,14 @@ internal fun DataSmoothingSettingsContent(
         .ifEmpty { DataSmoothingPlace.entries }
         .any { it.smoothed(targets) }
     val collapseSubtitle = when {
-        thinsSmoothed && collapseIntervalMinutes in 1 until configuredMinutes ->
+        !causal && thinsSmoothed && collapseIntervalMinutes in 1 until configuredMinutes ->
             stringResource(R.string.data_smoothing_collapse_desc_capped, configuredMinutes)
         else ->
             stringResource(R.string.data_smoothing_collapse_desc_match, collapseIntervalMinutes)
     }
 
-    val smoothedAnywhere = targets.chart || targets.current || targets.sent
+    val smoothedScope = dataSmoothingScopeLabel(targets)
+    val kalmanScope = scopeLabel(chart = false, current = targets.current, sent = targets.sent)
     val fewerScope = dataSmoothingFewerScopeLabel(targets)
     val placeLabels = DataSmoothingPlace.entries.associateWith { stringResource(it.shortLabel) }
 
@@ -144,7 +145,8 @@ internal fun DataSmoothingSettingsContent(
             MasterSwitchCard(
                 title = stringResource(R.string.graph_smoothing_title),
                 subtitle = when {
-                    isEnabled && smoothedAnywhere -> stringResource(R.string.data_smoothing_on_desc, smoothingMinutes)
+                    isEnabled && causal && smoothedScope != null -> stringResource(smoothedScope)
+                    isEnabled && smoothedScope != null -> stringResource(R.string.data_smoothing_on_desc, smoothingMinutes)
                     // Only thinned: say where, rather than "shown as measured" under an on switch.
                     isEnabled && fewerScope != null -> stringResource(
                         R.string.data_smoothing_fewer_summary_format,
@@ -191,7 +193,14 @@ internal fun DataSmoothingSettingsContent(
                                 )
 
                                 Text(
-                                    text = stringResource(R.string.data_smoothing_window_desc),
+                                    text = if (causal) {
+                                        stringResource(
+                                            R.string.data_smoothing_causal_window,
+                                            stringResource(R.string.data_smoothing_collapse_title)
+                                        )
+                                    } else {
+                                        stringResource(R.string.data_smoothing_window_desc)
+                                    },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -263,6 +272,27 @@ internal fun DataSmoothingSettingsContent(
                     }
                 }
 
+                Spacer(Modifier.height(24.dp))
+                SettingsSwitchItem(
+                    title = stringResource(R.string.data_smoothing_causal_title),
+                    subtitle = when {
+                        !isEnabled || !causal -> stringResource(R.string.data_smoothing_causal_desc)
+                        kalmanScope == null -> stringResource(
+                            R.string.data_smoothing_causal_inactive,
+                            stringResource(R.string.data_smoothing_target_current_title),
+                            stringResource(R.string.data_smoothing_target_sent_title)
+                        )
+                        else -> stringResource(R.string.data_smoothing_causal_active, stringResource(kalmanScope))
+                    },
+                    checked = causal,
+                    onCheckedChange = { onCausalChange(it) },
+                    icon = Symbols.FunctionsFilled,
+                    iconTint = MaterialTheme.colorScheme.primary,
+                    position = CardPosition.SINGLE,
+                    enabled = isEnabled,
+                    searchAnchor = SettingsSearchAnchors.SMOOTHING_CAUSAL
+                )
+
                 // Fewer readings works with or without smoothing at a place.
                 Spacer(Modifier.height(24.dp))
                 FewerReadingsCard(
@@ -271,19 +301,6 @@ internal fun DataSmoothingSettingsContent(
                     placeLabels = placeLabels,
                     onTargetsChange = onTargetsChange,
                     enabled = isEnabled
-                )
-
-                Spacer(Modifier.height(16.dp))
-                SettingsSwitchItem(
-                    title = stringResource(R.string.data_smoothing_causal_title),
-                    subtitle = stringResource(R.string.data_smoothing_causal_desc),
-                    checked = causal,
-                    onCheckedChange = { onCausalChange(it) },
-                    icon = Symbols.FunctionsFilled,
-                    iconTint = MaterialTheme.colorScheme.primary,
-                    position = CardPosition.SINGLE,
-                    enabled = isEnabled,
-                    searchAnchor = SettingsSearchAnchors.SMOOTHING_CAUSAL
                 )
             }
         }

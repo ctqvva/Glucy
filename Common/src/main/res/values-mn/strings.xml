@@ -2277,8 +2277,11 @@ OK дарснаар энэ утсан дээр холболт үүсч, өөр A
     <string name="gs1procn">Sibionics GS1 Pro</string>
     <string name="gs3cn">Sibionics GS3 Хятад</string>
     <string name="data_smoothing_exchange_only_title">Зөвхөн илгээх хэмжилт</string>
-    <string name="data_smoothing_causal_title">Одоогийн утгын Калманы шүүлтүүр</string>
-    <string name="data_smoothing_causal_desc">Хамгийн сүүлийн уншилтыг зөвхөн өмнөхөөр тооцоолдог тул дараа нь өөрчлөгдөхгүй. График болон Nightscout жигдлэх цонхыг ашиглана</string>
+    <string name="data_smoothing_causal_title">Калманы шүүлтүүр</string>
+    <string name="data_smoothing_causal_desc">Дээр сонгосон одоогийн глюкоз болон илгээх хэмжилтэд дундажлахын оронд хэрэглэнэ</string>
+    <string name="data_smoothing_causal_active">%1$s. Сүүлийн хэмжилтийг өмнөх хэмжилтүүдэд тулгуурлан жигдрүүлнэ</string>
+    <string name="data_smoothing_causal_inactive">Идэвхгүй. Дээрх «%1$s» эсвэл «%2$s» сонголтыг асаана уу</string>
+    <string name="data_smoothing_causal_window">График болон Nightscout-ын дундажлах хугацаа, «%1$s» горимын давтамжийг тохируулна</string>
     <string name="status_invalid_glucose_from_sensor">Сенсороос ирсэн глюкозын утга буруу</string>
     <string name="ottai_saved_credentials_title">Хадгалсан нэвтрэх мэдээлэл</string>
     <string name="ottai_state_not_activated">Идэвхжүүлэхэд бэлэн</string>

@@ -435,8 +435,11 @@
     <string name="data_smoothing_window_title">Fenêtre de lissage</string>
     <string name="data_smoothing_graph_only_title">Graphique uniquement</string>
     <string name="data_smoothing_exchange_only_title">Valeurs envoyées uniquement</string>
-    <string name="data_smoothing_causal_title">Filtre de Kalman pour la valeur actuelle</string>
-    <string name="data_smoothing_causal_desc">Estime la dernière mesure à partir des précédentes uniquement, pour qu\'elle ne bouge plus ensuite. Le graphique et Nightscout gardent la fenêtre de lissage</string>
+    <string name="data_smoothing_causal_title">Filtre de Kalman</string>
+    <string name="data_smoothing_causal_desc">Remplace la moyenne pour le glucose actuel et les valeurs envoyées si ces options sont cochées plus haut</string>
+    <string name="data_smoothing_causal_active">%1$s. Lisse la dernière valeur à partir des précédentes</string>
+    <string name="data_smoothing_causal_inactive">Inactif. Activez « %1$s » ou « %2$s » plus haut</string>
+    <string name="data_smoothing_causal_window">Définit la durée du calcul de la moyenne pour les graphiques et Nightscout et l’intervalle pour « %1$s »</string>
     <string name="data_smoothing_collapse_title">Moins de valeurs</string>
     <string name="data_smoothing_collapse_summary_format">Toutes les %1$d min</string>
     <string name="preview_window_title">Fenêtre d’aperçu</string>
