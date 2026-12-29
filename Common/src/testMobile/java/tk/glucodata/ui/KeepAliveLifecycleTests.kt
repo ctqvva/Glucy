@@ -118,4 +118,42 @@ class KeepAliveLifecycleTests {
         assertEquals(0, disposeCount)
         assertEquals(1, clicks)
     }
+
+    @Test
+    fun activeGatedOverlayDisposesImmediatelyWhenLayerBecomesInactive() {
+        var active by mutableStateOf(true)
+        var wizardOpen by mutableStateOf(true)
+        var wizardDisposed = 0
+        var retainedDisposed = 0
+
+        compose.setContent {
+            KeepAliveLayer(active = active, exitHandoffMs = 200L) { isActive ->
+                DisposableEffect(Unit) {
+                    onDispose { retainedDisposed++ }
+                }
+                if (isActive && wizardOpen) {
+                    DisposableEffect(Unit) {
+                        onDispose { wizardDisposed++ }
+                    }
+                    Text("setup-wizard")
+                } else {
+                    Text("retained-dashboard")
+                }
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("setup-wizard").assertIsDisplayed()
+        assertEquals(0, wizardDisposed)
+
+        // Becoming inactive disposes the active-gated setup wizard immediately without waiting
+        // for exitHandoffMs, while keeping the retained dashboard subtree composed.
+        active = false
+        compose.waitForIdle()
+        assertEquals(1, wizardDisposed)
+        assertEquals(0, retainedDisposed)
+
+        compose.mainClock.advanceTimeBy(250L)
+        compose.waitForIdle()
+        assertEquals(0, retainedDisposed)
+    }
 }

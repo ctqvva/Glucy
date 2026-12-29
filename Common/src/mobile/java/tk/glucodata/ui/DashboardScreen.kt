@@ -546,6 +546,18 @@ fun DashboardScreen(
             dashboardFabExpanded = false
             markersHidden = false
             journalActionTimestamp = null
+            journalEditorRequest = null
+            showSibionicsWizard = false
+            showLibreWizard = false
+            showDexcomWizard = false
+            showAccuChekWizard = false
+            showCareSensAirWizard = false
+            showAiDexWizard = false
+            showICanHealthWizard = false
+            showMQWizard = false
+            showAnytimeWizard = false
+            showOttaiWizard = false
+            showMedtrumWizard = false
         }
     }
     val showHealthConnectActivity = journalEnabled && healthConnectActivityEnabled &&
@@ -1024,150 +1036,153 @@ fun DashboardScreen(
         }
     }
 
-    // Sibionics Setup Wizard (Full Screen)
-    if (showSibionicsWizard) {
-        tk.glucodata.ui.setup.SibionicsSetupWizard(
-            onDismiss = { showSibionicsWizard = false },
-            onNavigateToReadiness = onNavigateToReadiness,
-            onComplete = {
-                showSibionicsWizard = false
-                viewModel.refreshData()
-            }
-        )
-        return // Exit early to show wizard full screen
+    // Setup wizards own BLE scans, camera QR scanners, and keep-screen-on flags whose
+    // cleanup lives in DisposableEffect.onDispose; never keep them composed behind other routes.
+    if (isActiveRoute) {
+        // Sibionics Setup Wizard (Full Screen)
+        if (showSibionicsWizard) {
+            tk.glucodata.ui.setup.SibionicsSetupWizard(
+                onDismiss = { showSibionicsWizard = false },
+                onNavigateToReadiness = onNavigateToReadiness,
+                onComplete = {
+                    showSibionicsWizard = false
+                    viewModel.refreshData()
+                }
+            )
+            return // Exit early to show wizard full screen
+        }
+
+        // Libre Setup Wizard
+        if (showLibreWizard) {
+            tk.glucodata.ui.setup.LibreSetupWizard(
+                onDismiss = { showLibreWizard = false },
+                onNavigateToReadiness = onNavigateToReadiness,
+                onScanNfc = {
+                    showLibreWizard = false
+                    tk.glucodata.MainActivity.launchLibreNfcScan()
+                }
+            )
+            return
+        }
+
+        // Dexcom Setup Wizard
+        if (showDexcomWizard) {
+            tk.glucodata.ui.setup.DexcomSetupWizard(
+                onDismiss = { showDexcomWizard = false },
+                onNavigateToReadiness = onNavigateToReadiness,
+                onScanResult = { raw ->
+                    tk.glucodata.MainActivity.handleInlineQrScan(raw, tk.glucodata.MainActivity.REQUEST_BARCODE)
+                    showDexcomWizard = false
+                }
+            )
+            return
+        }
+
+        // Accu-Chek Setup Wizard
+        if (showAccuChekWizard) {
+            tk.glucodata.ui.setup.AccuChekSetupWizard(
+                onDismiss = { showAccuChekWizard = false },
+                onNavigateToReadiness = onNavigateToReadiness,
+                onScanResult = { raw ->
+                    tk.glucodata.MainActivity.handleInlineQrScan(raw, tk.glucodata.MainActivity.REQUEST_BARCODE)
+                    showAccuChekWizard = false
+                }
+            )
+            return
+        }
+
+        // CareSens Air Setup Wizard
+        if (showCareSensAirWizard) {
+            tk.glucodata.ui.setup.CareSensAirSetupWizard(
+                onDismiss = { showCareSensAirWizard = false },
+                onNavigateToReadiness = onNavigateToReadiness,
+                onScanResult = { raw ->
+                    tk.glucodata.MainActivity.handleInlineQrScan(raw, tk.glucodata.MainActivity.REQUEST_BARCODE)
+                    showCareSensAirWizard = false
+                }
+            )
+            return
+        }
+
+        // Medtrum EasySense Setup Wizard
+        if (showMedtrumWizard) {
+            tk.glucodata.ui.setup.MedtrumSetupWizard(
+                onDismiss = { showMedtrumWizard = false },
+                onNavigateToReadiness = onNavigateToReadiness,
+                onComplete = {
+                    showMedtrumWizard = false
+                    viewModel.refreshData()
+                }
+            )
+            return
+        }
+
+        // AiDex Setup Wizard
+        if (showAiDexWizard) {
+            tk.glucodata.ui.setup.AiDexSetupWizard(
+                onDismiss = { showAiDexWizard = false },
+                onNavigateToReadiness = onNavigateToReadiness,
+                onComplete = {
+                    showAiDexWizard = false
+                    viewModel.refreshData()
+                }
+            )
+            return
+        }
+
+        // iCan Health Setup Wizard
+        if (showICanHealthWizard) {
+            tk.glucodata.ui.setup.ICanHealthSetupWizard(
+                onDismiss = { showICanHealthWizard = false },
+                onNavigateToReadiness = onNavigateToReadiness,
+                onComplete = {
+                    showICanHealthWizard = false
+                    viewModel.refreshData()
+                }
+            )
+            return
+        }
+
+        // MQ / Glutec Setup Wizard
+        if (showMQWizard) {
+            tk.glucodata.ui.setup.MQSetupWizard(
+                onDismiss = { showMQWizard = false },
+                onNavigateToReadiness = onNavigateToReadiness,
+                onComplete = {
+                    showMQWizard = false
+                    viewModel.refreshData()
+                },
+            )
+            return
+        }
+
+        // Anytime / Yuwell CT3 Setup Wizard
+        if (showAnytimeWizard) {
+            tk.glucodata.ui.setup.AnytimeSetupWizard(
+                onDismiss = { showAnytimeWizard = false },
+                onNavigateToReadiness = onNavigateToReadiness,
+                onComplete = {
+                    showAnytimeWizard = false
+                    viewModel.refreshData()
+                },
+            )
+            return
+        }
+
+        // Ottai Setup Wizard
+        if (showOttaiWizard) {
+            tk.glucodata.ui.setup.OttaiSetupWizard(
+                onDismiss = { showOttaiWizard = false },
+                onComplete = {
+                    showOttaiWizard = false
+                    viewModel.refreshData()
+                },
+            )
+            return
+        }
     }
 
-    // Libre Setup Wizard
-    if (showLibreWizard) {
-        tk.glucodata.ui.setup.LibreSetupWizard(
-            onDismiss = { showLibreWizard = false },
-            onNavigateToReadiness = onNavigateToReadiness,
-            onScanNfc = {
-                showLibreWizard = false
-                tk.glucodata.MainActivity.launchLibreNfcScan()
-            }
-        )
-        return
-    }
-
-    // Dexcom Setup Wizard
-    if (showDexcomWizard) {
-        tk.glucodata.ui.setup.DexcomSetupWizard(
-            onDismiss = { showDexcomWizard = false },
-            onNavigateToReadiness = onNavigateToReadiness,
-            onScanResult = { raw ->
-                tk.glucodata.MainActivity.handleInlineQrScan(raw, tk.glucodata.MainActivity.REQUEST_BARCODE)
-                showDexcomWizard = false
-            }
-        )
-        return
-    }
-
-    // Accu-Chek Setup Wizard
-    if (showAccuChekWizard) {
-        tk.glucodata.ui.setup.AccuChekSetupWizard(
-            onDismiss = { showAccuChekWizard = false },
-            onNavigateToReadiness = onNavigateToReadiness,
-            onScanResult = { raw ->
-                tk.glucodata.MainActivity.handleInlineQrScan(raw, tk.glucodata.MainActivity.REQUEST_BARCODE)
-                showAccuChekWizard = false
-            }
-        )
-        return
-    }
-
-    // CareSens Air Setup Wizard
-    if (showCareSensAirWizard) {
-        tk.glucodata.ui.setup.CareSensAirSetupWizard(
-            onDismiss = { showCareSensAirWizard = false },
-            onNavigateToReadiness = onNavigateToReadiness,
-            onScanResult = { raw ->
-                tk.glucodata.MainActivity.handleInlineQrScan(raw, tk.glucodata.MainActivity.REQUEST_BARCODE)
-                showCareSensAirWizard = false
-            }
-        )
-        return
-    }
-
-    // Medtrum EasySense Setup Wizard
-    if (showMedtrumWizard) {
-        tk.glucodata.ui.setup.MedtrumSetupWizard(
-            onDismiss = { showMedtrumWizard = false },
-            onNavigateToReadiness = onNavigateToReadiness,
-            onComplete = {
-                showMedtrumWizard = false
-                viewModel.refreshData()
-            }
-        )
-        return
-    }
-
-    // AiDex Setup Wizard
-    if (showAiDexWizard) {
-        tk.glucodata.ui.setup.AiDexSetupWizard(
-            onDismiss = { showAiDexWizard = false },
-            onNavigateToReadiness = onNavigateToReadiness,
-            onComplete = {
-                showAiDexWizard = false
-                viewModel.refreshData()
-            }
-        )
-        return
-    }
-
-    // iCan Health Setup Wizard
-    if (showICanHealthWizard) {
-        tk.glucodata.ui.setup.ICanHealthSetupWizard(
-            onDismiss = { showICanHealthWizard = false },
-            onNavigateToReadiness = onNavigateToReadiness,
-            onComplete = {
-                showICanHealthWizard = false
-                viewModel.refreshData()
-            }
-        )
-        return
-    }
-
-    // MQ / Glutec Setup Wizard
-    if (showMQWizard) {
-        tk.glucodata.ui.setup.MQSetupWizard(
-            onDismiss = { showMQWizard = false },
-            onNavigateToReadiness = onNavigateToReadiness,
-            onComplete = {
-                showMQWizard = false
-                viewModel.refreshData()
-            },
-        )
-        return
-    }
-
-    // Anytime / Yuwell CT3 Setup Wizard
-    if (showAnytimeWizard) {
-        tk.glucodata.ui.setup.AnytimeSetupWizard(
-            onDismiss = { showAnytimeWizard = false },
-            onNavigateToReadiness = onNavigateToReadiness,
-            onComplete = {
-                showAnytimeWizard = false
-                viewModel.refreshData()
-            },
-        )
-        return
-    }
-
-
-    // Ottai Setup Wizard
-    if (showOttaiWizard) {
-        tk.glucodata.ui.setup.OttaiSetupWizard(
-            onDismiss = { showOttaiWizard = false },
-            onComplete = {
-                showOttaiWizard = false
-                viewModel.refreshData()
-            },
-        )
-        return
-    }
-
-    journalEditorRequest?.takeIf { journalEditable }?.let { request ->
+    journalEditorRequest?.takeIf { isActiveRoute && journalEditable }?.let { request ->
         JournalEntrySheet(
             unit = unit,
             selectedTimestamp = request.timestamp,
