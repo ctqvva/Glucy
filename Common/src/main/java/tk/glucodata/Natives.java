@@ -1487,6 +1487,15 @@ public class Natives {
 
         public static native int makeICEReceiver();
 
+        // Watch-local authenticated ordinary Clone sender management, by stable identity.
+        public static native void wakeWearCloneSources();
+
+        public static native String wearCloneSourceList();
+        public static native String wearCloneSourceAdd(boolean hybrid);
+        public static native String wearCloneSourceQr(String id);
+        public static native boolean wearCloneSourceRemove(String id);
+        public static native boolean wearCloneSourceSetEnabled(String id, boolean enabled);
+
         public static native void setGoogleScan(boolean val);
 
         public static native boolean getGoogleScan();

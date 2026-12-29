@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wear_clone_source_title">Clone a partir do relógio</string>
+    <string name="wear_clone_source_description">Partilha apenas enquanto o relógio lê o sensor. O Clone local requer Wi-Fi no relógio. Alguns modos de calibração bloqueiam a partilha.</string>
+    <string name="wear_clone_source_qr_private">Qualquer pessoa com este código pode receber as suas leituras. Mantenha-o privado.</string>
+    <string name="wear_clone_source_last_contact">Último contacto: %1$s</string>
+    <string name="wear_clone_source_error">Não foi possível concluir o pedido. Tente novamente.</string>
+</resources>

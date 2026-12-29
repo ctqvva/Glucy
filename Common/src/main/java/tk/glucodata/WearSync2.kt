@@ -913,9 +913,18 @@ object WearSync2 {
         val revision = calibrationWireRevision.updateAndGet { previous ->
             maxOf(System.currentTimeMillis(), previous + 1L)
         }
-        val data = WearCalibrationPayload.encode(calibrationPayload(serial, revision))
-        return if (nodeId == null) MessageSender.sendHistoryCalibration(data)
-        else MessageSender.sendHistoryRepairTo(nodeId, WearMessagePath.SYNC2_CAL, data)
+        val sourceRevision = CalibrationAccess.getRevision()
+        val payload = calibrationPayload(serial, revision)
+        val data = WearCalibrationPayload.encode(payload)
+        // The display payload is small and backwards compatible. Carry the original
+        // profile only to peers which explicitly understand v5; never truncate it.
+        val profile = CalibrationProfileAccess.exportWearCloneProfileForSensorAsJson(serial)
+            ?.takeIf { it.toByteArray(Charsets.UTF_8).size in 1..WearCalibrationPayload.MAX_MIRROR_PROFILE_BYTES &&
+                CalibrationAccess.getRevision() == sourceRevision }
+        val withProfile = profile?.let { WearCalibrationPayload.encode(payload.copy(mirrorProfileJson = it)) }
+        return if (nodeId == null) MessageSender.sendHistoryCalibration(data, withProfile)
+        else MessageSender.sendHistoryRepairTo(nodeId, WearMessagePath.SYNC2_CAL,
+            MessageSender.calibrationDataFor(nodeId, data, withProfile))
     }
 
     internal fun calibrationPayload(serial: String, revision: Long): WearCalibrationPayload =
@@ -1557,7 +1566,13 @@ object WearSync2 {
             Log.w(LOG_ID, "ignored malformed sync2 calibration payload")
             return
         }
-        SyncedWearCalibrationProvider.update(payload)
+        if (SyncedWearCalibrationProvider.update(payload)) {
+            // Wake the existing native Mirror sender even when this calibration
+            // edit arrived without a new BLE sample. Do not call native under the
+            // provider's lock; its sender can call back into the profile bridge.
+            runCatching { Natives.requestMirrorCalibrationSync(payload.sensorId) }
+                .onFailure { Log.stack(LOG_ID, "wake Clone calibration sync", it) }
+        }
         if (doLog) {
             Log.i(
                 LOG_ID,

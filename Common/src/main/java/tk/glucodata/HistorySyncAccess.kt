@@ -40,6 +40,42 @@ object HistorySyncAccess {
         CloneSensorRegistry.reconcilePrimaryCloneSensor(serial)
     }
 
+    /**
+     * Native Clone sender may serve a watch lane only after this device accepted
+     * the exact terminal reading now in its native stream. Mirrored history,
+     * a GATT connection alone, or a stale receipt cannot grant that authority.
+     */
+    @JvmStatic
+    fun maySendWearCloneLane(serial: String?, sampleSec: Long): Boolean {
+        if (!Applic.isWearable || serial.isNullOrBlank() ||
+            !SensorIdentity.isUsableSensorId(serial) || sampleSec <= 0L) return false
+        return runCatching {
+            val proof = SensorOwnershipRuntime.freshLocalReadingSample(serial)
+            WearCloneLanePolicy.allows(
+                clone = CloneSensorRegistry.isCloneSensor(serial),
+                proofMs = proof,
+                nativeSampleSec = sampleSec,
+                nowMs = System.currentTimeMillis(),
+                maxAgeMs = Notify.glucosetimeout,
+                profileReady = CalibrationProfileAccess.exportProfileForSensorAsJson(serial) != null,
+            )
+        }.getOrDefault(false)
+    }
+
+    private val sourceWakeQueued = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** Optional peer networking never waits on the BLE callback. */
+    @JvmStatic
+    fun wakeWearCloneSourcesAfterReceipt() {
+        if (!Applic.isWearable || !sourceWakeQueued.compareAndSet(false, true)) return
+        runCatching {
+            Applic.scheduler.execute {
+                sourceWakeQueued.set(false)
+                runCatching { Natives.wakeWearCloneSources() }
+            }
+        }.onFailure { sourceWakeQueued.set(false) }
+    }
+
     // ---- Clone IOB / journal snapshots ----
 
     @JvmStatic

@@ -52,6 +52,7 @@ inline int getpagesize(void) {
 
 #include "inout.hpp"
 #include "wearhistoryorigin.hpp"
+#include "wearclonesource.hpp"
 #include "wearsyncedprecision.hpp"
 #include "nightscouthistoryprogress.hpp"
 
@@ -247,6 +248,24 @@ class SensorGlucoseData {
   // inline static  const string basedir{FILEDIR};
 public:
   WearHistoryOrigin wearHistoryOrigin;
+#ifdef WEAROS
+  // Process-local: a fresh ownership receipt is process-local as well. A
+  // failed store or a peer import with the same timestamp cannot establish
+  // physical-source publication authority.
+  WearCloneCommitProof wearCloneCommitProof;
+  void noteWearCloneCommit(time_t timestamp, bool local) {
+    const auto *terminal = lastValidStream();
+    if (terminal && terminal->t == timestamp)
+      wearCloneCommitProof.note(terminal->t, local);
+  }
+  bool hasWearCloneLocalCommit(uint32_t timestamp) const {
+    return wearCloneCommitProof.matches(timestamp);
+  }
+#else
+  void noteWearCloneCommit(time_t, bool) {}
+  bool hasWearCloneLocalCommit(uint32_t) const { return false; }
+#endif
+
   mutable WearSyncedPrecision wearSyncedPrecision;
   struct updatestate {
     uint32_t scanstart;
@@ -2267,6 +2286,8 @@ uint32_t getlastpolltime() const {
       return true;
     }
     info->pollcount = newCount;
+    if (glu != 0)
+      noteWearCloneCommit(tim, true);
     return false;
   }
   bool saveglucosedata(Mmap<ScanData> &streamscans, uint32_t &count, time_t tim,
@@ -2287,6 +2308,8 @@ uint32_t getlastpolltime() const {
       clearWearPrecision(count);
     }
     count++;
+    if (&streamscans == &polls && glu != 0)
+      noteWearCloneCommit(tim, true);
     return true;
   }
   bool hasStreamID(const int id) const {
@@ -2523,7 +2546,8 @@ uint32_t getlastpolltime() const {
   }
   template <int secs>
   bool savepollallIDs(time_t tim, const int id, int glu, int trend,
-                      float change, int raw = 0, uint16_t temp = 0) {
+                      float change, int raw = 0, uint16_t temp = 0,
+                      bool localCommit = true) {
     const std::lock_guard<std::recursive_mutex> writing(pollWriteMutex());
     int count =
         savepollallIDsonly<secs>(tim, id, glu, trend, change, raw, temp);
@@ -2535,11 +2559,14 @@ uint32_t getlastpolltime() const {
       if (id < getinfo()->pollstart)
         getinfo()->pollstart = id;
     }
+    if (id == pollcount() - 1 && glu != 0)
+      noteWearCloneCommit(tim, localCommit);
     return true;
   }
   template <int secs>
   bool savepollallIDsQuiet(time_t tim, const int id, int glu, int trend,
-                           float change, int raw = 0, uint16_t temp = 0) {
+                           float change, int raw = 0, uint16_t temp = 0,
+                           bool localCommit = true) {
     const std::lock_guard<std::recursive_mutex> writing(pollWriteMutex());
     int count =
         savepollallIDsonlyQuiet<secs>(tim, id, glu, trend, change, raw, temp);
@@ -2551,6 +2578,8 @@ uint32_t getlastpolltime() const {
       if (id < getinfo()->pollstart)
         getinfo()->pollstart = id;
     }
+    if (id == pollcount() - 1 && glu != 0)
+      noteWearCloneCommit(tim, localCommit);
     return true;
   }
 
@@ -3230,6 +3259,14 @@ public:
 
   int updatestream(crypt_t *pass, Connect *connect, int ind, int sensindex,
                    int sendscan) {
+    return updatestreamInternal(pass, connect, ind, sensindex, sendscan, false);
+  }
+  int updatestreamWearClone(crypt_t *pass, Connect *connect, int ind,
+                             int sensindex, int sendscan) {
+    return updatestreamInternal(pass, connect, ind, sensindex, sendscan, true);
+  }
+  int updatestreamInternal(crypt_t *pass, Connect *connect, int ind,
+                           int sensindex, int sendscan, bool wearSource) {
     getinfo()->update[ind].changedstreamstart = false;
     int streamstart = getinfo()->update[ind].streamstart;
     LOGGER(
@@ -3244,32 +3281,57 @@ public:
     constexpr const int off = offsetof(Info, pollcount);
     constexpr const int len = offsetof(Info, streamingIsEnabled) +
                               sizeof(Info::streamingIsEnabled) - off;
-    memcpy(&pollinfo, meminfo.data() + off, len);
-    const int streamend =
-        std::min<int>(pollinfo.pollcount, pollStorageCapacity());
+    WearClonePollSnapshot<ScanData, RawData> snapshot;
+    int streamend;
+    {
+      std::unique_lock<std::recursive_mutex> writing(pollWriteMutex(),
+                                                      std::defer_lock);
+      if (wearSource) writing.lock();
+      memcpy(&pollinfo, meminfo.data() + off, len);
+      streamend = std::min<int>(pollinfo.pollcount, pollStorageCapacity());
+      if (wearSource && !snapshot.capture(polls.data(), rawpolls.data(),
+                                           temppolls.data(), streamstart, streamend,
+                                           [this](uint32_t t) { return hasWearCloneLocalCommit(t); }))
+        return 2;
+    }
+#ifdef WEAROS
+    if (wearSource) {
+      extern bool javaMaySendWearCloneLane(const char *, long long);
+      // The copied terminal must still be the local accepted source when
+      // starting transmission. No peer/native append can grow this snapshot.
+      if (!hasWearCloneLocalCommit(snapshot.terminal) ||
+          !javaMaySendWearCloneLane(shortsensorname()->data(), snapshot.terminal))
+        return 2;
+    }
+#else
+    if (wearSource) return 2;
+#endif
     if (streamstart < streamend) {
       const struct ScanData *startstreambuf = polls.data();
       const uint16_t cmd = streamupdatecmd(sensindex);
 #ifndef NOLOG
-      const struct ScanData *fn = startstreambuf + streamstart;
+      const struct ScanData *fn = wearSource ? snapshot.polls.data()
+                                             : startstreambuf + streamstart;
       time_t tim = fn->t;
       LOGGER("GLU: streamstart=%d streamend=%d %s %.1f (%d) dowith=%d %s",
              streamstart, streamend, polluit.data(), fn->getmgdL() / convfactordL,
              fn->getmgdL(), cmd, ctime(&tim));
 #endif
 
-      if (!connect->senddata(pass, streamstart, startstreambuf + streamstart,
-                    startstreambuf + streamend, polluit)) {
+      const auto *streamBegin = wearSource ? snapshot.polls.data() : startstreambuf + streamstart;
+      const auto *streamEnd = wearSource ? snapshot.polls.data() + snapshot.polls.size() : startstreambuf + streamend;
+      if (!connect->senddata(pass, streamstart, streamBegin, streamEnd, polluit)) {
         LOGSTRING("GLU: senddata polls.dat failed\n");
         return 0;
       }
 
       // Send rawpolls.dat (raw sensor values) for the same range
       {
-        const struct RawData *rawbuf = rawpolls.data();
-        if (rawbuf) {
-          if (!connect->senddata(pass, streamstart, rawbuf + streamstart,
-                        rawbuf + streamend, rawpolluit)) {
+        const struct RawData *rawbuf = wearSource ? snapshot.raw.data() : rawpolls.data();
+        if (rawbuf && (!wearSource || !snapshot.raw.empty())) {
+          const auto *begin = wearSource ? rawbuf : rawbuf + streamstart;
+          const auto *end = wearSource ? rawbuf + snapshot.raw.size() : rawbuf + streamend;
+          if (!connect->senddata(pass, streamstart, begin, end, rawpolluit)) {
             LOGSTRING("GLU: senddata rawpolls.dat failed\n");
             return 0;
           }
@@ -3278,10 +3340,11 @@ public:
 
       // Send temppolls.dat (temperature values) for the same range
       {
-        const uint16_t *tempbuf = temppolls.data();
-        if (tempbuf) {
-          if (!connect->senddata(pass, streamstart, tempbuf + streamstart,
-                        tempbuf + streamend, temppolluit)) {
+        const uint16_t *tempbuf = wearSource ? snapshot.temperatures.data() : temppolls.data();
+        if (tempbuf && (!wearSource || !snapshot.temperatures.empty())) {
+          const auto *begin = wearSource ? tempbuf : tempbuf + streamstart;
+          const auto *end = wearSource ? tempbuf + snapshot.temperatures.size() : tempbuf + streamend;
+          if (!connect->senddata(pass, streamstart, begin, end, temppolluit)) {
             LOGSTRING("GLU: senddata temppolls.dat failed\n");
             return 0;
           }

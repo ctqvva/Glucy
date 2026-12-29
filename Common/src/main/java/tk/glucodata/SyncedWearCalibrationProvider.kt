@@ -4,6 +4,9 @@ object SyncedWearCalibrationProvider : CalibrationProvider {
     private const val MGDL_PER_MMOL = 18.0182f
     private const val PREFS = "tk.glucodata_preferences"
     private const val KEY = "wear_synced_calibration_v1"
+    // Keep the existing display cache readable by older Wear builds. The exact
+    // profile is saved atomically with it and must describe that very payload.
+    private const val PROFILE_KEY = "wear_synced_clone_profile_v1."
 
     // Keyed by canonical sensor id. A single slot meant a second sensor's serve
     // overwrote the first one's anchors, so whichever sensor reported last was
@@ -32,44 +35,95 @@ object SyncedWearCalibrationProvider : CalibrationProvider {
         restored = true
         runCatching {
             val prefs = Applic.app?.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE) ?: return@runCatching
-            stored(prefs).values.forEach { payloads[keyOf(it.sensorId)] = it }
+            stored(prefs, includeMirrorProfile = true).values.forEach { payloads[keyOf(it.sensorId)] = it }
             revision = payloads.values.maxOfOrNull { it.revision } ?: 0L
         }.onFailure { Log.stack("SyncedWearCalibration", "restore", it) }
     }
 
-    private fun stored(prefs: android.content.SharedPreferences): Map<String, WearCalibrationPayload> =
+    private fun stored(prefs: android.content.SharedPreferences, includeMirrorProfile: Boolean = false): Map<String, WearCalibrationPayload> =
         prefs.all.keys
             .filter { it == KEY || it.startsWith("$KEY.") }
             .mapNotNull { prefKey ->
                 runCatching {
-                    WearCalibrationPayload.decode(
-                        android.util.Base64.decode(prefs.getString(prefKey, null).orEmpty(), android.util.Base64.NO_WRAP),
-                    )
+                    val payload = decodeStored(prefs, prefKey) ?: return@runCatching null
+                    if (!includeMirrorProfile) payload else {
+                        val extended = decodeStored(prefs, PROFILE_KEY + prefKey)
+                        // A downgraded build may have written a new base payload
+                        // without touching the extra key. Never resurrect its old profile.
+                        if (extended != null && extended.copy(mirrorProfileJson = null) == payload)
+                            payload.copy(mirrorProfileJson = validatedProfile(extended)) else payload
+                    }
                 }.getOrNull()?.let { prefKey to it }
             }
             .toMap()
 
+    private fun decodeStored(prefs: android.content.SharedPreferences, prefKey: String): WearCalibrationPayload? =
+        runCatching {
+            WearCalibrationPayload.decode(
+                android.util.Base64.decode(prefs.getString(prefKey, null).orEmpty(), android.util.Base64.NO_WRAP),
+            )
+        }.getOrNull()
+
+    /** Keep the phone's complete v2 profile, including empty/deleted profiles and revisions. */
+    private fun validatedProfile(payload: WearCalibrationPayload): String? {
+        val json = payload.mirrorProfileJson ?: return null
+        if (json.toByteArray(Charsets.UTF_8).size !in 1..WearCalibrationPayload.MAX_MIRROR_PROFILE_BYTES) return null
+        val root = runCatching { org.json.JSONObject(json) }.getOrNull() ?: return null
+        val sensor = root.optString("sensorId")
+        if (root.optInt("version") != 2 || root.optString("units") !in setOf("mg/dL", "mmol/L") ||
+            root.optLong("revision", -1L) < 0L || root.optLong("createdAt", -1L) != root.optLong("revision") ||
+            root.optJSONArray("calibrations") == null || !SensorIdentity.isUsableSensorId(sensor) ||
+            !SensorIdentity.sharesCalibrations(payload.sensorId, sensor)
+        ) return null
+        return json
+    }
+
+    /** @return whether the exact Clone profile changed, not merely its wire revision. */
     @Synchronized
-    fun update(next: WearCalibrationPayload) {
-        if (next.sensorId.isBlank()) return
+    fun update(next: WearCalibrationPayload): Boolean {
+        if (next.sensorId.isBlank()) return false
         restoreLocked()
         val key = keyOf(next.sensorId)
         val current = payloads[key]
-        if (current != null && next.revision < current.revision) return
+        if (current != null && next.revision < current.revision) return false
+        // The extra profile participates in the same revision/alias acceptance as
+        // the display data. A newer legacy payload makes its old profile unknown,
+        // never an inferred deletion. A duplicate base packet cannot erase a v5 reply.
+        val base = next.copy(mirrorProfileJson = null)
+        val duplicateProfile = current?.takeIf {
+            it.copy(mirrorProfileJson = null) == base
+        }?.mirrorProfileJson
+        val profile = duplicateProfile ?: validatedProfile(next)?.takeIf { proposed ->
+            // Wire revisions and the phone's own profile revisions have different
+            // purposes. Never let a delayed, older profile become our new source.
+            val previous = current?.mirrorProfileJson
+            previous == null || org.json.JSONObject(proposed).optLong("revision") >=
+                org.json.JSONObject(previous).optLong("revision")
+        }
+        val accepted = base.copy(mirrorProfileJson = profile)
         // A sensor whose driver was replaced has a second record, and its payload ends here. Revisions
         // come from the phone's clock, so after a correction they cannot tell which of the two is newer.
-        val replaced = payloads.entries.removeAll { it.key != key && replaces(next, it.value) }
-        val displayChanged = replaced || current?.copy(revision = next.revision) != next
-        payloads[key] = next
+        val replacedEntries = payloads.entries.filter { it.key != key && replaces(accepted, it.value) }
+        val replaced = replacedEntries.isNotEmpty()
+        val replacedProfile = replacedEntries.any { it.value.mirrorProfileJson != null }
+        payloads.entries.removeAll { it.key != key && replaces(accepted, it.value) }
+        val displayChanged = replaced || current?.copy(revision = next.revision, mirrorProfileJson = null) != base
+        val profileChanged = current?.mirrorProfileJson != profile || replacedProfile
+        payloads[key] = accepted
         revision = next.revision
         runCatching {
             val prefs = Applic.app?.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE) ?: return@runCatching
             val edit = prefs.edit()
-            stored(prefs).forEach { (prefKey, old) -> if (replaces(next, old)) edit.remove(prefKey) }
-            edit.putString(
-                "$KEY.$key",
-                android.util.Base64.encodeToString(WearCalibrationPayload.encode(next), android.util.Base64.NO_WRAP),
-            ).apply()
+            stored(prefs).forEach { (prefKey, old) ->
+                if (replaces(accepted, old)) edit.remove(prefKey).remove(PROFILE_KEY + prefKey)
+            }
+            val prefKey = "$KEY.$key"
+            edit.putString(prefKey, encodeStored(base))
+            if (profile == null) edit.remove(PROFILE_KEY + prefKey)
+            else edit.putString(PROFILE_KEY + prefKey, encodeStored(accepted))
+            if (profileChanged) {
+                check(edit.commit()) { "Could not persist exact Clone calibration profile" }
+            } else edit.apply()
         }.onFailure { Log.stack("SyncedWearCalibration", "persist", it) }
         // A managed driver that integrates the calibration has to replay its
         // history when the anchors move, exactly as CalibrationManager makes it
@@ -81,6 +135,45 @@ object SyncedWearCalibrationProvider : CalibrationProvider {
         // The phone resends these anchors with its reading tail. A new wire revision
         // still participates in ordering, but it does not by itself change the display.
         if (displayChanged) UiRefreshBus.requestSyncedDataRefresh()
+        if (profileChanged) UiRefreshBus.requestStatusRefresh()
+        return profileChanged
+    }
+
+    private fun encodeStored(payload: WearCalibrationPayload): String =
+        android.util.Base64.encodeToString(WearCalibrationPayload.encode(payload), android.util.Base64.NO_WRAP)
+
+    internal fun mirrorProfileSensorIds(): Array<String> {
+        restoreLocked()
+        return payloads.values.filter { it.mirrorProfileJson != null }.map { it.sensorId }.distinct().toTypedArray()
+    }
+
+    internal fun exportMirrorProfile(sensorId: String): String? {
+        if (!SensorIdentity.isUsableSensorId(sensorId)) return null
+        restoreLocked()
+        val payload = selectPayload(payloads.values, sensorId, null) ?: return null
+        val profile = payload.mirrorProfileJson ?: return null
+        val root = org.json.JSONObject(profile)
+        val rows = root.getJSONArray("calibrations")
+        fun hasCalibration(raw: Boolean): Boolean {
+            val anchors = if (raw) payload.raw.anchorsMgdl else payload.auto.anchorsMgdl
+            val integrated = if (raw) payload.rawIntegration.anchorsMgdl else payload.autoIntegration.anchorsMgdl
+            return anchors.isNotEmpty() || integrated.isNotEmpty() ||
+                (root.optBoolean(if (raw) "rawEnabled" else "autoEnabled", true) &&
+                    (0 until rows.length()).any { i ->
+                        rows.optJSONObject(i)?.let { it.optBoolean("isEnabled", true) && it.optBoolean("isRawMode") == raw } == true
+                    })
+        }
+        // A Clone follower may have no managed BLE driver. Integrated or already
+        // corrected data cannot be identified as stock there from the manual
+        // profile, so refuse that source lane rather than applying a fit twice.
+        // An enabled integration option with no actual calibration is harmless.
+        for (raw in listOf(false, true)) {
+            if (!hasCalibration(raw)) continue
+            if (payload.valuesPrecalibrated || payload.overwriteSensorValues ||
+                integratedByDriver(payload, raw) ||
+                tk.glucodata.drivers.ManagedSensorRuntime.integratesUserCalibration(sensorId, raw)) return null
+        }
+        return profile
     }
 
     private fun replaces(next: WearCalibrationPayload, old: WearCalibrationPayload): Boolean =

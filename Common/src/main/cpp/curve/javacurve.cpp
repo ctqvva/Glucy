@@ -110,7 +110,8 @@ jmethodID jdoglucose = nullptr, jupdateDevices = nullptr,
           jbluetoothEnabled = nullptr, jspeak = nullptr, jresetWearOS = nullptr,
           jbluePermission = nullptr;
 static jclass JNIHistorySyncAccess = nullptr;
-static jmethodID jhistoryMarkCloneSensor = nullptr,
+static jmethodID jwearCloneLaneAllowed = nullptr,
+                 jhistoryMarkCloneSensor = nullptr,
                  jhistoryReconcilePrimaryCloneSensor = nullptr,
                  jhistoryExportCloneIobSnapshot = nullptr,
                  jhistoryImportCloneIobSnapshot = nullptr,
@@ -313,6 +314,9 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
     if (cl) {
       JNIHistorySyncAccess = (jclass)env->NewGlobalRef(cl);
       env->DeleteLocalRef(cl);
+      jwearCloneLaneAllowed = env->GetStaticMethodID(
+          JNIHistorySyncAccess, "maySendWearCloneLane", "(Ljava/lang/String;J)Z");
+      if (env->ExceptionCheck()) env->ExceptionClear();
       if (!(jhistoryMarkCloneSensor = env->GetStaticMethodID(
                 JNIHistorySyncAccess, "markCloneSensor",
                 "(Ljava/lang/String;ILjava/lang/String;)Z"))) {
@@ -1194,6 +1198,25 @@ bool javaReceiveCloneRecoveryCommit(const uint8_t *bytes, size_t size,
     return false;
   }
   return accepted;
+}
+
+bool javaMaySendWearCloneLane(const char *serial, long long sampleSec) {
+  if (!serial || !*serial || !JNIHistorySyncAccess || !jwearCloneLaneAllowed)
+    return false;
+  JNIEnv *env = getenv();
+  if (!env)
+    return false;
+  jstring id = env->NewStringUTF(serial);
+  if (!id)
+    return false;
+  const bool allowed = env->CallStaticBooleanMethod(
+      JNIHistorySyncAccess, jwearCloneLaneAllowed, id, static_cast<jlong>(sampleSec));
+  env->DeleteLocalRef(id);
+  if (env->ExceptionCheck()) {
+    env->ExceptionClear();
+    return false;
+  }
+  return allowed;
 }
 
 std::vector<std::string> javaMirrorCalibrationSensorIds() {

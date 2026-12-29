@@ -705,6 +705,8 @@ dependencies {
     mobileImplementation 'com.github.luben:zstd-jni:1.5.7-12@aar'
 
     // ---- wear ----
+    // Encode the existing authenticated Clone pairing format on-watch (no camera scanner).
+    wearImplementation 'com.google.zxing:core:3.5.4'
     wearImplementation 'androidx.activity:activity-ktx:1.13.0'
     wearImplementation 'androidx.constraintlayout:constraintlayout:2.2.2'
     wearImplementation 'com.google.android.material:material:1.14.0'
