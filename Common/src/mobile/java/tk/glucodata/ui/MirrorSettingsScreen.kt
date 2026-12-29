@@ -1035,7 +1035,7 @@ fun MirrorConnectionCard(
         },
         glance = glance,
         details = details,
-        detailsContent = if ((active && mirror.status.isNotBlank()) || (active && testHost != null)) {
+        detailsContent = if ((active && mirror.status.isNotBlank()) || (active && testHost != null && !mirror.isWearOs)) {
             {
                 if (active && mirror.status.isNotBlank()) {
                     // Phase, addresses, state and connect time are rows above; the rest of the
@@ -1044,7 +1044,8 @@ fun MirrorConnectionCard(
                         if (mirror.isIce) mirror.status.substringBefore("<p><b>Phase</b>") else mirror.status
                     )
                 }
-                if (active && testHost != null) {
+                // Internal Wear Data Layer hosts are not raw TCP Clone peers.
+                if (active && testHost != null && !mirror.isWearOs) {
                     OutlinedButton(
                         onClick = {
                             cardTestState = ConnTestState.TESTING

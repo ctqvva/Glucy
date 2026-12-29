@@ -184,6 +184,18 @@ class CloneReceptionSafetyTests {
     }
 
     @Test
+    fun internalWearHostKeepsNativeStatusButNotTheRawTcpProbe() {
+        val card = source("Common/src/mobile/java/tk/glucodata/ui/MirrorSettingsScreen.kt")
+            .substringAfter("fun MirrorConnectionCard(")
+            .substringBefore("private fun ")
+            .replace(Regex("\\s+"), " ")
+        // A message-mode Wear host can retain a legacy address but is not a TCP endpoint.
+        assertTrue(card.contains("active && mirror.status.isNotBlank()"))
+        assertTrue(card.contains("if (active && testHost != null && !mirror.isWearOs)"))
+        assertTrue(card.contains("testJugglucoConnection(testHost, portInt)"))
+    }
+
+    @Test
     fun turnRetransmissionNeverEntersLibjuiceWithTheAckMutexHeld() {
         val transport = source("Common/src/main/cpp/net/ICE/ICE_data.cpp")
             .replace(Regex("\\s+"), " ")
