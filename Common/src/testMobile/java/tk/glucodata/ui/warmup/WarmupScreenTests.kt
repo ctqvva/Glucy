@@ -60,8 +60,8 @@ class WarmupScreenTests {
             ) {
                 MaterialTheme(colorScheme = if (narrow) darkColorScheme() else lightColorScheme(), typography = AppTypography) {
                     var sharing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-                    if (sharing) WarmupSharingScreen { sharing = false }
-                    else WarmupScreen(onSharing = { sharing = true }) {}
+                    if (sharing) WarmupExchangeScreen { sharing = false }
+                    else WarmupScreen(onExchange = { sharing = true }) {}
                 }
             }
         }
@@ -85,11 +85,17 @@ class WarmupScreenTests {
         assertEquals(0, WarmupPreferences(app).read().immediateOutputs)
     }
 
-    @Test fun destinationsStartOffAndPersistIndependently() {
+    @Test fun destinationsStartDelayedAndPersistIndependently() {
         screen()
-        compose.onNodeWithText(app.getString(R.string.warmup_outputs)).performScrollTo().performClick()
         val preferences = WarmupPreferences(app)
-        assertEquals(0, preferences.read().immediateOutputs)
+        compose.onNodeWithText(app.getString(R.string.warmup_description)).performScrollTo().performClick()
+        assertFalse(preferences.read().delayLocal)
+        compose.onNodeWithText(app.getString(R.string.exchanges)).performScrollTo().performClick()
+        assertTrue(WarmupOutput.entries.none(preferences.read()::shares))
+        compose.onNodeWithText(app.getString(R.string.deselect_all)).performClick()
+        assertTrue(WarmupOutput.entries.all(preferences.read()::shares))
+        compose.onNodeWithText(app.getString(R.string.select_all)).performClick()
+        assertFalse(preferences.read().delayLocal)
         fun toggle(output: WarmupOutput) {
             compose.onNodeWithText(app.getString(output.title)).performScrollTo().performClick()
         }
@@ -98,7 +104,7 @@ class WarmupScreenTests {
         toggle(WarmupOutput.NIGHTSCOUT)
         toggle(WarmupOutput.GARMIN)
         toggle(WarmupOutput.NIGHTSCOUT)
-        assertEquals(WarmupOutput.LIBREVIEW.bit or WarmupOutput.GARMIN.bit,
+        assertEquals(WarmupOutput.LOCAL or WarmupOutput.LIBREVIEW.bit or WarmupOutput.GARMIN.bit,
             WarmupPreferences(app).read().immediateOutputs)
     }
 
@@ -106,7 +112,7 @@ class WarmupScreenTests {
         val preferences = WarmupPreferences(app)
         preferences.share(WarmupOutput.XDRIP, true)
         compose.setContent { MaterialTheme { NightscoutWarmupSwitch(enabled = true) } }
-        compose.onNodeWithText(app.getString(R.string.warmup_outputs)).performClick()
+        compose.onNodeWithText(app.getString(R.string.warmup_notice)).performClick()
         assertTrue(preferences.read().shares(WarmupOutput.NIGHTSCOUT))
         assertTrue(preferences.read().shares(WarmupOutput.XDRIP))
     }

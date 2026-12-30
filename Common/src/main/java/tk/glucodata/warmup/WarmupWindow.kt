@@ -15,12 +15,14 @@ internal data class WarmupWindow(
     val last: Long = 0L,
 ) {
     val start get() = session.startMs / 1000 * 1000
-    fun delayedMask(time: Long) = delayed.firstOrNull { time in it.first until it.until }?.mask ?: 0
+    private fun maskAt(time: Long) = delayed.firstOrNull { time in it.first until it.until }?.mask ?: 0
+
+    fun delayedMask(time: Long) = maskAt(time) and WarmupOutput.ALL
 
     fun delaying(output: WarmupOutput) = !finished && output.inMask(delayedMask(until - 1))
 
     fun hides(timeMs: Long, exchange: Boolean = false): Boolean =
-        if (exchange) delayedMask(timeMs) == WarmupOutput.ALL else timeMs in start until until
+        if (exchange) delayedMask(timeMs) == WarmupOutput.ALL else maskAt(timeMs) and WarmupOutput.LOCAL != 0
 
     fun finish(now: Long): WarmupWindow {
         if (finished) return this

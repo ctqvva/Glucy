@@ -3943,7 +3943,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="warmup_title">Прогрів сенсора</string>
     <string name="warmup_notice">Увімкнути прогрів</string>
     <string name="warmup_description">Відкласти показники й сигнали</string>
-    <string name="warmup_outputs">Передача під час прогріву</string>
     <string name="warmup_range">%1$d–%2$d хв</string>
     <string name="warmup_light">Легкий</string>
     <string name="warmup_balanced">Збалансований</string>

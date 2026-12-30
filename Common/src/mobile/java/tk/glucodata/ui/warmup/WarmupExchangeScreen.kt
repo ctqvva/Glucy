@@ -2,6 +2,13 @@ package tk.glucodata.ui.warmup
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -44,22 +51,23 @@ internal val WarmupOutput.title: Int get() = when (this) {
 internal fun NightscoutWarmupSwitch(enabled: Boolean) {
     val preferences = rememberWarmupPreferences()
     SettingsSwitchItem(
-        title = stringResource(R.string.warmup_outputs),
-        checked = preferences.observe().shares(WarmupOutput.NIGHTSCOUT),
-        onCheckedChange = { preferences.share(WarmupOutput.NIGHTSCOUT, it) },
+        title = stringResource(R.string.warmup_notice),
+        checked = !preferences.observe().shares(WarmupOutput.NIGHTSCOUT),
+        onCheckedChange = { preferences.share(WarmupOutput.NIGHTSCOUT, !it) },
         icon = Symbols.HourglassEmptyFilled,
         enabled = enabled,
         position = CardPosition.MIDDLE,
-        searchAnchor = SettingsSearchAnchors.forRow(R.string.warmup_outputs),
+        searchAnchor = SettingsSearchAnchors.forRow(R.string.warmup_notice),
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun WarmupSharingScreen(onBack: () -> Unit) {
+internal fun WarmupExchangeScreen(onBack: () -> Unit) {
     val preferences = rememberWarmupPreferences()
     val settings = preferences.observe()
     AppScaffold(topBar = {
-        AppTopBar(title = stringResource(R.string.warmup_outputs), onNavigateBack = onBack)
+        AppTopBar(title = stringResource(R.string.exchanges), onNavigateBack = onBack)
     }) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding)
@@ -68,11 +76,26 @@ internal fun WarmupSharingScreen(onBack: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
+            val allDelayed = WarmupOutput.entries.none(settings::shares)
+            Row(
+                Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(start = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.warmup_title),
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                TextButton(onClick = { preferences.delayAllOutputs(!allDelayed) }, shapes = ButtonDefaults.shapes()) {
+                    Text(stringResource(if (allDelayed) R.string.deselect_all else R.string.select_all))
+                }
+            }
             WarmupOutput.entries.forEachIndexed { index, output ->
                 SettingsSwitchItem(
                     title = stringResource(output.title),
-                    checked = settings.shares(output),
-                    onCheckedChange = { preferences.share(output, it) },
+                    checked = !settings.shares(output),
+                    onCheckedChange = { preferences.share(output, !it) },
                     position = when (index) {
                         0 -> CardPosition.TOP
                         WarmupOutput.entries.lastIndex -> CardPosition.BOTTOM

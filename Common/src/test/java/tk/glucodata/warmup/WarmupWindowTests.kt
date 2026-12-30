@@ -48,6 +48,19 @@ class WarmupWindowTests {
         assertTrue(alwaysSend.hides(start))
     }
 
+    @Test fun exchangeOnlyNeverHidesLocalReadingsOrReplaysTheHeldBatch() {
+        val config = settings.copy(immediateOutputs = WarmupOutput.LOCAL or WarmupOutput.XDRIP.bit)
+        val sample = start + 3 * MINUTE_MS
+        val window = WarmupWindow.begin(session, config).copy(last = sample)
+        assertFalse(window.hides(sample))
+        assertTrue(window.delaying(WarmupOutput.NIGHTSCOUT))
+        assertFalse(window.delaying(WarmupOutput.XDRIP))
+        val closed = window.finish(sample + 1000)
+        assertFalse(closed.hides(start))
+        assertTrue(WarmupOutput.NIGHTSCOUT.inMask(closed.delayedMask(start)))
+        assertEquals(0, closed.delayedMask(sample))
+    }
+
     @Test fun skipReleasesOnlyOutputsThatWereDelayedForThatSample() {
         val sample = start + MINUTE_MS
         val immediate = settings.copy(immediateOutputs = WarmupOutput.XDRIP.bit)

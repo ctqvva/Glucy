@@ -3947,7 +3947,6 @@ OK дарснаар энэ утсан дээр холболт үүсч, өөр A
     <string name="warmup_title">Мэдрэгч халаах</string>
     <string name="warmup_notice">Халаалтыг идэвхжүүлэх</string>
     <string name="warmup_description">Заалт болон дохиоллыг хойшлуулах</string>
-    <string name="warmup_outputs">Халаах үед хуваалцах</string>
     <string name="warmup_range">%1$d–%2$d мин</string>
     <string name="warmup_light">Богино</string>
     <string name="warmup_balanced">Тэнцвэртэй</string>

@@ -3977,7 +3977,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="warmup_title">Прогрев сенсора</string>
     <string name="warmup_notice">Включить прогрев</string>
     <string name="warmup_description">Отложить показания и сигналы</string>
-    <string name="warmup_outputs">Передача при прогреве</string>
     <string name="warmup_range">%1$d–%2$d мин</string>
     <string name="warmup_light">Лёгкий</string>
     <string name="warmup_balanced">Сбалансированный</string>

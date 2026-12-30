@@ -4031,7 +4031,6 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="warmup_title">Kululaynta dareemaha</string>
     <string name="warmup_notice">Daar kululaynta</string>
     <string name="warmup_description">Dib u dhig cabbirrada iyo digniinaha</string>
-    <string name="warmup_outputs">Wadaag inta la kululaynayo</string>
     <string name="warmup_range">%1$d–%2$d daqiiqo</string>
     <string name="warmup_light">Fudud</string>
     <string name="warmup_balanced">Dheellitiran</string>

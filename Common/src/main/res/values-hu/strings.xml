@@ -3915,7 +3915,6 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="warmup_title">Szenzor bemelegítése</string>
     <string name="warmup_notice">Bemelegítés használata</string>
     <string name="warmup_description">Értékek és riasztások késleltetése</string>
-    <string name="warmup_outputs">Megosztás bemelegítés közben</string>
     <string name="warmup_range">%1$d–%2$d perc</string>
     <string name="warmup_light">Rövid</string>
     <string name="warmup_balanced">Kiegyensúlyozott</string>

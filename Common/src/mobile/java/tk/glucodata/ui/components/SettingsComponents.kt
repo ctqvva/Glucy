@@ -447,7 +447,7 @@ fun SettingsSwitchItem(
 @Composable
 fun MasterSwitchCard(
     title: String,
-    subtitle: String,
+    subtitle: String? = null,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     icon: ImageVector,
@@ -514,7 +514,7 @@ fun MasterSwitchCard(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleMediumEmphasized,)
-                    Text(
+                    if (subtitle != null) Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodyMedium,
                         color = headerSubtitle

@@ -3907,7 +3907,6 @@
     <string name="warmup_title">Rozgrzewanie sensora</string>
     <string name="warmup_notice">Włącz rozgrzewanie</string>
     <string name="warmup_description">Wstrzymaj odczyty i alarmy</string>
-    <string name="warmup_outputs">Udostępnianie podczas rozgrzewania</string>
     <string name="warmup_range">%1$d–%2$d min</string>
     <string name="warmup_light">Krótkie</string>
     <string name="warmup_balanced">Zrównoważone</string>

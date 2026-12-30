@@ -3938,7 +3938,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="warmup_title">Прагрэў сенсара</string>
     <string name="warmup_notice">Уключыць прагрэў</string>
     <string name="warmup_description">Адкласці паказанні і сігналы</string>
-    <string name="warmup_outputs">Перадача пры прагрэве</string>
     <string name="warmup_range">%1$d–%2$d хв</string>
     <string name="warmup_light">Лёгкі</string>
     <string name="warmup_balanced">Збалансаваны</string>

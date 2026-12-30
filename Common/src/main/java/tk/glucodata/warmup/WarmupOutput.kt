@@ -21,6 +21,8 @@ enum class WarmupOutput(val bit: Int) {
     fun inMask(mask: Int) = mask and bit != 0
 
     companion object {
+        // The same timeline records whether the app withheld local readings and alerts.
+        const val LOCAL = 1 shl 15
         @JvmField val ALL = entries.fold(0) { mask, output -> mask or output.bit }
     }
 }

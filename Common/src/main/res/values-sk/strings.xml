@@ -4003,7 +4003,6 @@ Stlačením OK sa v tomto telefóne vytvorí pripojenie a zobrazí sa QR kód, k
     <string name="warmup_title">Zahrievanie senzora</string>
     <string name="warmup_notice">Zapnúť zahrievanie</string>
     <string name="warmup_description">Odložiť hodnoty a upozornenia</string>
-    <string name="warmup_outputs">Zdieľanie počas zahrievania</string>
     <string name="warmup_range">%1$d–%2$d min</string>
     <string name="warmup_light">Krátke</string>
     <string name="warmup_balanced">Vyvážené</string>

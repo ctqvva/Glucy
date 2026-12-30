@@ -3888,7 +3888,6 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="warmup_title">Sensor opwarmen</string>
     <string name="warmup_notice">Opwarmen inschakelen</string>
     <string name="warmup_description">Metingen en alarmen uitstellen</string>
-    <string name="warmup_outputs">Delen tijdens opwarmen</string>
     <string name="warmup_range">%1$d–%2$d min</string>
     <string name="warmup_light">Licht</string>
     <string name="warmup_balanced">Gebalanceerd</string>

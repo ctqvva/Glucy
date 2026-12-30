@@ -3959,7 +3959,6 @@ Durch Drücken von „OK“ wird eine Verbindung auf diesem Telefon hergestellt 
     <string name="warmup_title">Sensoraufwärmphase</string>
     <string name="warmup_notice">Aufwärmphase nutzen</string>
     <string name="warmup_description">Messwerte und Alarme verzögern</string>
-    <string name="warmup_outputs">Während der Aufwärmphase teilen</string>
     <string name="warmup_range">%1$d–%2$d Min</string>
     <string name="warmup_light">Kurz</string>
     <string name="warmup_balanced">Ausgewogen</string>

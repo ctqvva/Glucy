@@ -29,14 +29,14 @@ import kotlinx.coroutines.delay
 import tk.glucodata.R
 import tk.glucodata.ui.symbols.Symbols
 
-internal data class WarmupNotice(val elapsed: Int, val skip: () -> Unit)
+internal data class WarmupNotice(val elapsed: Int, val local: Boolean = true, val skip: () -> Unit)
 
 @Composable
 internal fun rememberWarmupNotice(session: WarmupSession?): WarmupNotice? {
     if (session == null) return null
     val revision by SensorWarmup.revision.collectAsStateWithLifecycle()
     val settings = rememberWarmupPreferences().observe()
-    if (!settings.enabled) return null
+    if (!settings.enabled || settings.delayedMask == 0) return null
     val window = remember(session, revision, settings) { SensorWarmup.window(session) }
     LaunchedEffect(session, settings) { SensorWarmup.register(session) }
     if (window == null || window.finished) return null
@@ -47,7 +47,7 @@ internal fun rememberWarmupNotice(session: WarmupSession?): WarmupNotice? {
         }
     }
     if (now !in window.start until window.until) return null
-    return WarmupNotice(((now - window.start) / MINUTE_MS).toInt()) { SensorWarmup.skip(session) }
+    return WarmupNotice(((now - window.start) / MINUTE_MS).toInt(), settings.delayLocal) { SensorWarmup.skip(session) }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -70,7 +70,7 @@ internal fun WarmupRow(
         ) {
             Icon(Symbols.HourglassEmptyFilled, contentDescription = null, modifier = Modifier.size(20.dp))
             Text(
-                listOfNotNull(sensorName, stringResource(R.string.sensor_warming_up),
+                listOfNotNull(sensorName, stringResource(if (notice.local) R.string.sensor_warming_up else R.string.exchanges),
                     stringResource(R.string.minutes_short_format, notice.elapsed)).joinToString("  "),
                 style = MaterialTheme.typography.bodyMedium,
             )

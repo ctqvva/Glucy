@@ -284,7 +284,8 @@ object SensorWarmup {
             if (w.finished) return
             save(w.finish(now))
             samples.remove(session.key)
-            pending.remove(session.key) to w.delayedMask(w.last)
+            val local = if (w.hides(w.last)) WarmupOutput.LOCAL else 0
+            pending.remove(session.key) to (w.delayedMask(w.last) or local)
         }
         Applic.scheduler.execute {
             UiRefreshBus.requestImmediateDataRefresh()
@@ -295,21 +296,33 @@ object SensorWarmup {
                 !SensorIdentity.matches(SensorIdentity.resolveMainSensor(), id) || hidden(id, time)
             ) return@execute
             if (!SensorOwnershipRuntime.readsLocally(id)) {
-                if (!Applic.isWearable && sendOutputs != 0) {
-                    WearSync2.resumeSyncedReading(id, time, sendOutputs)
+                if (!Applic.isWearable && sendOutputs and WarmupOutput.ALL != 0) {
+                    WearSync2.resumeSyncedReading(id, time, sendOutputs and WarmupOutput.ALL)
                     NightscoutUploadWake.afterLiveNativeWrite("warmup-peer", time)
                 }
                 return@execute
             }
-            if (last != null && last.time == time && last.unit == Applic.unit) {
-                SuperGattCallback.processExternalCurrentReading(id, last.lanes, last.rate, time, last.gen, session.startMs, sendOutputs)
+            val outputs = sendOutputs and WarmupOutput.ALL
+            val local = sendOutputs and WarmupOutput.LOCAL != 0
+            val pendingSample = last?.takeIf { it.time == time && it.unit == Applic.unit }
+            if (local && pendingSample != null) {
+                SuperGattCallback.processExternalCurrentReading(id, pendingSample.lanes, pendingSample.rate,
+                    time, pendingSample.gen, session.startMs, outputs)
             } else {
+                if (sendOutputs == 0) return@execute
                 val fresh = CurrentGlucoseSource.getFresh(Notify.glucosetimeout, id) ?: return@execute
                 if (fresh.timeMillis / 1000 != time / 1000 || !SensorIdentity.matches(fresh.sensorId, id)) return@execute
-                val lanes = if (fresh.calibratedNumericValue.isFinite() && fresh.calibratedNumericValue > 0f)
-                    LiveReadingLanes.resolved(fresh.calibratedNumericValue)
-                else LiveReadingLanes.stock(fresh.numericValue, fresh.rawNumericValue)
-                SuperGattCallback.processExternalCurrentReading(id, lanes, fresh.rate, fresh.timeMillis, fresh.sensorGen, session.startMs, sendOutputs)
+                if (!local) {
+                    // In exchange-only mode the local callback already handled alerts and speech.
+                    SuperGattCallback.emitExchangeOutputs(id, fresh.numericValue, fresh.rate, 0, fresh.timeMillis,
+                        session.startMs, fresh.timeMillis / 1000L, fresh.sensorGen, fresh.valueText, false, fresh, outputs)
+                } else {
+                    val lanes = if (fresh.calibratedNumericValue.isFinite() && fresh.calibratedNumericValue > 0f)
+                        LiveReadingLanes.resolved(fresh.calibratedNumericValue)
+                    else LiveReadingLanes.stock(fresh.numericValue, fresh.rawNumericValue)
+                    SuperGattCallback.processExternalCurrentReading(id, lanes, fresh.rate, fresh.timeMillis,
+                        fresh.sensorGen, session.startMs, outputs)
+                }
             }
             NightscoutUploadWake.afterLiveNativeWrite("warmup", time)
         }

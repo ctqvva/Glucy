@@ -3965,7 +3965,6 @@ Stlačením OK se v tomto telefonu vytvoří připojení a zobrazí se QR kód, 
     <string name="warmup_title">Zahřívání senzoru</string>
     <string name="warmup_notice">Zapnout zahřívání</string>
     <string name="warmup_description">Odložit hodnoty a upozornění</string>
-    <string name="warmup_outputs">Sdílení při zahřívání</string>
     <string name="warmup_range">%1$d–%2$d min</string>
     <string name="warmup_light">Krátké</string>
     <string name="warmup_balanced">Vyvážené</string>

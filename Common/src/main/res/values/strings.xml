@@ -4175,7 +4175,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="warmup_title">Sensor warm-up</string>
     <string name="warmup_notice">Use warm-up</string>
     <string name="warmup_description">Delay readings and alerts</string>
-    <string name="warmup_outputs">Share during warm-up</string>
     <string name="warmup_range">%1$d–%2$d min</string>
     <string name="warmup_light">Light</string>
     <string name="warmup_balanced">Balanced</string>

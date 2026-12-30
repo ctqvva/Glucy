@@ -3848,7 +3848,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="warmup_title">Aquecimento do sensor</string>
     <string name="warmup_notice">Usar aquecimento</string>
     <string name="warmup_description">Adiar leituras e alertas</string>
-    <string name="warmup_outputs">Partilhar durante o aquecimento</string>
     <string name="warmup_range">%1$d–%2$d min</string>
     <string name="warmup_light">Ligeiro</string>
     <string name="warmup_balanced">Equilibrado</string>

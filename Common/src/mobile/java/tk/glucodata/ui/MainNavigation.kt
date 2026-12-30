@@ -1385,12 +1385,12 @@ private fun NavGraphBuilder.appDestinations(
     gatedComposable("settings/sensor-connection") { SensorConnectionSettingsScreen(navController) }
     gatedComposable("settings/warmup") {
         tk.glucodata.ui.warmup.WarmupScreen(
-            onSharing = { navController.navigate("settings/warmup/sharing") },
+            onExchange = { navController.navigate("settings/warmup/exchange") },
             onBack = { navController.popBackStack() },
         )
     }
-    gatedComposable("settings/warmup/sharing") {
-        tk.glucodata.ui.warmup.WarmupSharingScreen { navController.popBackStack() }
+    gatedComposable("settings/warmup/exchange") {
+        tk.glucodata.ui.warmup.WarmupExchangeScreen { navController.popBackStack() }
     }
     // Keep legacy route for backward compatibility.
     gatedComposable("settings/weartransport") { WatchSettingsScreen(navController) }

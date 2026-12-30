@@ -3853,7 +3853,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="warmup_title">Préchauffage du capteur</string>
     <string name="warmup_notice">Activer le préchauffage</string>
     <string name="warmup_description">Différer les mesures et les alertes</string>
-    <string name="warmup_outputs">Partage pendant le préchauffage</string>
     <string name="warmup_range">%1$d–%2$d min</string>
     <string name="warmup_light">Léger</string>
     <string name="warmup_balanced">Équilibré</string>

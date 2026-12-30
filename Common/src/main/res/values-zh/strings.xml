@@ -4008,7 +4008,6 @@
     <string name="warmup_title">传感器预热</string>
     <string name="warmup_notice">启用预热</string>
     <string name="warmup_description">延后显示读数和发送警报</string>
-    <string name="warmup_outputs">预热期间共享</string>
     <string name="warmup_range">%1$d–%2$d 分钟</string>
     <string name="warmup_light">轻度</string>
     <string name="warmup_balanced">均衡</string>

@@ -3,16 +3,19 @@ package tk.glucodata.ui.warmup
 import tk.glucodata.warmup.*
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -32,7 +35,10 @@ import tk.glucodata.R
 import tk.glucodata.ui.components.AppScaffold
 import tk.glucodata.ui.components.AppTopBar
 import tk.glucodata.ui.components.MasterSwitchCard
+import tk.glucodata.ui.components.CardPosition
+import tk.glucodata.ui.components.IconTileDefaults
 import tk.glucodata.ui.components.SettingsItem
+import tk.glucodata.ui.components.SettingsSwitchItem
 import tk.glucodata.ui.components.scrollsUnderTopBar
 import tk.glucodata.ui.symbols.Symbols
 
@@ -44,9 +50,9 @@ internal val WarmupMode.title: Int get() = when (this) {
 }
 
 @Composable
-internal fun WarmupScreen(onSharing: () -> Unit, onBack: () -> Unit) {
+internal fun WarmupScreen(onExchange: () -> Unit, onBack: () -> Unit) {
     val preferences = rememberWarmupPreferences()
-    WarmupContent(preferences.observe(), preferences::enable, preferences::select, onSharing, onBack)
+    WarmupContent(preferences.observe(), preferences::enable, preferences::select, preferences::delayLocal, onExchange, onBack)
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -55,7 +61,8 @@ internal fun WarmupContent(
     settings: WarmupSettings,
     onEnable: (Boolean) -> Unit,
     onSelect: (WarmupMode) -> Unit,
-    onSharing: () -> Unit,
+    onDelayLocal: (Boolean) -> Unit,
+    onExchange: () -> Unit,
     onBack: () -> Unit,
 ) {
     AppScaffold(topBar = {
@@ -70,7 +77,6 @@ internal fun WarmupContent(
         ) {
             MasterSwitchCard(
                 title = stringResource(R.string.warmup_notice),
-                subtitle = stringResource(R.string.warmup_description),
                 checked = settings.enabled,
                 onCheckedChange = onEnable,
                 icon = Symbols.HourglassEmptyFilled,
@@ -94,7 +100,12 @@ internal fun WarmupContent(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                             ),
                             verticalAlignment = Alignment.CenterVertically,
-                            leadingContent = { RadioButton(selected = chosen, onClick = null) },
+                            leadingContent = {
+                                // SegmentedListItem adds 16 dp on either side of the leading slot.
+                                Box(Modifier.width(IconTileDefaults.TextInset - 32.dp), contentAlignment = Alignment.Center) {
+                                    RadioButton(selected = chosen, onClick = null)
+                                }
+                            },
                             supportingContent = {
                                 Text(when (mode) {
                                     WarmupMode.LIGHT -> stringResource(R.string.warmup_light_detail)
@@ -120,18 +131,33 @@ internal fun WarmupContent(
                         }
                     }
                 }
-                val sharing = WarmupOutput.entries.filter(settings::shares)
-                SettingsItem(
-                    title = stringResource(R.string.warmup_outputs),
-                    subtitle = when (sharing.size) {
-                        0 -> stringResource(R.string.stats_metric_none)
-                        1 -> stringResource(sharing.single().title)
-                        else -> "${sharing.size} / ${WarmupOutput.entries.size}"
-                    },
-                    onClick = onSharing,
-                    icon = Symbols.ShareFilled,
-                    modifier = Modifier.widthIn(max = 600.dp),
-                )
+                Column(
+                    Modifier.widthIn(max = 600.dp).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                ) {
+                    SettingsSwitchItem(
+                        title = stringResource(R.string.warmup_description),
+                        checked = settings.delayLocal,
+                        onCheckedChange = onDelayLocal,
+                        icon = Symbols.SensorsFilled,
+                        position = CardPosition.TOP,
+                    )
+                    val delayed = WarmupOutput.entries.filterNot(settings::shares)
+                    SettingsItem(
+                        title = stringResource(R.string.exchanges),
+                        subtitle = when (delayed.size) {
+                            0 -> stringResource(R.string.off)
+                            1 -> stringResource(delayed.single().title)
+                            else -> "${delayed.size} / ${WarmupOutput.entries.size}"
+                        },
+                        onClick = onExchange,
+                        trailingContent = {
+                            Icon(Symbols.ChevronRightFilled, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        },
+                        icon = Symbols.SwapHorizFilled,
+                        position = CardPosition.BOTTOM,
+                    )
+                }
             }
         }
     }

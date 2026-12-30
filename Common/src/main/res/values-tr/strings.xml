@@ -3873,7 +3873,6 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="warmup_title">Sensör ısınması</string>
     <string name="warmup_notice">Isınmayı etkinleştir</string>
     <string name="warmup_description">Ölçümleri ve uyarıları ertele</string>
-    <string name="warmup_outputs">Isınma sırasında paylaş</string>
     <string name="warmup_range">%1$d–%2$d dk</string>
     <string name="warmup_light">Hafif</string>
     <string name="warmup_balanced">Dengeli</string>

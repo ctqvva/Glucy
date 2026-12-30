@@ -513,7 +513,7 @@ fun NightscoutSettingsScreen(navController: NavController) {
                 }
                 if (upload) {
                     add(SettingsSearchAnchors.forRow(R.string.nightscout_upload_sensor_start))
-                    add(SettingsSearchAnchors.forRow(R.string.warmup_outputs))
+                    add(SettingsSearchAnchors.forRow(R.string.warmup_notice))
                     add(SettingsSearchAnchors.NIGHTSCOUT_V3)
                 } else {
                     add(SettingsSearchAnchors.forRow(R.string.nightscout_follow_interval_title))

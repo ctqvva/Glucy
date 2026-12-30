@@ -3837,7 +3837,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="warmup_title">Riscaldamento del sensore</string>
     <string name="warmup_notice">Attiva riscaldamento</string>
     <string name="warmup_description">Ritarda letture e avvisi</string>
-    <string name="warmup_outputs">Condivisione durante il riscaldamento</string>
     <string name="warmup_range">%1$d–%2$d min</string>
     <string name="warmup_light">Leggero</string>
     <string name="warmup_balanced">Bilanciato</string>

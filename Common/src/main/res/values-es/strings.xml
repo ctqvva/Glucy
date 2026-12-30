@@ -4114,7 +4114,6 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
     <string name="warmup_title">Calentamiento del sensor</string>
     <string name="warmup_notice">Usar calentamiento</string>
     <string name="warmup_description">Retrasar lecturas y alertas</string>
-    <string name="warmup_outputs">Compartir durante el calentamiento</string>
     <string name="warmup_range">%1$d–%2$d min</string>
     <string name="warmup_light">Ligero</string>
     <string name="warmup_balanced">Equilibrado</string>

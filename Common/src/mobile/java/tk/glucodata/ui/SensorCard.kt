@@ -2213,7 +2213,7 @@ fun SensorCard(
     val latestPersistedReading = persistedReadingResult?.getOrNull()
     val warmup = rememberWarmupNotice(sensor.warmup)
     val currentSnapshot = remember(
-        warmup != null, refreshRevision,
+        warmup?.local, refreshRevision,
         sensor.serial,
         sensor.viewMode,
         latestPersistedReading,
@@ -2239,7 +2239,7 @@ fun SensorCard(
                 source = "sensor-card-history",
             )?.takeIf { it.primaryStr.isNotBlank() }
         }
-        if (warmup != null) null else listOfNotNull(freshSnapshot, persistedSnapshot)
+        if (warmup?.local == true) null else listOfNotNull(freshSnapshot, persistedSnapshot)
             .filterNot { tk.glucodata.SensorWarmup.hidden(sensor.serial, it.timeMillis) }
             .maxByOrNull { it.timeMillis }
     }
