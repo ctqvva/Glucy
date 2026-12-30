@@ -15,6 +15,7 @@ internal data class WarmupWindow(
     val last: Long = 0L,
     // Only the sensor owner knows which sample is newest when the deadline expires.
     val awaitingOwner: Boolean = false,
+    val skipRequested: Boolean = false,
 ) {
     val start get() = session.startMs / 1000 * 1000
     private fun maskAt(time: Long) = delayed.firstOrNull { time in it.first until it.until }?.mask ?: 0
@@ -33,7 +34,7 @@ internal data class WarmupWindow(
         val cutoff = minOf(until, first).coerceAtLeast(start)
         return copy(until = cutoff, delayed = delayed.mapNotNull {
             if (it.first < cutoff) it.copy(until = minOf(it.until, cutoff)) else null
-        }, finished = true)
+        }, finished = true, awaitingOwner = false, skipRequested = false)
     }
 
     fun change(settings: WarmupSettings, now: Long): WarmupWindow {

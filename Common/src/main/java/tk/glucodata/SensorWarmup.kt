@@ -51,6 +51,7 @@ object SensorWarmup {
         put(JSONArray(w.session.aliases))
         put(JSONArray(w.delayed.flatMap { listOf(it.first, it.until, it.mask.toLong()) }))
         put(w.awaitingOwner)
+        put(w.skipRequested)
     }.toString()
 
     internal fun decode(raw: String): WarmupWindow = JSONArray(raw).let { a ->
@@ -64,7 +65,7 @@ object SensorWarmup {
         require(ranges.zipWithNext().all { (a, b) -> a.until == b.first })
         require(a.getBoolean(5) || ranges.lastOrNull()?.until == a.getLong(4))
         WarmupWindow(session, WarmupMode.valueOf(a.getString(3)), a.getLong(4), ranges,
-            a.getBoolean(5), a.getLong(6), a.optBoolean(9))
+            a.getBoolean(5), a.getLong(6), a.optBoolean(9), a.optBoolean(10))
     }
 
     private val WarmupSession.key get() = "${startMs / 1000}/$serial"
@@ -190,18 +191,23 @@ object SensorWarmup {
         // Never import aliases. A mirror must defer to the owner's final boundary even
         // after restart or a local Skip request while the owner was disconnected.
         val session = w.session.copy(serial = id, aliases = setOf(id) + SensorIdentity.resolveRoomQuerySensorIds(id))
-        val current = window(session)
         if (localOwner) {
-            // Skip on the phone can release a watch-owned reading. The owner alone
-            // can promote its pending sample and evaluate local glucose alerts.
-            if (w.finished && w.awaitingOwner && current != null) skip(current.session)
+            // Older peers marked their own Skip finished before requesting it.
+            if (!w.awaitingOwner || (!w.skipRequested && !w.finished)) return
+            val current = window(session) ?: return
+            // A retry can arrive after the owner has already released its latest sample.
+            if (current.finished) WearSync2.pushWarmupDecision(id) else skip(current.session)
             return
         }
+        if (w.awaitingOwner || w.skipRequested) return
         val released = synchronized(lock) {
             val existing = window(session)
             if (existing?.finished == true && (!existing.awaitingOwner || !w.finished)) return
             if (!w.finished && existing != null && existing.last > w.last) return
-            val next = w.copy(session = existing?.session ?: session, awaitingOwner = !w.finished)
+            val next = w.copy(session = existing?.session ?: session, awaitingOwner = !w.finished,
+                skipRequested = !w.finished && existing?.skipRequested == true)
+            // Retry on contact, including an unchanged owner window after reconnect.
+            if (next.skipRequested) WearSync2.pushWarmupDecision(id)
             if (existing == next) return
             save(next, invalidate = existing == null || next.finished || existing.until != next.until)
             if (next.finished) {
@@ -265,7 +271,7 @@ object SensorWarmup {
             }
             if (series.size > 5) series.removeAt(0)
             val next = w.copy(last = time, awaitingOwner = false)
-            if (time >= w.until || now >= w.until || session.settled(w.mode, series, time)) {
+            if (w.skipRequested || time >= w.until || now >= w.until || session.settled(w.mode, series, time)) {
                 pending.remove(session.key)
                 samples.remove(session.key)
                 save(next.finish(now))
@@ -311,6 +317,15 @@ object SensorWarmup {
         val (last, sendOutputs) = synchronized(lock) {
             val w = window(session) ?: return
             if (w.finished) return
+            if (w.awaitingOwner) {
+                // A mirror's last sample may be older than the owner's. Keep every
+                // hold in place until the owner's reply, even across a restart.
+                if (!w.skipRequested) {
+                    save(w.copy(skipRequested = true))
+                    WearSync2.pushWarmupDecision(session.serial)
+                }
+                return
+            }
             save(w.finish(now))
             samples.remove(session.key)
             val local = if (w.hides(w.last)) WarmupOutput.LOCAL else 0

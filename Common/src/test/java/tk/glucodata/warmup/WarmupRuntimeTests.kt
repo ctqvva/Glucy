@@ -103,6 +103,32 @@ class WarmupRuntimeTests {
         assertTrue(SensorWarmup.window(old)!!.finished)
     }
 
+    @Test fun mirrorSkipKeepsOlderSampleOutOfLocalAndDelayedOutputsUntilOwnerReplies() {
+        SensorWarmup.initialize(context)
+        val active = WarmupWindow.begin(session, WarmupSettings(true, WarmupMode.BALANCED))
+            .copy(last = now - MINUTE_MS)
+        fun receive(w: WarmupWindow) =
+            SensorWarmup.receiveWindow("TESTA", SensorWarmup.encode(w).toByteArray(), localOwner = false)
+        receive(active)
+        SensorWarmup.skip(session)
+        assertTrue(SensorWarmup.hidden("TESTA", active.last))
+        assertNull(SensorWarmup.exchangeWindows("TESTA", session.startMs))
+
+        SensorWarmup.initialize(context)
+        receive(active)
+        val request = SensorWarmup.decode(SensorWarmup.peerWindow("TESTA")!!.decodeToString())
+        assertTrue(request.awaitingOwner && request.skipRequested)
+        assertFalse(request.finished)
+        assertNull(SensorWarmup.exchangeWindows("TESTA", session.startMs))
+
+        receive(active.copy(last = now).finish(now))
+        assertFalse(SensorWarmup.window(session)!!.skipRequested)
+        assertTrue(SensorWarmup.hidden("TESTA", active.last))
+        assertFalse(SensorWarmup.hidden("TESTA", now))
+        assertArrayEquals(longArrayOf(session.startMs / 1000, now / 1000),
+            SensorWarmup.exchangeWindows("TESTA", session.startMs))
+    }
+
     @Test fun resolvedDisplayCannotSubstituteForStockWarmupEvidence() {
         WarmupPreferences(context).select(WarmupMode.FULL)
         SensorWarmup.initialize(context)

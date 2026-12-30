@@ -29,7 +29,12 @@ import kotlinx.coroutines.delay
 import tk.glucodata.R
 import tk.glucodata.ui.symbols.Symbols
 
-internal data class WarmupNotice(val elapsed: Int, val local: Boolean = true, val skip: () -> Unit)
+internal data class WarmupNotice(
+    val elapsed: Int,
+    val local: Boolean = true,
+    val skipPending: Boolean = false,
+    val skip: () -> Unit,
+)
 
 @Composable
 internal fun rememberWarmupNotice(session: WarmupSession?): WarmupNotice? {
@@ -47,7 +52,9 @@ internal fun rememberWarmupNotice(session: WarmupSession?): WarmupNotice? {
         }
     }
     if (now !in window.start until window.until) return null
-    return WarmupNotice(((now - window.start) / MINUTE_MS).toInt(), settings.delayLocal) { SensorWarmup.skip(session) }
+    return WarmupNotice(((now - window.start) / MINUTE_MS).toInt(), settings.delayLocal, window.skipRequested) {
+        SensorWarmup.skip(session)
+    }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -76,7 +83,9 @@ internal fun WarmupRow(
             )
         }
         if (!restricted) {
-            TextButton(onClick = notice.skip, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.warmup_skip)) }
+            TextButton(onClick = notice.skip, enabled = !notice.skipPending, shapes = ButtonDefaults.shapes()) {
+                Text(stringResource(R.string.warmup_skip))
+            }
         }
     }
 }
