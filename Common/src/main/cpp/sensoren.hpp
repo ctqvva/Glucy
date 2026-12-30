@@ -348,7 +348,13 @@ private:
 
   int getmaxhistory() const { return maxhist; }
 
+  // Lock order across the codebase: SensorGlucoseData::pollWriteMutex() before
+  // rosterMutex. Any Sensoren path that may construct a SensorGlucoseData
+  // (whose constructor acquires pollWriteMutex() in repairDexcomMinuteSlots())
+  // must hold pollWriteMutex() before acquiring rosterMutex.
   void removeunused() {
+    const std::lock_guard<std::recursive_mutex> pollLock(
+        SensorGlucoseData::pollWriteMutex());
     const std::lock_guard<std::recursive_mutex> lock(rosterMutex);
     if (const int l = last(); l >= 0 && l < maxhist) {
       SensorGlucoseData *hist = getSensorData(l);
@@ -393,6 +399,8 @@ public:
     return addsensor(std::string_view(name.data(), name.size()));
   }
   int addsensor(const string_view name, size_t minimumPollRecords = 0) {
+    const std::lock_guard<std::recursive_mutex> pollLock(
+        SensorGlucoseData::pollWriteMutex());
     const std::lock_guard<std::recursive_mutex> lock(rosterMutex);
     LOGGER("addsensor(%.16s)\n", name.data());
     removeunused();
@@ -480,6 +488,8 @@ public:
     int ind = -1;
     SensorGlucoseData *shell = nullptr;
     {
+      const std::lock_guard<std::recursive_mutex> pollLock(
+          SensorGlucoseData::pollWriteMutex());
       const std::lock_guard<std::recursive_mutex> lock(rosterMutex);
       ind = sensorindex(name);
       if (ind < 0) {
@@ -1319,7 +1329,7 @@ public:
         const_cast<Sensoren *>(this)->getSensorData(ind));
   }
   SensorGlucoseData *getSensorData(int ind = -1) {
-    const std::lock_guard<std::recursive_mutex> lock(rosterMutex);
+    std::unique_lock<std::recursive_mutex> lock(rosterMutex);
     if (ind < 0) {
       ind = last();
       if (ind < 0) {
@@ -1349,10 +1359,31 @@ public:
         LOGGER("getSensorData sensorlist()[%d].name[0]==0\n", ind);
         return nullptr;
       }
-      LOGGER("getSensorData(%d) %s\n", ind, name);
-      hist[ind] =
-          new SensorGlucoseData(pathconcat(inbasedir, sensorlist()[ind].fullname()), ind);
-      LOGGER("hist[%d]=%p\n", ind, hist[ind]);
+      // Preserve single global lock order (pollWriteMutex before rosterMutex):
+      // SensorGlucoseData's constructor acquires pollWriteMutex() for Dexcom
+      // slot repair, while callers such as ensureSensorShellInternal lock
+      // pollWriteMutex() before calling into Sensoren.
+      lock.unlock();
+      const std::lock_guard<std::recursive_mutex> pollLock(
+          SensorGlucoseData::pollWriteMutex());
+      lock.lock();
+      if (ind > last()) {
+        return nullptr;
+      }
+      sensorlistmap();
+      if (ind >= getmaxhistory())
+        setmaxhistory((ind + 1) * 2);
+      name = sensorlist()[ind].name;
+      if (!hist[ind]) {
+        if (!name[0]) {
+          LOGGER("getSensorData sensorlist()[%d].name[0]==0\n", ind);
+          return nullptr;
+        }
+        LOGGER("getSensorData(%d) %s\n", ind, name);
+        hist[ind] =
+            new SensorGlucoseData(pathconcat(inbasedir, sensorlist()[ind].fullname()), ind);
+        LOGGER("hist[%d]=%p\n", ind, hist[ind]);
+      }
     }
     if (hist[ind]) {
       const bool error = hist[ind]->error();
