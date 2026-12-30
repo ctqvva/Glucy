@@ -176,11 +176,24 @@ class CloneReceptionSafetyTests {
         assertTrue(prepareHost >= 0 && work > prepareHost)
         assertTrue(transition.indexOf("beforeNative()") in 0 until prepareHost)
         assertTrue(transition.indexOf("afterNative()") in (work + 1) until transition.indexOf("reconnectNative(reset = true)"))
-        assertTrue(screen.contains("controlsEnabled = cloneConnections.isNotEmpty() && !CloneHostTransitionRunner.isRunning()"))
+        assertTrue(screen.contains("controlsEnabled = cloneConnections.isNotEmpty() && snapshotIsCurrent()"))
         // There is no synchronous native reset left in a click or completion callback.
         assertEquals(1, Regex("Natives.resetnetwork\\(\\)").findAll(screen).count())
         assertTrue(transition.contains("runner.start(deferSubmission = true, work = { reconnectNative(reset) }"))
         assertTrue(screen.contains("onFinished = { syncMirrorService(context)"))
+    }
+
+    @Test
+    fun mirrorIndexActionsRequireTheRevisionThatWasRendered() {
+        val screen = source("Common/src/mobile/java/tk/glucodata/ui/MirrorSettingsScreen.kt")
+            .replace(Regex("\\s+"), " ")
+        assertTrue(screen.contains("val snapshotRevision = loadedRevision fun snapshotIsCurrent() = CloneHostTransitionRunner.canUseSnapshot(snapshotRevision)"))
+        assertTrue(screen.contains("LaunchedEffect(triggerRefresh, CloneHostTransitionRunner.isRunning(), CloneHostTransitionRunner.snapshotRevision())"))
+        assertTrue(screen.contains("mirrors = getMirrorsList() loadedRevision = CloneHostTransitionRunner.snapshotRevision()"))
+        assertTrue(screen.contains("onToggle = toggle@{ if (!snapshotIsCurrent()) return@toggle"))
+        assertTrue(screen.contains("onDelete = delete@{ if (!snapshotIsCurrent()) return@delete"))
+        assertTrue(screen.contains("onShowQR = { if (snapshotIsCurrent()) Natives.getbackJson(mirror.index) else null }"))
+        assertTrue(screen.contains("var showDeleteConfirm by remember(snapshotRevision)"))
     }
 
     @Test

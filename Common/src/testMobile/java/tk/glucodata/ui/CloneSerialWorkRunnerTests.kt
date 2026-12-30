@@ -90,6 +90,43 @@ class CloneSerialWorkRunnerTests {
     }
 
     @Test
+    fun oldCardCannotActOnTheHostThatMovesIntoItsDeletedSlot() {
+        val main = ArrayDeque<() -> Unit>()
+        val worker = ArrayDeque<Runnable>()
+        val runner = CloneSerialWorkRunner(Executor { worker.add(it) }, { main.add(it) }, { throw it })
+        val nativeHosts = mutableListOf("deleted", "remaining")
+        val actedOn = mutableListOf<String>()
+        fun renderedAction(index: Int, revision: Long): () -> Unit = {
+            if (runner.canUseSnapshot(revision)) actedOn += nativeHosts[index]
+        }
+        val originalRevision = runner.snapshotRevision
+        val oldCard = renderedAction(0, originalRevision)
+        assertTrue(runner.canUseSnapshot(originalRevision))
+
+        // One main event: native delete shifts index 1 into slot 0, then schedules reset.
+        nativeHosts.removeAt(0)
+        assertTrue(runner.start(deferSubmission = true, work = {}, onFinished = {}))
+        oldCard()
+        main.removeFirst().invoke()
+        worker.removeFirst().run()
+        oldCard()
+        main.removeFirst().invoke()
+        assertFalse(runner.running)
+        // The worker is finished, but the list has not been reloaded.
+        assertFalse(runner.canUseSnapshot(originalRevision))
+        oldCard()
+        assertTrue(actedOn.isEmpty())
+
+        // The UI's immediate completion-triggered reload reads the compacted roster.
+        val refreshedRevision = runner.snapshotRevision
+        assertEquals(listOf("remaining"), nativeHosts)
+        val newCard = renderedAction(0, refreshedRevision)
+        oldCard() // a callback retained by the old composition must still fail
+        newCard()
+        assertEquals(listOf("remaining"), actedOn)
+    }
+
+    @Test
     fun failedPreparationAndNativeWorkReleaseBusyWithoutFalseSuccess() {
         val main = ArrayDeque<() -> Unit>()
         val worker = ArrayDeque<Runnable>()
