@@ -1153,26 +1153,12 @@ public class SensorBluetooth {
      */
     public static void retireCallback(SuperGattCallback callback) {
         if (callback == null) return;
-        final SensorBluetooth blue = blueone;
-        if (blue != null) {
-            blue.retireCallbackLocked(callback);
-            return;
+        synchronized (gattcallbacks) {
+            if (!gattcallbacks.remove(callback)) return;
+            if (doLog) Log.i(LOG_ID, "retireCallback " + callback.SerialNumber);
+            callback.free();
+            Natives.setmaxsensors(gattcallbacks.size());
         }
-        synchronized (SensorBluetooth.class) {
-            if (gattcallbacks.remove(callback)) {
-                callback.free();
-                Natives.setmaxsensors(gattcallbacks.size());
-            }
-        }
-    }
-
-    private synchronized void retireCallbackLocked(SuperGattCallback callback) {
-        if (!gattcallbacks.remove(callback)) return;
-        if (doLog) {
-            Log.i(LOG_ID, "retireCallback " + callback.SerialNumber);
-        }
-        callback.free();
-        Natives.setmaxsensors(gattcallbacks.size());
     }
 
     public static void finishDriverHandover(CurrentSensorSelection.DriverHandover handover, String successor) {
@@ -1197,56 +1183,37 @@ public class SensorBluetooth {
         }
     }
 
-    private synchronized void removeDevice(String str) {
-        // Use SensorIdentity.matches() instead of strict String.equals so that
-        // disconnect/forget works regardless of which form of the serial the UI
-        // passes in: provisional ICN- alias, 11-char short tail, 16-char
-        // canonical, or 24-char vendor-padded form. Strict equality previously
-        // logged "didn't remove" whenever any of those forms didn't byte-match
-        // the live gattcallbacks SerialNumber, leaving stale gatts in the list.
-        final int target = findGattCallbackIndex(str);
-        for (int i = 0; i < gattcallbacks.size(); i++) {
-            var gatt = gattcallbacks.get(i);
-            if (i == target) {
-                final String removedSerial = gatt.SerialNumber;
-                {
-                    if (doLog) {
-                        Log.i(LOG_ID, "removeDevice " + removedSerial);
+    private void removeDevice(String str) {
+        // Use the roster monitor, not the instance's scan-state monitor.
+        // Match a stable snapshot so a legacy direct list writer cannot shift
+        // an index onto another callback while a sensor is being forgotten.
+        synchronized (gattcallbacks) {
+            final var snapshot = new ArrayList<>(gattcallbacks);
+            final int target = findGattCallbackIndex(snapshot, str);
+            if (target >= 0) {
+                final var removed = snapshot.get(target);
+                final String removedSerial = removed.SerialNumber;
+                if (gattcallbacks.remove(removed)) {
+                    if (doLog) Log.i(LOG_ID, "removeDevice " + removedSerial);
+                    removed.free();
+                    rehomeCurrentSensorAfterRemoval(str);
+                    if (removedSerial != null && !removedSerial.equals(str)) {
+                        rehomeCurrentSensorAfterRemoval(removedSerial);
                     }
-                    ;
+                    Natives.setmaxsensors(gattcallbacks.size());
+                    removePersistedManagedSensor(str);
+                    if (removedSerial != null && !removedSerial.equals(str)) {
+                        removePersistedManagedSensor(removedSerial);
+                    }
+                    for (var callback : gattcallbacks) callback.stopHealth = false;
+                    Notify.refreshAfterDisplaySourcesChanged();
+                    GlucoseUpdateBroadcaster.sendNow();
+                    return;
                 }
-                ;
-                gatt.free();
-                gattcallbacks.remove(i);
-                rehomeCurrentSensorAfterRemoval(str);
-                if (removedSerial != null && !removedSerial.equals(str)) {
-                    rehomeCurrentSensorAfterRemoval(removedSerial);
-                }
-                Natives.setmaxsensors(gattcallbacks.size());
-                removePersistedManagedSensor(str);
-                if (removedSerial != null && !removedSerial.equals(str)) {
-                    removePersistedManagedSensor(removedSerial);
-                }
-                for (; i < gattcallbacks.size(); ++i) {
-                    gatt = gattcallbacks.get(i);
-                    gatt.stopHealth = false;
-                }
-                // Only now does the roster stop naming it. A redraw before this could still
-                // resolve the removed sensor, and a replacement has no reading to trigger one.
-                Notify.refreshAfterDisplaySourcesChanged();
-                GlucoseUpdateBroadcaster.sendNow();
-                return;
-            } else {
-                gatt.stopHealth = false;
             }
+            for (var callback : gattcallbacks) callback.stopHealth = false;
+            if (doLog) Log.i(LOG_ID, "removeDevice: didn't remove" + str);
         }
-        {
-            if (doLog) {
-                Log.i(LOG_ID, "removeDevice: didn't remove" + str);
-            }
-            ;
-        }
-        ;
     }
 
     private static void removePersistedManagedSensor(String serial) {
@@ -1272,18 +1239,13 @@ public class SensorBluetooth {
     }
 
     private void removeDevices() {
-        {
-            if (doLog) {
-                Log.i(LOG_ID, "removeDevices()");
+        synchronized (gattcallbacks) {
+            if (doLog) Log.i(LOG_ID, "removeDevices()");
+            for (var callback : gattcallbacks) {
+                if (gattcallbacks.remove(callback)) callback.free();
             }
-            ;
+            Natives.setmaxsensors(gattcallbacks.size());
         }
-        ;
-        for (int i = 0; i < gattcallbacks.size(); i++) {
-            gattcallbacks.get(i).free();
-        }
-        gattcallbacks.clear();
-        Natives.setmaxsensors(0);
     }
 
     private void destruct() {
@@ -1470,9 +1432,17 @@ public class SensorBluetooth {
     }
 
     /** Call under the roster lock after the callback is no longer in the roster. */
-    private static void disposeUnretainedCallback(SuperGattCallback callback) {
-        if (gattcallbacks.stream().anyMatch(other -> other.dataptr == callback.dataptr)) callback.discard();
-        else callback.free();
+    private static void disposeUnretainedCallback(SuperGattCallback callback, boolean previouslyShared) {
+        synchronized (callback) {
+            if (previouslyShared || gattcallbacks.stream().anyMatch(other -> other.dataptr == callback.dataptr)) {
+                // A former owner may have been removed while we constructed the
+                // driver. Never touch that borrowed native wrapper during close.
+                callback.dataptr = 0L;
+                callback.discard();
+            } else {
+                callback.free();
+            }
+        }
     }
 
     void addPersistedManagedCallbacks() {
@@ -1480,27 +1450,51 @@ public class SensorBluetooth {
         if (context == null) return;
         synchronized (gattcallbacks) {
             for (String sensorId : ManagedSensorIdentityRegistry.INSTANCE.persistedSensorIds(context)) {
-                final int existingIndex = findGattCallbackIndex(sensorId);
-                final SuperGattCallback existing = existingIndex < 0 ? null : gattcallbacks.get(existingIndex);
+                final var snapshot = new ArrayList<>(gattcallbacks);
+                final int existingIndex = findGattCallbackIndex(snapshot, sensorId);
+                final SuperGattCallback existing = existingIndex < 0 ? null : snapshot.get(existingIndex);
                 if (existing != null && existing.getClass() != Libre2GattCallback.class) continue;
                 // The old wrapper and its native pointer stay alive until a new
                 // driver has been constructed; queued connects cannot race retirement.
                 synchronized (existing == null ? gattcallbacks : existing) {
-                    if (existing != null && !replaceableManagedMirror(existing, sensorId)) continue;
+                    if (existing != null && (!gattcallbacks.contains(existing) || !replaceableManagedMirror(existing, sensorId))) continue;
+                    final long existingPointer = existing == null ? 0L : existing.dataptr;
+                    final long[] ownedPointers = snapshot.stream().mapToLong(other -> other.dataptr).toArray();
+                    final boolean oldPointerShared = existing != null && snapshot.stream().anyMatch(
+                            other -> other != existing && other.dataptr == existing.dataptr);
                     final long dataptr = resolvePersistedManagedDataptr(sensorId);
                     final SuperGattCallback cb = ManagedSensorIdentityRegistry.INSTANCE.createManagedCallback(context, sensorId, dataptr);
                     if (cb == null) continue;
+                    final boolean borrowedPointer = cb.dataptr != 0L &&
+                            Arrays.stream(ownedPointers).anyMatch(ptr -> ptr == cb.dataptr);
                     if (gattcallbacks.stream().anyMatch(other -> other != existing
                             && (callbackMatchesSensorId(other, sensorId) || callbackMatchesSensorId(other, cb.SerialNumber)))) {
                         // Never dispose of a native wrapper still referenced by another callback.
-                        disposeUnretainedCallback(cb);
+                        disposeUnretainedCallback(cb, borrowedPointer);
                         continue;
                     }
                     if (existing == null) {
                         gattcallbacks.add(cb);
                     } else {
-                        gattcallbacks.set(existingIndex, cb);
-                        disposeUnretainedCallback(existing);
+                        if (!gattcallbacks.contains(existing) || existing.dataptr != existingPointer
+                                || !replaceableManagedMirror(existing, sensorId)) {
+                            disposeUnretainedCallback(cb, borrowedPointer);
+                            continue;
+                        }
+                        // Older registry paths also mutate the COW list directly.
+                        // Replace by object identity in one atomic list operation;
+                        // an earlier removal cannot redirect the replacement.
+                        final boolean[] replaced = {false};
+                        gattcallbacks.replaceAll(candidate -> {
+                            if (candidate != existing || candidate.dataptr != existingPointer) return candidate;
+                            replaced[0] = true;
+                            return cb;
+                        });
+                        if (!replaced[0]) {
+                            disposeUnretainedCallback(cb, borrowedPointer);
+                            continue;
+                        }
+                        disposeUnretainedCallback(existing, oldPointerShared);
                     }
                     final boolean canRunWithoutNativeData = cb instanceof ManagedBluetoothSensorDriver
                             && ((ManagedBluetoothSensorDriver) cb).canConnectWithoutDataptr();
@@ -2188,16 +2182,20 @@ public class SensorBluetooth {
      * and drop its bond.
      */
     private int findGattCallbackIndex(String serial) {
+        return findGattCallbackIndex(gattcallbacks, serial);
+    }
+
+    private static int findGattCallbackIndex(java.util.List<SuperGattCallback> roster, String serial) {
         if (serial == null) {
             return -1;
         }
-        for (int i = 0; i < gattcallbacks.size(); i++) {
-            if (serial.equals(gattcallbacks.get(i).SerialNumber)) {
+        for (int i = 0; i < roster.size(); i++) {
+            if (serial.equals(roster.get(i).SerialNumber)) {
                 return i;
             }
         }
-        for (int i = 0; i < gattcallbacks.size(); i++) {
-            SuperGattCallback cb = gattcallbacks.get(i);
+        for (int i = 0; i < roster.size(); i++) {
+            SuperGattCallback cb = roster.get(i);
             if (callbackMatchesSensorId(cb, serial)) {
                 return i;
             }
@@ -2206,67 +2204,71 @@ public class SensorBluetooth {
     }
 
     private boolean addDevice(String str, long dataptr) {
-        {
-            if (doLog) {
-                Log.d(LOG_ID, "addDevice " + str);
+        synchronized (gattcallbacks) {
+            {
+                if (doLog) {
+                    Log.d(LOG_ID, "addDevice " + str);
+                }
+                ;
             }
             ;
-        }
-        ;
-        final int existingIndex = findGattCallbackIndex(str);
-        if (existingIndex >= 0) {
-            SuperGattCallback existing = gattcallbacks.get(existingIndex);
-            if (doLog) {
-                Log.w(LOG_ID, "addDevice dedupe existing callback for " + str);
+            final int existingIndex = findGattCallbackIndex(str);
+            if (existingIndex >= 0) {
+                SuperGattCallback existing = gattcallbacks.get(existingIndex);
+                if (doLog) {
+                    Log.w(LOG_ID, "addDevice dedupe existing callback for " + str);
+                }
+                if (dataptr != 0L) {
+                    existing.dataptr = dataptr;
+                }
+                return checkandconnect(existing, 0);
             }
+            int index = gattcallbacks.size();
             if (dataptr != 0L) {
-                existing.dataptr = dataptr;
-            }
-            return checkandconnect(existing, 0);
-        }
-        int index = gattcallbacks.size();
-        if (dataptr != 0L) {
-            SuperGattCallback cb = getGattCallback(str, dataptr);
-            // nullKAuth=false;
-            gattcallbacks.add(cb);
-            adoptCurrentSensorIfBlank(str);
-            Natives.setmaxsensors(gattcallbacks.size());
-            increasedwait = startincreasedwait;
-            if (mBluetoothManager == null) {
-                return initializeBluetooth();
+                SuperGattCallback cb = getGattCallback(str, dataptr);
+                // nullKAuth=false;
+                gattcallbacks.add(cb);
+                adoptCurrentSensorIfBlank(str);
+                Natives.setmaxsensors(gattcallbacks.size());
+                increasedwait = startincreasedwait;
+                if (mBluetoothManager == null) {
+                    return initializeBluetooth();
+                } else {
+                    addReceivers();
+                    return checkandconnect(cb, 0);
+                }
             } else {
-                addReceivers();
-                return checkandconnect(cb, 0);
+                Log.e(LOG_ID, "dataptr==0L");
             }
-        } else {
-            Log.e(LOG_ID, "dataptr==0L");
-        }
-        return false;
+            return false;
 
+        }
     }
 
     private boolean resetDevicer(long streamptr, String name) {
         if (mBluetoothManager != null)
             stopScan(false);
-        for (int i = 0; i < gattcallbacks.size(); i++) {
-            SuperGattCallback cb = gattcallbacks.get(i);
-            if (Natives.sameSensor(streamptr, cb.dataptr)) {
-                {
-                    if (doLog) {
-                        Log.d(LOG_ID, "reset free " + name);
+        synchronized (gattcallbacks) {
+            for (int i = 0; i < gattcallbacks.size(); i++) {
+                SuperGattCallback cb = gattcallbacks.get(i);
+                if (Natives.sameSensor(streamptr, cb.dataptr)) {
+                    {
+                        if (doLog) {
+                            Log.d(LOG_ID, "reset free " + name);
+                        }
+                        ;
                     }
                     ;
+                    cb.resetdataptr();
+                    cb.sensorstartmsec = Natives.getSensorStartmsec(cb.dataptr);
+                    cb.setPause(false);
+                    // NFC created a separate stream wrapper for the same native record.
+                    Natives.freedataptr(streamptr);
+                    return checkandconnect(cb, 0);
                 }
-                ;
-                cb.resetdataptr();
-                cb.sensorstartmsec = Natives.getSensorStartmsec(cb.dataptr);
-                cb.setPause(false);
-                // NFC created a separate stream wrapper for the same native record.
-                Natives.freedataptr(streamptr);
-                return checkandconnect(cb, 0);
             }
+            return addDevice(name, streamptr);
         }
-        return addDevice(name, streamptr);
     }
 
     static public boolean resetDeviceOrFree(long ptr, String name) {
@@ -2285,28 +2287,30 @@ public class SensorBluetooth {
         }
         if (mBluetoothManager != null)
             stopScan(false);
-        for (int i = 0; i < gattcallbacks.size(); i++) {
-            if (str.equals(gattcallbacks.get(i).SerialNumber)) {
+        synchronized (gattcallbacks) {
+            for (int i = 0; i < gattcallbacks.size(); i++) {
+                if (str.equals(gattcallbacks.get(i).SerialNumber)) {
+                    if (doLog) {
+                        Log.d(LOG_ID, "reset free " + str);
+                    }
+                    ;
+                    SuperGattCallback cb = gattcallbacks.get(i);
+                    ptrptr[0] = cb.resetdataptr();
+                    return checkandconnect(cb, 0);
+                }
+            }
+
+            {
                 if (doLog) {
-                    Log.d(LOG_ID, "reset free " + str);
+                    Log.d(LOG_ID, "reset add " + str);
                 }
                 ;
-                SuperGattCallback cb = gattcallbacks.get(i);
-                ptrptr[0] = cb.resetdataptr();
-                return checkandconnect(cb, 0);
-            }
-        }
-
-        {
-            if (doLog) {
-                Log.d(LOG_ID, "reset add " + str);
             }
             ;
+            final long dataptr = Natives.getdataptr(str);
+            ptrptr[0] = dataptr;
+            return addDevice(str, dataptr);
         }
-        ;
-        final long dataptr = Natives.getdataptr(str);
-        ptrptr[0] = dataptr;
-        return addDevice(str, dataptr);
     }
 
     static public boolean resetDevice(String str) {
