@@ -11,6 +11,7 @@ import tk.glucodata.drivers.sibionics.adaptive2.AdaptiveV2Diagnostics
 import tk.glucodata.drivers.sibionics.adaptive2.AdaptiveV2Reference
 import tk.glucodata.drivers.sibionics.adaptive2.ProbabilisticGlucoseEstimate
 import tk.glucodata.drivers.sibionics.adaptive2.SibionicsAdaptiveV2Context
+import tk.glucodata.drivers.sibionics.adaptive3.SibionicsAdaptiveV3Context
 import tk.glucodata.drivers.sibionics.v116a.SibionicsExactV116ACore
 
 enum class SibionicsAlgorithmMode {
@@ -82,7 +83,9 @@ enum class SibionicsAlgorithmSelection(val storageId: Int) {
     RESPONSIVE_ESTIMATOR(6),
     RESPONSIVE_ESTIMATOR_CALIBRATED(7),
     ADAPTIVE_V2(8),
-    ADAPTIVE_V2_CALIBRATED(9);
+    ADAPTIVE_V2_CALIBRATED(9),
+    ADAPTIVE_V3(10),
+    ADAPTIVE_V3_CALIBRATED(11);
 
     val calibrationEnabled: Boolean get() = storageId and 1 != 0
     val model: SibionicsCustomAlgorithmModel
@@ -122,10 +125,24 @@ enum class SibionicsCustomAlgorithmModel(val storageBase: Int) {
      * Independent probabilistic estimator. Experimental, and deliberately not
      * the default: stock behaviour is unchanged for every existing selection.
      */
-    ADAPTIVE_V2(8);
+    ADAPTIVE_V2(8),
+
+    /**
+     * Vendor-free probabilistic estimator. Experimental: combines an open
+     * physical front end (temperature, factory scaling, saturating baseline
+     * decay and wet-in/low-signal quality flags) with Glucy's IMM EKF without
+     * calling any vendor algorithm core.
+     */
+    ADAPTIVE_V3(10);
 
     /** True when the model reports a credible interval alongside its value. */
-    val providesUncertainty: Boolean get() = this == ADAPTIVE_V2
+    val providesUncertainty: Boolean get() = this == ADAPTIVE_V2 || this == ADAPTIVE_V3
+
+    /** True when the model folds user calibration anchors directly into its state. */
+    val usesDirectReferences: Boolean get() = this == ADAPTIVE_V2 || this == ADAPTIVE_V3
+
+    /** True when the model runs end-to-end without advancing a vendor algorithm core. */
+    val isVendorFree: Boolean get() = this == ADAPTIVE_V3
 
     companion object {
         fun fromStorage(value: Int): SibionicsCustomAlgorithmModel =
@@ -152,6 +169,7 @@ class SibionicsAlgorithmContext(
     private val balancedCore = SibionicsBalancedAlgorithmContext()
     private val responsiveCore = SibionicsResponsiveAlgorithmContext()
     private val adaptiveV2Core = SibionicsAdaptiveV2Context()
+    private val adaptiveV3Core = SibionicsAdaptiveV3Context()
     private var latestV2Estimate: ProbabilisticGlucoseEstimate? = null
 
     /**
@@ -188,6 +206,7 @@ class SibionicsAlgorithmContext(
         balancedCore.configure(sensitivity)
         responsiveCore.configure(sensitivity)
         adaptiveV2Core.configure(sensitivity)
+        adaptiveV3Core.configure(sensitivity, variant.usesV116AAlgorithm)
         configuredSensitivity = sensitivity
         shadowV1 = null
         this.selection = selection
@@ -206,6 +225,7 @@ class SibionicsAlgorithmContext(
         balancedCore.reset()
         responsiveCore.reset()
         adaptiveV2Core.reset()
+        adaptiveV3Core.reset()
         latestV2Estimate = null
         shadowV1 = null
         latestShadowV1Mmol = Float.NaN
@@ -218,7 +238,7 @@ class SibionicsAlgorithmContext(
      * it is never required to produce a glucose value.
      */
     fun latestProbabilisticEstimate(): ProbabilisticGlucoseEstimate? =
-        latestV2Estimate.takeIf { selection.model == SibionicsCustomAlgorithmModel.ADAPTIVE_V2 }
+        latestV2Estimate.takeIf { selection.model.providesUncertainty }
 
     /** Generic uncertainty for the most recent sample, in mmol/L. */
     fun latestUncertaintyMmol(): GlucoseUncertainty? =
@@ -232,33 +252,40 @@ class SibionicsAlgorithmContext(
             )
         }
 
-    /** Posterior P(glucose < threshold) for the most recent Adaptive V2 sample. */
-    fun probabilityBelowMmol(thresholdMmol: Float): Float =
-        if (selection.model == SibionicsCustomAlgorithmModel.ADAPTIVE_V2) {
-            adaptiveV2Core.probabilityBelow(thresholdMmol)
-        } else {
-            Float.NaN
-        }
+    /** Posterior P(glucose < threshold) for the most recent probabilistic sample. */
+    fun probabilityBelowMmol(thresholdMmol: Float): Float = when (selection.model) {
+        SibionicsCustomAlgorithmModel.ADAPTIVE_V2 -> adaptiveV2Core.probabilityBelow(thresholdMmol)
+        SibionicsCustomAlgorithmModel.ADAPTIVE_V3 -> adaptiveV3Core.probabilityBelow(thresholdMmol)
+        else -> Float.NaN
+    }
 
     /**
      * How far the fingerstick references folded into the last sample moved
-     * Adaptive V2's level, mmol/L; zero for other models and for a sample with
-     * no reference. A replay reads it to blend the correction into the minutes
-     * before the stick.
+     * the probabilistic estimator's level, mmol/L; zero for other models and
+     * for a sample with no reference. A replay reads it to blend the
+     * correction into the minutes before the stick.
      */
-    fun latestReferenceShiftMmol(): Float =
-        if (selection.model == SibionicsCustomAlgorithmModel.ADAPTIVE_V2) {
-            adaptiveV2Core.latestReferenceShiftMmol()
-        } else {
-            0f
-        }
+    fun latestReferenceShiftMmol(): Float = when (selection.model) {
+        SibionicsCustomAlgorithmModel.ADAPTIVE_V2 -> adaptiveV2Core.latestReferenceShiftMmol()
+        SibionicsCustomAlgorithmModel.ADAPTIVE_V3 -> adaptiveV3Core.latestReferenceShiftMmol()
+        else -> 0f
+    }
 
-    /** Enables the Adaptive V2 developer trace, retaining at most [capacity] rows. */
-    fun enableV2Diagnostics(capacity: Int) = adaptiveV2Core.enableDiagnostics(capacity)
+    /** Enables the probabilistic developer trace, retaining at most [capacity] rows. */
+    fun enableV2Diagnostics(capacity: Int) {
+        adaptiveV2Core.enableDiagnostics(capacity)
+        adaptiveV3Core.enableDiagnostics(capacity)
+    }
 
-    fun v2Diagnostics(): List<AdaptiveV2Diagnostics> = adaptiveV2Core.diagnostics()
+    fun v2Diagnostics(): List<AdaptiveV2Diagnostics> = when (selection.model) {
+        SibionicsCustomAlgorithmModel.ADAPTIVE_V3 -> adaptiveV3Core.diagnostics()
+        else -> adaptiveV2Core.diagnostics()
+    }
 
-    fun v2DiagnosticsCsv(): String = adaptiveV2Core.diagnosticsCsv()
+    fun v2DiagnosticsCsv(): String = when (selection.model) {
+        SibionicsCustomAlgorithmModel.ADAPTIVE_V3 -> adaptiveV3Core.diagnosticsCsv()
+        else -> adaptiveV2Core.diagnosticsCsv()
+    }
 
     fun process(
         rawMmol: Float,
@@ -269,6 +296,17 @@ class SibionicsAlgorithmContext(
         eventTimeMs: Long = 0L,
         calibrationAnchors: List<SibionicsCalibrationAnchor> = emptyList(),
     ): Float {
+        if (selection.model.isVendorFree) {
+            return processAdaptiveV3(
+                rawMmol = rawMmol,
+                temperatureC = temperatureC,
+                impedance = impedance,
+                index = index,
+                eventTimeMs = eventTimeMs,
+                calibrationAnchors = calibrationAnchors,
+                stockComparisonMmol = Float.NaN,
+            )
+        }
         val stock = processStock(rawMmol, temperatureC, index, mode)
         if (!stock.isFinite()) return Float.NaN
         val measurement = if (selection.calibrationEnabled) {
@@ -334,9 +372,20 @@ class SibionicsAlgorithmContext(
         calibrationAnchors: List<SibionicsCalibrationAnchor> = emptyList(),
         sensorObservation: SibionicsSensorObservation? = null,
     ): Float {
+        if (selection.model == SibionicsCustomAlgorithmModel.ADAPTIVE_V3) {
+            return processAdaptiveV3(
+                rawMmol = rawMmol,
+                temperatureC = temperatureC,
+                impedance = impedance,
+                index = index,
+                eventTimeMs = eventTimeMs,
+                calibrationAnchors = calibrationAnchors,
+                stockComparisonMmol = stockMmol,
+            )
+        }
         if (!stockMmol.isFinite() || stockMmol <= 0f) return Float.NaN
         val measurement = measurementMmol.takeIf { it.isFinite() && it > 0f } ?: stockMmol
-        if (selection.model != SibionicsCustomAlgorithmModel.ADAPTIVE_V2) latestV2Estimate = null
+        if (!selection.model.providesUncertainty) latestV2Estimate = null
         return when (selection.model) {
             SibionicsCustomAlgorithmModel.STOCK -> nativeRound(measurement)
             SibionicsCustomAlgorithmModel.STATE_MODEL -> adaptiveCore.process(
@@ -379,7 +428,56 @@ class SibionicsAlgorithmContext(
                 eventTimeMs = eventTimeMs,
                 calibrationAnchors = calibrationAnchors,
             )
+            SibionicsCustomAlgorithmModel.ADAPTIVE_V3 -> processAdaptiveV3(
+                rawMmol = rawMmol,
+                temperatureC = temperatureC,
+                impedance = impedance,
+                index = index,
+                eventTimeMs = eventTimeMs,
+                calibrationAnchors = calibrationAnchors,
+                stockComparisonMmol = stockMmol,
+            )
         }
+    }
+
+    /**
+     * Vendor-free Adaptive V3 path. Never consults [v115Core], [v116Core] or
+     * vendor stock output to produce a glucose estimate.
+     */
+    private fun processAdaptiveV3(
+        rawMmol: Float,
+        temperatureC: Float,
+        impedance: Float,
+        index: Int,
+        eventTimeMs: Long,
+        calibrationAnchors: List<SibionicsCalibrationAnchor>,
+        stockComparisonMmol: Float,
+    ): Float {
+        if (!rawMmol.isFinite() || rawMmol <= 0f) {
+            latestV2Estimate = null
+            return Float.NaN
+        }
+        val references = if (selection.calibrationEnabled) {
+            calibrationAnchors.mapNotNull { anchor ->
+                anchor.referenceMmol
+                    .takeIf { it.isFinite() && it in 1f..35f }
+                    ?.let { AdaptiveV2Reference(it, anchor.timestampMs) }
+            }
+        } else {
+            emptyList()
+        }
+        val estimate = adaptiveV3Core.process(
+            rawMmol = rawMmol,
+            temperatureC = temperatureC,
+            impedance = impedance,
+            index = index,
+            eventTimeMs = eventTimeMs,
+            references = references,
+            stockComparisonMmol = stockComparisonMmol,
+        )
+        latestV2Estimate = estimate
+        if (estimate == null || !estimate.isUsable) return Float.NaN
+        return estimate.glucoseMmol
     }
 
     /**
@@ -501,6 +599,7 @@ class SibionicsAlgorithmContext(
         SibionicsCustomAlgorithmModel.BALANCED_TRACKER -> balancedCore.continuationIndex()
         SibionicsCustomAlgorithmModel.RESPONSIVE_ESTIMATOR -> responsiveCore.continuationIndex()
         SibionicsCustomAlgorithmModel.ADAPTIVE_V2 -> adaptiveV2Core.continuationIndex()
+        SibionicsCustomAlgorithmModel.ADAPTIVE_V3 -> adaptiveV3Core.continuationIndex()
     }
 
     internal fun hasExactContinuation(nextIndex: Int): Boolean =
@@ -638,6 +737,7 @@ class SibionicsAlgorithmContext(
         balancedCore.reset()
         responsiveCore.reset()
         adaptiveV2Core.reset()
+        adaptiveV3Core.reset()
         latestV2Estimate = null
     }
 
@@ -647,6 +747,7 @@ class SibionicsAlgorithmContext(
         SibionicsCustomAlgorithmModel.BALANCED_TRACKER -> balancedCore.snapshot()
         SibionicsCustomAlgorithmModel.RESPONSIVE_ESTIMATOR -> responsiveCore.snapshot()
         SibionicsCustomAlgorithmModel.ADAPTIVE_V2 -> adaptiveV2Core.snapshot()
+        SibionicsCustomAlgorithmModel.ADAPTIVE_V3 -> adaptiveV3Core.snapshot()
     }
 
     private fun restoreActiveCustomSnapshot(snapshot: ByteArray): Boolean = when (selection.model) {
@@ -655,6 +756,7 @@ class SibionicsAlgorithmContext(
         SibionicsCustomAlgorithmModel.BALANCED_TRACKER -> balancedCore.restore(snapshot)
         SibionicsCustomAlgorithmModel.RESPONSIVE_ESTIMATOR -> responsiveCore.restore(snapshot)
         SibionicsCustomAlgorithmModel.ADAPTIVE_V2 -> adaptiveV2Core.restore(snapshot)
+        SibionicsCustomAlgorithmModel.ADAPTIVE_V3 -> adaptiveV3Core.restore(snapshot)
     }
 
     private fun restoreCore(snapshot: ByteArray): Boolean = when (family) {

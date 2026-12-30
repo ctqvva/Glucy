@@ -1,0 +1,310 @@
+package tk.glucodata.drivers.sibionics
+
+import kotlin.math.abs
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import tk.glucodata.drivers.sibionics.adaptive3.SibionicsAdaptiveV3Context
+import tk.glucodata.drivers.sibionics.adaptive3.SibionicsOpenFrontEnd
+
+class SibionicsAdaptiveV3Test {
+
+    private fun context(
+        selection: SibionicsAlgorithmSelection = SibionicsAlgorithmSelection.ADAPTIVE_V3,
+        variant: SibionicsConstants.Variant = SibionicsConstants.Variant.CHINESE,
+        sensitivity: Float = 1.4f,
+    ): SibionicsAlgorithmContext =
+        SibionicsAlgorithmContext("v3-${selection.storageId}").apply {
+            configure("46HU804EBJ4", sensitivity, variant, selection)
+        }
+
+    @Test
+    fun storageIdsFitInsideExistingModelMaskWithoutChangingDefaults() {
+        assertEquals(SibionicsAlgorithmSelection.ADAPTIVE_V3, SibionicsAlgorithmSelection.fromStorage(10))
+        assertEquals(SibionicsAlgorithmSelection.ADAPTIVE_V3_CALIBRATED, SibionicsAlgorithmSelection.fromStorage(11))
+        assertEquals(SibionicsCustomAlgorithmModel.ADAPTIVE_V3, SibionicsAlgorithmSelection.ADAPTIVE_V3.model)
+        assertEquals(SibionicsCustomAlgorithmModel.ADAPTIVE_V3, SibionicsAlgorithmSelection.ADAPTIVE_V3_CALIBRATED.model)
+        assertFalse(SibionicsAlgorithmSelection.ADAPTIVE_V3.calibrationEnabled)
+        assertTrue(SibionicsAlgorithmSelection.ADAPTIVE_V3_CALIBRATED.calibrationEnabled)
+        assertTrue(SibionicsAlgorithmSelection.ADAPTIVE_V3.customModelEnabled)
+        assertTrue(SibionicsCustomAlgorithmModel.ADAPTIVE_V3.providesUncertainty)
+        assertTrue(SibionicsCustomAlgorithmModel.ADAPTIVE_V3.usesDirectReferences)
+        assertTrue(SibionicsCustomAlgorithmModel.ADAPTIVE_V3.isVendorFree)
+        assertFalse(SibionicsCustomAlgorithmModel.ADAPTIVE_V2.isVendorFree)
+        assertEquals(
+            SibionicsAlgorithmSelection.ADAPTIVE_V3_CALIBRATED,
+            SibionicsAlgorithmSelection.ADAPTIVE_V3.withCalibration(true),
+        )
+        assertEquals(
+            SibionicsAlgorithmSelection.ADAPTIVE_V3,
+            SibionicsAlgorithmSelection.ADAPTIVE_V3_CALIBRATED.withCalibration(false),
+        )
+        assertEquals(
+            SibionicsAlgorithmSelection.ADAPTIVE_V3_CALIBRATED,
+            SibionicsAlgorithmSelection.STOCK_CALIBRATED.withModel(SibionicsCustomAlgorithmModel.ADAPTIVE_V3),
+        )
+        assertEquals(SibionicsAlgorithmSelection.STOCK_CALIBRATED, SibionicsAlgorithmSelection.DEFAULT)
+    }
+
+    @Test
+    fun adaptiveV3NeverAdvancesVendorCoresInLiveOrRebuildPaths() {
+        val ctx = context(SibionicsAlgorithmSelection.ADAPTIVE_V3)
+        repeat(200) { offset ->
+            val index = offset + 1
+            val out = ctx.process(
+                rawMmol = 5.5f,
+                temperatureC = 34.5f,
+                index = index,
+                mode = SibionicsAlgorithmMode.LIVE,
+                impedance = 2_900f,
+                eventTimeMs = index * 60_000L,
+            )
+            assertTrue("index=$index out=$out", out.isFinite() && out > 0f)
+        }
+        assertNull("vendor chemical signal must remain untouched", ctx.latestChemicalSignal())
+        assertNull("vendor sensor observation must remain untouched", ctx.latestSensorObservation())
+        assertNotNull(ctx.latestProbabilisticEstimate())
+        assertNotNull(ctx.latestUncertaintyMmol())
+
+        val samples = (1..200).map { idx ->
+            SibionicsSourceSample(
+                index = idx,
+                timestampMs = idx * 60_000L,
+                rawMmol = 5.5f,
+                temperatureC = 34.5f,
+                impedance = 2_900f,
+                variantId = 0,
+            )
+        }
+        val rebuilt = SibionicsAlgorithmRebuilder.rebuild(
+            sensorId = "v3-rebuild",
+            sourceSamples = samples,
+            selection = SibionicsAlgorithmSelection.ADAPTIVE_V3,
+            variant = SibionicsConstants.Variant.CHINESE,
+            shortCode = "46HU804EBJ4",
+            sensitivity = 1.4f,
+            unitIsMmol = true,
+        ) { _, _ -> error("vendor display calibration callback must not run for Adaptive V3") }
+
+        assertEquals(200, rebuilt.readings.size)
+        assertNull(rebuilt.context.latestChemicalSignal())
+        assertNull(rebuilt.context.latestSensorObservation())
+        assertTrue(rebuilt.readings.all { it.uncertainty?.isUsable == true })
+    }
+
+    @Test
+    fun openFrontEndRejectsInvalidRawAndHonoursVariantScaleAndAdditiveDrift() {
+        val gs1 = SibionicsOpenFrontEnd(factorySensitivity = 1.11f, usesV116AScale = false)
+        assertNull(gs1.process(0f, 34.5f, 1))
+        assertNull(gs1.process(Float.NaN, 34.5f, 1))
+        assertNull(gs1.process(-1f, 34.5f, 1))
+        assertNull(gs1.process(5f, 34.5f, 0))
+
+        val day1 = gs1.process(5.6f, 34.5f, 1_440)!!
+        val day10 = gs1.process(5.6f, 34.5f, 14_400)!!
+        assertEquals(SibionicsOpenFrontEnd.FAMILY_OPEN_V3, day1.family)
+        assertEquals(SibionicsOpenFrontEnd.GS1_NOMINAL_SCALE, day1.activeSensitivity, 1e-5f)
+        assertEquals(1.11f, day1.factorySensitivity, 1e-5f)
+        // Additive baseline offset rises smoothly across wear life while slope stays constant.
+        assertTrue(
+            "day1=${day1.sensorStateCompensationMmol} day10=${day10.sensorStateCompensationMmol}",
+            day10.sensorStateCompensationMmol > day1.sensorStateCompensationMmol + 1.4f,
+        )
+        assertEquals(day1.chemicalMmol, day10.chemicalMmol, 1e-5f)
+
+        val v116 = SibionicsOpenFrontEnd(factorySensitivity = 1.75f, usesV116AScale = true)
+        val v116Obs = v116.process(7.0f, 34.5f, 1_440)!!
+        assertEquals(1.75f, v116Obs.activeSensitivity, 1e-5f)
+        assertEquals(4.0f, v116Obs.chemicalMmol, 1e-4f)
+    }
+
+    @Test
+    fun dayZeroWetInCollapseRaisesSevereFlagAndWidensCredibleBandInsteadOfFabricating() {
+        val v3 = SibionicsAdaptiveV3Context().apply { configure(1.11f, usesV116AScale = false) }
+        var normalUpperHalf = 0f
+        var wetInUpperHalf = 0f
+        for (i in 1..240) {
+            val raw = if (i <= 120) 6.5f else 0.9f
+            val est = v3.process(
+                rawMmol = raw,
+                temperatureC = 34.5f,
+                impedance = 2_900f,
+                index = i,
+                eventTimeMs = i * 60_000L,
+            )!!
+            val upperHalf = est.upper90Mmol - est.glucoseMmol
+            if (i == 120) normalUpperHalf = upperHalf
+            if (i == 150) {
+                wetInUpperHalf = upperHalf
+                val flags = v3.latestObservation()!!.qualityFlags
+                assertTrue(
+                    "expected FLAG_WET_IN_COLLAPSE in 0x${flags.toString(16)}",
+                    flags and SibionicsOpenFrontEnd.FLAG_WET_IN_COLLAPSE != 0,
+                )
+            }
+        }
+        // Lower bound clips at the physiological floor during a collapse, so
+        // the widened uncertainty shows cleanly on the upper half-width.
+        assertTrue(
+            "wetInUpperHalf=$wetInUpperHalf should greatly exceed normalUpperHalf=$normalUpperHalf",
+            wetInUpperHalf > normalUpperHalf * 1.5f,
+        )
+    }
+
+    @Test
+    fun snapshotContinuesDeterministicallyThroughBothContextAndWrapper() {
+        val original = context(SibionicsAlgorithmSelection.ADAPTIVE_V3)
+        repeat(240) { offset ->
+            val idx = offset + 1
+            original.process(
+                rawMmol = 5.5f + (idx % 7) * 0.1f,
+                temperatureC = 34.3f,
+                index = idx,
+                mode = SibionicsAlgorithmMode.REPLAY,
+                impedance = 2_900f,
+                eventTimeMs = idx * 60_000L,
+            )
+        }
+        val restored = context(SibionicsAlgorithmSelection.ADAPTIVE_V3)
+        assertTrue(restored.restore(original.snapshot()))
+        assertEquals(original.customContinuationIndex(), restored.customContinuationIndex())
+
+        for (idx in 241..255) {
+            val raw = 6.2f + (idx - 241) * 0.08f
+            val expected = original.process(raw, 34.4f, idx, SibionicsAlgorithmMode.REPLAY, 2_900f, idx * 60_000L)
+            val actual = restored.process(raw, 34.4f, idx, SibionicsAlgorithmMode.REPLAY, 2_900f, idx * 60_000L)
+            assertEquals("idx=$idx", expected, actual, 0f)
+            assertEquals(original.latestProbabilisticEstimate(), restored.latestProbabilisticEstimate())
+        }
+    }
+
+    @Test
+    fun calibrationAnchorsApplyOnlyWhenCalibrationEnabled() {
+        val anchors = listOf(SibionicsCalibrationAnchor(sensorMmol = 5.0f, referenceMmol = 7.5f, timestampMs = 120 * 60_000L))
+        fun run(selection: SibionicsAlgorithmSelection): Pair<Float, Float> {
+            val ctx = context(selection)
+            var last = Float.NaN
+            var shift = 0f
+            for (idx in 1..180) {
+                last = ctx.process(
+                    rawMmol = 6.0f,
+                    temperatureC = 34.5f,
+                    index = idx,
+                    mode = SibionicsAlgorithmMode.REPLAY,
+                    impedance = 2_900f,
+                    eventTimeMs = idx * 60_000L,
+                    calibrationAnchors = anchors,
+                )
+                val currentShift = ctx.latestReferenceShiftMmol()
+                if (abs(currentShift) > abs(shift)) shift = currentShift
+            }
+            return last to shift
+        }
+        val (uncal, uncalShift) = run(SibionicsAlgorithmSelection.ADAPTIVE_V3)
+        val (cal, calShift) = run(SibionicsAlgorithmSelection.ADAPTIVE_V3_CALIBRATED)
+        assertEquals(0f, uncalShift, 1e-6f)
+        assertTrue("calShift=$calShift", calShift > 0.2f)
+        assertTrue("cal=$cal should exceed uncal=$uncal", cal > uncal + 0.5f)
+    }
+
+    @Test
+    fun realElevenDayGs1ReplayBeatsRawByWideMarginWithoutVendorCode() {
+        val lines = checkNotNull(javaClass.classLoader?.getResourceAsStream("sibionics_exact_v115g_replay.csv"))
+            .bufferedReader().readLines().drop(1)
+        val v3 = SibionicsAdaptiveV3Context().apply { configure(1.40f, usesV116AScale = false) }
+        var n = 0
+        var sumRelRaw = 0.0
+        var sumRelV3 = 0.0
+        var sumAbsV3 = 0.0
+        var sumBiasV3 = 0.0
+        var covered = 0
+        lines.forEach { line ->
+            val f = line.split(',')
+            if (f.size < 4) return@forEach
+            val idx = f[0].toInt()
+            val raw = f[1].toFloat()
+            val temp = f[2].toFloat()
+            val vendor = f[3].toFloatOrNull() ?: 0f
+            val est = v3.process(
+                rawMmol = raw,
+                temperatureC = temp,
+                impedance = 2_900f,
+                index = idx,
+                eventTimeMs = idx * 60_000L,
+            )
+            if (idx >= 60 && vendor > 0f && est != null && est.isUsable) {
+                sumRelRaw += abs(raw - vendor) / vendor
+                sumRelV3 += abs(est.glucoseMmol - vendor) / vendor
+                sumAbsV3 += abs(est.glucoseMmol - vendor)
+                sumBiasV3 += (est.glucoseMmol - vendor)
+                if (vendor in est.lower90Mmol..est.upper90Mmol) covered++
+                n++
+            }
+        }
+        val rawMard = sumRelRaw / n * 100.0
+        val v3Mard = sumRelV3 / n * 100.0
+        val v3Mae = sumAbsV3 / n
+        val v3Bias = sumBiasV3 / n
+        val cov90 = covered.toDouble() / n * 100.0
+        println(
+            "V3_11D_GS1 n=%d rawMard=%.2f%% v3Mard=%.2f%% mae=%.3f bias=%+.3f cov90=%.1f%%"
+                .format(n, rawMard, v3Mard, v3Mae, v3Bias, cov90),
+        )
+        assertTrue("expected >3000 post-warmup 5-min points, got $n", n > 3_000)
+        assertTrue("V3 MARD ($v3Mard%) should beat raw ($rawMard%) substantially", v3Mard < 13.0)
+        assertTrue("V3 MAE ($v3Mae) should be < 0.65 mmol/L", v3Mae < 0.65)
+        assertTrue("V3 abs bias ($v3Bias) should be < 0.45 mmol/L", abs(v3Bias) < 0.45)
+        assertTrue("V3 90% coverage ($cov90%) should be well calibrated (>= 80%)", cov90 >= 80.0)
+    }
+
+    @Test
+    fun realV116ATraceUsesFactorySensitivityWithoutVendorCode() {
+        val lines = checkNotNull(javaClass.classLoader?.getResourceAsStream("sibionics_v116a_real_events.csv"))
+            .bufferedReader().readLines().drop(1)
+        val v3 = SibionicsAdaptiveV3Context().apply { configure(1.197f, usesV116AScale = true) }
+        var n = 0
+        var sumRelRaw = 0.0
+        var sumRelV3 = 0.0
+        var sumAbsV3 = 0.0
+        var covered = 0
+        lines.forEach { line ->
+            val f = line.split(',')
+            if (f.size < 9) return@forEach
+            val idx = f[0].toInt()
+            val ts = f[1].toLong()
+            val activeSens = f[4].toFloat()
+            val stock = f[7].toFloat()
+            val chemical = f[8].toFloat()
+            val rawComp = chemical * activeSens
+            val est = v3.process(
+                rawMmol = rawComp,
+                temperatureC = 34.5f,
+                impedance = 2_900f,
+                index = idx,
+                eventTimeMs = ts,
+            )
+            if (idx >= 60 && stock > 0f && est != null && est.isUsable) {
+                sumRelRaw += abs(rawComp - stock) / stock
+                sumRelV3 += abs(est.glucoseMmol - stock) / stock
+                sumAbsV3 += abs(est.glucoseMmol - stock)
+                if (stock in est.lower90Mmol..est.upper90Mmol) covered++
+                n++
+            }
+        }
+        val rawMard = sumRelRaw / n * 100.0
+        val v3Mard = sumRelV3 / n * 100.0
+        val v3Mae = sumAbsV3 / n
+        val cov90 = covered.toDouble() / n * 100.0
+        println(
+            "V3_V116A n=%d rawMard=%.2f%% v3Mard=%.2f%% mae=%.3f cov90=%.1f%%"
+                .format(n, rawMard, v3Mard, v3Mae, cov90),
+        )
+        assertTrue("expected >4000 points, got $n", n > 4_000)
+        assertTrue("V3 MARD ($v3Mard%) should beat raw ($rawMard%)", v3Mard < rawMard)
+        assertTrue("V3 MARD ($v3Mard%) should be < 15%", v3Mard < 15.0)
+        assertTrue("V3 90% coverage ($cov90%) should be well calibrated (>= 75%)", cov90 >= 75.0)
+    }
+}

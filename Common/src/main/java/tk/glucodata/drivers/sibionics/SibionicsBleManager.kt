@@ -2020,23 +2020,35 @@ class SibionicsBleManager(
         var uncertaintyMmol: tk.glucodata.GlucoseUncertainty? = null
         val displayMmol = synchronized(algorithmLock) {
             if (index <= 1) algorithm.reset()
-            val stockMmol = algorithm.processStock(
-                rawMmol = rawMmol,
-                temperatureC = temperatureC,
-                index = index,
-                mode = if (live) SibionicsAlgorithmMode.LIVE else SibionicsAlgorithmMode.REPLAY,
-            )
-            val measurementMmol = integratedCalibratedMmol(stockMmol, eventMs)
-            val value = algorithm.processPreparedMeasurement(
-                stockMmol = stockMmol,
-                measurementMmol = measurementMmol,
-                rawMmol = rawMmol,
-                temperatureC = temperatureC,
-                index = index,
-                impedance = impedance,
-                eventTimeMs = eventMs,
-                calibrationAnchors = referenceAnchorsForEstimator(),
-            )
+            val value = if (algorithmSelection.model.isVendorFree) {
+                algorithm.process(
+                    rawMmol = rawMmol,
+                    temperatureC = temperatureC,
+                    index = index,
+                    mode = if (live) SibionicsAlgorithmMode.LIVE else SibionicsAlgorithmMode.REPLAY,
+                    impedance = impedance,
+                    eventTimeMs = eventMs,
+                    calibrationAnchors = referenceAnchorsForEstimator(),
+                )
+            } else {
+                val stockMmol = algorithm.processStock(
+                    rawMmol = rawMmol,
+                    temperatureC = temperatureC,
+                    index = index,
+                    mode = if (live) SibionicsAlgorithmMode.LIVE else SibionicsAlgorithmMode.REPLAY,
+                )
+                val measurementMmol = integratedCalibratedMmol(stockMmol, eventMs)
+                algorithm.processPreparedMeasurement(
+                    stockMmol = stockMmol,
+                    measurementMmol = measurementMmol,
+                    rawMmol = rawMmol,
+                    temperatureC = temperatureC,
+                    index = index,
+                    impedance = impedance,
+                    eventTimeMs = eventMs,
+                    calibrationAnchors = referenceAnchorsForEstimator(),
+                )
+            }
             // Read inside the lock: the posterior belongs to the sample just
             // processed, and another packet arriving first would replace it.
             uncertaintyMmol = algorithm.latestUncertaintyMmol()
@@ -2078,7 +2090,7 @@ class SibionicsBleManager(
      * through [integratedCalibratedMmol].
      */
     private fun referenceAnchorsForEstimator(): List<SibionicsCalibrationAnchor> {
-        if (algorithmSelection.model != SibionicsCustomAlgorithmModel.ADAPTIVE_V2) return emptyList()
+        if (!algorithmSelection.model.usesDirectReferences) return emptyList()
         if (!algorithmSelection.calibrationEnabled) return emptyList()
         val packed = runCatching {
             tk.glucodata.CalibrationAccess.getActiveCalibrationAnchors(SerialNumber, false)
