@@ -48,6 +48,9 @@ object WearSync2 {
     // Older v1 receivers ignore this previously unused bit. It annotates
     // the sender's final accepted local reading, not the overlapping history.
     private const val FLAG_WATCH_LIVE_END = 16
+    // Explicit phone-authored algorithm/calibration rebuild: allows Wear to update
+    // earlier peer-imported history before Wear's first locally measured BLE sample.
+    private const val FLAG_AUTHORITATIVE_REBUILD = 32
     private const val MAX_TRIPLES_PER_CHUNK = 360 // ~8.6KB; smaller messages survive better
     // After the triples: "L3GZ" and the Libre 3 grid the readings are dated on (Libre3LifeCount).
     // Earlier builds read exactly the triples and ignore it.
@@ -258,6 +261,22 @@ object WearSync2 {
                 // have to go again — but not once per keystroke of an edit.
                 if (!serveDeep(force = false, fromSec = sanitizeFrom(0L))) serveSince(tailStartSec())
             }.onFailure { Log.stack(LOG_ID, "onCalibrationChanged", it) }
+        }
+    }
+
+    /** Push a phone-authored local algorithm rebuild immediately, bypassing deep-serve cooldown. */
+    @JvmStatic
+    fun onAlgorithmRebuild(serial: String) {
+        if (Applic.isWearable) return
+        val id = serial.takeIf { SensorIdentity.isUsableSensorId(it) } ?: return
+        executor.execute {
+            runCatching {
+                if (!wearCompanionEnabled()) return@execute
+                lastDeepAttemptMs = System.currentTimeMillis()
+                if (serveSensorSince(id, sanitizeFrom(0L), allowTailInterleave = true, authoritativeRebuild = true)) {
+                    lastDeepServeMs = System.currentTimeMillis()
+                }
+            }.onFailure { Log.stack(LOG_ID, "onAlgorithmRebuild", it) }
         }
     }
 
@@ -553,6 +572,7 @@ object WearSync2 {
         allowTailInterleave: Boolean = false,
         repair: RepairReply? = null,
         liveTail: Boolean = false,
+        authoritativeRebuild: Boolean = false,
     ): Boolean {
         // Calibrations live on the phone; the watch must not echo back the
         // anchors it was given or the two would fight over the revision.
@@ -658,6 +678,7 @@ object WearSync2 {
                         SensorOwnershipRuntime.hasRecentLocalReadingAtWireTime(
                             serial, triples[(index + count - 1) * 3], 2 * PUSH_THROTTLE_MS,
                         ),
+                    authoritativeRebuild = authoritativeRebuild && !Applic.isWearable && repair == null,
                 )
             ) {
                 Log.w(LOG_ID, "history send stopped for $serial at $index/$total")
@@ -718,6 +739,7 @@ object WearSync2 {
         iCanLifecycle: WearICanLifecycle? = null,
         sibionicsTimes: SibionicsPeerTimes? = null,
         managedLifecycle: ManagedPresentationLifecycle? = null,
+        authoritativeRebuild: Boolean = false,
     ): Boolean {
         val data = encodeChunk(
             serial, triples, offset, count, final, libre3Grid, includeSealedTrailer, freezeEnabled,
@@ -727,6 +749,7 @@ object WearSync2 {
             iCanLifecycle = iCanLifecycle,
             sibionicsTimes = sibionicsTimes,
             managedLifecycle = managedLifecycle,
+            authoritativeRebuild = authoritativeRebuild,
         )
         return if (repair == null) MessageSender.sendSyncMessageAwait(
             WearMessagePath.SYNC2_CHUNK, data, timeoutSeconds = 5L,
@@ -778,6 +801,7 @@ object WearSync2 {
         iCanLifecycle: WearICanLifecycle? = null,
         sibionicsTimes: SibionicsPeerTimes? = null,
         managedLifecycle: ManagedPresentationLifecycle? = null,
+        authoritativeRebuild: Boolean = false,
     ): ByteArray {
         val canonical = SensorIdentity.canonicalSensorId(serial) ?: serial
         val serialBytes = canonical.toByteArray(Charsets.UTF_8)
@@ -800,7 +824,8 @@ object WearSync2 {
         val flags = (if (final) 1 else 0) or
             (if (repairTicket != 0L) WearHistoryRepair.FLAG_REPAIR else 0) or
             (if (advertiseRepair) WearHistoryRepair.FLAG_REPAIR_CAPABLE else 0) or
-            (if (watchLiveEnd && final && count > 0 && repairTicket == 0L) FLAG_WATCH_LIVE_END else 0)
+            (if (watchLiveEnd && final && count > 0 && repairTicket == 0L) FLAG_WATCH_LIVE_END else 0) or
+            (if (authoritativeRebuild && repairTicket == 0L) FLAG_AUTHORITATIVE_REBUILD else 0)
         buf.put(flags.toByte())
         buf.putShort(count.toShort())
         buf.put(serialBytes.size.toByte())
@@ -1400,6 +1425,7 @@ object WearSync2 {
             // Capture the phone's own lane before native import can move it. Receiving our
             // last local sample back is not a new reading even if Room is still catching up.
             val markedLive = flags and FLAG_WATCH_LIVE_END != 0
+            val authoritativeRebuild = Applic.isWearable && !repair && (flags and FLAG_AUTHORITATIVE_REBUILD != 0)
             // The pre-1.3.4 sender had only the final bit and no trailers. Its
             // final row may feed exchange, but is not a marked live/ownership receipt.
             val legacyEnd = flags == 1 && trailerAt == buf.limit() && WearProtocol.sentBareV1(nodeId)
@@ -1426,6 +1452,16 @@ object WearSync2 {
                     )
                     companionTerminalCommitted = result ushr 32 != 0L
                     result.toInt()
+                } else if (authoritativeRebuild) {
+                    Natives.importWearAuthoritativeRebuildWithRawTemp(
+                        nativeSecs.copyOf(written),
+                        nativeValues.copyOf(written),
+                        raws.copyOf(written),
+                        FloatArray(written),
+                        serial,
+                        localOwner,
+                        sourceOrigin,
+                    )
                 } else Natives.importWearGlucoseStreamBatchWithRawTemp(
                     nativeSecs.copyOf(written),
                     nativeValues.copyOf(written),

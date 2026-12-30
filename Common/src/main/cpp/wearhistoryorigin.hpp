@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cerrno>
+#include <cstdint>
 #include <cstdio>
 #include <string>
 #include <string_view>
@@ -11,6 +12,7 @@
 class WearHistoryOrigin {
   enum State { Unread = -1, Unknown = 0, PeerOnly = 1, Local = 2, Unavailable = 3 };
   State state = Unread;
+  uint64_t earliestLocalSec = 0;
 
   static std::string path(std::string_view directory) {
     return std::string(directory) + "/wear-history-origin";
@@ -23,21 +25,33 @@ class WearHistoryOrigin {
     if (!file)
       return state = errno == ENOENT ? Unknown : Unavailable;
     const int value = std::fgetc(file);
+    earliestLocalSec = 0;
+    if (value == Local) {
+      uint64_t stored = 0;
+      if (std::fread(&stored, sizeof(stored), 1, file) == 1)
+        earliestLocalSec = stored;
+    }
     std::fclose(file);
     return state = value == PeerOnly ? PeerOnly : value == Local ? Local : Unavailable;
   }
 
-  bool save(std::string_view directory, State next) {
-    if (load(directory) == next)
+  bool save(std::string_view directory, State next, uint64_t nextEarliestLocalSec = 0) {
+    const auto current = load(directory);
+    if (current == next && (next != Local || earliestLocalSec == nextEarliestLocalSec))
       return true;
     auto *file = std::fopen(path(directory).c_str(), "wb");
     if (!file) {
       state = Unavailable;
       return false;
     }
-    const bool written = std::fputc(next, file) != EOF;
+    bool written = std::fputc(next, file) != EOF;
+    if (written && next == Local && nextEarliestLocalSec > 0) {
+      written = std::fwrite(&nextEarliestLocalSec, sizeof(nextEarliestLocalSec), 1, file) == 1;
+    }
     const bool closed = std::fclose(file) == 0;
     state = written && closed ? next : Unavailable;
+    if (state == Local)
+      earliestLocalSec = nextEarliestLocalSec;
     return state == next;
   }
 
@@ -51,7 +65,27 @@ public:
            (origin == Unknown && hasSamples && !isLegacyMirror);
   }
 
-  bool markLocal(std::string_view directory) { return save(directory, Local); }
+  // Phone-authored algorithm/calibration rebuilds may revise earlier peer-imported
+  // slots before this watch's first locally measured BLE sample, never local ones.
+  bool allowsAuthoritativeRebuildAt(std::string_view directory, uint32_t sampleSec) {
+    const auto origin = load(directory);
+    if (origin == PeerOnly)
+      return true;
+    return origin == Local && earliestLocalSec > 0 && sampleSec > 0 &&
+           static_cast<uint64_t>(sampleSec) < earliestLocalSec;
+  }
+
+  bool markLocal(std::string_view directory, uint32_t sampleSec = 0) {
+    const auto current = load(directory);
+    uint64_t nextEarliest = earliestLocalSec;
+    if (sampleSec > 0 && (current != Local || nextEarliest == 0 || sampleSec < nextEarliest)) {
+      // If an older 1-byte Local sidecar already existed (unknown earliest),
+      // keep 0 so pre-existing local history remains protected.
+      if (current != Local || earliestLocalSec > 0)
+        nextEarliest = sampleSec;
+    }
+    return save(directory, Local, nextEarliest);
+  }
   bool markPeerOnly(std::string_view directory) {
     return load(directory) == PeerOnly ||
            (state == Unknown && save(directory, PeerOnly));
