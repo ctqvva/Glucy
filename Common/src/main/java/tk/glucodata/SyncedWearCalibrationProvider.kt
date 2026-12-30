@@ -186,14 +186,7 @@ object SyncedWearCalibrationProvider : CalibrationProvider {
     /** Keep the phone's complete v2 profile, including empty/deleted profiles and revisions. */
     private fun validatedProfile(payload: WearCalibrationPayload): String? {
         val json = payload.mirrorProfileJson ?: return null
-        if (json.toByteArray(Charsets.UTF_8).size !in 1..WearCalibrationPayload.MAX_MIRROR_PROFILE_BYTES) return null
-        val root = runCatching { org.json.JSONObject(json) }.getOrNull() ?: return null
-        val sensor = root.optString("sensorId")
-        if (root.optInt("version") != 2 || root.optString("units") !in setOf("mg/dL", "mmol/L") ||
-            root.optLong("revision", -1L) < 0L || root.optLong("createdAt", -1L) != root.optLong("revision") ||
-            root.optJSONArray("calibrations") == null || !SensorIdentity.isUsableSensorId(sensor) ||
-            !SensorIdentity.sharesCalibrations(payload.sensorId, sensor)
-        ) return null
+        CalibrationProfileAccess.validateWearProfileRoot(json, payload.sensorId) ?: return null
         return json
     }
 

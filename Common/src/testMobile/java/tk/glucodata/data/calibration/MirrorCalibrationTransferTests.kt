@@ -109,6 +109,64 @@ class MirrorCalibrationTransferTests {
     }
 
     @Test
+    fun failedWearProfileImportPreservesRoleAndDoesNotNotifyUntilMaskChanges() = runBlocking {
+        val registry = tk.glucodata.CloneSensorRegistry
+        val prefs = Applic.app.getSharedPreferences("tk.glucodata_preferences", Context.MODE_PRIVATE)
+        val keys = listOf("clone_source_sensor_ids_v1", "clone_source_connection_labels_v1",
+            "clone_read_only_watch_source_v1", "clone_reception_enabled_v1")
+        fun reset() { prefs.edit().apply { keys.forEach { remove(it) } }.commit() }
+        reset()
+        val source = "wear-source:WCS-123456789ab"
+        val stamp = System.currentTimeMillis() - 60_000
+        CalibrationManager.addCalibration(stamp, 110f, 115f, 147f, sensorId = sensor)
+        val exact = requireNotNull(CalibrationProfileAccess.exportWearCloneProfileForSensorAsJson(sensor))
+        fun encoded(mask: Int) = JSONObject(exact).put("sourceIntegratedLanes", mask).toString()
+        var notifications = 0
+        var hints = 0
+        tk.glucodata.CalibrationAccess.register(object : tk.glucodata.CalibrationProvider by MobileCalibrationProvider {
+            override fun notifyExternalCalibrationPipelineChanged() { notifications++ }
+        })
+        val reject = object : tk.glucodata.CalibrationProfileBridge by MobileCalibrationProfileBridge {
+            override fun importMirrorProfileFromJson(json: String, overrideSensorId: String?): Boolean {
+                hints++
+                return false
+            }
+        }
+        try {
+            CalibrationProfileAccess.register(reject)
+            assertFalse(CalibrationProfileAccess.applyWearCloneSourceProfile(encoded(1), sensor, source))
+            assertFalse(registry.isCloneSensor(sensor))
+            assertEquals(0, notifications)
+            assertEquals(1, hints)
+
+            CalibrationProfileAccess.register(MobileCalibrationProfileBridge)
+            assertTrue(CalibrationProfileAccess.applyWearCloneSourceProfile(encoded(1), sensor, source))
+            assertTrue(registry.wearCloneIntegrated(sensor, false))
+            assertEquals(1, notifications)
+            assertTrue(CalibrationProfileAccess.applyWearCloneSourceProfile(encoded(1), sensor, source))
+            assertEquals(1, notifications)
+            val before = keys.associateWith { prefs.all[it] }
+            CalibrationProfileAccess.register(reject)
+            assertFalse(CalibrationProfileAccess.applyWearCloneSourceProfile(encoded(2), sensor, source))
+            assertTrue(registry.wearCloneIntegrated(sensor, false))
+            assertFalse(registry.wearCloneIntegrated(sensor, true))
+            assertEquals(before, keys.associateWith { prefs.all[it] })
+            assertEquals(1, notifications)
+            val invalid = JSONObject(encoded(2)).apply {
+                getJSONArray("calibrations").getJSONObject(0).remove("userValue")
+            }
+            assertFalse(CalibrationProfileAccess.applyWearCloneSourceProfile(invalid.toString(), sensor, source))
+            assertEquals(2, hints) // invalid child never enters the ordinary importer
+            assertEquals(before, keys.associateWith { prefs.all[it] })
+            assertEquals(1, notifications)
+        } finally {
+            CalibrationProfileAccess.register(MobileCalibrationProfileBridge)
+            tk.glucodata.CalibrationAccess.register(MobileCalibrationProvider)
+            reset()
+        }
+    }
+
+    @Test
     fun roomOnlyManualPointsAreDiscoverableThroughTheNativeBridge() = runBlocking {
         CalibrationManager.addCalibration(1_000L, 6f, 5f, 7f, sensorId = sensor)
         CalibrationManager.addCalibration(2_000L, 8f, 7f, 9f, sensorId = sensor, isRawMode = true)

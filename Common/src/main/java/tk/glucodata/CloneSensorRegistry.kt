@@ -280,11 +280,11 @@ object CloneSensorRegistry {
     private fun roleConnection(value: String) = value.substringBefore('#')
     private fun roleMask(value: String) = value.substringAfter('#', "0").toIntOrNull()?.takeIf { it in 0..3 } ?: 0
 
-    internal fun acceptWearCloneRole(sensorId: String, connection: String, mask: Int): Boolean {
+    internal fun acceptWearCloneRole(sensorId: String, connection: String, mask: Int, importProfile: () -> Boolean): Boolean {
         if (mask !in 0..3 || !watchSourceIdentity.matches(connection) ||
             SensorOwnershipRuntime.hasFreshLocalReadingProof(sensorId) ||
             SensorBluetooth.mygatts().any { SensorIdentity.matches(it.SerialNumber, sensorId) && it.hasLocallyConnectedGatt() }) return false
-        return markCloneSensor(sensorId, CloneTransport.UNKNOWN.code, connection, mask)
+        return markCloneSensor(sensorId, CloneTransport.UNKNOWN.code, connection, mask, importProfile)
     }
 
     internal fun wearCloneIntegrated(sensorId: String, raw: Boolean): Boolean {
@@ -301,10 +301,12 @@ object CloneSensorRegistry {
             roleMask(role) and (if (raw) 2 else 1) != 0
     }
 
-    private fun markCloneSensor(sensorId: String?, transportCode: Int, connectionIdentity: String?, integratedMask: Int?): Boolean {
+    private fun markCloneSensor(sensorId: String?, transportCode: Int, connectionIdentity: String?, integratedMask: Int?,
+        importProfile: (() -> Boolean)? = null): Boolean {
         val key = registryKey(sensorId) ?: return false
         val aliases = candidateKeys(sensorId) + key
         val transport = CloneTransport.fromCode(transportCode)
+        var maskChanged = false
         synchronized(lock) {
             val preferences = prefs() ?: return false
             if (!preferences.getBoolean(KEY_RECEPTION_ENABLED, true)) return false
@@ -323,6 +325,10 @@ object CloneSensorRegistry {
                     if (currentConnections.filterKeys(matches).values.toSet() != setOf(connectionIdentity)) return false
                 } else if (priorRole.keys.any(matches) ||
                     tk.glucodata.drivers.ManagedSensorIdentityRegistry.resolvePersistedFamily(sensorId) != null) return false
+                // The ordinary importer can reject malformed input. Do not
+                // announce ownership, touch hints or pause a callback before it
+                // succeeds. Serialize the authorization and role commit.
+                if (importProfile?.invoke() != true) return false
             }
             val effectiveTransport = if (transport == CloneTransport.UNKNOWN) {
                 aliases.asSequence().mapNotNull(current::get).firstOrNull() ?: CloneTransport.UNKNOWN
@@ -354,6 +360,11 @@ object CloneSensorRegistry {
                 // Retain the original read-only tombstone, but never its mask.
                 roles[key] = roleConnection(matchedRole)
             }
+            val oldMask = matchedRole?.takeIf { old ->
+                current.keys.any(matches) && currentConnections.filterKeys(matches).values.toSet() == setOf(roleConnection(old))
+            }?.let(::roleMask) ?: 0
+            val newMask = roles[key]?.takeIf { roleConnection(it) == stableConnectionIdentity }?.let(::roleMask) ?: 0
+            maskChanged = oldMask != newMask
             if (roles != priorRole) editor.putString(KEY_READ_ONLY_SOURCE, CloneSensorConnectionCodec.encode(roles))
             // Publish the Clone flag and its authorization together. The flag
             // cannot be visible in a persisted state without its read-only role.
@@ -362,7 +373,7 @@ object CloneSensorRegistry {
             } else editor.apply()
         }
         runCatching { SensorBluetooth.blockLocalCloneConnection(sensorId) }
-        if (integratedMask != null) CalibrationAccess.notifyExternalCalibrationPipelineChanged()
+        if (maskChanged) CalibrationAccess.notifyExternalCalibrationPipelineChanged()
         return true
     }
 
