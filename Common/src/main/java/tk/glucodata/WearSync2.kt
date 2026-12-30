@@ -91,8 +91,9 @@ object WearSync2 {
     private var lastDeepAttemptMs = 0L
     private val pendingSealSyncFromSec = AtomicLong(Long.MAX_VALUE)
     private val sealSyncScheduled = AtomicBoolean(false)
-    private val pendingAlgorithmRebuildSerials = ConcurrentHashMap.newKeySet<String>()
-    private val pendingAlgorithmSelectionSerials = ConcurrentHashMap.newKeySet<String>()
+    private val algorithmSyncGeneration = AtomicLong(0L)
+    private val pendingAlgorithmRebuildSerials = ConcurrentHashMap<String, Long>()
+    private val pendingAlgorithmSelectionSerials = ConcurrentHashMap<String, Long>()
     private val algorithmSyncScheduled = AtomicBoolean(false)
     private val liveTailQueue = WearTailPushCoalescer(PUSH_THROTTLE_MS)
     private val watchLiveReceipts = WearLiveReadingReceipts { serial ->
@@ -273,7 +274,7 @@ object WearSync2 {
     fun onAlgorithmSelectionChanged(serial: String) {
         if (Applic.isWearable) return
         val id = serial.takeIf { SensorIdentity.isUsableSensorId(it) } ?: return
-        pendingAlgorithmSelectionSerials.add(id)
+        pendingAlgorithmSelectionSerials[id] = algorithmSyncGeneration.incrementAndGet()
         schedulePendingAlgorithmSyncs()
     }
 
@@ -282,7 +283,7 @@ object WearSync2 {
     fun onAlgorithmRebuild(serial: String) {
         if (Applic.isWearable) return
         val id = serial.takeIf { SensorIdentity.isUsableSensorId(it) } ?: return
-        pendingAlgorithmRebuildSerials.add(id)
+        pendingAlgorithmRebuildSerials[id] = algorithmSyncGeneration.incrementAndGet()
         schedulePendingAlgorithmSyncs()
     }
 
@@ -319,7 +320,7 @@ object WearSync2 {
         var allDelivered = true
         val ctx = Applic.app
         if (ctx != null) {
-            for (serial in pendingAlgorithmSelectionSerials.toList()) {
+            for ((serial, generation) in pendingAlgorithmSelectionSerials.entries.map { it.key to it.value }) {
                 val payload = runCatching {
                     ManagedSensorHandoff.createStandbyPayload(ctx, serial, refresh = true)
                 }.getOrNull() ?: continue
@@ -329,21 +330,21 @@ object WearSync2 {
                     )
                 }.getOrDefault(false)
                 if (sent) {
-                    pendingAlgorithmSelectionSerials.remove(serial)
+                    pendingAlgorithmSelectionSerials.remove(serial, generation)
                 } else {
                     allDelivered = false
                     break
                 }
             }
         }
-        for (serial in pendingAlgorithmRebuildSerials.toList()) {
+        for ((serial, generation) in pendingAlgorithmRebuildSerials.entries.map { it.key to it.value }) {
             lastDeepAttemptMs = System.currentTimeMillis()
             val completed = runCatching {
                 serveSensorSince(serial, sanitizeFrom(0L), allowTailInterleave = true, authoritativeRebuild = true)
             }.onFailure { Log.stack(LOG_ID, "onAlgorithmRebuild", it) }.getOrDefault(false)
             if (completed) {
                 lastDeepServeMs = System.currentTimeMillis()
-                pendingAlgorithmRebuildSerials.remove(serial)
+                pendingAlgorithmRebuildSerials.remove(serial, generation)
             } else {
                 allDelivered = false
                 break
@@ -1498,7 +1499,7 @@ object WearSync2 {
             // Capture the phone's own lane before native import can move it. Receiving our
             // last local sample back is not a new reading even if Room is still catching up.
             val markedLive = flags and FLAG_WATCH_LIVE_END != 0
-            val authoritativeRebuild = Applic.isWearable && !repair && (flags and FLAG_AUTHORITATIVE_REBUILD != 0)
+            val authoritativeRebuild = cloneCompanion && !repair && (flags and FLAG_AUTHORITATIVE_REBUILD != 0)
             // The pre-1.3.4 sender had only the final bit and no trailers. Its
             // final row may feed exchange, but is not a marked live/ownership receipt.
             val legacyEnd = flags == 1 && trailerAt == buf.limit() && WearProtocol.sentBareV1(nodeId)

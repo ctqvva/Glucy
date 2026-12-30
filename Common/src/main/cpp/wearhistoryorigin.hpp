@@ -66,13 +66,25 @@ public:
   }
 
   // Phone-authored algorithm/calibration rebuilds may revise earlier peer-imported
-  // slots before this watch's first locally measured BLE sample, never local ones.
-  bool allowsAuthoritativeRebuildAt(std::string_view directory, uint32_t sampleSec) {
+  // slots strictly before the slot containing this watch's first locally measured
+  // BLE sample, never the local slot itself or later ones.
+  bool allowsAuthoritativeRebuildAt(std::string_view directory, uint32_t sampleSec,
+                                    uint32_t gridStartSec = 0, uint32_t slotSec = 60) {
     const auto origin = load(directory);
     if (origin == PeerOnly)
       return true;
-    return origin == Local && earliestLocalSec > 0 && sampleSec > 0 &&
-           static_cast<uint64_t>(sampleSec) < earliestLocalSec;
+    if (origin != Local || earliestLocalSec == 0 || sampleSec == 0 ||
+        static_cast<uint64_t>(sampleSec) >= earliestLocalSec)
+      return false;
+    if (gridStartSec > 0 && slotSec > 0 &&
+        sampleSec >= gridStartSec && earliestLocalSec >= gridStartSec) {
+      const uint64_t sampleSlot =
+          (static_cast<uint64_t>(sampleSec) - gridStartSec) / slotSec;
+      const uint64_t earliestSlot =
+          (earliestLocalSec - gridStartSec) / slotSec;
+      return sampleSlot < earliestSlot;
+    }
+    return true;
   }
 
   bool markLocal(std::string_view directory, uint32_t sampleSec = 0,

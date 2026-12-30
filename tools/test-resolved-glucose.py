@@ -749,17 +749,18 @@ int main() {
         vector<float> peerValues{11.0f, 12.0f}, peerRaws{110, 120}, peerTemps{0, 0};
         assert(importWearGlucoseStreamBatchWithRawTemp(&env, nullptr, &peerTimes, &peerValues,
                     &peerRaws, &peerTemps, rebuilt.id.c_str(), false, 0, false) == 2);
-        // Watch takes over BLE at start + 8*60 and writes a local sample.
-        assert(addGlucoseStreamInternal(&env, start + 8*60, 15.0f, 150.0f, 35.0f,
+        // Watch takes over BLE at start + 8*60 + 45 (slot 8, second :45) and writes a local sample.
+        assert(addGlucoseStreamInternal(&env, start + 8*60 + 45, 15.0f, 150.0f, 35.0f,
                                         rebuilt.id.c_str(), true, true));
         rebuilt.wearHistoryOrigin = WearHistoryOrigin{};
         // Ordinary WearSync2 chunk still cannot overwrite anything once Local.
-        vector<jlong> revisedTimes{start + 2*60, start + 5*60, start + 8*60};
-        vector<float> revisedValues{9.0f, 9.5f, 19.0f}, revisedRaws{90, 95, 190}, revisedTemps{0, 0, 0};
+        vector<jlong> revisedTimes{start + 2*60, start + 5*60, start + 8*60 + 10, start + 8*60 + 45};
+        vector<float> revisedValues{9.0f, 9.5f, 18.0f, 19.0f}, revisedRaws{90, 95, 180, 190}, revisedTemps{0, 0, 0, 0};
         assert(importWearGlucoseStreamBatchWithRawTemp(&env, nullptr, &revisedTimes, &revisedValues,
                     &revisedRaws, &revisedTemps, rebuilt.id.c_str(), true, 0, false) == 0);
         assert(rebuilt.polls[2].getmgdL() == 110 && rebuilt.polls[8].getmgdL() == 150);
-        // Authoritative rebuild revises pre-local slots (2, 5) while protecting local slot (8).
+        // Authoritative rebuild revises pre-local slots (2, 5) while protecting local slot 8
+        // even when a phone sample has an earlier timestamp (start + 8*60 + 10) inside the same minute slot!
         assert(importWearAuthoritativeRebuildWithRawTemp(&env, nullptr, &revisedTimes, &revisedValues,
                     &revisedRaws, &revisedTemps, rebuilt.id.c_str(), true, 0) == 2);
         assert(rebuilt.polls[2].getmgdL() == 90 && rebuilt.polls[5].getmgdL() == 95);

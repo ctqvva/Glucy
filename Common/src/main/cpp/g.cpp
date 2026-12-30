@@ -2134,7 +2134,8 @@ static jint addGlucoseStreamBatchWithRawTempInternal(
           (protectLocalHistory &&
            !(authoritativeRebuild &&
              hist->wearHistoryOrigin.allowsAuthoritativeRebuildAt(
-                 hist->getsensordir(), static_cast<uint32_t>(timeValues[index]))));
+                 hist->getsensordir(), static_cast<uint32_t>(timeValues[index]),
+                 hist->getstarttime(), hist->isDexcom() ? 300u : 60u)));
       if (storeGlucoseStreamSample(
               hist, str, timeValues[index], glucoseValues[index],
               rawValues[index], temperatureValues[index], true, true, true,
