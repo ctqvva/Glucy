@@ -2,6 +2,7 @@
 
 package tk.glucodata.ui
 
+import tk.glucodata.ui.components.ExpressiveTextField
 import tk.glucodata.ui.util.readableOn
 import tk.glucodata.ui.util.semanticReadableOn
 import tk.glucodata.ui.util.formatUiPercent
@@ -1856,7 +1857,7 @@ fun SensorCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(12.dp))
-                    androidx.compose.material3.OutlinedTextField(
+                    ExpressiveTextField(
                         value = calibrationInputText,
                         onValueChange = { newVal ->
                             calibrationInputText = if (isMmol) {
@@ -1952,7 +1953,7 @@ fun SensorCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(modifier = Modifier.height(20.dp))
-                androidx.compose.material3.OutlinedTextField(
+                ExpressiveTextField(
                     value = mqQrInput,
                     onValueChange = { mqQrInput = it.trim().uppercase(java.util.Locale.US) },
                     label = { Text(stringResource(R.string.scan_sensor_qr)) },
@@ -2035,7 +2036,7 @@ fun SensorCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(modifier = Modifier.height(20.dp))
-                androidx.compose.material3.OutlinedTextField(
+                ExpressiveTextField(
                     value = mqCalibrationInputText,
                     onValueChange = { newVal ->
                         mqCalibrationInputText = if (isMmol) {

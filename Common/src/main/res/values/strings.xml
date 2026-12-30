@@ -1030,6 +1030,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="batch_code_label">Batch Code (10)</string>
     <string name="batch_code_supporting">First code on label (8-16 chars), e.g. %1$s</string>
     <string name="serial_number_label">Serial number</string>
+    <string name="field_example">For example, %1$s</string>
+    <string name="field_read_only">Read only</string>
     <string name="serial_number_supporting">Second code (10-20 chars), e.g. %1$s</string>
     <string name="confirm">Confirm</string>
 

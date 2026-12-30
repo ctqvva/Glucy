@@ -2,6 +2,7 @@
 
 package tk.glucodata.ui.alerts
 
+import tk.glucodata.ui.components.ExpressiveTextField
 import android.content.Context
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -858,7 +859,7 @@ fun CustomAlertCard(
                         },
                         headerContent = {
                             // Name Field
-                            OutlinedTextField(
+                            ExpressiveTextField(
                                 value = draftName,
                                 onValueChange = { draftName = it },
                                 label = { Text(stringResource(R.string.alert_name)) },

@@ -505,6 +505,8 @@
     <string name="batch_code_label">Kod Partii (10)</string>
     <string name="batch_code_supporting">Pierwszy kod na etykiecie (8-16 znaków), np. %1$s</string>
     <string name="serial_number_label">Numer Seryjny</string>
+    <string name="field_example">Na przykład %1$s</string>
+    <string name="field_read_only">Tylko do odczytu</string>
     <string name="serial_number_supporting">Drugi kod (10-20 znaków), np. %1$s</string>
     <string name="confirm">Potwierdź</string>
     <string name="enter_transmitter_code">Wprowadź Kod Nadajnika</string>

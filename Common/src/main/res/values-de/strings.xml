@@ -540,6 +540,8 @@ Durch Drücken von „OK“ wird eine Verbindung auf diesem Telefon hergestellt 
     <string name="batch_code_label">Chargencode (10)</string>
     <string name="batch_code_supporting">Erster Code auf dem Etikett (8-16 Zeichen), z.B. %1$s</string>
     <string name="serial_number_label">Seriennummer</string>
+    <string name="field_example">Zum Beispiel %1$s</string>
+    <string name="field_read_only">Schreibgeschützt</string>
     <string name="serial_number_supporting">Zweiter Code (10-20 Zeichen), z.B. %1$s</string>
     <string name="confirm">Bestätigen</string>
     <string name="enter_transmitter_code">Transmittercode eingeben</string>

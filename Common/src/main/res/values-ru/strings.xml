@@ -528,6 +528,8 @@
     <string name="batch_code_label">Код партии (10)</string>
     <string name="batch_code_supporting">Первый код на этикетке (8-16 симв.), напр. %1$s</string>
     <string name="serial_number_label">Серийный номер</string>
+    <string name="field_example">Например, %1$s</string>
+    <string name="field_read_only">Только для чтения</string>
     <string name="serial_number_supporting">Второй код (10-20 симв.), напр. %1$s</string>
     <string name="confirm">Подтвердить</string>
     <string name="enter_transmitter_code">Введите код трансмиттера</string>

@@ -78,7 +78,23 @@ Phone and Wear OS share **principles and clinical hierarchy**, not layouts:
 
 ---
 
-## 5. Design exclusions
+## 5. Text entry
+
+Use the [M3 Expressive text field](https://m3.material.io/components/text-fields/overview)
+for typed answers. Default to a quiet filled surface with a label that stays inside the
+field. Choose an outline for a whole form when the fill would disappear into its background.
+Keep search recognisable as search. A numeric stepper can give the value more space, but
+its meaning, unit and editing state must remain clear.
+
+The field owns its help, limit and error message. Preserve the user's draft while explaining
+how to correct it. An empty field, an example and a recorded value must be distinguishable.
+Keep credentials masked by default and give every icon action an accessible name.
+See [Text fields and input](docs/ui-style-guide.md#text-fields-and-input) for implementation
+and verification.
+
+---
+
+## 6. Design exclusions
 
 - **Fashionable AI-design slop:** Gratuitous asymmetry, eyebrow kickers above titles, oversized display type on settings screens, neon/mesh gradients, decorative glassmorphism, or visual novelty across sibling screens.
 - **Manufactured urgency:** Promoting routine, fallback, or healthy-state controls to filled primary CTAs just so every screen has a bright button.

@@ -2,6 +2,10 @@
 
 package tk.glucodata.ui
 
+import tk.glucodata.ui.components.ExpressiveFieldDefaults
+import androidx.compose.material3.TextField
+import tk.glucodata.ui.components.ExpressiveTextField
+import tk.glucodata.ui.components.PasswordVisibilityButton
 import tk.glucodata.ui.components.ExpandableEditorCard
 import tk.glucodata.ui.components.AdaptiveTrailingRow
 import tk.glucodata.ui.components.IconButtonTooltip
@@ -42,7 +46,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -309,7 +312,7 @@ private fun DestinationCard(
     onChangePreset: (String) -> Unit,
     onSendTest: () -> Unit
 ) {
-    val container = if (destination.enabled) {
+    val container = if (destination.enabled || expanded) {
         MaterialTheme.colorScheme.surfaceContainerHigh
     } else {
         MaterialTheme.colorScheme.surfaceContainer
@@ -442,7 +445,7 @@ private fun DestinationEditor(
     }
 
     SettingsSubsectionTitle(stringResource(R.string.outbound_api_connection))
-    OutlinedTextField(
+    ExpressiveTextField(
         value = destination.name,
         onValueChange = { onChange(destination.copy(name = it)) },
         modifier = Modifier.fillMaxWidth(),
@@ -468,7 +471,7 @@ private fun DestinationEditor(
     }
 
     if (isTelegram || isVk) {
-        OutlinedTextField(
+        ExpressiveTextField(
             value = destination.token,
             onValueChange = { onChange(destination.copy(token = it)) },
             modifier = Modifier.fillMaxWidth(),
@@ -483,21 +486,14 @@ private fun DestinationEditor(
             leadingIcon = { Icon(Symbols.KeyFilled, contentDescription = null) },
             visualTransformation = if (showSecret) VisualTransformation.None else PasswordVisualTransformation(),
             trailingIcon = {
-                IconButtonTooltip(if (showSecret) stringResource(R.string.hide_password) else stringResource(R.string.show_password)) {
-                    IconButton(onClick = { onShowSecretChange(!showSecret) }, shapes = IconButtonDefaults.shapes()) {
-                        Icon(
-                            if (showSecret) Symbols.VisibilityOffFilled else Symbols.VisibilityFilled,
-                            contentDescription = if (showSecret) stringResource(R.string.hide_password) else stringResource(R.string.show_password)
-                        )
-                    }
-                }
+                PasswordVisibilityButton(showSecret) { onShowSecretChange(!showSecret) }
             },
             keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Text,
+                keyboardType = KeyboardType.Password,
                 imeAction = ImeAction.Next
             )
         )
-        OutlinedTextField(
+        ExpressiveTextField(
             value = destination.chatId,
             onValueChange = { onChange(destination.copy(chatId = it)) },
             modifier = Modifier.fillMaxWidth(),
@@ -521,7 +517,7 @@ private fun DestinationEditor(
         )
     }
 
-    OutlinedTextField(
+    ExpressiveTextField(
         value = destination.url.ifBlank { OutboundApiSettings.defaultUrl(preset) },
         onValueChange = { onChange(destination.copy(url = it)) },
         modifier = Modifier.fillMaxWidth(),
@@ -539,7 +535,7 @@ private fun DestinationEditor(
         )
     )
 
-    OutlinedTextField(
+    ExpressiveTextField(
         value = destination.headers,
         onValueChange = { onChange(destination.copy(headers = it)) },
         modifier = Modifier.fillMaxWidth(),
@@ -553,7 +549,7 @@ private fun DestinationEditor(
     )
 
     if (isVk) {
-        OutlinedTextField(
+        ExpressiveTextField(
             value = destination.apiVersion,
             onValueChange = { onChange(destination.copy(apiVersion = it)) },
             modifier = Modifier.fillMaxWidth(),
@@ -582,13 +578,13 @@ private fun DeliverySection(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = cardShape(CardPosition.SINGLE, radius = 16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer
+        color = MaterialTheme.colorScheme.surfaceContainerHigh
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            OutlinedTextField(
+            ExpressiveTextField(
                 value = destination.minIntervalMinutes.toString(),
                 onValueChange = { raw ->
                     onChange(destination.copy(minIntervalMinutes = raw.filter { it.isDigit() }.toIntOrNull() ?: 0))
@@ -718,7 +714,7 @@ private fun TriggerEditorSheet(
                     onClick = { onChange(destination.copy(triggerMode = mode)) }
                 )
             }
-            OutlinedTextField(
+            ExpressiveTextField(
                 value = lowText,
                 onValueChange = { raw ->
                     lowText = raw.filterThresholdInput()
@@ -741,7 +737,7 @@ private fun TriggerEditorSheet(
                     imeAction = ImeAction.Next
                 )
             )
-            OutlinedTextField(
+            ExpressiveTextField(
                 value = highText,
                 onValueChange = { raw ->
                     highText = raw.filterThresholdInput()
@@ -1036,7 +1032,9 @@ private fun TemplateEditor(
         onChange(destination.copy(messageTemplate = nextText))
     }
 
-    OutlinedTextField(
+    TextField(
+        shape = ExpressiveFieldDefaults.shape,
+        colors = ExpressiveFieldDefaults.colors(),
         value = field,
         onValueChange = {
             field = it

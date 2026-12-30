@@ -435,6 +435,8 @@
     <string name="batch_code_label">批次代码 (10)</string>
     <string name="batch_code_supporting">标签上的第一个代码 (8-16 字符)，例如 %1$s</string>
     <string name="serial_number_label">序列号</string>
+    <string name="field_example">例如 %1$s</string>
+    <string name="field_read_only">只读</string>
     <string name="serial_number_supporting">第二个代码 (10-20 字符)，例如 %1$s</string>
     <string name="confirm">确认</string>
     <string name="enter_transmitter_code">输入发射器代码</string>

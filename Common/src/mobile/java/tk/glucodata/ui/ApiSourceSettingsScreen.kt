@@ -2,9 +2,9 @@
 
 package tk.glucodata.ui
 
+import tk.glucodata.ui.components.ExpressiveTextField
+import tk.glucodata.ui.components.PasswordVisibilityButton
 import tk.glucodata.ui.components.AdaptiveTrailingRow
-import tk.glucodata.ui.components.IconButtonTooltip
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ButtonDefaults
 import android.widget.Toast
 import androidx.compose.foundation.clickable
@@ -29,9 +29,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -241,7 +239,7 @@ fun ApiSourceSettingsScreen(navController: NavController) {
 
                         Column(
                             modifier = Modifier.alpha(activeAlpha),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                            verticalArrangement = Arrangement.spacedBy(20.dp)
                         ) {
                             SourcePresetRow(
                                 preset = preset,
@@ -249,7 +247,7 @@ fun ApiSourceSettingsScreen(navController: NavController) {
                             )
 
                             if (isCredentialPreset) {
-                                OutlinedTextField(
+                                ExpressiveTextField(
                                     value = token,
                                     onValueChange = {
                                         token = it
@@ -275,21 +273,14 @@ fun ApiSourceSettingsScreen(navController: NavController) {
                                         PasswordVisualTransformation()
                                     },
                                     trailingIcon = {
-                                        IconButtonTooltip(if (showSecret) stringResource(R.string.hide_password) else stringResource(R.string.show_password)) {
-                                            IconButton(onClick = { showSecret = !showSecret }, shapes = IconButtonDefaults.shapes()) {
-                                                Icon(
-                                                    if (showSecret) Symbols.VisibilityOffFilled else Symbols.VisibilityFilled,
-                                                    contentDescription = if (showSecret) stringResource(R.string.hide_password) else stringResource(R.string.show_password)
-                                                )
-                                            }
-                                        }
+                                        PasswordVisibilityButton(showSecret) { showSecret = !showSecret }
                                     },
                                     keyboardOptions = KeyboardOptions(
-                                        keyboardType = KeyboardType.Text,
+                                        keyboardType = KeyboardType.Password,
                                         imeAction = ImeAction.Next
                                     )
                                 )
-                                OutlinedTextField(
+                                ExpressiveTextField(
                                     value = peerId,
                                     onValueChange = {
                                         peerId = if (isTelegram) {
@@ -331,7 +322,7 @@ fun ApiSourceSettingsScreen(navController: NavController) {
                             }
 
                             if (isVk) {
-                                OutlinedTextField(
+                                ExpressiveTextField(
                                     value = apiVersion,
                                     onValueChange = {
                                         apiVersion = it
@@ -347,7 +338,7 @@ fun ApiSourceSettingsScreen(navController: NavController) {
                                 )
                             }
 
-                            OutlinedTextField(
+                            ExpressiveTextField(
                                 value = url,
                                 onValueChange = {
                                     url = it
@@ -364,7 +355,7 @@ fun ApiSourceSettingsScreen(navController: NavController) {
                             )
 
                             if (!isVk) {
-                                OutlinedTextField(
+                                ExpressiveTextField(
                                     value = headers,
                                     onValueChange = {
                                         headers = it
@@ -381,7 +372,7 @@ fun ApiSourceSettingsScreen(navController: NavController) {
                                 )
                             }
 
-                            OutlinedTextField(
+                            ExpressiveTextField(
                                 value = pollSeconds,
                                 onValueChange = {
                                     pollSeconds = it.filter { ch -> ch.isDigit() }

@@ -946,6 +946,8 @@ Stlačením OK sa v tomto telefóne vytvorí pripojenie a zobrazí sa QR kód, k
     <string name="batch_code_label">Kód šarže (10)</string>
     <string name="batch_code_supporting">Prvý kód na štítku (8 – 16 znakov), napr. %1$s</string>
     <string name="serial_number_label">Sériové číslo</string>
+    <string name="field_example">Napríklad %1$s</string>
+    <string name="field_read_only">Iba na čítanie</string>
     <string name="serial_number_supporting">Druhý kód (10 – 20 znakov), napr. %1$s</string>
     <string name="confirm">Potvrdiť</string>
     <string name="enter_transmitter_code">Zadajte kód vysielača</string>

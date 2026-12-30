@@ -328,6 +328,8 @@
     <string name="batch_code_label">Código do lote (10)</string>
     <string name="batch_code_supporting">Primeiro código na etiqueta (8-16 car.), ex. %1$s</string>
     <string name="serial_number_label">Número de série</string>
+    <string name="field_example">Por exemplo, %1$s</string>
+    <string name="field_read_only">Somente leitura</string>
     <string name="serial_number_supporting">Segundo código (10-20 car.), ex. %1$s</string>
     <string name="confirm">Confirmar</string>
     <string name="enter_transmitter_code">Inserir código do transmissor</string>

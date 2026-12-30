@@ -371,6 +371,8 @@
     <string name="batch_code_label">Код партыі (10)</string>
     <string name="batch_code_supporting">Першы код на этыкетцы (8-16 сімв.), напр. %1$s</string>
     <string name="serial_number_label">Серыйны нумар</string>
+    <string name="field_example">Напрыклад, %1$s</string>
+    <string name="field_read_only">Толькі для чытання</string>
     <string name="serial_number_supporting">Другі код (10-20 сімв.), напр. %1$s</string>
     <string name="confirm">Пацвердзіць</string>
     <string name="enter_transmitter_code">Увядзіце код перадатчыка</string>

@@ -953,6 +953,8 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="batch_code_label">Koodhka Dufcaddii (10)</string>
     <string name="batch_code_supporting">Koodhka koowaad ee summada (8-16 chars), tusaale. %1$s</string>
     <string name="serial_number_label">Lambarka Taxanaha ah</string>
+    <string name="field_example">Tusaale ahaan, %1$s</string>
+    <string name="field_read_only">Akhris keliya</string>
     <string name="serial_number_supporting">Koodhka labaad (10-20 chars), tusaale. %1$s</string>
     <string name="confirm">Xaqiiji</string>
 

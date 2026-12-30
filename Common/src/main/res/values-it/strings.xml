@@ -301,6 +301,8 @@
     <string name="batch_code_label">Codice Lotto (10)</string>
     <string name="batch_code_supporting">Primo codice su etichetta (8-16 car.), es. %1$s</string>
     <string name="serial_number_label">Numero di Serie</string>
+    <string name="field_example">Ad esempio, %1$s</string>
+    <string name="field_read_only">Sola lettura</string>
     <string name="serial_number_supporting">Secondo codice (10-20 car.), es. %1$s</string>
     <string name="confirm">Conferma</string>
     <string name="enter_transmitter_code">Inserisci codice trasmettitore</string>

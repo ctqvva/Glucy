@@ -520,6 +520,8 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="batch_code_label">Batchcode (10)</string>
     <string name="batch_code_supporting">Eerste code op label (8-16 tekens), bijv. %1$s</string>
     <string name="serial_number_label">Serienummer</string>
+    <string name="field_example">Bijvoorbeeld %1$s</string>
+    <string name="field_read_only">Alleen-lezen</string>
     <string name="serial_number_supporting">Tweede code (10-20 tekens), bijv. %1$s</string>
     <string name="confirm">Bevestigen</string>
 

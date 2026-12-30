@@ -1,0 +1,205 @@
+package tk.glucodata.ui.components
+
+import android.app.Application
+import android.graphics.Bitmap
+import android.view.ContextThemeWrapper
+import android.widget.EditText
+import android.widget.TextView
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import java.io.File
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import tk.glucodata.R
+import tk.glucodata.util
+import tk.glucodata.ui.calibration.CalibrationHeroSection
+import tk.glucodata.ui.journal.FoodEditorForm
+import tk.glucodata.ui.journal.foodEditorDraft
+import tk.glucodata.ui.theme.AppTypography
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33], application = Application::class, qualifiers = "en-w480dp-h1200dp-mdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class ExpressiveTextFieldTests {
+    @get:Rule val compose = createComposeRule()
+
+    @Test fun clearEditsOnlyTheFocusedDraftAndDisabledPasswordCannotBeRevealed() {
+        var draft by mutableStateOf("Example")
+        var enabled by mutableStateOf(true)
+        compose.setContent {
+            MaterialTheme {
+                Column {
+                    ExpressiveTextField(draft, { draft = it }, Modifier.testTag("draft"),
+                        label = { Text("Name") }, singleLine = true, clearable = true)
+                    AccountPasswordField("example", {}, enabled = enabled)
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("Clear").assertDoesNotExist()
+        compose.onNodeWithTag("draft").requestFocus()
+        compose.onNodeWithContentDescription("Clear").performClick()
+        compose.runOnIdle { assertEquals("", draft) }
+        compose.onNodeWithText("Name").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Clear").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Show password").performClick()
+        compose.onNodeWithContentDescription("Hide password").assertIsDisplayed()
+        compose.runOnIdle { enabled = false }
+        compose.onNodeWithContentDescription("Show password").assertIsNotEnabled()
+    }
+
+    @Test fun fieldStatesInLightTheme() = checkFields(largeRtl = false)
+
+    @Test fun fieldStatesOnNarrowDarkRtlWithLargeText() = checkFields(largeRtl = true)
+
+    private fun checkFields(largeRtl: Boolean) {
+        val width = if (largeRtl) 320.dp else 412.dp
+        var code by mutableStateOf("12")
+        compose.setContent {
+            MaterialTheme(colorScheme = if (largeRtl) darkColorScheme() else lightColorScheme(),
+                typography = AppTypography) {
+                CompositionLocalProvider(
+                    LocalDensity provides Density(1f, if (largeRtl) 1.5f else 1f),
+                    LocalLayoutDirection provides if (largeRtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                ) {
+                    Surface(Modifier.width(width).testTag("form")) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                            ExpressiveTextField("", {}, Modifier.fillMaxWidth().testTag("empty"),
+                                label = { Text("Name") }, singleLine = true)
+                            ExpressiveTextField("Example", {}, Modifier.fillMaxWidth().testTag("focused"),
+                                label = { Text("Label") }, clearable = true, singleLine = true)
+                            ExpressiveTextField(code, { code = it }, Modifier.fillMaxWidth().testTag("code"),
+                                label = { Text("Pairing code") }, singleLine = true, characterLimit = 4,
+                                isError = code.length != 4, supportingText = {
+                                    Text(if (code.length == 4) "Ready" else "Enter four digits from the label.")
+                                })
+                            ExpressiveTextField("Example", {}, Modifier.fillMaxWidth().testTag("disabled"),
+                                label = { Text("Account") }, enabled = false, singleLine = true)
+                            ExpressiveTextField("Example", {}, Modifier.fillMaxWidth(),
+                                label = { Text("Scientific name") }, readOnly = true, singleLine = true)
+                            AccountPasswordField("example", {})
+                            ExpressiveTextField("Line one\nLine two", {}, Modifier.fillMaxWidth(),
+                                label = { Text("Note") }, minLines = 2)
+                            AdaptiveFieldRow {
+                                ExpressiveTextField("15", {}, Modifier.testTag("time"),
+                                    label = { Text("Minute") }, singleLine = true)
+                                ExpressiveTextField("25", {}, Modifier.testTag("activity"),
+                                    label = { Text("Activity") }, suffix = { Text("%") }, singleLine = true)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithTag("empty").assertHeightIsAtLeast(56.dp)
+        compose.onNodeWithTag("focused").requestFocus()
+        compose.onNodeWithContentDescription("Clear").assertIsDisplayed()
+        compose.onNodeWithTag("disabled").assertIsNotEnabled()
+        compose.onNodeWithText("Read only", useUnmergedTree = true).assertIsDisplayed()
+        val error = SemanticsMatcher.keyIsDefined(SemanticsProperties.Error)
+        compose.onNodeWithTag("code").assert(error)
+        compose.onNodeWithText("2/4", useUnmergedTree = true).assertIsDisplayed()
+        val time = compose.onNodeWithTag("time").fetchSemanticsNode().boundsInRoot
+        val activity = compose.onNodeWithTag("activity").fetchSemanticsNode().boundsInRoot
+        if (largeRtl) assertTrue(activity.top >= time.bottom + 20)
+        else assertTrue(activity.left >= time.right + 20)
+        capture("form", if (largeRtl) "fields-rtl" else "fields-light")
+        compose.onNodeWithTag("code").performTextReplacement("1234")
+        compose.onNodeWithTag("code").assert(!error)
+        compose.onNodeWithText("Ready", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("4/4", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test fun calibrationFieldsIdentifyUnitsAndPreserveCommaAndIntegerDrafts() {
+        var mmol by mutableStateOf(true)
+        var draft by mutableStateOf(TextFieldValue(""))
+        var parsed = 0f
+        compose.setContent {
+            MaterialTheme(typography = AppTypography) {
+                Box(Modifier.width(288.dp)) {
+                    CalibrationHeroSection(
+                        userValue = parsed, textValue = draft, step = if (mmol) 0.1f else 1f,
+                        isMmol = mmol, originalValue = 0f, isEditMode = false, hasChanged = false,
+                        onValueChange = { value, text -> parsed = value; draft = text },
+                        view = LocalView.current, compact = true,
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("mmol/L").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Glucose (mmol/L)").performTextReplacement("5,4")
+        compose.runOnIdle {
+            assertEquals("5,4", draft.text)
+            assertEquals(5.4f, parsed, 0.001f)
+            mmol = false
+            draft = TextFieldValue("")
+        }
+        compose.onNodeWithText("mg/dL").assertIsDisplayed()
+        val field = compose.onNodeWithContentDescription("Glucose (mg/dL)")
+        field.performTextReplacement("108")
+        field.performTextReplacement("1.2")
+        compose.runOnIdle {
+            assertEquals("108", draft.text)
+            assertEquals(108f, parsed, 0f)
+        }
+    }
+
+    @Test fun foodEditorKeepsNumbersAndStepActionsOnANarrowScreen() {
+        var draft by mutableStateOf(foodEditorDraft(null, 0).copy(carbsText = "15", absorptionText = "120"))
+        compose.setContent {
+            MaterialTheme(typography = AppTypography) {
+                CompositionLocalProvider(LocalDensity provides Density(1f, 1.5f)) {
+                    Surface(Modifier.width(320.dp).testTag("food")) {
+                        FoodEditorForm(food = null, foodMacrosEnabled = true, draft = draft,
+                            onDraftChange = { draft = it }, onSave = {}, canSave = false, onDelete = null, onPickColor = {})
+                    }
+                }
+            }
+        }
+        compose.onNode(hasSetTextAction() and hasText("120")).assertIsDisplayed()
+        val increase = RuntimeEnvironment.getApplication().getString(R.string.outbound_api_increase_value)
+        compose.onAllNodesWithContentDescription(increase)[0].performClick()
+        compose.runOnIdle { assertEquals("20", draft.carbsText) }
+        capture("food", "fields-food")
+    }
+
+    private fun capture(tag: String, name: String) {
+        val output = File("build/outputs/layout-regressions/$name.png")
+        output.parentFile.mkdirs()
+        output.outputStream().use {
+            compose.onNodeWithTag(tag).captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
+
+    @Test fun frameworkEditTextPicksUpThePhoneTheme() {
+        val context = ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.AppTheme)
+        val field = EditText(context)
+        assertTrue(field.minHeight >= 56)
+        assertEquals(16, field.paddingStart)
+        assertEquals(16, field.paddingEnd)
+        assertTrue(field.background.isStateful)
+        val label = TextView(context)
+        util.labelInput(label, field)
+        assertEquals(field.id, label.labelFor)
+        assertFalse(field.isSaveEnabled)
+    }
+}

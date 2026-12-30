@@ -428,6 +428,8 @@
     <string name="batch_code_label">Batchkod (10)</string>
     <string name="batch_code_supporting">Första koden på etiketten (8-16 tecken), t.ex. %1$s</string>
     <string name="serial_number_label">Serienummer</string>
+    <string name="field_example">Till exempel %1$s</string>
+    <string name="field_read_only">Skrivskyddat</string>
     <string name="serial_number_supporting">Andra koden (10-20 tecken), t.ex. %1$s</string>
     <string name="confirm">Bekräfta</string>
     <string name="enter_transmitter_code">Ange sändarkod</string>

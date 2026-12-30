@@ -440,6 +440,8 @@
     <string name="batch_code_label">Код партії (10)</string>
     <string name="batch_code_supporting">Перший код на етикетці (8-16 симв.), напр. %1$s</string>
     <string name="serial_number_label">Серійний номер</string>
+    <string name="field_example">Наприклад, %1$s</string>
+    <string name="field_read_only">Лише для читання</string>
     <string name="serial_number_supporting">Другий код (10-20 симв.), напр. %1$s</string>
     <string name="confirm">Підтвердити</string>
     <string name="enter_transmitter_code">Введіть код передавача</string>

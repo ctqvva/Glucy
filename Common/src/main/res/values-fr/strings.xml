@@ -387,6 +387,8 @@
     <string name="enter_sensor_codes">Entrer les codes du capteur</string>
     <string name="batch_code_label">Code de lot (10)</string>
     <string name="serial_number_label">Numéro de série</string>
+    <string name="field_example">Par exemple, %1$s</string>
+    <string name="field_read_only">Lecture seule</string>
     <string name="serial_number_supporting">Deuxième code (10-20 car.), ex. %1$s</string>
     <string name="confirm">Confirmer</string>
     <string name="enter_transmitter_code">Entrer le code du transmetteur</string>

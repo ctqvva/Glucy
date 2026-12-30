@@ -1001,6 +1001,8 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="batch_code_label">Código de lote (10)</string>
      <string name="batch_code_supporting">Primer código de la etiqueta (8-16 caracteres), p. ej. %1$s</string>
      <string name="serial_number_label">Número de serie</string>
+     <string name="field_example">Por ejemplo, %1$s</string>
+     <string name="field_read_only">Solo lectura</string>
      <string name="serial_number_supporting">Segundo código (10-20 caracteres), p. ej. %1$s</string>
      <string name="confirm">Confirmar</string>
 

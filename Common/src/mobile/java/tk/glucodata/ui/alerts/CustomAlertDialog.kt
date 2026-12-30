@@ -1,5 +1,6 @@
 package tk.glucodata.ui.alerts
 
+import tk.glucodata.ui.components.ExpressiveTextField
 import android.app.TimePickerDialog
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
@@ -50,8 +51,8 @@ fun CustomAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(text = if (initialConfig == null) stringResource(R.string.new_custom_alert) else stringResource(R.string.edit_alert)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                OutlinedTextField(
+            Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                ExpressiveTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text(stringResource(R.string.alert_name)) },
@@ -60,7 +61,7 @@ fun CustomAlertDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                OutlinedTextField(
+                ExpressiveTextField(
                     value = thresholdStr,
                     onValueChange = { thresholdStr = it },
                     label = { Text(stringResource(R.string.threshold_mgdl)) },

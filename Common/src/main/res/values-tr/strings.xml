@@ -482,6 +482,8 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="batch_code_label">Parti Kodu (10)</string>
     <string name="batch_code_supporting">Etiketteki ilk kod (8-16 karakter), örn. %1$s</string>
     <string name="serial_number_label">Seri Numarası</string>
+    <string name="field_example">Örneğin %1$s</string>
+    <string name="field_read_only">Salt okunur</string>
     <string name="serial_number_supporting">İkinci kod (10-20 karakter), örn. %1$s</string>
     <string name="confirm">Onayla</string>
     <string name="enter_transmitter_code">Verici Kodunu Girin</string>

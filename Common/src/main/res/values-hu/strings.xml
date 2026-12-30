@@ -902,6 +902,8 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="batch_code_label">Gyártási tétel kódja (10)</string>
     <string name="batch_code_supporting">A címke első kódja (8-16 karakter), pl. %1$s</string>
     <string name="serial_number_label">Sorozatszám</string>
+    <string name="field_example">Például %1$s</string>
+    <string name="field_read_only">Csak olvasható</string>
     <string name="serial_number_supporting">Második kód (10-20 karakter), pl. %1$s</string>
     <string name="confirm">Megerősítés</string>
     <string name="enter_transmitter_code">Jeladókód megadása</string>

@@ -943,6 +943,8 @@ Stlačením OK se v tomto telefonu vytvoří připojení a zobrazí se QR kód, 
     <string name="batch_code_label">Kód šarže (10)</string>
     <string name="batch_code_supporting">První kód na štítku (8 – 16 znaků), např. %1$s</string>
     <string name="serial_number_label">Sériové číslo</string>
+    <string name="field_example">Například %1$s</string>
+    <string name="field_read_only">Pouze pro čtení</string>
     <string name="serial_number_supporting">Druhý kód (10 – 20 znaků), např. %1$s</string>
     <string name="confirm">Potvrdit</string>
     <string name="enter_transmitter_code">Zadejte kód vysílače</string>

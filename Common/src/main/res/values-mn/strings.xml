@@ -873,6 +873,8 @@ OK дарснаар энэ утсан дээр холболт үүсч, өөр A
     <string name="batch_code_label">Багц код (10)</string>
     <string name="batch_code_supporting">Шошгон дээрх эхний код (8-16 тэмдэгт), жишээ нь: %1$s</string>
     <string name="serial_number_label">Серийн дугаар</string>
+    <string name="field_example">Жишээ нь %1$s</string>
+    <string name="field_read_only">Зөвхөн унших</string>
     <string name="serial_number_supporting">Хоёр дахь код (10-20 тэмдэгт), жишээ нь: %1$s</string>
     <string name="confirm">Баталгаажуулах</string>
     <string name="enter_transmitter_code">Дамжуулагчийн кодыг оруулах</string>
