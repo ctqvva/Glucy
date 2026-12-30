@@ -310,6 +310,21 @@ fun AlertSettingsScreen(
                 }
             }
 
+            if (anySound && restricted.canStopAlarms) {
+                item(key = "media-button-silence") {
+                    var enabled by remember { mutableStateOf(AlertRepository.mediaButtonSilence) }
+                    ClickableToggleRow(
+                        title = stringResource(R.string.media_button_silence),
+                        subtitle = stringResource(R.string.media_button_silence_desc),
+                        checked = enabled,
+                        onCheckedChange = {
+                            AlertRepository.mediaButtonSilence = it
+                            enabled = it
+                        }
+                    )
+                }
+            }
+
             // === HIGH ALERTS SECTION ===
             item(key = "high-alerts-header") {
                 IconSectionHeader(
