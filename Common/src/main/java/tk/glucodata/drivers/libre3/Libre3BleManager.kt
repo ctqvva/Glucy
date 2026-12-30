@@ -383,7 +383,6 @@ class Libre3BleManager(sensorId: String) :
         Libre3PatchStatus.Attention.INSERTION_FAILED -> "Sensor failed to start"
         Libre3PatchStatus.Attention.ENDED -> "Sensor ended"
         Libre3PatchStatus.Attention.REPLACE -> "Replace sensor"
-        Libre3PatchStatus.Attention.UNKNOWN_ERROR -> "Sensor error ${status.errorData}"
     }
 
     // ---- identity / scanning ----
@@ -1027,8 +1026,8 @@ class Libre3BleManager(sensorId: String) :
                 "event=${status.eventIndex} disconnect=${status.stackDisconnectReason}/${status.appDisconnectReason} " +
                 "statusLife=${status.lifeCount} eventDataRaw=${status.eventDataRaw}",
         )
-        // Only a shut-down sensor stops reconnects. Normal end of wear (errorData 5) keeps
-        // advertising and is shown, not treated as terminal.
+        // Only a shut-down patch state (6 or 8) stops reconnects. Normal end of wear
+        // (patchState 5) keeps advertising and is shown, not treated as terminal.
         if (status.isTerminated) markEnded()
         planBackfill(status.currentLifeCount)
         UiRefreshBus.requestStatusRefresh()
