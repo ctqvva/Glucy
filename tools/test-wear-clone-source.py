@@ -157,6 +157,7 @@ sensor record(const char *name,int finished=0,uint32_t start=1700000000) {
     result.finished=finished;
     result.present=1;
     result.starttime=start;
+    result.next = 9; result.prev = 8;
     return result;
 }
 void testReceiver() {
