@@ -2,6 +2,9 @@ package tk.glucodata.alerts
 
 import android.content.Intent
 import android.view.KeyEvent
+import android.os.Looper
+import org.robolectric.Shadows.shadowOf
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -39,7 +42,7 @@ class AlertMediaButtonsTests {
 
     @Test fun onlyFirstPlayPauseOrHeadsetDownIsEligible() {
         var calls = 0
-        val buttons = AlertMediaButtons({ true }) { calls++ }
+        val buttons = AlertMediaButtons(allowed = { true }) { calls++ }
         for (code in listOf(KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE,
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK)) {
             assertTrue(buttons.onMediaButtonEvent(press(code)))
@@ -53,9 +56,26 @@ class AlertMediaButtonsTests {
         assertEquals(4, calls)
     }
 
+    @Test fun finishedRingtoneReleasesControlsWithoutStoppingAlert() {
+        AlertRepository.mediaButtonSilence = true
+        var playing = true
+        val buttons = checkNotNull(AlertMediaButtons.start({ playing }) { fail() })
+        playing = false
+        shadowOf(Looper.getMainLooper()).idleFor(300, TimeUnit.MILLISECONDS)
+        // No callback should revive the released session even if the ringtone is reused.
+        playing = true
+        assertFalse(buttons.onMediaButtonEvent(press(KeyEvent.KEYCODE_MEDIA_PLAY)))
+        buttons.close()
+    }
+
+    @Test fun finishedRingtoneDoesNotConsumePressBeforeNextPoll() {
+        val buttons = AlertMediaButtons({ false }, { true }) { fail() }
+        assertFalse(buttons.onMediaButtonEvent(press(KeyEvent.KEYCODE_MEDIA_PAUSE)))
+    }
+
     @Test fun restrictionOrLateCallbackCannotSilenceAnotherTone() {
         var allowed = true
-        val old = AlertMediaButtons({ allowed }) { fail() }
+        val old = AlertMediaButtons(allowed = { allowed }) { fail() }
         allowed = false
         assertFalse(old.onMediaButtonEvent(press(KeyEvent.KEYCODE_MEDIA_PAUSE)))
         old.close()

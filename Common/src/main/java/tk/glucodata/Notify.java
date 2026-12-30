@@ -256,7 +256,8 @@ public class Notify {
         private void startMediaButtons() {
             if (!isWearable && mediaButtons == null) {
                 // Stop only this tone. The alert, vibration and retry schedule keep their owners.
-                mediaButtons = tk.glucodata.alerts.AlertMediaButtons.start(this::stop);
+                mediaButtons = tk.glucodata.alerts.AlertMediaButtons.start(
+                        ringtone == null ? null : ringtone::isPlaying, this::stop);
             }
         }
 
