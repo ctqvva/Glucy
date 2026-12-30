@@ -1457,39 +1457,59 @@ public class SensorBluetooth {
         }
     }
 
-    synchronized void addPersistedManagedCallbacks() {
+    // A native poll-only history mirror may initially get a generic Libre2
+    // callback. Keep genuine drivers (including other managed families) and
+    // replace only an exact, credential-free shell once its own setup arrives.
+    private static boolean replaceableManagedMirror(SuperGattCallback callback, String sensorId) {
+        if (callback.getClass() != Libre2GattCallback.class || callback.dataptr == 0L
+                || callback.mBluetoothGatt != null || callback.charcha[0] != 0L) return false;
+        final var family = ManagedSensorIdentityRegistry.INSTANCE.exactPersistedNativeFamily(
+                sensorId, Natives.getSensorIndexFromDataPtr(callback.dataptr));
+        return family != null && family.getNativeCode() != 0
+                && Natives.isManagedMirrorPlaceholder(callback.dataptr, family.getNativeCode());
+    }
+
+    /** Call under the roster lock after the callback is no longer in the roster. */
+    private static void disposeUnretainedCallback(SuperGattCallback callback) {
+        if (gattcallbacks.stream().anyMatch(other -> other.dataptr == callback.dataptr)) callback.discard();
+        else callback.free();
+    }
+
+    void addPersistedManagedCallbacks() {
         final Context context = Applic.app;
-        if (context == null) {
-            return;
-        }
-        for (String sensorId : ManagedSensorIdentityRegistry.INSTANCE.persistedSensorIds(context)) {
-            if (findGattCallbackIndex(sensorId) >= 0) {
-                continue;
-            }
-            final long dataptr = resolvePersistedManagedDataptr(sensorId);
-            final SuperGattCallback cb = ManagedSensorIdentityRegistry.INSTANCE.createManagedCallback(context, sensorId, dataptr);
-            if (cb == null) {
-                continue;
-            }
-            if (findGattCallbackIndex(cb.SerialNumber) >= 0) {
-                // The persisted id and the driver's own serial can spell the same sensor
-                // differently, so this is reachable even though the id was checked above.
-                // The duplicate shares the live callback's dataptr — freeing it would
-                // release that sensor's native data out from under it.
-                cb.discard();
-                continue;
-            }
-            gattcallbacks.add(cb);
-            final boolean canRunWithoutNativeData =
-                    cb instanceof ManagedBluetoothSensorDriver
+        if (context == null) return;
+        synchronized (gattcallbacks) {
+            for (String sensorId : ManagedSensorIdentityRegistry.INSTANCE.persistedSensorIds(context)) {
+                final int existingIndex = findGattCallbackIndex(sensorId);
+                final SuperGattCallback existing = existingIndex < 0 ? null : gattcallbacks.get(existingIndex);
+                // The old wrapper and its native pointer stay alive until a new
+                // driver has been constructed; queued connects cannot race retirement.
+                synchronized (existing == null ? gattcallbacks : existing) {
+                    if (existing != null && !replaceableManagedMirror(existing, sensorId)) continue;
+                    final long dataptr = resolvePersistedManagedDataptr(sensorId);
+                    final SuperGattCallback cb = ManagedSensorIdentityRegistry.INSTANCE.createManagedCallback(context, sensorId, dataptr);
+                    if (cb == null) continue;
+                    if (gattcallbacks.stream().anyMatch(other -> other != existing
+                            && (callbackMatchesSensorId(other, sensorId) || callbackMatchesSensorId(other, cb.SerialNumber)))) {
+                        // Never dispose of a native wrapper still referenced by another callback.
+                        disposeUnretainedCallback(cb);
+                        continue;
+                    }
+                    if (existing == null) {
+                        gattcallbacks.add(cb);
+                    } else {
+                        gattcallbacks.set(existingIndex, cb);
+                        disposeUnretainedCallback(existing);
+                    }
+                    final boolean canRunWithoutNativeData = cb instanceof ManagedBluetoothSensorDriver
                             && ((ManagedBluetoothSensorDriver) cb).canConnectWithoutDataptr();
-            if (dataptr != 0L || canRunWithoutNativeData) {
-                adoptCurrentSensorIfBlank(sensorId);
-            }
-            // A records-only holder must not start BLE before radio activation.
-            // Network followers do not depend on Bluetooth and remain runnable.
-            if (canRunWithoutNativeData && (!cb.usesBluetoothDiscovery() || bluetoothStarted)) {
-                cb.connectDevice(0);
+                    if (dataptr != 0L || canRunWithoutNativeData) adoptCurrentSensorIfBlank(sensorId);
+                    // Storage alone is not permission to open a BLE connection.
+                    if (canRunWithoutNativeData && (!cb.usesBluetoothDiscovery() ||
+                            (bluetoothStarted && !SensorOwnershipRuntime.blocksLocalConnection(cb.SerialNumber)))) {
+                        cb.connectDevice(0);
+                    }
+                }
             }
         }
     }
