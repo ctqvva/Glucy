@@ -47,6 +47,6 @@ LOGGER("start=%ud end=%ud duration=%d interval=%d\n",start,end,duration,interval
 	LOGGER("add(%f,%f)\n",time,value);
 	 env->CallVoidMethod(jlist,jadd,time,value);
 	 return outiter;
-	});
+	}, WarmupTarget::Watchdrip);
    }
 #endif

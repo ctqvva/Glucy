@@ -4425,7 +4425,7 @@ class OttaiBleManager(
         markLocalReadingAccepted(reading.sampleMs)
         SuperGattCallback.processExternalCurrentReading(
             id,
-            LiveReadingLanes.resolved(display.primaryValue),
+            LiveReadingLanes.resolved(display.primaryValue).withStockEvidence(reading.mgdl),
             display.rate,
             display.timeMillis,
             SENSOR_GEN,

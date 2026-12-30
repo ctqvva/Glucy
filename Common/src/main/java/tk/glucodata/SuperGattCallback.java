@@ -1174,6 +1174,27 @@ public abstract class SuperGattCallback extends BluetoothGattCallback {
         // An immediate destination may already have consumed this minute. Skip replays only
         // to the destinations held for this sample, each with its own collapse gate.
         final boolean shouldBroadcastMinuteUpdate = tim > nexttime || outputs != WarmupOutput.ALL;
+        for (int group : SensorWarmup.outputGroups(SerialNumber, allowed, timmsec)) {
+            emitExchangeGroup(app, SerialNumber, gl, rate, alarm, timmsec, sensorstartmsec,
+                    sensorgen, primaryText, acceptedPeerReading, group, shouldBroadcastMinuteUpdate);
+        }
+        if (shouldBroadcastMinuteUpdate) nexttime = Math.max(nexttime, tim + mininterval);
+        // Readings travel to whichever device is not holding the sensor, so the
+        // watch pushes too when it is the one reading. A reading that arrived
+        // from the peer is not sent straight back.
+        if (pushToPeer)
+            WearSync2.pushTail(SerialNumber, timmsec);
+        if (!isWearable) {
+            GlucoseWidget.update();
+            // Keep the webserver's /pebble IOB in step with the journal,
+            // independent of whether any broadcast target is configured.
+            JournalIobAccess.pushWatchserver(System.currentTimeMillis());
+        }
+    }
+
+    private static void emitExchangeGroup(Applic app, String SerialNumber, float gl, float rate, int alarm,
+            long timmsec, long sensorstartmsec, int sensorgen, String primaryText,
+            CurrentGlucoseSource.Snapshot acceptedPeerReading, int allowed, boolean shouldBroadcastMinuteUpdate) {
         final boolean jugglucoEnabled = WarmupOutput.JUGGLUCO.inMask(allowed) && Natives.getJugglucobroadcast();
         final boolean outboundApiEnabled = WarmupOutput.OUTBOUND_API.inMask(allowed) && OutboundApiSettings.isEnabled(app);
         // Credentials and the pending queue live on the phone, so the watch never sends.
@@ -1193,10 +1214,18 @@ public abstract class SuperGattCallback extends BluetoothGattCallback {
                         || patchedLibreEnabled
                         || wearIntEnabled
                         || gadgetbridgeEnabled));
+        final boolean garmin = !isWearable && WarmupOutput.GARMIN.inMask(allowed);
+        if (!shouldResolveExchangePayload && !garmin) return;
+        if (acceptedPeerReading != null) {
+            acceptedPeerReading = WearSync2.withExchangeRate(acceptedPeerReading, allowed);
+            rate = acceptedPeerReading.getRate();
+        }
         final ExchangeGlucosePayload exchangePayload = shouldResolveExchangePayload
-                ? ExchangeGlucosePayload.resolve(SerialNumber, gl, rate, timmsec, sensorgen, primaryText, acceptedPeerReading)
+                ? ExchangeGlucosePayload.resolve(SerialNumber, gl, rate, timmsec, sensorgen, primaryText, acceptedPeerReading, allowed)
                 : null;
         if (acceptedPeerReading != null && shouldResolveExchangePayload && exchangePayload == null) return;
+        if (exchangePayload != null && (SensorWarmup.delayedMask(exchangePayload.getSensorId(),
+                exchangePayload.getTimeMillis()) & allowed) != 0) return;
         // "Collapse into chunks" thins how often every exchange destination is fed, including the
         // xDrip/xInfuus loop feed AAPS doses from. The payload is always the newest reading under
         // its own timestamp, never the last point of a completed chunk (see ExchangeUpdateGate).
@@ -1245,21 +1274,9 @@ public abstract class SuperGattCallback extends BluetoothGattCallback {
                     exchangePayload.getPrimaryMgdl(),
                     exchangePayload.getTrendIndex(),
                     exchangePayload.getTimeMillis());
-        // Readings travel to whichever device is not holding the sensor, so the
-        // watch pushes too when it is the one reading. A reading that arrived
-        // from the peer is not sent straight back.
-        if (pushToPeer)
-            WearSync2.pushTail(SerialNumber, timmsec);
-        if (!isWearable) {
-            if (WarmupOutput.GARMIN.inMask(allowed))
-                app.numdata.sendglucose(SerialNumber, tim, gl, thresholdchange(rate), alarm | 0x10);
-            GlucoseWidget.update();
-            // Keep the webserver's /pebble IOB in step with the journal,
-            // independent of whether any broadcast target is configured.
-            JournalIobAccess.pushWatchserver(System.currentTimeMillis());
-        }
+        if (garmin)
+            app.numdata.sendglucose(SerialNumber, timmsec / 1000L, gl, thresholdchange(rate), alarm | 0x10);
         if (shouldBroadcastMinuteUpdate) {
-            nexttime = Math.max(nexttime, tim + mininterval);
             if (!isWearable) {
                 if (exchangeOutputDecision.getSendPatchedLibre())
                     XInfuus.sendGlucoseBroadcast(exchangePayload.getSensorId(), exchangePayload.getPrimaryMgdl(), exchangePayload.getRate(), exchangePayload.getTimeMillis(), sensorstartmsec);

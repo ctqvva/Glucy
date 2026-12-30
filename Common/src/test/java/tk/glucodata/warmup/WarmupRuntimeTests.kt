@@ -84,6 +84,38 @@ class WarmupRuntimeTests {
         assertEquals(0, SensorWarmup.delayedMask("TESTA", now))
     }
 
+    @Test fun mirrorWaitsForOwnerAcrossDeadlineAndRestart() {
+        SensorWarmup.initialize(context)
+        val old = session.copy(startMs = now - 16 * MINUTE_MS)
+        val active = WarmupWindow.begin(old, WarmupSettings(true, WarmupMode.BALANCED))
+            .copy(last = now - 3 * MINUTE_MS)
+        fun receive(w: WarmupWindow) =
+            SensorWarmup.receiveWindow("TESTA", SensorWarmup.encode(w).toByteArray(), localOwner = false)
+        receive(active)
+        SensorWarmup.initialize(context)
+        assertTrue(SensorWarmup.hidden("TESTA", active.last))
+        assertNull(SensorWarmup.exchangeWindows("TESTA", old.startMs))
+        val ownerLast = now - 2 * MINUTE_MS
+        receive(active.copy(last = ownerLast).finish(active.until))
+        assertTrue(SensorWarmup.hidden("TESTA", active.last))
+        assertFalse(SensorWarmup.hidden("TESTA", ownerLast))
+        receive(active)
+        assertTrue(SensorWarmup.window(old)!!.finished)
+    }
+
+    @Test fun resolvedDisplayCannotSubstituteForStockWarmupEvidence() {
+        WarmupPreferences(context).select(WarmupMode.FULL)
+        SensorWarmup.initialize(context)
+        val full = session.copy(startMs = now - 15 * MINUTE_MS)
+        SensorWarmup.register(full)
+        for (i in 8 downTo 0) {
+            val resolved = LiveReadingLanes.resolved(if (i % 2 == 0) 250f else 75f)
+            val lanes = if (i < 5) resolved.withStockEvidence(100f) else resolved
+            SensorWarmup.onReading(full.serial, full.startMs, now - i * MINUTE_MS, lanes, 0f, 0)
+            assertEquals(i == 0, SensorWarmup.window(full)!!.finished)
+        }
+    }
+
     @Test fun disabledSessionCannotBeRetroactivelyHidden() {
         val prefs = WarmupPreferences(context)
         prefs.enable(false)

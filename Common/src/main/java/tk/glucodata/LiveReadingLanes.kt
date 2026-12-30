@@ -20,10 +20,14 @@ class LiveReadingLanes private constructor(
     val stockAuto: Float,
     val stockRaw: Float,
     val resolvedValue: Float,
+    // Optional evidence for drivers that must publish a final display value. Never a display lane.
+    internal val stockEvidenceMgdl: Float = Float.NaN,
 ) {
     val isResolved: Boolean get() = isValue(resolvedValue)
 
     val hasValue: Boolean get() = isResolved || isValue(stockAuto) || isValue(stockRaw)
+
+    internal fun withStockEvidence(mgdl: Float) = LiveReadingLanes(stockAuto, stockRaw, resolvedValue, mgdl)
 
     companion object {
         @JvmStatic

@@ -16,6 +16,8 @@ public final class NightscoutCalibration {
             case 0: output = WarmupOutput.NIGHTSCOUT; break;
             case 1: output = WarmupOutput.WEB_SERVER; break;
             case 2: output = WarmupOutput.LIBREVIEW; break;
+            case 3: output = WarmupOutput.WEAR_INT; break;
+            case 4: output = null; break; // Local statistics use the readings and alerts switch.
             default: return null;
         }
         return SensorWarmup.exchangeWindows(sensorId, startMs, output);

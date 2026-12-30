@@ -50,6 +50,7 @@ object SensorWarmup {
         put(w.last)
         put(JSONArray(w.session.aliases))
         put(JSONArray(w.delayed.flatMap { listOf(it.first, it.until, it.mask.toLong()) }))
+        put(w.awaitingOwner)
     }.toString()
 
     internal fun decode(raw: String): WarmupWindow = JSONArray(raw).let { a ->
@@ -63,7 +64,7 @@ object SensorWarmup {
         require(ranges.zipWithNext().all { (a, b) -> a.until == b.first })
         require(a.getBoolean(5) || ranges.lastOrNull()?.until == a.getLong(4))
         WarmupWindow(session, WarmupMode.valueOf(a.getString(3)), a.getLong(4), ranges,
-            a.getBoolean(5), a.getLong(6))
+            a.getBoolean(5), a.getLong(6), a.optBoolean(9))
     }
 
     private val WarmupSession.key get() = "${startMs / 1000}/$serial"
@@ -103,6 +104,26 @@ object SensorWarmup {
         records(id).fold(0) { mask, w -> mask or w.delayedMask(time) }
 
     fun hidden(id: String?, time: Long, output: WarmupOutput) = output.inMask(delayedMask(id, time))
+
+    /** Share a resolved value only across destinations with identical excluded history. */
+    @JvmStatic fun outputGroups(id: String?, allowed: Int, timeMs: Long): IntArray {
+        // With no live cache the exchange resolver searches twice its longest history window.
+        val from = timeMs - 2 * CurrentDisplaySource.liveHistoryWindowMs(DisplayTrendSource.TREND_WINDOW_MS, causal = true)
+        val groups = mutableListOf(allowed)
+        for (window in records(id)) {
+            if (window.until <= from) continue
+            for (hold in window.delayed) {
+                if (hold.until <= from) continue
+                for (i in groups.indices) {
+                    val held = groups[i] and hold.mask
+                    if (held == 0 || held == groups[i]) continue
+                    groups[i] = groups[i] xor held
+                    groups.add(held)
+                }
+            }
+        }
+        return groups.toIntArray()
+    }
 
     /** These destinations consume the original record before live dispatch. Keep at most
      * its newest candidate until the decision, without blocking acquisition or replaying a batch. */
@@ -166,23 +187,23 @@ object SensorWarmup {
             w.until !in w.start..(w.session.startMs + w.session.durationMs(w.mode)) ||
             w.delayed.any { it.first < w.start || it.until > w.until || it.first >= it.until } ||
             (w.last != 0L && w.last !in w.start..now)) return
-        // Never import a peer's aliases or supersede an already completed local decision.
+        // Never import aliases. A mirror must defer to the owner's final boundary even
+        // after restart or a local Skip request while the owner was disconnected.
         val session = w.session.copy(serial = id, aliases = setOf(id) + SensorIdentity.resolveRoomQuerySensorIds(id))
         val current = window(session)
-        if (current?.finished == true) return
         if (localOwner) {
             // Skip on the phone can release a watch-owned reading. The owner alone
             // can promote its pending sample and evaluate local glucose alerts.
-            if (w.finished && current != null) skip(current.session)
+            if (w.finished && w.awaitingOwner && current != null) skip(current.session)
             return
         }
         val released = synchronized(lock) {
             val existing = window(session)
-            if (existing?.finished == true || (!w.finished && existing != null && existing.last >= w.last)) return
-            val incoming = w.copy(session = existing?.session ?: session)
-            val next = if (!incoming.finished && now >= incoming.until) incoming.finish(now) else incoming
+            if (existing?.finished == true && (!existing.awaitingOwner || !w.finished)) return
+            if (!w.finished && existing != null && existing.last > w.last) return
+            val next = w.copy(session = existing?.session ?: session, awaitingOwner = !w.finished)
+            if (existing == next) return
             save(next, invalidate = existing == null || next.finished || existing.until != next.until)
-            if (!next.finished && existing?.until != next.until) schedule(next)
             if (next.finished) {
                 pending.remove(session.key)
                 samples.remove(session.key)
@@ -201,14 +222,15 @@ object SensorWarmup {
 
     /** A null reply parks just this sensor's destination cursor. Advancing it while the
      * boundary can move would lose the fresh reading released by Skip or timeout. */
-    @JvmStatic fun exchangeWindows(id: String, startMs: Long, output: WarmupOutput = WarmupOutput.NIGHTSCOUT): LongArray? {
+    @JvmStatic fun exchangeWindows(id: String, startMs: Long, output: WarmupOutput? = WarmupOutput.NIGHTSCOUT): LongArray? {
         val now = System.currentTimeMillis()
         if (startMs > 0 && now - startMs in 0 until 255 * MINUTE_MS) {
             runCatching { discover(id, startMs, now) }.onFailure { Log.stack("SensorWarmup", "export lookup", it) }
         }
         val rows = records(id)
-        if (rows.any { it.delaying(output) }) return null
-        return rows.flatMap { it.delayed }.filter { output.inMask(it.mask) }
+        if (output != null && rows.any { it.delaying(output) }) return null
+        val bit = output?.bit ?: WarmupOutput.LOCAL
+        return rows.flatMap { it.delayed }.filter { it.mask and bit != 0 }
             .flatMap { listOf(it.first / 1000, (it.until + 999) / 1000) }.toLongArray()
     }
 
@@ -218,8 +240,8 @@ object SensorWarmup {
             .onFailure { Log.stack("SensorWarmup", "prepare", it) }
     }
 
-    @JvmStatic fun onReading(id: String?, startHint: Long, time: Long, lanes: LiveReadingLanes,
-                             rate: Float, gen: Int) {
+    @JvmStatic @JvmOverloads fun onReading(id: String?, startHint: Long, time: Long, lanes: LiveReadingLanes,
+                             rate: Float, gen: Int, fromPeer: Boolean = false) {
         if (id.isNullOrBlank()) return
         val now = System.currentTimeMillis()
         if (now - time !in 0..Notify.glucosetimeout) return
@@ -228,16 +250,21 @@ object SensorWarmup {
         synchronized(lock) {
             val w = window(session) ?: return
             if (w.finished || time < w.start || time <= w.last) return
+            if (fromPeer && w.awaitingOwner) {
+                save(w.copy(last = time), invalidate = false)
+                return
+            }
             val series = samples.getOrPut(session.key) { mutableListOf() }
             // Never mix calibrated or already smoothed values into the insertion noise estimate.
-            val mgdl = lanes.stockAuto * if (Applic.unit == 1) Applic.mgdLmult else 1f
+            val mgdl = if (lanes.isResolved) lanes.stockEvidenceMgdl
+                else lanes.stockAuto * if (Applic.unit == 1) Applic.mgdLmult else 1f
             if (GlucoseValuePlausibility.isPlausibleMgdl(mgdl)) {
                 series.add(GlucosePoint(mgdl, "", time, sensorSerial = session.serial))
             } else {
                 series.clear()
             }
             if (series.size > 5) series.removeAt(0)
-            val next = w.copy(last = time)
+            val next = w.copy(last = time, awaitingOwner = false)
             if (time >= w.until || now >= w.until || session.settled(w.mode, series, time)) {
                 pending.remove(session.key)
                 samples.remove(session.key)
@@ -245,16 +272,18 @@ object SensorWarmup {
             } else {
                 pending[session.key] = Pending(time, lanes, rate, gen, Applic.unit)
                 save(next, invalidate = false)
+                if (w.awaitingOwner) schedule(next) // Local acquisition resumed after a handoff.
             }
         }
     }
 
     private fun schedule(w: WarmupWindow) {
+        if (w.awaitingOwner) return
         val delay = (w.until - System.currentTimeMillis()).coerceAtLeast(0)
         Applic.scheduler.schedule(checkDeadline@{
             synchronized(lock) {
                 val current = window(w.session) ?: return@checkDeadline
-                if (!current.finished && current.until == w.until) {
+                if (!current.finished && !current.awaitingOwner && current.until == w.until) {
                     if (System.currentTimeMillis() < w.until) schedule(w) else skip(w.session)
                 }
             }
@@ -266,7 +295,7 @@ object SensorWarmup {
         active.forEach { w ->
             synchronized(lock) {
                 val current = window(w.session) ?: return@forEach
-                if (current.finished) return@forEach
+                if (current.finished || (current.awaitingOwner && settings.enabled)) return@forEach
                 val changed = current.change(settings, System.currentTimeMillis())
                 if (changed.finished) skip(current.session)
                 else if (changed != current) {

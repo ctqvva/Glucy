@@ -63,6 +63,7 @@ using namespace std::literals;
 #include "settings/settings.hpp"
 
 #include "SensorGlucoseData.hpp"
+#include "../net/watchserver/exchangeWarmup.hpp"
 #include "nfcdata.hpp"
 #include "nums/numdata.hpp"
 #include "sensoren.hpp"
@@ -524,7 +525,7 @@ start,uint32_t endt) { auto hists= sensors->sensorsInPeriod(start,endt) ;
 std::vector<pair<const ScanData *, const ScanData *>>
 getsensorranges(uint32_t start, uint32_t endt, bool calibrated, bool allvalues,
                 bool calibratePast,
-                std::vector<std::unique_ptr<ScanData[]>> &calibrates) {
+                std::vector<std::unique_ptr<ScanData[]>> &calibrates, WarmupTarget target) {
   auto hists = sensors->sensorsInPeriod(start, endt);
   vector<pair<const ScanData *, const ScanData *>> polldata;
   polldata.reserve(hists.size());
@@ -539,23 +540,23 @@ getsensorranges(uint32_t start, uint32_t endt, bool calibrated, bool allvalues,
     auto ran = getScanRange(poll.data(), poll.size(), timeiter, endt);
     if (ran.first == ran.second)
       continue;
-    for (const ScanData *striter = ran.second - 1; striter >= ran.first;
-         striter--) {
-      if (striter->valid()) {
-        timeiter = striter->t;
-        ran.second = striter + 1;
-        break;
-      }
+    const ExchangeWarmup warmup(his, target);
+    if (!warmup.ready) continue;
+    while (ran.second != ran.first) {
+      const auto *last = ran.second - 1;
+      if (last->valid() && !warmup.excludes(last->gettime())) break;
+      --ran.second;
     }
+    if (ran.second == ran.first) continue;
+    timeiter = ran.second[-1].t;
     if (calibrated) {
       int len = ran.second - ran.first;
       ScanData *calibuf = new ScanData[len];
       calibrates.emplace_back(calibuf);
       auto res = califunc(his, ran.first, calibuf, len, allvalues);
-      if (res.first && res.first != res.second)
-        polldata.push_back(res);
+      warmup.appendVisible(res.first, res.second, polldata);
     } else
-      polldata.push_back(ran);
+      warmup.appendVisible(ran.first, ran.second, polldata);
   }
 
   LOGAR("end getsensorranges: ");

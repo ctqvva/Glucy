@@ -27,6 +27,7 @@
 #include <chrono>
 
 #include "SensorGlucoseData.hpp"
+#include "../net/watchserver/exchangeWarmup.hpp"
 #include "sensoren.hpp"
 #include "curve.hpp"
 #include "bino.hpp"
@@ -589,7 +590,7 @@ static struct persgegs * sortedmatched( std::vector<pair<const ScanData*,const S
 
 
 
-extern std::vector<pair<const ScanData*,const ScanData*>> getsensorranges(uint32_t start,uint32_t endt,bool calibrated,bool allvalues,bool calibratePast,std::vector<std::unique_ptr<ScanData []>> &calibrates ) ;
+extern std::vector<pair<const ScanData*,const ScanData*>> getsensorranges(uint32_t start,uint32_t endt,bool calibrated,bool allvalues,bool calibratePast,std::vector<std::unique_ptr<ScanData []>> &calibrates, WarmupTarget target) ;
 //extern std::vector<pair<const ScanData*,const ScanData*>> getsensorranges(uint32_t start,uint32_t endt) ;
 #ifdef JUGGLUCO_APP
 extern void visiblebutton();
@@ -648,7 +649,7 @@ bool mkpercentiles(int days) {
     bool calibrated=settings->data()->DoCalibrate;
     bool allvalues=true;
     bool calibratePast=settings->data()->CalibratePast;
-    polldata=getsensorranges(start,endt,calibrated,allvalues,calibratePast,globalcalibrates);
+    polldata=getsensorranges(start,endt,calibrated,allvalues,calibratePast,globalcalibrates,WarmupTarget::Local);
     if(polldata.size()<=0)
         return false;
     std::thread graph(makesummarygraph,&polldata, start, endt);
@@ -1077,7 +1078,7 @@ std::span<char> getStatImage(int startpos,Getopts &opts) {
         return {(char *)nullptr,0};
     std::vector<std::unique_ptr<ScanData []>> calibrates;
     bool calibratePast=settings->data()->CalibratePast;
-    auto stream=getsensorranges(start,endt,opts.calibratedmode,opts.allvaluesmode,calibratePast,calibrates);
+    auto stream=getsensorranges(start,endt,opts.calibratedmode,opts.allvaluesmode,calibratePast,calibrates,WarmupTarget::WebServer);
     if(stream.size()<=0)
         return {(char *)nullptr,0};
     const auto *text=language::gettext(opts.lang);
@@ -1211,7 +1212,7 @@ static  char * givepercentiles(Getopts &opts,uint32_t start, uint32_t endt,recda
 
     std::vector<std::unique_ptr<ScanData []>> calibrates;
     bool calibratePast=settings->data()->CalibratePast;
-    auto stream=getsensorranges(start,endt,opts.calibratedmode,opts.allvaluesmode,calibratePast,calibrates);
+    auto stream=getsensorranges(start,endt,opts.calibratedmode,opts.allvaluesmode,calibratePast,calibrates,WarmupTarget::WebServer);
     if(stream.size()<=0) {
         LOGAR("givepercentiles: stream.size()<=0");
         return nullptr;

@@ -13,6 +13,8 @@ internal data class WarmupWindow(
     val delayed: List<OutputHold>,
     val finished: Boolean = false,
     val last: Long = 0L,
+    // Only the sensor owner knows which sample is newest when the deadline expires.
+    val awaitingOwner: Boolean = false,
 ) {
     val start get() = session.startMs / 1000 * 1000
     private fun maskAt(time: Long) = delayed.firstOrNull { time in it.first until it.until }?.mask ?: 0

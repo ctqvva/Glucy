@@ -32,10 +32,12 @@ def main():
             "tk/glucodata/Applic.java": "package tk.glucodata; public class Applic { public static int unit; public static Object app; }",
             "tk/glucodata/Natives.java": 'package tk.glucodata; public class Natives { public static String lastsensorname() { throw new AssertionError("unexpected current sensor lookup"); } }',
             "tk/glucodata/SensorIdentity.java": "package tk.glucodata; public class SensorIdentity { public static String resolveAppSensorId(String id) { return id; } }",
-            "tk/glucodata/warmup/WarmupOutput.java": "package tk.glucodata.warmup; public enum WarmupOutput { NIGHTSCOUT, WEB_SERVER, LIBREVIEW }",
+            "tk/glucodata/warmup/WarmupOutput.java": "package tk.glucodata.warmup; public enum WarmupOutput { NIGHTSCOUT, WEB_SERVER, LIBREVIEW, WEAR_INT }",
             "tk/glucodata/SensorWarmup.java": """package tk.glucodata;
 public class SensorWarmup {
     public static long[] exchangeWindows(String id, long startMs, tk.glucodata.warmup.WarmupOutput output) {
+        if (output == null) return new long[]{100L, 200L};
+        if (output == tk.glucodata.warmup.WarmupOutput.WEAR_INT) return new long[]{20L, 40L};
         if (output == tk.glucodata.warmup.WarmupOutput.WEB_SERVER) return new long[0];
         if (output == tk.glucodata.warmup.WarmupOutput.LIBREVIEW) return null;
         if (!id.equals(CalibrationAccess.expectedId) || startMs != 1759999000000L)
@@ -225,6 +227,16 @@ int main(int argc, char **argv) {
         auto jid = javaEnv->NewStringUTF(id);
         javaEnv->SetStaticObjectField(calibration, idField, jid);
         javaEnv->DeleteLocalRef(jid);
+        const ExchangeWarmup watch(&sensor, WarmupTarget::Watchdrip);
+        const ExchangeWarmup web(&sensor, WarmupTarget::WebServer);
+        const ExchangeWarmup local(&sensor, WarmupTarget::Local);
+        assert(watch.excludes(20) && !watch.excludes(40) && !web.excludes(20));
+        assert(local.excludes(100) && !web.excludes(100));
+        struct Sample { uint32_t t; uint32_t gettime() const { return t; } };
+        const Sample rows[]{{10},{20},{30},{40}};
+        vector<pair<const Sample*, const Sample*>> visible;
+        watch.appendVisible(rows, rows+4, visible);
+        assert(visible.size()==2 && visible[0].second==rows+1 && visible[1].first==rows+3);
         vector<jlong> windows;
         assert(!loadWarmupWindows(&sensor, windows, WarmupTarget::LibreView));
         assert(loadWarmupWindows(&sensor, windows, WarmupTarget::WebServer) && windows.empty());

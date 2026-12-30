@@ -1637,15 +1637,6 @@ object WearSync2 {
             val isMmol = Applic.unit == 1
             val displayValue =
                 if (isMmol) (valueMgdl / MGDL_PER_MMOL).toFloat() else valueMgdl
-            // The arrow the exchange targets carry has to come from the series,
-            // not the single reading; the payload resolver falls back to this.
-            val rate = runCatching {
-                val from = timestampMs - TREND_WINDOW_MS
-                val window = NotificationHistorySource
-                    .getDisplayHistory(from, isMmol, serial, exchange = true)
-                    .filter { it.timestamp in from..timestampMs }
-                if (window.size >= 2) TrendAccess.calculateVelocity(window, false, isMmol) else Float.NaN
-            }.getOrDefault(Float.NaN).takeIf { it.isFinite() } ?: 0f
             val primaryText = String.format(Applic.usedlocale, Notify.pureglucoseformat, displayValue)
             val sensorStartMs = runCatching {
                 val ptr = Natives.getdataptr(serial)
@@ -1656,10 +1647,11 @@ object WearSync2 {
             } else Float.NaN
             // Preserve this sensor's generation metadata, without borrowing its cached sample.
             val generation = runCatching { Natives.lastglucoseForSensor(serial)?.sensorgen2 }.getOrNull() ?: 0
+            val rate = 0f // Derived from each destination’s eligible history at dispatch.
             val accepted = CurrentGlucoseSource.Snapshot.of(
                 LiveReadingLanes.stock(displayValue, rawDisplay), timestampMs, "", rate, serial, generation, 0, "wear",
             )
-            SensorWarmup.onReading(serial, sensorStartMs, timestampMs, LiveReadingLanes.stock(displayValue, rawDisplay), rate, generation)
+            SensorWarmup.onReading(serial, sensorStartMs, timestampMs, LiveReadingLanes.stock(displayValue, rawDisplay), rate, generation, fromPeer = true)
             SuperGattCallback.emitExchangeOutputs(
                 serial,
                 displayValue,
@@ -1676,6 +1668,22 @@ object WearSync2 {
                 outputs,
             )
         }.onFailure { Log.stack(LOG_ID, "emitExchangeOutputsForSyncedReading", it) }
+    }
+
+    /** A synced tail has no native trend. Use only points this output was allowed to receive. */
+    @JvmStatic
+    fun withExchangeRate(reading: CurrentGlucoseSource.Snapshot, outputs: Int): CurrentGlucoseSource.Snapshot {
+        if (reading.source != "wear") return reading
+        val timestampMs = reading.timeMillis
+        val serial = reading.sensorId ?: return reading
+        val rate = runCatching {
+            val from = timestampMs - TREND_WINDOW_MS
+            val isMmol = Applic.unit == 1
+            val window = NotificationHistorySource.getExchangeHistory(from, isMmol, serial, outputs)
+                .filter { it.timestamp in from..timestampMs }
+            if (window.size >= 2) TrendAccess.calculateVelocity(window, false, isMmol) else Float.NaN
+        }.getOrDefault(Float.NaN).takeIf { it.isFinite() } ?: 0f
+        return reading.copy(rate = rate)
     }
 
     @JvmStatic

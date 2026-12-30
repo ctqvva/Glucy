@@ -335,6 +335,34 @@ class WearSyncedExchangeTests {
         assertEquals(3, stored(a).size)
     }
 
+    @Test fun exchangeOnlyHistoryPartitionsOutputsBeforeSmoothing() {
+        val id = "WARMGROUP"
+        NativeInputs.primary = id
+        NativeInputs.sensors = arrayOf(id)
+        SensorIdentity.invalidateCaches()
+        val preferences = tk.glucodata.warmup.WarmupPreferences(app)
+        preferences.delayLocal(false)
+        preferences.share(WarmupOutput.WEB_SERVER, true)
+        preferences.share(WarmupOutput.JUGGLUCO, true)
+        SensorWarmup.initialize(app)
+        val session = tk.glucodata.warmup.WarmupSession(id, (now - 360) * 1000, 3_600_000L, setOf(id, roomId(id)))
+        SensorWarmup.register(session)
+        receive(id, now - 120 to 2200)
+        receive(id, now - 60 to 1130)
+        flush()
+        val released = SensorWarmup.window(session)!!.finish(now * 1000)
+        SensorWarmup.receiveWindow(id, SensorWarmup.encode(released).toByteArray(), localOwner = false)
+        fun history(output: WarmupOutput) =
+            NotificationHistorySource.getExchangeHistory(0, false, id, output.bit).map { it.value }
+        assertEquals(listOf(220f, 113f), NotificationHistorySource.getDisplayHistory(0, false, id).map { it.value })
+        assertEquals(listOf(220f, 113f), history(WarmupOutput.JUGGLUCO))
+        assertEquals(history(WarmupOutput.JUGGLUCO), history(WarmupOutput.WEB_SERVER))
+        assertEquals(listOf(113f), history(WarmupOutput.WEAR_INT))
+        val groups = SensorWarmup.outputGroups(id, WarmupOutput.ALL, now * 1000)
+        assertEquals(2, groups.size)
+        assertFalse(WarmupOutput.WEAR_INT.inMask(groups.single { WarmupOutput.JUGGLUCO.inMask(it) }))
+    }
+
     @Test fun immediateExchangeLeavesLocalWarmupInEffect() {
         val a = "WARMNOW"
         NativeInputs.primary = a

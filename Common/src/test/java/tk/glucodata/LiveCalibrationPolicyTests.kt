@@ -59,7 +59,7 @@ class LiveCalibrationPolicyTests {
         assertTrue(publish.contains("LiveReadingLanes.stock(reading.displayValue, Float.NaN)"))
         assertTrue(publish.contains("preferredSensorId = id"))
         assertTrue(publish.contains("preferIncomingSample = true"))
-        assertTrue(publish.contains("LiveReadingLanes.resolved(display.primaryValue)"))
+        assertTrue(publish.contains("LiveReadingLanes.resolved(display.primaryValue).withStockEvidence(reading.mgdl)"))
         assertFalse(publish.contains("processExternalCurrentReading(id, reading.displayValue"))
         assertFalse(ottai.contains("handleGlucoseResult("))
     }
