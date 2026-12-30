@@ -1482,6 +1482,7 @@ public class SensorBluetooth {
             for (String sensorId : ManagedSensorIdentityRegistry.INSTANCE.persistedSensorIds(context)) {
                 final int existingIndex = findGattCallbackIndex(sensorId);
                 final SuperGattCallback existing = existingIndex < 0 ? null : gattcallbacks.get(existingIndex);
+                if (existing != null && existing.getClass() != Libre2GattCallback.class) continue;
                 // The old wrapper and its native pointer stay alive until a new
                 // driver has been constructed; queued connects cannot race retirement.
                 synchronized (existing == null ? gattcallbacks : existing) {
