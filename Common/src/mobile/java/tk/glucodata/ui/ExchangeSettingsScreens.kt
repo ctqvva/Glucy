@@ -2,6 +2,7 @@
 
 package tk.glucodata.ui
 
+import tk.glucodata.ui.components.ExpressiveFieldDefaults
 import tk.glucodata.ui.components.ExpressiveTextField
 import tk.glucodata.ui.components.PasswordVisibilityButton
 import tk.glucodata.ui.components.RevealSettingsSearchAnchor
@@ -1095,7 +1096,7 @@ fun WebServerSettingsScreen(navController: NavController) {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = cardShape(CardPosition.MIDDLE),
-                            color = MaterialTheme.colorScheme.surfaceContainer
+                            color = ExpressiveFieldDefaults.panelColor
                         ) {
                             Column(
                                 modifier = Modifier

@@ -33,6 +33,7 @@ import org.robolectric.annotation.GraphicsMode
 import tk.glucodata.R
 import tk.glucodata.util
 import tk.glucodata.ui.calibration.CalibrationHeroSection
+import tk.glucodata.ui.calibration.CustomTimeField
 import tk.glucodata.ui.journal.FoodEditorForm
 import tk.glucodata.ui.journal.foodEditorDraft
 import tk.glucodata.ui.theme.AppTypography
@@ -182,12 +183,54 @@ class ExpressiveTextFieldTests {
         capture("food", "fields-food")
     }
 
-    private fun capture(tag: String, name: String) {
-        val output = File("build/outputs/layout-regressions/$name.png")
-        output.parentFile.mkdirs()
-        output.outputStream().use {
-            compose.onNodeWithTag(tag).captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
+    @Test fun portAndTimeFieldsStandOutOnLightPanels() = checkPanelFields(dark = false)
+
+    @Test fun portAndTimeFieldsStandOutOnDarkPanels() = checkPanelFields(dark = true)
+
+    private fun checkPanelFields(dark: Boolean) {
+        compose.setContent {
+            MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme(),
+                typography = AppTypography) {
+                Surface(Modifier.width(320.dp).testTag("panel"), color = ExpressiveFieldDefaults.panelColor) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Text("SSL port", Modifier.weight(1f))
+                            ExpressiveTextField("8443", {}, Modifier.width(96.dp).testTag("port"), singleLine = true)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            CustomTimeField(12, "Hour", 0..23, {})
+                            Text(":", Modifier.padding(horizontal = 8.dp))
+                            CustomTimeField(34, "Minute", 0..59, {})
+                        }
+                    }
+                }
+            }
         }
+        val panel = compose.onNodeWithTag("panel").fetchSemanticsNode().boundsInRoot
+        val hour = compose.onNodeWithContentDescription("Hour")
+        val minute = compose.onNodeWithContentDescription("Minute")
+        val image = capture("panel", if (dark) "fields-panel-dark" else "fields-panel-light")
+        // Sample inside the straight edge, clear of the digits and the rounded corners.
+        for (field in listOf(compose.onNodeWithTag("port"), hour, minute)) {
+            val bounds = field.assertIsNotFocused().fetchSemanticsNode().boundsInRoot
+            val x = (bounds.left - panel.left).toInt() + 4
+            val y = (bounds.center.y - panel.top).toInt()
+            assertNotEquals(image.getPixel(1, y), image.getPixel(x, y))
+        }
+        minute.requestFocus()
+        val focused = minute.assertIsFocused().captureToImage().asAndroidBitmap()
+        assertNotEquals(image.getPixel(1, 1), focused.getPixel(4, focused.height / 2))
+    }
+
+    private fun capture(tag: String, name: String): Bitmap {
+        val output = File("build/outputs/layout-regressions/$name.png")
+        output.parentFile?.mkdirs()
+        val image = compose.onNodeWithTag(tag).captureToImage().asAndroidBitmap()
+        output.outputStream().use {
+            image.compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+        return image
     }
 
     @Test fun frameworkEditTextPicksUpThePhoneTheme() {

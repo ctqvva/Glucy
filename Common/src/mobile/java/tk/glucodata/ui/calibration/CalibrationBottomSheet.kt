@@ -327,7 +327,7 @@ fun CalibrationBottomSheet(
 
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
+                color = ExpressiveFieldDefaults.panelColor,
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(20.dp))

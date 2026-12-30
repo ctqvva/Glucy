@@ -38,6 +38,10 @@ import tk.glucodata.ui.symbols.Symbols
 internal object ExpressiveFieldDefaults {
     val shape = RoundedCornerShape(16.dp)
 
+    /** Keep the panel distinct from both idle fields and the focused time input. */
+    val panelColor: Color
+        @Composable get() = MaterialTheme.colorScheme.surfaceContainerHigh
+
     @Composable
     fun colors(hovered: Boolean = false) = with(MaterialTheme.colorScheme) {
         val fill = if (hovered) onSurface.copy(alpha = 0.08f).compositeOver(surfaceContainer)
