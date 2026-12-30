@@ -28,8 +28,10 @@ fixture = r'''
 #include <ctime>
 #include <functional>
 #include <map>
+#include <mutex>
 #include <string>
 #include <string_view>
+#include <thread>
 #include "wearclonesource.hpp"
 #include "net/comtypes.hpp"
 using crypt_t = int;
@@ -104,14 +106,19 @@ struct Sensoren {
     Info header;
     std::vector<sensor> records;
     std::map<std::string, SensorGlucoseData> histories;
+    mutable std::recursive_mutex rosterMutex;
+    int maxhist = 4;
     Sensoren(std::vector<sensor> r) : header{int32_t(r.size())-1, r.empty() ? -1 : 0}, records(std::move(r)) {}
     Info *infoblockptr() {return &header;}
     int last() const {return header.last;}
     void sensorlistmap() {records.resize(last()+1);}
     sensor *sensorlist() {return records.data();}
     sensor *getsensor(int i) {return &records.at(i);}
-    int getmaxhistory() {return 1024;}
-    void setmaxhistory(int) {assert(false);}
+    int getmaxhistory() {return maxhist;}
+    void setmaxhistory(int next) {
+        const std::lock_guard<std::recursive_mutex> lock(rosterMutex);
+        if (next > maxhist) maxhist = next;
+    }
     void setindices() {}
     int sensorindex(std::string_view name) {
         for (int i=0; i<=last(); ++i) if (records[i].fullname()==name) return i;
@@ -201,6 +208,32 @@ void testReceiver() {
     Sensoren intact({record("LOCAL-LANE")}); sensors=&intact; cursor=0; conn.corrupt=true;
     assert(!watch.sendWearCloneRoster(nullptr,&conn,{0,2},cursor));
     assert(intact.last()==0 && intact.records[0].fullname()=="LOCAL-LANE");
+    // Concurrent watch roster merge and local addsensor share rosterMutex.
+    Sensoren shared({record("BASE-LANE")});
+    std::thread watchAdder([&] {
+        for (int i = 0; i < 64; ++i) {
+            std::string name = "WATCH-" + std::to_string(i);
+            int idx = shared.mergeWearCloneRosterRecord(record(name.c_str()));
+            assert(idx > 0);
+        }
+    });
+    std::thread localAdder([&] {
+        for (int i = 0; i < 64; ++i) {
+            const std::lock_guard<std::recursive_mutex> lock(shared.rosterMutex);
+            int idx = ++shared.infoblockptr()->last;
+            shared.sensorlistmap();
+            if (idx >= shared.getmaxhistory()) shared.setmaxhistory((idx + 1) * 2);
+            std::string name = "LOCAL-" + std::to_string(i);
+            shared.sensorlist()[idx] = record(name.c_str());
+        }
+    });
+    watchAdder.join();
+    localAdder.join();
+    assert(shared.last() == 128);
+    for (int i = 0; i < 64; ++i) {
+        assert(shared.sensorindex("WATCH-" + std::to_string(i)) > 0);
+        assert(shared.sensorindex("LOCAL-" + std::to_string(i)) > 0);
+    }
 }
 
 int main() {
