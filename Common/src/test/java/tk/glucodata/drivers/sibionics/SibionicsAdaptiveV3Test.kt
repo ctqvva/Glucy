@@ -307,4 +307,104 @@ class SibionicsAdaptiveV3Test {
         assertTrue("V3 MARD ($v3Mard%) should be < 15%", v3Mard < 15.0)
         assertTrue("V3 90% coverage ($cov90%) should be well calibrated (>= 75%)", cov90 >= 75.0)
     }
+
+    @Test
+    fun wearCanonicalMgdlAnchorsConvertToMmolEvenWhenDisplayUnitIsMmol() {
+        assertTrue(tk.glucodata.SyncedWearCalibrationProvider.activeCalibrationAnchorsAreMgdl())
+
+        // On Wear OS with mmol/L selected, SyncedWearCalibrationProvider still returns mg/dL.
+        val wearPacked = doubleArrayOf(90.0, 108.0, 120 * 60_000.0)
+        val wearDecoded = SibionicsBleManager.decodeReferenceAnchors(
+            packed = wearPacked,
+            unitIsMmol = true,
+            anchorsAreCanonicalMgdl = true,
+        )
+        assertEquals(1, wearDecoded.size)
+        assertEquals(5.0f, wearDecoded[0].sensorMmol, 1e-4f)
+        assertEquals(6.0f, wearDecoded[0].referenceMmol, 1e-4f)
+
+        // Feed the decoded Wear anchor into calibrated V3 to verify it is accepted (inside 1..35 mmol/L).
+        val ctx = context(SibionicsAlgorithmSelection.ADAPTIVE_V3_CALIBRATED)
+        var maxShift = 0f
+        for (idx in 1..150) {
+            ctx.process(
+                rawMmol = 5.0f,
+                temperatureC = 34.5f,
+                index = idx,
+                mode = SibionicsAlgorithmMode.LIVE,
+                impedance = 2_900f,
+                eventTimeMs = idx * 60_000L,
+                calibrationAnchors = wearDecoded,
+            )
+            val s = ctx.latestReferenceShiftMmol()
+            if (abs(s) > abs(maxShift)) maxShift = s
+        }
+        assertTrue("decoded Wear anchor must shift calibrated V3 (maxShift=$maxShift)", abs(maxShift) > 0.1f)
+
+        // Phone provider returns display units: mmol/L stays unchanged, mg/dL converts by 1/18.
+        val phoneMmol = SibionicsBleManager.decodeReferenceAnchors(
+            packed = doubleArrayOf(5.0, 6.0, 60_000.0),
+            unitIsMmol = true,
+            anchorsAreCanonicalMgdl = false,
+        )
+        assertEquals(6.0f, phoneMmol[0].referenceMmol, 1e-4f)
+
+        val phoneMgdl = SibionicsBleManager.decodeReferenceAnchors(
+            packed = doubleArrayOf(90.0, 108.0, 60_000.0),
+            unitIsMmol = false,
+            anchorsAreCanonicalMgdl = false,
+        )
+        assertEquals(6.0f, phoneMgdl[0].referenceMmol, 1e-4f)
+    }
+
+    @Test
+    fun switchingFromAdaptiveV3ToVendorModelDefersLiveSwitchAndRejectsV3Snapshot() {
+        assertTrue(
+            SibionicsBleManager.shouldDeferLiveSelectionSwitch(
+                previousApplied = SibionicsAlgorithmSelection.ADAPTIVE_V3,
+                requested = SibionicsAlgorithmSelection.STOCK,
+                lastIndex = 200,
+            ),
+        )
+        assertTrue(
+            SibionicsBleManager.shouldDeferLiveSelectionSwitch(
+                previousApplied = SibionicsAlgorithmSelection.ADAPTIVE_V3_CALIBRATED,
+                requested = SibionicsAlgorithmSelection.ADAPTIVE_V2,
+                lastIndex = 200,
+            ),
+        )
+        assertFalse(
+            SibionicsBleManager.shouldDeferLiveSelectionSwitch(
+                previousApplied = SibionicsAlgorithmSelection.ADAPTIVE_V3,
+                requested = SibionicsAlgorithmSelection.ADAPTIVE_V3_CALIBRATED,
+                lastIndex = 200,
+            ),
+        )
+        assertFalse(
+            SibionicsBleManager.shouldDeferLiveSelectionSwitch(
+                previousApplied = SibionicsAlgorithmSelection.ADAPTIVE_V3,
+                requested = SibionicsAlgorithmSelection.STOCK,
+                lastIndex = 1,
+            ),
+        )
+        assertFalse(
+            SibionicsBleManager.shouldDeferLiveSelectionSwitch(
+                previousApplied = SibionicsAlgorithmSelection.STOCK,
+                requested = SibionicsAlgorithmSelection.ADAPTIVE_V3,
+                lastIndex = 200,
+            ),
+        )
+
+        // A snapshot captured while V3 ran has an unadvanced vendor core and must not
+        // be restored into a vendor-backed selection like STOCK or ADAPTIVE_V2.
+        val v3 = context(SibionicsAlgorithmSelection.ADAPTIVE_V3)
+        repeat(100) { offset ->
+            val idx = offset + 1
+            v3.process(6.0f, 34.5f, idx, SibionicsAlgorithmMode.LIVE, 2_900f, idx * 60_000L)
+        }
+        val v3Snapshot = v3.snapshot()
+        assertFalse(context(SibionicsAlgorithmSelection.STOCK).restore(v3Snapshot))
+        assertFalse(context(SibionicsAlgorithmSelection.ADAPTIVE_V2).restore(v3Snapshot))
+        assertTrue(context(SibionicsAlgorithmSelection.ADAPTIVE_V3).restore(v3Snapshot))
+    }
 }

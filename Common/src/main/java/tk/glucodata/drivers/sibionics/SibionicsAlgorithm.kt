@@ -212,6 +212,8 @@ class SibionicsAlgorithmContext(
         this.selection = selection
     }
 
+    fun currentSelection(): SibionicsAlgorithmSelection = selection
+
     fun setSelection(selection: SibionicsAlgorithmSelection) {
         if (this.selection == selection) return
         this.selection = selection
@@ -658,6 +660,11 @@ class SibionicsAlgorithmContext(
                     if (adaptiveSize !in 1..MAX_ADAPTIVE_SNAPSHOT_BYTES) return@use false
                     val adaptiveState = ByteArray(adaptiveSize)
                     input.readFully(adaptiveState)
+                    if (savedModel.isVendorFree && !selection.model.isVendorFree) {
+                        // A vendor-free context never advanced the vendor core, so its core
+                        // snapshot cannot seed a vendor-backed model mid-session.
+                        return@use false
+                    }
                     if (savedModel == selection.model) {
                         if (!restoreActiveCustomSnapshot(adaptiveState)) return@use false
                     } else {

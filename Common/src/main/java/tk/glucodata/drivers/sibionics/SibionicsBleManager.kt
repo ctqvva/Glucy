@@ -113,6 +113,45 @@ class SibionicsBleManager(
         // ...while a transfer that stops delivering pages is over well before that.
         private const val ALGORITHM_REBUILD_TRANSFER_STALL_MS = 30_000L
         private const val LOCAL_REBUILD_FORMAT_VERSION = 6
+
+        internal fun decodeReferenceAnchors(
+            packed: DoubleArray,
+            unitIsMmol: Boolean,
+            anchorsAreCanonicalMgdl: Boolean,
+        ): List<SibionicsCalibrationAnchor> {
+            if (packed.size < 3 || packed.size % 3 != 0) return emptyList()
+            // SyncedWearCalibrationProvider returns canonical mg/dL regardless of Applic.unit,
+            // whereas phone CalibrationManager returns display units.
+            val toMmol = if (!anchorsAreCanonicalMgdl && unitIsMmol) {
+                1f
+            } else {
+                1f / SibionicsConstants.MGDL_PER_MMOLL
+            }
+            val anchors = ArrayList<SibionicsCalibrationAnchor>(packed.size / 3)
+            var offset = 0
+            while (offset + 2 < packed.size) {
+                val sensorValue = packed[offset].toFloat()
+                val userValue = packed[offset + 1].toFloat()
+                val timestamp = packed[offset + 2].toLong()
+                if (timestamp > 0L && userValue.isFinite() && userValue > 0f) {
+                    anchors += SibionicsCalibrationAnchor(
+                        sensorMmol = sensorValue * toMmol,
+                        referenceMmol = userValue * toMmol,
+                        timestampMs = timestamp,
+                    )
+                }
+                offset += 3
+            }
+            return anchors
+        }
+
+        internal fun shouldDeferLiveSelectionSwitch(
+            previousApplied: SibionicsAlgorithmSelection,
+            requested: SibionicsAlgorithmSelection,
+            lastIndex: Int,
+        ): Boolean = previousApplied.model.isVendorFree &&
+            !requested.model.isVendorFree &&
+            lastIndex > 1
         // Android allows one GATT operation in flight; the V120 handshake answers
         // each sensor prompt within milliseconds of the last write, so the second
         // write is refused as busy. A refused write is retried until the pending
@@ -2020,7 +2059,8 @@ class SibionicsBleManager(
         var uncertaintyMmol: tk.glucodata.GlucoseUncertainty? = null
         val displayMmol = synchronized(algorithmLock) {
             if (index <= 1) algorithm.reset()
-            val value = if (algorithmSelection.model.isVendorFree) {
+            val liveSelection = algorithm.currentSelection()
+            val value = if (liveSelection.model.isVendorFree) {
                 algorithm.process(
                     rawMmol = rawMmol,
                     temperatureC = temperatureC,
@@ -2028,7 +2068,7 @@ class SibionicsBleManager(
                     mode = if (live) SibionicsAlgorithmMode.LIVE else SibionicsAlgorithmMode.REPLAY,
                     impedance = impedance,
                     eventTimeMs = eventMs,
-                    calibrationAnchors = referenceAnchorsForEstimator(),
+                    calibrationAnchors = referenceAnchorsForEstimator(liveSelection),
                 )
             } else {
                 val stockMmol = algorithm.processStock(
@@ -2037,7 +2077,7 @@ class SibionicsBleManager(
                     index = index,
                     mode = if (live) SibionicsAlgorithmMode.LIVE else SibionicsAlgorithmMode.REPLAY,
                 )
-                val measurementMmol = integratedCalibratedMmol(stockMmol, eventMs)
+                val measurementMmol = integratedCalibratedMmol(stockMmol, eventMs, liveSelection)
                 algorithm.processPreparedMeasurement(
                     stockMmol = stockMmol,
                     measurementMmol = measurementMmol,
@@ -2046,7 +2086,7 @@ class SibionicsBleManager(
                     index = index,
                     impedance = impedance,
                     eventTimeMs = eventMs,
-                    calibrationAnchors = referenceAnchorsForEstimator(),
+                    calibrationAnchors = referenceAnchorsForEstimator(liveSelection),
                 )
             }
             // Read inside the lock: the posterior belongs to the sample just
@@ -2086,38 +2126,30 @@ class SibionicsBleManager(
     /**
      * Calibration entries as direct references for an estimator that consumes
      * them as observations of glucose rather than as a correction applied to a
-     * stock value. Only Adaptive V2 uses these; every other model still goes
+     * stock value. Adaptive V2 and V3 use these; every other model still goes
      * through [integratedCalibratedMmol].
      */
-    private fun referenceAnchorsForEstimator(): List<SibionicsCalibrationAnchor> {
-        if (!algorithmSelection.model.usesDirectReferences) return emptyList()
-        if (!algorithmSelection.calibrationEnabled) return emptyList()
+    private fun referenceAnchorsForEstimator(
+        selection: SibionicsAlgorithmSelection = algorithmSelection,
+    ): List<SibionicsCalibrationAnchor> {
+        if (!selection.model.usesDirectReferences) return emptyList()
+        if (!selection.calibrationEnabled) return emptyList()
         val packed = runCatching {
             tk.glucodata.CalibrationAccess.getActiveCalibrationAnchors(SerialNumber, false)
         }.getOrDefault(DoubleArray(0))
-        if (packed.size < 3 || packed.size % 3 != 0) return emptyList()
-        val anchors = ArrayList<SibionicsCalibrationAnchor>(packed.size / 3)
-        var offset = 0
-        while (offset + 2 < packed.size) {
-            val sensorValue = packed[offset].toFloat()
-            val userValue = packed[offset + 1].toFloat()
-            val timestamp = packed[offset + 2].toLong()
-            // Anchors are stored in display units; the estimator works in mmol/L.
-            val toMmol = if (Applic.unit == 1) 1f else 1f / SibionicsConstants.MGDL_PER_MMOLL
-            if (timestamp > 0L && userValue.isFinite() && userValue > 0f) {
-                anchors += SibionicsCalibrationAnchor(
-                    sensorMmol = sensorValue * toMmol,
-                    referenceMmol = userValue * toMmol,
-                    timestampMs = timestamp,
-                )
-            }
-            offset += 3
-        }
-        return anchors
+        return decodeReferenceAnchors(
+            packed = packed,
+            unitIsMmol = Applic.unit == 1,
+            anchorsAreCanonicalMgdl = tk.glucodata.CalibrationAccess.activeCalibrationAnchorsAreMgdl(),
+        )
     }
 
-    private fun integratedCalibratedMmol(stockMmol: Float, eventMs: Long): Float {
-        if (!algorithmSelection.calibrationEnabled || !stockMmol.isFinite() || stockMmol <= 0f) {
+    private fun integratedCalibratedMmol(
+        stockMmol: Float,
+        eventMs: Long,
+        selection: SibionicsAlgorithmSelection = algorithmSelection,
+    ): Float {
+        if (!selection.calibrationEnabled || !stockMmol.isFinite() || stockMmol <= 0f) {
             return stockMmol
         }
         val input = if (Applic.unit == 1) {
@@ -2393,7 +2425,7 @@ class SibionicsBleManager(
             SibionicsConstants.TAG,
             "local algorithm rebuild committed samples=${result.readings.size} " +
                 "selection=${selection.name} revision=$calibrationRevision " +
-                "anchors=${referenceAnchorsForEstimator().size}",
+                "anchors=${referenceAnchorsForEstimator(selection).size}",
         )
     }
 
@@ -2412,7 +2444,7 @@ class SibionicsBleManager(
             shortCode = shortCodeSnapshot,
             sensitivity = sensitivitySnapshot,
             unitIsMmol = Applic.unit == 1,
-            referenceAnchors = referenceAnchorsForEstimator(),
+            referenceAnchors = referenceAnchorsForEstimator(selection),
         ) { displayStock, timestamps ->
             calibratedDisplaySeries(displayStock, timestamps)
         }
@@ -3039,17 +3071,30 @@ class SibionicsBleManager(
         val selection = SibionicsAlgorithmSelection.fromStorage(mode)
         if (algorithmSelection == selection) return true
         rebuildAfterNextSourceSample = false
-        synchronized(algorithmLock) {
+        val deferLiveSwitch = synchronized(algorithmLock) {
+            val previousApplied = algorithm.currentSelection()
             algorithmSelection = selection
-            algorithm.setSelection(selection)
+            // Switching away from a vendor-free model (e.g. V3 -> Stock/V2) cannot
+            // immediately run processStock on a vendor core that V3 never advanced.
+            // Keep V3 active on live packets until rebuildAlgorithmLocally replays
+            // the target model through lastIndex and swaps the context atomically.
+            val mustWaitForRebuild = shouldDeferLiveSelectionSwitch(
+                previousApplied = previousApplied,
+                requested = selection,
+                lastIndex = lastIndex,
+            )
+            if (!mustWaitForRebuild) {
+                algorithm.setSelection(selection)
+            }
             algorithmStateDirty = true
             Applic.app?.let { SibionicsRegistry.saveAlgorithmSelection(it, SerialNumber, selection) }
+            mustWaitForRebuild
         }
         // Stored intervals describe values the rebuild is about to replace. If
         // the new model does not estimate uncertainty they describe nothing at
         // all, so they go now rather than lingering on the chart until a
-        // rebuild happens to overwrite them.
-        if (!selection.model.providesUncertainty) {
+        // rebuild happens to overwrite them (unless V3 stays live until rebuild).
+        if (!deferLiveSwitch && !selection.model.providesUncertainty) {
             tk.glucodata.GlucoseUncertaintyAccess.clearForSensor(SerialNumber)
         }
         // The selection flips integratesUserCalibration(); drop the memoized value so manual
