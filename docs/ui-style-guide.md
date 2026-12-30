@@ -391,10 +391,16 @@ Follow the June 2026 [Expressive specifications](https://m3.material.io/componen
   persistent caption may label a compact value if accessibility exposes the same name.
   Put examples in placeholders or supporting text. Move instructions and optionality out
   of long labels before they wrap. Never ellipsize a label, unit or correction.
-- Put units and fixed prefixes outside the editable value. Keep the existing parser,
+- Use `GlucoseFieldLabel` for glucose inputs in the app's selected unit. Show the
+  quantity or threshold name alone. Keep the unit in accessibility descriptions
+  and omit it from the visible trigger choices and their summaries. Show units
+  explicitly in unit selectors, mixed-unit contexts and exported values.
+- Put other units and fixed prefixes outside the editable value. Keep the existing parser,
   decimal separator handling, selection and IME actions. Use one line for short answers
   and let notes and templates grow. State-based phone formatting and selection-aware
   template editing use Material `TextField` with `ExpressiveFieldDefaults` directly.
+- Keep pickers distinct from text fields. Use a single tappable row with the current
+  choice and a trailing chevron. Clip the press indication to the row shape.
 - Replace help with a specific correction at the same location. Set `isError` and use
   the error icon unless the slot already has a necessary action. Allow help to wrap.
   `characterLimit` displays the existing limit. Filtering and validation stay with the

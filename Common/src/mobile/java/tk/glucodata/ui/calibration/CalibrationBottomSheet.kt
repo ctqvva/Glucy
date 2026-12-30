@@ -929,6 +929,5 @@ internal fun CalibrationHeroSection(
                 }
             }
         }
-        Text(unit, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

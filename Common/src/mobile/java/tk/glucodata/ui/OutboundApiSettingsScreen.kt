@@ -5,6 +5,7 @@ package tk.glucodata.ui
 import tk.glucodata.ui.components.ExpressiveFieldDefaults
 import androidx.compose.material3.TextField
 import tk.glucodata.ui.components.ExpressiveTextField
+import tk.glucodata.ui.components.GlucoseFieldLabel
 import tk.glucodata.ui.components.PasswordVisibilityButton
 import tk.glucodata.ui.components.ExpandableEditorCard
 import tk.glucodata.ui.components.AdaptiveTrailingRow
@@ -70,6 +71,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -450,7 +453,7 @@ internal fun DestinationEditor(
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         SettingsSubsectionTitle(stringResource(R.string.outbound_api_connection))
-        DestinationChoice(
+        ApiChoiceRow(
             label = stringResource(R.string.outbound_api_provider),
             value = stringResource(presetTitle(preset)),
             onClick = { showPresetSheet = true }
@@ -613,10 +616,17 @@ private fun DeliverySection(
 }
 
 @Composable
-private fun DestinationChoice(label: String, value: String, onClick: () -> Unit) {
+internal fun ApiChoiceRow(
+    label: String,
+    value: String,
+    spokenValue: String = value,
+    onClick: () -> Unit
+) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().semantics {
+            if (spokenValue != value) contentDescription = "$label, $spokenValue"
+        },
         shape = cardShape(CardPosition.SINGLE),
         color = Color.Transparent
     ) {
@@ -649,9 +659,10 @@ private fun TriggerPicker(
         )
     }
 
-    DestinationChoice(
+    ApiChoiceRow(
         label = stringResource(R.string.outbound_api_trigger),
         value = triggerSummary(destination),
+        spokenValue = triggerSummary(destination, spoken = true),
         onClick = { showSheet = true }
     )
 }
@@ -696,6 +707,7 @@ internal fun TriggerEditorContent(
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             triggerModes.forEachIndexed { index, mode ->
                 val selected = destination.normalizedTriggerMode() == mode
+                val spoken = triggerSummary(destination, mode, spoken = true)
                 val position = when (index) {
                     0 -> CardPosition.TOP
                     triggerModes.lastIndex -> CardPosition.BOTTOM
@@ -708,6 +720,7 @@ internal fun TriggerEditorContent(
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth()
+                            .semantics { contentDescription = spoken }
                             .selectable(selected = selected, role = Role.RadioButton,
                                 onClick = { onChange(destination.copy(triggerMode = mode)) })
                             .heightIn(min = 52.dp)
@@ -731,8 +744,7 @@ internal fun TriggerEditorContent(
                     }
                 },
                 singleLine = true,
-                label = { Text(stringResource(R.string.low)) },
-                suffix = { Text(thresholdUnitLabel()) },
+                label = { GlucoseFieldLabel(stringResource(R.string.low)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next)
             )
             ExpressiveTextField(
@@ -744,8 +756,7 @@ internal fun TriggerEditorContent(
                     }
                 },
                 singleLine = true,
-                label = { Text(stringResource(R.string.high)) },
-                suffix = { Text(thresholdUnitLabel()) },
+                label = { GlucoseFieldLabel(stringResource(R.string.high)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done)
             )
         }
@@ -1265,27 +1276,24 @@ private val triggerModes = listOf(
 @Composable
 private fun triggerSummary(
     destination: OutboundApiSettings.Destination,
-    mode: String = destination.normalizedTriggerMode()
+    mode: String = destination.normalizedTriggerMode(),
+    spoken: Boolean = false
 ): String {
-    // Keep the unit with its value, including at the slash on narrow screens.
-    val unit = thresholdUnitLabel().replace("/", "/\u2060")
-    val low = formatThreshold(destination.triggerLowMgdl)
-    val high = formatThreshold(destination.triggerHighMgdl)
+    val suffix = if (spoken) " " + stringResource(if (Applic.unit == 1) R.string.unit_mmol else R.string.unit_mg) else ""
+    val low = formatThreshold(destination.triggerLowMgdl) + suffix
+    val high = formatThreshold(destination.triggerHighMgdl) + suffix
     return when (mode) {
         OutboundApiSettings.TRIGGER_AT_OR_BELOW ->
-            stringResource(R.string.outbound_api_trigger_summary_low, low, unit)
+            stringResource(R.string.outbound_api_trigger_summary_low, low)
         OutboundApiSettings.TRIGGER_AT_OR_ABOVE ->
-            stringResource(R.string.outbound_api_trigger_summary_high, high, unit)
+            stringResource(R.string.outbound_api_trigger_summary_high, high)
         OutboundApiSettings.TRIGGER_OUTSIDE_RANGE ->
-            stringResource(R.string.outbound_api_trigger_summary_range, low, high, unit)
+            stringResource(R.string.outbound_api_trigger_summary_range, low, high)
         else -> stringResource(R.string.outbound_api_trigger_summary_always)
-    }.replace(" $unit", "\u00A0$unit")
+    }
         .replace("≤ ", "≤\u00A0")
         .replace("≥ ", "≥\u00A0")
 }
-
-internal fun thresholdUnitLabel(): String =
-    if (Applic.unit == 1) "mmol/L" else "mg/dL"
 
 internal fun formatThreshold(mgdl: Int): String =
     if (Applic.unit == 1) {

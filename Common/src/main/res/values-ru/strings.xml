@@ -1054,7 +1054,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
 
     <!-- Auto-added formatted strings -->
     <string name="background_opacity_label">Непрозрачность фона</string>
-    <string name="calibrate_sensor_desc">Enter a blood glucose value in %1$s to calibrate the sensor.</string>
+    <string name="calibrate_sensor_desc">Введите результат измерения глюкозы из пальца</string>
     <string name="calibrate_sensor_timing_note">Не калибруйте в течение 2 часов после еды или инсулина.</string>
     <string name="calibration_with_mode">Калибровка (%1$s)</string>
     <string name="calibration_model_table_action">Открыть данные калибровки</string>
@@ -1422,7 +1422,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="test_alert">Тестовое оповещение</string>
     <string name="text_alignment">Выравнивание текста</string>
     <string name="this_action_can_be_undone">Это действие можно отменить.</string>
-    <string name="threshold_mgdl">Порог (мг/дл)</string>
     <string name="typography">Типография</string>
     <string name="unable_to_open_destination_file">Невозможно открыть файл назначения</string>
     <string name="unable_to_open_source_file">Невозможно открыть исходный файл</string>
@@ -1636,7 +1635,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="mq_account_session_valid">Сессия действительна</string>
     <string name="mq_account_session_invalid">Сессия недействительна</string>
     <string name="mq_manual_calibration_title">Ручная калибровка</string>
-    <string name="mq_manual_calibration_desc">Локально в Glucy. Введите значение глюкозы из пальца в %1$s. Нужен свежий живой пакет MQ.</string>
+    <string name="mq_manual_calibration_desc">Калибровка действует только в Glucy. Введите результат измерения глюкозы из пальца. Нужно недавнее показание MQ в реальном времени</string>
     <string name="mq_follower_title">Наблюдатель Glutec</string>
     <string name="mq_follower_desc">Следите за другим аккаунтом Glutec через облако производителя. При включении в Glucy создается датчик-наблюдатель только для чтения.</string>
     <string name="mq_follower_account_label">Аккаунт для наблюдения</string>
@@ -2091,9 +2090,9 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="outbound_api_min_interval_desc">Введите 0, чтобы убрать минимальный интервал</string>
     <string name="outbound_api_trigger">Когда отправлять</string>
     <string name="outbound_api_trigger_summary_always">Любой уровень глюкозы</string>
-    <string name="outbound_api_trigger_summary_low">На уровне %1$s %2$s или ниже</string>
-    <string name="outbound_api_trigger_summary_high">На уровне %1$s %2$s или выше</string>
-    <string name="outbound_api_trigger_summary_range">≤ %1$s или ≥ %2$s %3$s</string>
+    <string name="outbound_api_trigger_summary_low">На уровне %1$s или ниже</string>
+    <string name="outbound_api_trigger_summary_high">На уровне %1$s или выше</string>
+    <string name="outbound_api_trigger_summary_range">≤ %1$s или ≥ %2$s</string>
     <string name="outbound_api_bubble_title">Пузырь Telegram</string>
     <string name="outbound_api_bubble_refresh_title">Обновлять на месте</string>
     <string name="outbound_api_bubble_refresh_desc">В течение окна обновления редактировать то же сообщение, а не отправлять новое</string>
@@ -2149,7 +2148,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="api_source_format_json">JSON глюкозы</string>
     <string name="api_source_format_gluco_watch">Компактный текст VK</string>
     <string name="api_source_poll_seconds">Интервал опроса (секунды)</string>
-    <string name="api_source_poll_seconds_desc">Минимум 30 секунд.</string>
+    <string name="api_source_poll_seconds_desc">Минимум 30 секунд</string>
     <string name="api_source_status_idle">Источник API бездействует</string>
     <string name="api_source_status_following">Получение из источника API</string>
     <string name="api_source_status_syncing">Обновление источника API</string>
@@ -2162,24 +2161,24 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="outbound_api_preset_telegram_desc">Отправка текста через Telegram Bot API. URL можно заменить на relay</string>
     <string name="outbound_api_preset_gluco_watch_vk_desc">Отправка компактного текста GV через сообщения сообщества VK</string>
     <string name="outbound_api_preset_vk_desc">Отправка читаемого текста глюкозы через сообщения сообщества VK</string>
-    <string name="outbound_api_change_preset">Изменить</string>
     <string name="outbound_api_telegram_recipient_help">Используйте числовой chat ID или @имя_канала. Пользователь должен сначала написать боту</string>
     <string name="outbound_api_vk_recipient_help">Используйте числовые ID пользователей или peer ID VK. Каждый получатель должен сначала написать сообществу</string>
     <string name="outbound_api_url_template_help">Поддерживает {token}; используйте relay URL, если api.telegram.org недоступен</string>
-    <string name="api_source_preset">Пресет источника</string>
+    <string name="api_source_import_readings">Импорт показаний</string>
+    <string name="api_source_preset">Пресет</string>
     <string name="api_source_preset_sheet_title">Выберите пресет источника</string>
     <string name="api_source_preset_custom_json">Свой JSON endpoint</string>
-    <string name="api_source_preset_custom_json_desc">Опрос URL, который возвращает нормализованную JSON-схему глюкозы.</string>
+    <string name="api_source_preset_custom_json_desc">Опрос URL, который возвращает нормализованную JSON-схему глюкозы</string>
     <string name="api_source_preset_telegram">Обновления Telegram-бота</string>
-    <string name="api_source_preset_telegram_desc">Опрос обновлений Telegram-бота и импорт JSON или компактных GV-показаний.</string>
+    <string name="api_source_preset_telegram_desc">Опрос обновлений Telegram-бота и импорт JSON или компактных GV-показаний</string>
     <string name="api_source_preset_vk_direct">История личных сообщений VK</string>
-    <string name="api_source_preset_vk_direct_desc">Опрос сообщений VK и импорт компактных значений GV.</string>
+    <string name="api_source_preset_vk_direct_desc">Опрос сообщений VK и импорт компактных значений GV</string>
     <string name="api_source_vk_token">Токен VK</string>
     <string name="api_source_vk_sender_id">ID отправителя или peer ID</string>
-    <string name="api_source_vk_note">Использует компактные сообщения VK. Сообщения старше 24 часов могут исчезать.</string>
+    <string name="api_source_vk_note">Использует компактные сообщения VK. Сообщения старше 24 часов могут исчезать</string>
     <string name="api_source_telegram_token">Токен Telegram-бота</string>
     <string name="api_source_telegram_chat_ids">Разрешённые chat ID</string>
-    <string name="api_source_telegram_note">Telegram хранит обновления бота до 24 часов. Укажите один или несколько chat ID/имён пользователей, сообщения которых можно импортировать.</string>
+    <string name="api_source_telegram_note">Telegram хранит обновления бота до 24 часов. Укажите один или несколько chat ID/имён пользователей, сообщения которых можно импортировать</string>
     <string name="status_waiting_for_data">Подключено, ожидание данных…</string>
     <string name="status_sensor_not_found">Датчик не найден поблизости</string>
     <string name="status_auth_failed">Ошибка аутентификации</string>
@@ -2651,8 +2650,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="sms_alarm_types_desc">Только выбранные тревоги могут отправить сообщение.</string>
     <string name="sms_critical_title">Критические значения</string>
     <string name="sms_critical_desc">Писать, когда глюкоза выходит за эти границы.</string>
-    <string name="sms_critical_low">Критически низкий (%1$s)</string>
-    <string name="sms_critical_high">Критически высокий (%1$s)</string>
+    <string name="sms_critical_low">Критически низкий</string>
+    <string name="sms_critical_high">Критически высокий</string>
     <string name="sms_critical_grace">Отсрочка (мин)</string>
     <string name="sms_critical_ignores_ack">Писать даже после отклонения</string>
     <string name="sms_critical_ignores_ack_desc">Отклонить тревогу — не то же самое, что купировать гипогликемию.</string>

@@ -1009,7 +1009,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
 
     <!-- Auto-added formatted strings -->
     <string name="background_opacity_label">Непразрыстасць фону</string>
-    <string name="calibrate_sensor_desc">Enter a blood glucose value in %1$s to calibrate the sensor.</string>
+    <string name="calibrate_sensor_desc">Увядзіце вынік вымярэння глюкозы з пальца</string>
     <string name="calibrate_sensor_timing_note">Пазбягайце каліброўкі на працягу 2 гадзін пасля ежы або інсуліну.</string>
     <string name="calibration_with_mode">Каліброўка (%1$s)</string>
     <string name="calibration_model_table_action">Адкрыць даныя каліброўкі</string>
@@ -1380,7 +1380,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="test_alert">Тэставая абвестка</string>
     <string name="text_alignment">Выраўноўванне тэксту</string>
     <string name="this_action_can_be_undone">Гэта дзеянне можна адмяніць.</string>
-    <string name="threshold_mgdl">Парог (мг/дл)</string>
     <string name="typography">Тыпаграфіка</string>
     <string name="unable_to_open_destination_file">Немагчыма адкрыць мэтавы файл</string>
     <string name="unable_to_open_source_file">Немагчыма адкрыць зыходны файл</string>
@@ -1667,7 +1666,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="mq_account_session_valid">Сесія сапраўдная</string>
     <string name="mq_account_session_invalid">Сесія несапраўдная</string>
     <string name="mq_manual_calibration_title">Ручная каліброўка</string>
-    <string name="mq_manual_calibration_desc">Лакальна ў Glucy. Увядзіце значэнне глюкозы з пальца ў %1$s. Патрабуецца нядаўні жывы пакет MQ.</string>
+    <string name="mq_manual_calibration_desc">Каліброўка дзейнічае толькі ў Glucy. Увядзіце вынік вымярэння глюкозы з пальца. Патрэбна нядаўняе паказанне MQ у рэальным часе</string>
     <string name="mq_follower_title">Сачэнне Glutec</string>
     <string name="mq_follower_desc">Сачыце за іншым акаўнтам Glutec праз воблака вытворцы. Пры ўключэнні ў Glucy ствараецца датчык-назіральнік толькі для чытання.</string>
     <string name="mq_follower_account_label">Акаўнт для сачэння</string>
@@ -2122,9 +2121,9 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="outbound_api_min_interval_desc">Увядзіце 0, каб не абмяжоўваць інтэрвал</string>
     <string name="outbound_api_trigger">Калі адпраўляць</string>
     <string name="outbound_api_trigger_summary_always">Любы ўзровень глюкозы</string>
-    <string name="outbound_api_trigger_summary_low">На ўзроўні %1$s %2$s або ніжэй</string>
-    <string name="outbound_api_trigger_summary_high">На ўзроўні %1$s %2$s або вышэй</string>
-    <string name="outbound_api_trigger_summary_range">≤ %1$s або ≥ %2$s %3$s</string>
+    <string name="outbound_api_trigger_summary_low">На ўзроўні %1$s або ніжэй</string>
+    <string name="outbound_api_trigger_summary_high">На ўзроўні %1$s або вышэй</string>
+    <string name="outbound_api_trigger_summary_range">≤ %1$s або ≥ %2$s</string>
     <string name="outbound_api_bubble_title">Бурбалка Telegram</string>
     <string name="outbound_api_bubble_refresh_title">Абнаўляць на месцы</string>
     <string name="outbound_api_bubble_refresh_desc">У межах акна абнаўлення рэдагаваць тую ж бурбалку замест адпраўкі новай</string>
@@ -2157,7 +2156,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="api_source_format_json">JSON глюкозы</string>
     <string name="api_source_format_gluco_watch">Кампактны тэкст VK</string>
     <string name="api_source_poll_seconds">Інтэрвал апытання (секунды)</string>
-    <string name="api_source_poll_seconds_desc">Мінімум 30 секунд.</string>
+    <string name="api_source_poll_seconds_desc">Мінімум 30 секунд</string>
     <string name="api_source_status_idle">Крыніца API неактыўная</string>
     <string name="api_source_status_following">Атрыманне з крыніцы API</string>
     <string name="api_source_status_syncing">Абнаўленне крыніцы API</string>
@@ -2170,24 +2169,24 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="outbound_api_preset_telegram_desc">Адпраўка тэксту праз Telegram Bot API. URL можна замяніць на relay</string>
     <string name="outbound_api_preset_gluco_watch_vk_desc">Адпраўка кампактнага тэксту GV праз паведамленні суполкі VK</string>
     <string name="outbound_api_preset_vk_desc">Адпраўка чытальнага тэксту глюкозы праз паведамленні суполкі VK</string>
-    <string name="outbound_api_change_preset">Змяніць</string>
     <string name="outbound_api_telegram_recipient_help">Выкарыстоўвайце лікавы chat ID або @назву_канала. Чалавек мусіць спачатку напісаць боту</string>
     <string name="outbound_api_vk_recipient_help">Выкарыстоўвайце лікавыя ID карыстальнікаў або peer ID VK. Кожны атрымальнік мусіць спачатку напісаць суполцы</string>
     <string name="outbound_api_url_template_help">Падтрымлівае {token}; выкарыстоўвайце relay URL, калі api.telegram.org недаступны</string>
-    <string name="api_source_preset">Пресет крыніцы</string>
+    <string name="api_source_import_readings">Імпартаваць паказанні</string>
+    <string name="api_source_preset">Набор налад</string>
     <string name="api_source_preset_sheet_title">Выберыце пресет крыніцы</string>
     <string name="api_source_preset_custom_json">Свой JSON endpoint</string>
-    <string name="api_source_preset_custom_json_desc">Апытанне URL, які вяртае нармалізаваную JSON-схему глюкозы.</string>
+    <string name="api_source_preset_custom_json_desc">Апытанне URL, які вяртае нармалізаваную JSON-схему глюкозы</string>
     <string name="api_source_preset_telegram">Абнаўленні Telegram-бота</string>
-    <string name="api_source_preset_telegram_desc">Апытанне абнаўленняў Telegram-бота і імпарт JSON або кампактных GV-паказанняў.</string>
+    <string name="api_source_preset_telegram_desc">Апытанне абнаўленняў Telegram-бота і імпарт JSON або кампактных GV-паказанняў</string>
     <string name="api_source_preset_vk_direct">Гісторыя прамых паведамленняў VK</string>
-    <string name="api_source_preset_vk_direct_desc">Апытанне паведамленняў VK і імпарт кампактных паказанняў GV.</string>
+    <string name="api_source_preset_vk_direct_desc">Апытанне паведамленняў VK і імпарт кампактных паказанняў GV</string>
     <string name="api_source_vk_token">Токен VK</string>
     <string name="api_source_vk_sender_id">ID адпраўніка або peer ID</string>
-    <string name="api_source_vk_note">Выкарыстоўвае кампактныя паведамленні VK. Паведамленні старэйшыя за 24 гадзіны могуць знікаць.</string>
+    <string name="api_source_vk_note">Выкарыстоўвае кампактныя паведамленні VK. Паведамленні старэйшыя за 24 гадзіны могуць знікаць</string>
     <string name="api_source_telegram_token">Токен Telegram-бота</string>
     <string name="api_source_telegram_chat_ids">Дазволеныя chat ID</string>
-    <string name="api_source_telegram_note">Telegram захоўвае абнаўленні бота да 24 гадзін. Укажыце адзін або некалькі chat ID ці імёнаў карыстальнікаў, паведамленні якіх можна імпартаваць.</string>
+    <string name="api_source_telegram_note">Telegram захоўвае абнаўленні бота да 24 гадзін. Укажыце адзін або некалькі chat ID ці імёнаў карыстальнікаў, паведамленні якіх можна імпартаваць</string>
     <string name="sensor_display_select">Выбраць датчык для паказу</string>
     <string name="sensor_display_selected">Датчык абраны для паказу</string>
     <!-- Ottai Setup Wizard -->
@@ -2648,8 +2647,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="sms_alarm_types_desc">Толькі выбраныя трывогі могуць адправіць SMS.</string>
     <string name="sms_critical_title">Крытычныя значэнні</string>
     <string name="sms_critical_desc">Пісаць, калі глюкоза выходзіць за гэтыя межы.</string>
-    <string name="sms_critical_low">Крытычна нізкі (%1$s)</string>
-    <string name="sms_critical_high">Крытычна высокі (%1$s)</string>
+    <string name="sms_critical_low">Крытычна нізкі</string>
+    <string name="sms_critical_high">Крытычна высокі</string>
     <string name="sms_critical_grace">Ільготны час (хв)</string>
     <string name="sms_critical_ignores_ack">Пісаць нават пасля адхілення</string>
     <string name="sms_critical_ignores_ack_desc">Адхіліць трывогу — не тое ж самае, што вылечыць гіпаглікемію.</string>

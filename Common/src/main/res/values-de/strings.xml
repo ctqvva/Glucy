@@ -1119,7 +1119,7 @@ Durch Drücken von „OK“ wird eine Verbindung auf diesem Telefon hergestellt 
 
     <!-- Auto-added formatted strings -->
     <string name="background_opacity_label">Hintergrunddeckkraft</string>
-    <string name="calibrate_sensor_desc">Zum Kalibrieren einen Blutzuckerwert in %1$s eingeben.</string>
+    <string name="calibrate_sensor_desc">Gib den an der Fingerkuppe gemessenen Blutzuckerwert ein</string>
     <string name="calibrate_sensor_timing_note">Vermeide eine Kalibrierung innerhalb von 2 Stunden nach Mahlzeiten oder Insulin.</string>
     <string name="calibration_with_mode">Kalibrierung (%1$s)</string>
     <string name="calibration_model_table_action">Kalibrierdaten öffnen</string>
@@ -1494,7 +1494,6 @@ Durch Drücken von „OK“ wird eine Verbindung auf diesem Telefon hergestellt 
     <string name="test_alert">Testalarm</string>
     <string name="text_alignment">Textausrichtung</string>
     <string name="this_action_can_be_undone">Diese Aktion kann rückgängig gemacht werden.</string>
-    <string name="threshold_mgdl">Schwellenwert (mg/dl)</string>
     <string name="typography">Typografie</string>
     <string name="unable_to_open_destination_file">Zieldatei kann nicht geöffnet werden</string>
     <string name="unable_to_open_source_file">Quelldatei kann nicht geöffnet werden</string>
@@ -1708,7 +1707,7 @@ Durch Drücken von „OK“ wird eine Verbindung auf diesem Telefon hergestellt 
     <string name="mq_account_session_valid">Sitzung gültig</string>
     <string name="mq_account_session_invalid">Sitzung ungültig</string>
     <string name="mq_manual_calibration_title">Manuelle Kalibrierung</string>
-    <string name="mq_manual_calibration_desc">Lokal in Glucy. Geben Sie einen Blutzuckerwert aus einer Fingerbeerenmessung in %1$s ein. Erfordert ein aktuelles MQ-Livepaket.</string>
+    <string name="mq_manual_calibration_desc">Die Kalibrierung gilt nur in Glucy. Gib den an der Fingerkuppe gemessenen Blutzuckerwert ein. Ein aktueller Live-Messwert von MQ ist erforderlich</string>
     <string name="mq_follower_title">Glutec-Follower</string>
     <string name="mq_follower_desc">Folgen Sie einem anderen Glutec-Konto über die Hersteller-Cloud. Beim Einschalten wird in Glucy ein schreibgeschützter Follower-Sensor erstellt.</string>
     <string name="mq_follower_account_label">Follower-Konto</string>
@@ -2238,9 +2237,9 @@ Durch Drücken von „OK“ wird eine Verbindung auf diesem Telefon hergestellt 
     <string name="outbound_api_min_interval_desc">0 für kein Mindestintervall</string>
     <string name="outbound_api_trigger">Wann senden?</string>
     <string name="outbound_api_trigger_summary_always">Jeder Glukosewert</string>
-    <string name="outbound_api_trigger_summary_low">Bei oder unter %1$s %2$s</string>
-    <string name="outbound_api_trigger_summary_high">Bei oder über %1$s %2$s</string>
-    <string name="outbound_api_trigger_summary_range">≤ %1$s oder ≥ %2$s %3$s</string>
+    <string name="outbound_api_trigger_summary_low">Bei oder unter %1$s</string>
+    <string name="outbound_api_trigger_summary_high">Bei oder über %1$s</string>
+    <string name="outbound_api_trigger_summary_range">≤ %1$s oder ≥ %2$s</string>
     <string name="outbound_api_bubble_title">Telegram-Blase</string>
     <string name="outbound_api_bubble_refresh_title">An Ort und Stelle aktualisieren</string>
     <string name="outbound_api_bubble_refresh_desc">Innerhalb des Aktualisierungsfensters dieselbe Blase bearbeiten, statt eine neue Nachricht zu senden</string>
@@ -2273,7 +2272,7 @@ Durch Drücken von „OK“ wird eine Verbindung auf diesem Telefon hergestellt 
     <string name="api_source_format_json">Glukose-JSON</string>
     <string name="api_source_format_gluco_watch">VK-Kompakttext</string>
     <string name="api_source_poll_seconds">Abfrageintervall (Sekunden)</string>
-    <string name="api_source_poll_seconds_desc">Mindestens 30 Sekunden.</string>
+    <string name="api_source_poll_seconds_desc">Mindestens 30 Sekunden</string>
     <string name="api_source_status_idle">API-Quelle im Leerlauf</string>
     <string name="api_source_status_following">API-Quelle wird verfolgt</string>
     <string name="api_source_status_syncing">API-Quelle wird aktualisiert</string>
@@ -2286,24 +2285,24 @@ Durch Drücken von „OK“ wird eine Verbindung auf diesem Telefon hergestellt 
     <string name="outbound_api_preset_telegram_desc">Sendet Text über die Telegram Bot API. Die URL kann auf ein Relais zeigen</string>
     <string name="outbound_api_preset_gluco_watch_vk_desc">Sendet kompakten GV-Text über VK-Community-Nachrichten</string>
     <string name="outbound_api_preset_vk_desc">Sendet lesbaren Glukosetext über VK-Community-Nachrichten</string>
-    <string name="outbound_api_change_preset">Ändern</string>
     <string name="outbound_api_telegram_recipient_help">Numerische Chat-ID oder @Kanalname verwenden. Eine Person muss den Bot zuerst starten</string>
     <string name="outbound_api_vk_recipient_help">Numerische VK-Benutzer- oder Peer-IDs verwenden. Jeder Empfänger muss der Community zuerst schreiben</string>
     <string name="outbound_api_url_template_help">Unterstützt {token}; verwende eine Relais-URL, wenn api.telegram.org nicht erreichbar ist</string>
-    <string name="api_source_preset">Quellvorlage</string>
+    <string name="api_source_import_readings">Messwerte importieren</string>
+    <string name="api_source_preset">Voreinstellung</string>
     <string name="api_source_preset_sheet_title">Quellvorlage wählen</string>
     <string name="api_source_preset_custom_json">Eigener JSON-Endpunkt</string>
-    <string name="api_source_preset_custom_json_desc">Fragt eine URL ab, die das normalisierte Glukose-JSON-Schema zurückgibt.</string>
+    <string name="api_source_preset_custom_json_desc">Fragt eine URL ab, die das normalisierte Glukose-JSON-Schema zurückgibt</string>
     <string name="api_source_preset_telegram">Telegram-Bot-Updates</string>
-    <string name="api_source_preset_telegram_desc">Fragt Telegram-Bot-Updates ab und importiert JSON- oder kompakte GV-Werte.</string>
+    <string name="api_source_preset_telegram_desc">Fragt Telegram-Bot-Updates ab und importiert JSON- oder kompakte GV-Werte</string>
     <string name="api_source_preset_vk_direct">VK-Direktnachrichtenverlauf</string>
-    <string name="api_source_preset_vk_direct_desc">Fragt VK-Nachrichten ab und importiert kompakte GV-Werte.</string>
+    <string name="api_source_preset_vk_direct_desc">Fragt VK-Nachrichten ab und importiert kompakte GV-Werte</string>
     <string name="api_source_vk_token">VK-Token</string>
     <string name="api_source_vk_sender_id">Absender- oder Peer-ID</string>
-    <string name="api_source_vk_note">Verwendet kompakte VK-Nachrichten. Nachrichten älter als 24 Stunden können verschwinden.</string>
+    <string name="api_source_vk_note">Verwendet kompakte VK-Nachrichten. Nachrichten älter als 24 Stunden können verschwinden</string>
     <string name="api_source_telegram_token">Telegram-Bot-Token</string>
     <string name="api_source_telegram_chat_ids">Erlaubte Chat-IDs</string>
-    <string name="api_source_telegram_note">Telegram speichert Bot-Updates bis zu 24 Stunden. Gib eine oder mehrere Chat-IDs oder Benutzernamen ein, deren Bot-Nachrichten importiert werden dürfen.</string>
+    <string name="api_source_telegram_note">Telegram speichert Bot-Updates bis zu 24 Stunden. Gib eine oder mehrere Chat-IDs oder Benutzernamen ein, deren Bot-Nachrichten importiert werden dürfen</string>
     <string name="voice_schedule_title">Zeitplan für Sprachausgabe</string>
     <string name="voice_schedule_desc">Messwerte nur innerhalb dieses Zeitfensters vorlesen</string>
     <string name="voice_schedule_from">Von</string>
@@ -2690,8 +2689,8 @@ Durch Drücken von „OK“ wird eine Verbindung auf diesem Telefon hergestellt 
     <string name="sms_alarm_types_desc">Nur die ausgewählten Alarme dürfen eine SMS auslösen.</string>
     <string name="sms_critical_title">Kritische Werte</string>
     <string name="sms_critical_desc">Senden, wenn die Glukose diese Grenzen überschreitet.</string>
-    <string name="sms_critical_low">Kritisch tief (%1$s)</string>
-    <string name="sms_critical_high">Kritisch hoch (%1$s)</string>
+    <string name="sms_critical_low">Kritisch tief</string>
+    <string name="sms_critical_high">Kritisch hoch</string>
     <string name="sms_critical_grace">Karenzzeit (Min.)</string>
     <string name="sms_critical_ignores_ack">Auch nach dem Bestätigen senden</string>
     <string name="sms_critical_ignores_ack_desc">Einen Alarm zu bestätigen ist nicht dasselbe wie eine Hypo zu behandeln.</string>

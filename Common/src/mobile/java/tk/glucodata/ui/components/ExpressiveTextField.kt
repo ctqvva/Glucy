@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -33,6 +34,14 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import tk.glucodata.R
 import tk.glucodata.ui.symbols.Symbols
+import tk.glucodata.ui.util.GlucoseFormatter
+
+/** The display unit is already chosen app-wide. Keep it available to screen readers. */
+@Composable
+internal fun GlucoseFieldLabel(label: String) {
+    val unit = stringResource(if (GlucoseFormatter.isMmolApp()) R.string.unit_mmol else R.string.unit_mg)
+    Text(label, Modifier.semantics { contentDescription = "$label, $unit" })
+}
 
 /** Also used directly by the selection-aware template and transformed phone editors. */
 internal object ExpressiveFieldDefaults {

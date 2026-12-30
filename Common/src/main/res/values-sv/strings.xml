@@ -1011,7 +1011,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
 
     <!-- Auto-added formatted strings -->
     <string name="background_opacity_label">Bakgrundsopacitet</string>
-    <string name="calibrate_sensor_desc">Enter a blood glucose value in %1$s to calibrate the sensor.</string>
+    <string name="calibrate_sensor_desc">Ange blodsockervärdet från fingersticket</string>
     <string name="calibrate_sensor_timing_note">Undvik kalibrering inom 2 timmar efter måltider eller insulin.</string>
     <string name="calibration_with_mode">Kalibrering (%1$s)</string>
     <string name="calibration_model_table_action">Öppna kalibreringsdata</string>
@@ -1382,7 +1382,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="test_alert">Testvarning</string>
     <string name="text_alignment">Textjustering</string>
     <string name="this_action_can_be_undone">Denna åtgärd kan ångras.</string>
-    <string name="threshold_mgdl">Tröskelvärde (mg/dL)</string>
     <string name="typography">Typografi</string>
     <string name="unable_to_open_destination_file">Det gick inte att öppna målfilen</string>
     <string name="unable_to_open_source_file">Det gick inte att öppna källfilen</string>
@@ -1591,7 +1590,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="mq_account_session_valid">Session giltig</string>
     <string name="mq_account_session_invalid">Session ogiltig</string>
     <string name="mq_manual_calibration_title">Manuell kalibrering</string>
-    <string name="mq_manual_calibration_desc">Lokalt i Glucy. Ange ett fingerstick-glukosvarde i %1$s. Kraver ett nyligt MQ-livepaket.</string>
+    <string name="mq_manual_calibration_desc">Kalibreringen gäller bara i Glucy. Ange blodsockervärdet från fingersticket. Ett aktuellt realtidsvärde från MQ krävs</string>
     <string name="mq_follower_title">Glutec-följare</string>
     <string name="mq_follower_desc">Följ ett annat Glutec-konto via leverantörens moln. När detta aktiveras skapas en skrivskyddad följarsensor i Glucy.</string>
     <string name="mq_follower_account_label">Konto att följa</string>
@@ -2045,9 +2044,9 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="outbound_api_min_interval_desc">Ange 0 för att ta bort minimiintervallet</string>
     <string name="outbound_api_trigger">När ska värden skickas?</string>
     <string name="outbound_api_trigger_summary_always">Alla glukosvärden</string>
-    <string name="outbound_api_trigger_summary_low">Vid eller under %1$s %2$s</string>
-    <string name="outbound_api_trigger_summary_high">Vid eller över %1$s %2$s</string>
-    <string name="outbound_api_trigger_summary_range">≤ %1$s eller ≥ %2$s %3$s</string>
+    <string name="outbound_api_trigger_summary_low">Vid eller under %1$s</string>
+    <string name="outbound_api_trigger_summary_high">Vid eller över %1$s</string>
+    <string name="outbound_api_trigger_summary_range">≤ %1$s eller ≥ %2$s</string>
     <string name="outbound_api_bubble_title">Telegram-bubbla</string>
     <string name="outbound_api_bubble_refresh_title">Uppdatera på plats</string>
     <string name="outbound_api_bubble_refresh_desc">Inom uppdateringsfönstret redigeras samma bubbla i stället för att skicka en ny</string>
@@ -2080,7 +2079,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="api_source_format_json">Glukos-JSON</string>
     <string name="api_source_format_gluco_watch">VK kompakt text</string>
     <string name="api_source_poll_seconds">Pollintervall (sekunder)</string>
-    <string name="api_source_poll_seconds_desc">Minst 30 sekunder.</string>
+    <string name="api_source_poll_seconds_desc">Minst 30 sekunder</string>
     <string name="api_source_status_idle">API-källa inaktiv</string>
     <string name="api_source_status_following">Följer API-källa</string>
     <string name="api_source_status_syncing">Uppdaterar API-källa</string>
@@ -2093,24 +2092,24 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="outbound_api_preset_telegram_desc">Skickar text via Telegram Bot API. URL:en kan peka på en relay</string>
     <string name="outbound_api_preset_gluco_watch_vk_desc">Skickar kompakt GV-text via VK-communitymeddelanden</string>
     <string name="outbound_api_preset_vk_desc">Skickar läsbar glukostext via VK-communitymeddelanden</string>
-    <string name="outbound_api_change_preset">Ändra</string>
     <string name="outbound_api_telegram_recipient_help">Använd numeriskt chat-ID eller @kanalnamn. En person måste starta boten först</string>
     <string name="outbound_api_vk_recipient_help">Använd numeriska VK-användar- eller peer-ID:n. Varje mottagare måste skriva till communityn först</string>
     <string name="outbound_api_url_template_help">Stöder {token}; använd en relay-URL om api.telegram.org inte nås</string>
-    <string name="api_source_preset">Källpreset</string>
+    <string name="api_source_import_readings">Importera mätvärden</string>
+    <string name="api_source_preset">Förinställning</string>
     <string name="api_source_preset_sheet_title">Välj källpreset</string>
     <string name="api_source_preset_custom_json">Egen JSON-endpoint</string>
-    <string name="api_source_preset_custom_json_desc">Pollar en URL som returnerar det normaliserade glukos-JSON-schemat.</string>
+    <string name="api_source_preset_custom_json_desc">Pollar en URL som returnerar det normaliserade glukos-JSON-schemat</string>
     <string name="api_source_preset_telegram">Telegram-botuppdateringar</string>
-    <string name="api_source_preset_telegram_desc">Pollar Telegram-botuppdateringar och importerar JSON eller kompakta GV-värden.</string>
+    <string name="api_source_preset_telegram_desc">Pollar Telegram-botuppdateringar och importerar JSON eller kompakta GV-värden</string>
     <string name="api_source_preset_vk_direct">VK-direktmeddelandehistorik</string>
-    <string name="api_source_preset_vk_direct_desc">Pollar VK-meddelanden och importerar kompakta GV-värden.</string>
+    <string name="api_source_preset_vk_direct_desc">Pollar VK-meddelanden och importerar kompakta GV-värden</string>
     <string name="api_source_vk_token">VK-token</string>
     <string name="api_source_vk_sender_id">Avsändar- eller peer-ID</string>
-    <string name="api_source_vk_note">Använder kompakta VK-meddelanden. Meddelanden äldre än 24 timmar kan försvinna.</string>
+    <string name="api_source_vk_note">Använder kompakta VK-meddelanden. Meddelanden äldre än 24 timmar kan försvinna</string>
     <string name="api_source_telegram_token">Telegram-bottoken</string>
     <string name="api_source_telegram_chat_ids">Tillåtna chatt-ID:n</string>
-    <string name="api_source_telegram_note">Telegram sparar botuppdateringar i upp till 24 timmar. Ange ett eller flera chatt-ID:n eller användarnamn vars botmeddelanden får importeras.</string>
+    <string name="api_source_telegram_note">Telegram sparar botuppdateringar i upp till 24 timmar. Ange ett eller flera chatt-ID:n eller användarnamn vars botmeddelanden får importeras</string>
     <string name="status_waiting_for_data">Ansluten, väntar på data…</string>
     <string name="status_sensor_not_found">Sensorn hittades inte i närheten</string>
     <string name="status_auth_failed">Autentiseringen misslyckades</string>
@@ -2579,8 +2578,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="sms_alarm_types_desc">Bara valda larm får skicka SMS.</string>
     <string name="sms_critical_title">Kritiska värden</string>
     <string name="sms_critical_desc">Skicka när glukosen passerar dessa gränser.</string>
-    <string name="sms_critical_low">Kritiskt låg (%1$s)</string>
-    <string name="sms_critical_high">Kritiskt hög (%1$s)</string>
+    <string name="sms_critical_low">Kritiskt låg</string>
+    <string name="sms_critical_high">Kritiskt hög</string>
     <string name="sms_critical_grace">Respittid (min)</string>
     <string name="sms_critical_ignores_ack">Skicka även efter kvittering</string>
     <string name="sms_critical_ignores_ack_desc">Att kvittera ett larm är inte samma sak som att behandla en känning.</string>

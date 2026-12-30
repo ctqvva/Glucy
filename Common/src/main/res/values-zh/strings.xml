@@ -1026,7 +1026,7 @@
 
     <!-- Auto-added formatted strings -->
     <string name="background_opacity_label">背景不透明度</string>
-    <string name="calibrate_sensor_desc">输入以 %1$s 为单位的指尖血糖值以校准传感器</string>
+    <string name="calibrate_sensor_desc">输入指尖血糖值</string>
     <string name="calibrate_sensor_timing_note">进餐或使用胰岛素后 2 小时内避免校准。</string>
     <string name="calibration_with_mode">校准 (%1$s)</string>
     <string name="calibration_model_table_action">打开校准数据</string>
@@ -1397,7 +1397,6 @@
     <string name="test_alert">测试警报</string>
     <string name="text_alignment">文本对齐</string>
     <string name="this_action_can_be_undone">此操作可以撤消。</string>
-    <string name="threshold_mgdl">阈值（毫克/分升）</string>
     <string name="typography">字体与排版</string>
     <string name="unable_to_open_destination_file">无法打开目标文件</string>
     <string name="unable_to_open_source_file">无法打开源文件</string>
@@ -1606,7 +1605,7 @@
     <string name="mq_account_session_valid">会话有效</string>
     <string name="mq_account_session_invalid">会话无效</string>
     <string name="mq_manual_calibration_title">手动校准</string>
-    <string name="mq_manual_calibration_desc">仅在 Glucy 本地生效。输入一个 %1$s 单位的指尖血糖值。需要最近的 MQ 实时数据包。</string>
+    <string name="mq_manual_calibration_desc">校准仅在 Glucy 中生效。请输入指尖血糖值。需要最近的 MQ 实时读数</string>
     <string name="mq_follower_title">Glutec 关注</string>
     <string name="mq_follower_desc">通过厂商云端关注另一个 Glutec 账户。启用后，Glucy 会创建一个只读的关注传感器。</string>
     <string name="mq_follower_account_label">要关注的账户</string>
@@ -2060,9 +2059,9 @@
     <string name="outbound_api_min_interval_desc">输入 0 取消最短间隔限制</string>
     <string name="outbound_api_trigger">发送条件</string>
     <string name="outbound_api_trigger_summary_always">任意葡萄糖水平</string>
-    <string name="outbound_api_trigger_summary_low">达到或低于 %1$s %2$s</string>
-    <string name="outbound_api_trigger_summary_high">达到或高于 %1$s %2$s</string>
-    <string name="outbound_api_trigger_summary_range">≤ %1$s 或 ≥ %2$s %3$s</string>
+    <string name="outbound_api_trigger_summary_low">达到或低于 %1$s</string>
+    <string name="outbound_api_trigger_summary_high">达到或高于 %1$s</string>
+    <string name="outbound_api_trigger_summary_range">≤ %1$s 或 ≥ %2$s</string>
     <string name="outbound_api_bubble_title">Telegram 气泡</string>
     <string name="outbound_api_bubble_refresh_title">就地刷新</string>
     <string name="outbound_api_bubble_refresh_desc">在刷新窗口内编辑同一个气泡，而不是发布新消息</string>
@@ -2095,7 +2094,7 @@
     <string name="api_source_format_json">血糖 JSON</string>
     <string name="api_source_format_gluco_watch">VK 紧凑文本</string>
     <string name="api_source_poll_seconds">轮询间隔（秒）</string>
-    <string name="api_source_poll_seconds_desc">最少 30 秒。</string>
+    <string name="api_source_poll_seconds_desc">最少 30 秒</string>
     <string name="api_source_status_idle">API 源空闲</string>
     <string name="api_source_status_following">正在跟随 API 源</string>
     <string name="api_source_status_syncing">正在刷新 API 源</string>
@@ -2108,24 +2107,24 @@
     <string name="outbound_api_preset_telegram_desc">通过 Telegram Bot API 发送文本。URL 可指向中继服务</string>
     <string name="outbound_api_preset_gluco_watch_vk_desc">通过 VK 社区消息发送紧凑 GV 文本</string>
     <string name="outbound_api_preset_vk_desc">通过 VK 社区消息发送可读血糖文本</string>
-    <string name="outbound_api_change_preset">更改</string>
     <string name="outbound_api_telegram_recipient_help">使用数字 chat ID 或 @频道名。用户必须先启动机器人</string>
     <string name="outbound_api_vk_recipient_help">使用数字 VK 用户 ID 或 peer ID。每个接收者必须先给社区发消息</string>
     <string name="outbound_api_url_template_help">支持 {token}；如果无法访问 api.telegram.org，请使用中继 URL</string>
-    <string name="api_source_preset">来源预设</string>
+    <string name="api_source_import_readings">导入读数</string>
+    <string name="api_source_preset">预设</string>
     <string name="api_source_preset_sheet_title">选择来源预设</string>
     <string name="api_source_preset_custom_json">自定义 JSON 端点</string>
-    <string name="api_source_preset_custom_json_desc">轮询返回标准化血糖 JSON 架构的 URL。</string>
+    <string name="api_source_preset_custom_json_desc">轮询返回标准化血糖 JSON 架构的 URL</string>
     <string name="api_source_preset_telegram">Telegram 机器人更新</string>
-    <string name="api_source_preset_telegram_desc">轮询 Telegram 机器人更新并导入 JSON 或紧凑 GV 读数。</string>
+    <string name="api_source_preset_telegram_desc">轮询 Telegram 机器人更新并导入 JSON 或紧凑 GV 读数</string>
     <string name="api_source_preset_vk_direct">VK 私信历史</string>
-    <string name="api_source_preset_vk_direct_desc">轮询 VK 消息并导入紧凑 GV 读数。</string>
+    <string name="api_source_preset_vk_direct_desc">轮询 VK 消息并导入紧凑 GV 读数</string>
     <string name="api_source_vk_token">VK 令牌</string>
     <string name="api_source_vk_sender_id">发送者或 peer ID</string>
-    <string name="api_source_vk_note">使用紧凑 VK 消息。超过 24 小时的消息可能消失。</string>
+    <string name="api_source_vk_note">使用紧凑 VK 消息。超过 24 小时的消息可能消失</string>
     <string name="api_source_telegram_token">Telegram 机器人令牌</string>
     <string name="api_source_telegram_chat_ids">允许的聊天 ID</string>
-    <string name="api_source_telegram_note">Telegram 最多保留机器人更新 24 小时。输入一个或多个允许导入机器人消息的聊天 ID/用户名。</string>
+    <string name="api_source_telegram_note">Telegram 最多保留机器人更新 24 小时。输入一个或多个允许导入机器人消息的聊天 ID/用户名</string>
     <string name="status_waiting_for_data">已连接，正在等待数据…</string>
     <string name="status_sensor_not_found">附近未找到传感器</string>
     <string name="status_auth_failed">认证失败</string>
@@ -2593,8 +2592,8 @@
     <string name="sms_alarm_types_desc">只有选中的警报可以发送短信。</string>
     <string name="sms_critical_title">危险数值</string>
     <string name="sms_critical_desc">血糖超出这些限值时发送。</string>
-    <string name="sms_critical_low">危险低值（%1$s）</string>
-    <string name="sms_critical_high">危险高值（%1$s）</string>
+    <string name="sms_critical_low">危险低值</string>
+    <string name="sms_critical_high">危险高值</string>
     <string name="sms_critical_grace">缓冲时间（分钟）</string>
     <string name="sms_critical_ignores_ack">关闭警报后仍然发送</string>
     <string name="sms_critical_ignores_ack_desc">关闭警报并不等于已经处理低血糖。</string>

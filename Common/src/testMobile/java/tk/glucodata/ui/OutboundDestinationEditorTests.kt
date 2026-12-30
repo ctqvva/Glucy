@@ -15,6 +15,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.navigation.compose.rememberNavController
 import java.io.File
 import org.junit.Assert.*
 import org.junit.Rule
@@ -32,6 +33,21 @@ import tk.glucodata.ui.theme.AppTypography
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class OutboundDestinationEditorTests {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun apiSourcePresetOpensThePickerAndUrlRemainsEditable() {
+        compose.setContent {
+            MaterialTheme(colorScheme = darkColorScheme(), typography = AppTypography) {
+                Box(Modifier.width(360.dp).height(720.dp).testTag("panel")) {
+                    ApiSourceSettingsScreen(rememberNavController())
+                }
+            }
+        }
+        compose.onNodeWithText("Source URL").assert(hasSetTextAction())
+        val preset = compose.onNodeWithText("Preset").assertHasClickAction().assert(!hasSetTextAction())
+        capture("api-source")
+        preset.performClick()
+        compose.onNodeWithText("Choose source preset").assertIsDisplayed()
+    }
 
     @Test fun telegramSeparatesChoicesFromEditableValues() {
         var destination by mutableStateOf(OutboundApiSettings.createDestination(OutboundApiSettings.PRESET_TELEGRAM_BOT))
@@ -62,6 +78,11 @@ class OutboundDestinationEditorTests {
         compose.runOnIdle { assertEquals(endpoint, destination.url) }
         url.performTextReplacement("https://example.org/api")
         compose.runOnIdle { assertEquals("https://example.org/api", destination.url) }
+        compose.runOnIdle {
+            destination = destination.copy(triggerMode = OutboundApiSettings.TRIGGER_AT_OR_BELOW)
+        }
+        val unit = if (Applic.unit == 1) "mmol/L" else "mg/dL"
+        trigger.assert(!hasText(unit, substring = true)).assert(hasContentDescription(unit, substring = true))
         trigger.performClick()
         compose.onAllNodes(isSelectable()).assertCountEquals(4)
     }
@@ -86,7 +107,16 @@ class OutboundDestinationEditorTests {
             }
             val choices = compose.onAllNodes(isSelectable()).assertCountEquals(4)
             choices[0].assertIsSelected()
+            val unit = if (mmol) "mmol/L" else "mg/dL"
+            for (suffix in listOf("mmol/L", "mg/dL")) {
+                compose.onAllNodes(hasText(suffix, substring = true), useUnmergedTree = true).assertCountEquals(0)
+            }
+            choices[1].assert(hasContentDescription(unit, substring = true))
+            choices[2].assert(hasContentDescription(unit, substring = true))
+            choices[3].assert(hasContentDescription(unit, substring = true))
             val fields = compose.onAllNodes(hasSetTextAction()).assertCountEquals(2)
+            fields[0].assert(hasContentDescription("Low, $unit"))
+            fields[1].assert(hasContentDescription("High, $unit"))
             val low = fields[0].fetchSemanticsNode().boundsInRoot
             val high = fields[1].fetchSemanticsNode().boundsInRoot
             if (mmol) assertTrue(high.left >= low.right + 20) else assertTrue(high.top >= low.bottom + 20)

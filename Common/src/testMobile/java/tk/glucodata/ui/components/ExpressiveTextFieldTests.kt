@@ -146,7 +146,7 @@ class ExpressiveTextFieldTests {
                 }
             }
         }
-        compose.onNodeWithText("mmol/L").assertIsDisplayed()
+        compose.onNodeWithText("mmol/L", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithContentDescription("Glucose (mmol/L)").performTextReplacement("5,4")
         compose.runOnIdle {
             assertEquals("5,4", draft.text)
@@ -154,7 +154,7 @@ class ExpressiveTextFieldTests {
             mmol = false
             draft = TextFieldValue("")
         }
-        compose.onNodeWithText("mg/dL").assertIsDisplayed()
+        compose.onNodeWithText("mg/dL", useUnmergedTree = true).assertDoesNotExist()
         val field = compose.onNodeWithContentDescription("Glucose (mg/dL)")
         field.performTextReplacement("108")
         field.performTextReplacement("1.2")

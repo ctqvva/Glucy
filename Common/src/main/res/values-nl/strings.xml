@@ -1053,7 +1053,7 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
 
     <!-- Auto-added formatted strings -->
     <string name="background_opacity_label">Achtergronddekking</string>
-    <string name="calibrate_sensor_desc">Enter a blood glucose value in %1$s to calibrate the sensor.</string>
+    <string name="calibrate_sensor_desc">Voer de waarde van de vingerprik in</string>
     <string name="calibrate_sensor_timing_note">Kalibreer liever niet binnen 2 uur na maaltijden of insuline.</string>
     <string name="calibration_with_mode">Kalibratie (%1$s)</string>
     <string name="calibration_model_table_action">Kalibratiegegevens openen</string>
@@ -1424,7 +1424,6 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="test_alert">Testwaarschuwing</string>
     <string name="text_alignment">Uitlijning van tekst</string>
     <string name="this_action_can_be_undone">Deze actie kan ongedaan worden gemaakt.</string>
-    <string name="threshold_mgdl">Drempel (mg/dl)</string>
     <string name="typography">Typografie</string>
     <string name="unable_to_open_destination_file">Kan doelbestand niet openen</string>
     <string name="unable_to_open_source_file">Kan het bronbestand niet openen</string>
@@ -1633,7 +1632,7 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="mq_account_session_valid">Sessie geldig</string>
     <string name="mq_account_session_invalid">Sessie ongeldig</string>
     <string name="mq_manual_calibration_title">Handmatige kalibratie</string>
-    <string name="mq_manual_calibration_desc">Lokaal in Glucy. Voer een vingerprik-glucosewaarde in in %1$s. Vereist een recent live MQ-pakket.</string>
+    <string name="mq_manual_calibration_desc">De kalibratie geldt alleen in Glucy. Voer de waarde van de vingerprik in. Een recente livemeting van MQ is vereist</string>
     <string name="mq_follower_title">Glutec-volger</string>
     <string name="mq_follower_desc">Volg een ander Glutec-account via de cloud van de leverancier. Bij inschakelen wordt in Glucy een alleen-lezen volgsensor aangemaakt.</string>
     <string name="mq_follower_account_label">Te volgen account</string>
@@ -2087,9 +2086,9 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="outbound_api_min_interval_desc">Gebruik 0 voor geen minimuminterval</string>
     <string name="outbound_api_trigger">Wanneer verzenden</string>
     <string name="outbound_api_trigger_summary_always">Elke glucosewaarde</string>
-    <string name="outbound_api_trigger_summary_low">Op of onder %1$s %2$s</string>
-    <string name="outbound_api_trigger_summary_high">Op of boven %1$s %2$s</string>
-    <string name="outbound_api_trigger_summary_range">≤ %1$s of ≥ %2$s %3$s</string>
+    <string name="outbound_api_trigger_summary_low">Op of onder %1$s</string>
+    <string name="outbound_api_trigger_summary_high">Op of boven %1$s</string>
+    <string name="outbound_api_trigger_summary_range">≤ %1$s of ≥ %2$s</string>
     <string name="outbound_api_bubble_title">Telegramballon</string>
     <string name="outbound_api_bubble_refresh_title">Ter plekke verversen</string>
     <string name="outbound_api_bubble_refresh_desc">Bewerk binnen het verversingsvenster dezelfde ballon in plaats van een nieuwe te plaatsen</string>
@@ -2122,7 +2121,7 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="api_source_format_json">Glucose-JSON</string>
     <string name="api_source_format_gluco_watch">VK compacte tekst</string>
     <string name="api_source_poll_seconds">Pollinginterval (seconden)</string>
-    <string name="api_source_poll_seconds_desc">Minimaal 30 seconden.</string>
+    <string name="api_source_poll_seconds_desc">Minimaal 30 seconden</string>
     <string name="api_source_status_idle">API-bron inactief</string>
     <string name="api_source_status_following">API-bron volgen</string>
     <string name="api_source_status_syncing">API-bron vernieuwen</string>
@@ -2135,24 +2134,24 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="outbound_api_preset_telegram_desc">Stuurt tekst via Telegram Bot API. De URL kan naar een relay wijzen</string>
     <string name="outbound_api_preset_gluco_watch_vk_desc">Stuurt compacte GV-tekst via VK-communityberichten</string>
     <string name="outbound_api_preset_vk_desc">Stuurt leesbare glucosetekst via VK-communityberichten</string>
-    <string name="outbound_api_change_preset">Wijzigen</string>
     <string name="outbound_api_telegram_recipient_help">Gebruik een numerieke chat-ID of @kanaalnaam. Een persoon moet eerst de bot starten</string>
     <string name="outbound_api_vk_recipient_help">Gebruik numerieke VK-gebruiker- of peer-ID’s. Elke ontvanger moet eerst de community berichten</string>
     <string name="outbound_api_url_template_help">Ondersteunt {token}; gebruik een relay-URL als api.telegram.org onbereikbaar is</string>
-    <string name="api_source_preset">Bronpreset</string>
+    <string name="api_source_import_readings">Metingen importeren</string>
+    <string name="api_source_preset">Voorinstelling</string>
     <string name="api_source_preset_sheet_title">Kies bronpreset</string>
     <string name="api_source_preset_custom_json">Aangepast JSON-endpoint</string>
-    <string name="api_source_preset_custom_json_desc">Pollt een URL die het genormaliseerde glucose-JSON-schema teruggeeft.</string>
+    <string name="api_source_preset_custom_json_desc">Pollt een URL die het genormaliseerde glucose-JSON-schema teruggeeft</string>
     <string name="api_source_preset_telegram">Telegram-botupdates</string>
-    <string name="api_source_preset_telegram_desc">Pollt Telegram-botupdates en importeert JSON- of compacte GV-metingen.</string>
+    <string name="api_source_preset_telegram_desc">Pollt Telegram-botupdates en importeert JSON- of compacte GV-metingen</string>
     <string name="api_source_preset_vk_direct">VK-directe berichtgeschiedenis</string>
-    <string name="api_source_preset_vk_direct_desc">Pollt VK-berichten en importeert compacte GV-metingen.</string>
+    <string name="api_source_preset_vk_direct_desc">Pollt VK-berichten en importeert compacte GV-metingen</string>
     <string name="api_source_vk_token">VK-token</string>
     <string name="api_source_vk_sender_id">Afzender- of peer-ID</string>
-    <string name="api_source_vk_note">Gebruikt compacte VK-berichten. Berichten ouder dan 24 uur kunnen verdwijnen.</string>
+    <string name="api_source_vk_note">Gebruikt compacte VK-berichten. Berichten ouder dan 24 uur kunnen verdwijnen</string>
     <string name="api_source_telegram_token">Telegram-bottoken</string>
     <string name="api_source_telegram_chat_ids">Toegestane chat-ID’s</string>
-    <string name="api_source_telegram_note">Telegram bewaart botupdates tot 24 uur. Voer een of meer chat-ID’s of gebruikersnamen in waarvan botberichten mogen worden geïmporteerd.</string>
+    <string name="api_source_telegram_note">Telegram bewaart botupdates tot 24 uur. Voer een of meer chat-ID’s of gebruikersnamen in waarvan botberichten mogen worden geïmporteerd</string>
     <string name="status_waiting_for_data">Verbonden, wachten op gegevens…</string>
     <string name="status_sensor_not_found">Sensor niet in de buurt gevonden</string>
     <string name="status_auth_failed">Authenticatie mislukt</string>
@@ -2621,8 +2620,8 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="sms_alarm_types_desc">Alleen de geselecteerde alarmen kunnen een sms sturen.</string>
     <string name="sms_critical_title">Kritieke waarden</string>
     <string name="sms_critical_desc">Sturen als de glucose deze grenzen passeert.</string>
-    <string name="sms_critical_low">Kritiek laag (%1$s)</string>
-    <string name="sms_critical_high">Kritiek hoog (%1$s)</string>
+    <string name="sms_critical_low">Kritiek laag</string>
+    <string name="sms_critical_high">Kritiek hoog</string>
     <string name="sms_critical_grace">Respijttijd (min)</string>
     <string name="sms_critical_ignores_ack">Ook na bevestigen sturen</string>
     <string name="sms_critical_ignores_ack_desc">Een alarm bevestigen is niet hetzelfde als een hypo behandelen.</string>

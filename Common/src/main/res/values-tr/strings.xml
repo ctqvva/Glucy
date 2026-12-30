@@ -1038,7 +1038,7 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
 
     <!-- Auto-added formatted strings -->
     <string name="background_opacity_label">Arka plan opaklığı</string>
-    <string name="calibrate_sensor_desc">Enter a blood glucose value in %1$s to calibrate the sensor.</string>
+    <string name="calibrate_sensor_desc">Parmak ucundan ölçülen kan şekerini girin</string>
     <string name="calibrate_sensor_timing_note">Yemeklerden veya insülinden sonraki 2 saat içinde kalibrasyon yapmaktan kaçının.</string>
     <string name="calibration_with_mode">Kalibrasyon (%1$s)</string>
     <string name="calibration_model_table_action">Kalibrasyon verilerini aç</string>
@@ -1409,7 +1409,6 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="test_alert">Test uyarısı</string>
     <string name="text_alignment">Metin hizalaması</string>
     <string name="this_action_can_be_undone">Bu eylem geri alınabilir.</string>
-    <string name="threshold_mgdl">Eşik (mg/dL)</string>
     <string name="typography">Tipografi</string>
     <string name="unable_to_open_destination_file">Hedef dosya açılamıyor</string>
     <string name="unable_to_open_source_file">Kaynak dosya açılamıyor</string>
@@ -1618,7 +1617,7 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="mq_account_session_valid">Oturum gecerli</string>
     <string name="mq_account_session_invalid">Oturum gecersiz</string>
     <string name="mq_manual_calibration_title">Manuel kalibrasyon</string>
-    <string name="mq_manual_calibration_desc">Glucy icinde yereldir. %1$s cinsinden parmak ucu glikoz degeri girin. Yeni bir MQ canli paketi gerekir.</string>
+    <string name="mq_manual_calibration_desc">Kalibrasyon yalnızca Glucy içinde geçerlidir. Parmak ucundan ölçülen kan şekerini girin. Yakın zamanda alınmış canlı bir MQ ölçümü gerekir</string>
     <string name="mq_follower_title">Glutec takipçi</string>
     <string name="mq_follower_desc">Başka bir Glutec hesabını satıcı bulutu üzerinden takip edin. Açıldığında Glucy içinde salt okunur bir takipçi sensör oluşturulur.</string>
     <string name="mq_follower_account_label">Takip edilecek hesap</string>
@@ -2072,9 +2071,9 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="outbound_api_min_interval_desc">Minimum aralığı kaldırmak için 0 girin</string>
     <string name="outbound_api_trigger">Ne zaman gönderilsin?</string>
     <string name="outbound_api_trigger_summary_always">Her glikoz düzeyi</string>
-    <string name="outbound_api_trigger_summary_low">%1$s %2$s veya altında</string>
-    <string name="outbound_api_trigger_summary_high">%1$s %2$s veya üstünde</string>
-    <string name="outbound_api_trigger_summary_range">≤ %1$s veya ≥ %2$s %3$s</string>
+    <string name="outbound_api_trigger_summary_low">%1$s veya altında</string>
+    <string name="outbound_api_trigger_summary_high">%1$s veya üstünde</string>
+    <string name="outbound_api_trigger_summary_range">≤ %1$s veya ≥ %2$s</string>
     <string name="outbound_api_bubble_title">Telegram balonu</string>
     <string name="outbound_api_bubble_refresh_title">Yerinde yenile</string>
     <string name="outbound_api_bubble_refresh_desc">Yenileme penceresi içinde yeni mesaj göndermek yerine aynı balonu düzenle</string>
@@ -2107,7 +2106,7 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="api_source_format_json">Glikoz JSON</string>
     <string name="api_source_format_gluco_watch">VK kompakt metin</string>
     <string name="api_source_poll_seconds">Sorgu aralığı (saniye)</string>
-    <string name="api_source_poll_seconds_desc">En az 30 saniye.</string>
+    <string name="api_source_poll_seconds_desc">En az 30 saniye</string>
     <string name="api_source_status_idle">API kaynağı boşta</string>
     <string name="api_source_status_following">API kaynağı izleniyor</string>
     <string name="api_source_status_syncing">API kaynağı yenileniyor</string>
@@ -2120,24 +2119,24 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="outbound_api_preset_telegram_desc">Telegram Bot API ile metin gönderir. URL bir relay’e yönlenebilir</string>
     <string name="outbound_api_preset_gluco_watch_vk_desc">VK topluluk mesajlarıyla kompakt GV metni gönderir</string>
     <string name="outbound_api_preset_vk_desc">VK topluluk mesajlarıyla okunabilir glikoz metni gönderir</string>
-    <string name="outbound_api_change_preset">Değiştir</string>
     <string name="outbound_api_telegram_recipient_help">Sayısal chat ID veya @kanal_adı kullanın. Kişi önce botu başlatmalıdır</string>
     <string name="outbound_api_vk_recipient_help">Sayısal VK kullanıcı veya peer ID kullanın. Her alıcı önce topluluğa mesaj yazmalıdır</string>
     <string name="outbound_api_url_template_help">{token} desteklenir; api.telegram.org erişilemiyorsa relay URL kullanın</string>
-    <string name="api_source_preset">Kaynak ön ayarı</string>
+    <string name="api_source_import_readings">Ölçümleri içe aktar</string>
+    <string name="api_source_preset">Ön ayar</string>
     <string name="api_source_preset_sheet_title">Kaynak ön ayarını seç</string>
     <string name="api_source_preset_custom_json">Özel JSON endpoint</string>
-    <string name="api_source_preset_custom_json_desc">Normalleştirilmiş glikoz JSON şemasını döndüren bir URL’yi yoklar.</string>
+    <string name="api_source_preset_custom_json_desc">Normalleştirilmiş glikoz JSON şemasını döndüren bir URL’yi yoklar</string>
     <string name="api_source_preset_telegram">Telegram bot güncellemeleri</string>
-    <string name="api_source_preset_telegram_desc">Telegram bot güncellemelerini yoklar ve JSON ya da kompakt GV okumalarını içe aktarır.</string>
+    <string name="api_source_preset_telegram_desc">Telegram bot güncellemelerini yoklar ve JSON ya da kompakt GV okumalarını içe aktarır</string>
     <string name="api_source_preset_vk_direct">VK doğrudan mesaj geçmişi</string>
-    <string name="api_source_preset_vk_direct_desc">VK mesajlarını yoklar ve kompakt GV okumalarını içe aktarır.</string>
+    <string name="api_source_preset_vk_direct_desc">VK mesajlarını yoklar ve kompakt GV okumalarını içe aktarır</string>
     <string name="api_source_vk_token">VK token</string>
     <string name="api_source_vk_sender_id">Gönderen veya peer ID</string>
-    <string name="api_source_vk_note">Kompakt VK mesajları kullanır. 24 saatten eski mesajlar kaybolabilir.</string>
+    <string name="api_source_vk_note">Kompakt VK mesajları kullanır. 24 saatten eski mesajlar kaybolabilir</string>
     <string name="api_source_telegram_token">Telegram bot tokenı</string>
     <string name="api_source_telegram_chat_ids">İzin verilen sohbet kimlikleri</string>
-    <string name="api_source_telegram_note">Telegram bot güncellemelerini 24 saate kadar saklar. Bot mesajları içe aktarılabilecek bir veya daha fazla sohbet kimliği/kullanıcı adı girin.</string>
+    <string name="api_source_telegram_note">Telegram bot güncellemelerini 24 saate kadar saklar. Bot mesajları içe aktarılabilecek bir veya daha fazla sohbet kimliği/kullanıcı adı girin</string>
     <string name="status_waiting_for_data">Bağlandı, veri bekleniyor…</string>
     <string name="status_sensor_not_found">Sensör yakında bulunamadı</string>
     <string name="status_auth_failed">Kimlik doğrulama başarısız</string>
@@ -2606,8 +2605,8 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="sms_alarm_types_desc">Yalnızca seçili uyarılar SMS gönderebilir.</string>
     <string name="sms_critical_title">Kritik değerler</string>
     <string name="sms_critical_desc">Glukoz bu sınırları geçtiğinde gönder.</string>
-    <string name="sms_critical_low">Kritik düşük (%1$s)</string>
-    <string name="sms_critical_high">Kritik yüksek (%1$s)</string>
+    <string name="sms_critical_low">Kritik düşük</string>
+    <string name="sms_critical_high">Kritik yüksek</string>
     <string name="sms_critical_grace">Tolerans süresi (dk)</string>
     <string name="sms_critical_ignores_ack">Kapatıldıktan sonra da gönder</string>
     <string name="sms_critical_ignores_ack_desc">Alarmı kapatmak, hipoyu tedavi etmekle aynı şey değildir.</string>

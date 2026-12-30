@@ -192,22 +192,24 @@ internal fun ColumnScope.LumiflexFollowerEditor(
         modifier = Modifier.fillMaxWidth().testTag("follower-name"),
         label = { Text(stringResource(R.string.lumiflex_nickname_optional)) },
         singleLine = true, enabled = !state.blocked)
-    SettingsSubsectionTitle(stringResource(R.string.lumiflex_follower_alerts))
-    Surface(Modifier.fillMaxWidth(), shape = cardShape(CardPosition.SINGLE, radius = 16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.padding(vertical = 4.dp)) {
-            ToggleRow(stringResource(R.string.lumiflex_regular_reminders), null, row.normalPushState == 1,
-                { actions.editChanged(row.copy(normalPushState = if (it) 1 else 0)) }, enabled = !state.blocked)
-            ControlDivider()
-            ToggleRow(stringResource(R.string.lumiflex_urgent_low), null, row.emergePushState == 1,
-                { actions.editChanged(row.copy(emergePushState = if (it) 1 else 0)) }, enabled = !state.blocked)
-            ControlDivider()
-            ToggleRow(stringResource(R.string.lumiflex_extreme_high), null, row.extremeHighPushState == 1,
-                { actions.editChanged(row.copy(extremeHighPushState = if (it) 1 else 0)) }, enabled = !state.blocked)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SettingsSubsectionTitle(stringResource(R.string.lumiflex_follower_alerts))
+        Surface(Modifier.fillMaxWidth(), shape = cardShape(CardPosition.SINGLE, radius = 16.dp),
+            color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.padding(vertical = 4.dp)) {
+                ToggleRow(stringResource(R.string.lumiflex_regular_reminders), null, row.normalPushState == 1,
+                    { actions.editChanged(row.copy(normalPushState = if (it) 1 else 0)) }, enabled = !state.blocked)
+                ControlDivider()
+                ToggleRow(stringResource(R.string.lumiflex_urgent_low), null, row.emergePushState == 1,
+                    { actions.editChanged(row.copy(emergePushState = if (it) 1 else 0)) }, enabled = !state.blocked)
+                ControlDivider()
+                ToggleRow(stringResource(R.string.lumiflex_extreme_high), null, row.extremeHighPushState == 1,
+                    { actions.editChanged(row.copy(extremeHighPushState = if (it) 1 else 0)) }, enabled = !state.blocked)
+            }
         }
     }
     Surface(Modifier.fillMaxWidth(), shape = cardShape(CardPosition.SINGLE, radius = 16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer) {
+        color = MaterialTheme.colorScheme.surface) {
         ToggleRow(stringResource(R.string.lumiflex_switch_display), null, row.hideState == 1,
             { actions.editChanged(row.copy(hideState = if (it) 1 else 0)) }, enabled = !state.blocked)
     }

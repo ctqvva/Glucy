@@ -3,6 +3,7 @@
 package tk.glucodata.ui
 
 import tk.glucodata.ui.components.ExpressiveTextField
+import tk.glucodata.ui.components.GlucoseFieldLabel
 import androidx.compose.material3.FilterChipDefaults
 import tk.glucodata.ui.components.IconButtonTooltip
 import androidx.compose.material3.IconButtonDefaults
@@ -664,7 +665,7 @@ private fun GlucoseThresholdField(labelRes: Int, mgdl: Int, onChange: (Int) -> U
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
         singleLine = true,
-        label = { Text(stringResource(labelRes, thresholdUnitLabel())) },
+        label = { GlucoseFieldLabel(stringResource(labelRes)) },
         keyboardOptions = KeyboardOptions(
             keyboardType = KeyboardType.Decimal,
             imeAction = ImeAction.Next

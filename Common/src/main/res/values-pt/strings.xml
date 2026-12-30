@@ -1012,7 +1012,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
 
     <!-- Auto-added formatted strings -->
     <string name="background_opacity_label">Opacidade de fundo</string>
-    <string name="calibrate_sensor_desc">Enter a blood glucose value in %1$s to calibrate the sensor.</string>
+    <string name="calibrate_sensor_desc">Introduza a glicemia capilar</string>
     <string name="calibrate_sensor_timing_note">Evite calibrar nas 2 horas após refeições ou insulina.</string>
     <string name="calibration_with_mode">Calibração (%1$s)</string>
     <string name="calibration_model_table_action">Abrir dados de calibração</string>
@@ -1383,7 +1383,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="test_alert">Alerta de teste</string>
     <string name="text_alignment">Alinhamento de texto</string>
     <string name="this_action_can_be_undone">Esta ação pode ser desfeita.</string>
-    <string name="threshold_mgdl">Limiar (mg/dL)</string>
     <string name="typography">Tipografia</string>
     <string name="unable_to_open_destination_file">Não foi possível abrir o arquivo de destino</string>
     <string name="unable_to_open_source_file">Não foi possível abrir o arquivo fonte</string>
@@ -1592,7 +1591,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="mq_account_session_valid">Sessao valida</string>
     <string name="mq_account_session_invalid">Sessao invalida</string>
     <string name="mq_manual_calibration_title">Calibração manual</string>
-    <string name="mq_manual_calibration_desc">Local ao Glucy. Introduza um valor de glicose por picada no dedo em %1$s. Requer um pacote MQ recente.</string>
+    <string name="mq_manual_calibration_desc">A calibração aplica-se apenas ao Glucy. Introduza a glicemia capilar. É necessária uma leitura recente do MQ em tempo real</string>
     <string name="mq_follower_title">Seguidor Glutec</string>
     <string name="mq_follower_desc">Siga outra conta Glutec através da nuvem do fornecedor. Ao ativar, o Glucy cria um sensor seguidor apenas de leitura.</string>
     <string name="mq_follower_account_label">Conta a seguir</string>
@@ -2046,9 +2045,9 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="outbound_api_min_interval_desc">Introduza 0 para não definir um intervalo mínimo</string>
     <string name="outbound_api_trigger">Quando enviar</string>
     <string name="outbound_api_trigger_summary_always">Qualquer nível de glicose</string>
-    <string name="outbound_api_trigger_summary_low">Em %1$s %2$s ou abaixo</string>
-    <string name="outbound_api_trigger_summary_high">Em %1$s %2$s ou acima</string>
-    <string name="outbound_api_trigger_summary_range">≤ %1$s ou ≥ %2$s %3$s</string>
+    <string name="outbound_api_trigger_summary_low">Em %1$s ou abaixo</string>
+    <string name="outbound_api_trigger_summary_high">Em %1$s ou acima</string>
+    <string name="outbound_api_trigger_summary_range">≤ %1$s ou ≥ %2$s</string>
     <string name="outbound_api_bubble_title">Bolha do Telegram</string>
     <string name="outbound_api_bubble_refresh_title">Atualizar no mesmo lugar</string>
     <string name="outbound_api_bubble_refresh_desc">Dentro da janela de atualização, edita a mesma bolha em vez de publicar uma nova</string>
@@ -2081,7 +2080,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="api_source_format_json">JSON de glicose</string>
     <string name="api_source_format_gluco_watch">Texto compacto VK</string>
     <string name="api_source_poll_seconds">Intervalo de consulta (segundos)</string>
-    <string name="api_source_poll_seconds_desc">Mínimo de 30 segundos.</string>
+    <string name="api_source_poll_seconds_desc">Mínimo de 30 segundos</string>
     <string name="api_source_status_idle">Fonte API ociosa</string>
     <string name="api_source_status_following">Seguindo fonte API</string>
     <string name="api_source_status_syncing">Atualizando fonte API</string>
@@ -2094,24 +2093,24 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="outbound_api_preset_telegram_desc">Envia texto pela Telegram Bot API. O URL pode apontar para um relay</string>
     <string name="outbound_api_preset_gluco_watch_vk_desc">Envia texto GV compacto por mensagens de comunidade VK</string>
     <string name="outbound_api_preset_vk_desc">Envia texto legível de glicose por mensagens de comunidade VK</string>
-    <string name="outbound_api_change_preset">Alterar</string>
     <string name="outbound_api_telegram_recipient_help">Use um chat ID numérico ou @nome_do_canal. A pessoa deve iniciar o bot primeiro</string>
     <string name="outbound_api_vk_recipient_help">Use IDs numéricos de usuário ou peer VK. Cada destinatário deve escrever primeiro à comunidade</string>
     <string name="outbound_api_url_template_help">Suporta {token}; use um URL relay se api.telegram.org estiver inacessível</string>
-    <string name="api_source_preset">Predefinição da fonte</string>
+    <string name="api_source_import_readings">Importar leituras</string>
+    <string name="api_source_preset">Predefinição</string>
     <string name="api_source_preset_sheet_title">Escolher predefinição da fonte</string>
     <string name="api_source_preset_custom_json">Endpoint JSON personalizado</string>
-    <string name="api_source_preset_custom_json_desc">Consulta um URL que retorna o esquema JSON de glicose normalizado.</string>
+    <string name="api_source_preset_custom_json_desc">Consulta um URL que retorna o esquema JSON de glicose normalizado</string>
     <string name="api_source_preset_telegram">Atualizações do bot Telegram</string>
-    <string name="api_source_preset_telegram_desc">Consulta atualizações do bot Telegram e importa leituras JSON ou GV compactas.</string>
+    <string name="api_source_preset_telegram_desc">Consulta atualizações do bot Telegram e importa leituras JSON ou GV compactas</string>
     <string name="api_source_preset_vk_direct">Histórico de mensagens diretas VK</string>
-    <string name="api_source_preset_vk_direct_desc">Consulta mensagens VK e importa leituras GV compactas.</string>
+    <string name="api_source_preset_vk_direct_desc">Consulta mensagens VK e importa leituras GV compactas</string>
     <string name="api_source_vk_token">Token VK</string>
     <string name="api_source_vk_sender_id">ID do remetente ou peer</string>
-    <string name="api_source_vk_note">Usa mensagens VK compactas. Mensagens com mais de 24 horas podem desaparecer.</string>
+    <string name="api_source_vk_note">Usa mensagens VK compactas. Mensagens com mais de 24 horas podem desaparecer</string>
     <string name="api_source_telegram_token">Token do bot Telegram</string>
     <string name="api_source_telegram_chat_ids">IDs de chat permitidos</string>
-    <string name="api_source_telegram_note">O Telegram mantém atualizações do bot por até 24 horas. Introduza um ou mais IDs de chat/nomes de utilizador cujas mensagens do bot podem ser importadas.</string>
+    <string name="api_source_telegram_note">O Telegram mantém atualizações do bot por até 24 horas. Introduza um ou mais IDs de chat/nomes de utilizador cujas mensagens do bot podem ser importadas</string>
     <string name="status_waiting_for_data">Conectado, aguardando dados…</string>
     <string name="status_sensor_not_found">Sensor não encontrado nas proximidades</string>
     <string name="status_auth_failed">Falha na autenticação</string>
@@ -2580,8 +2579,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="sms_alarm_types_desc">Só os alertas selecionados podem enviar SMS.</string>
     <string name="sms_critical_title">Valores críticos</string>
     <string name="sms_critical_desc">Enviar quando a glicose passar estes limites.</string>
-    <string name="sms_critical_low">Crítico baixo (%1$s)</string>
-    <string name="sms_critical_high">Crítico alto (%1$s)</string>
+    <string name="sms_critical_low">Crítico baixo</string>
+    <string name="sms_critical_high">Crítico alto</string>
     <string name="sms_critical_grace">Período de tolerância (min)</string>
     <string name="sms_critical_ignores_ack">Enviar mesmo depois de dispensar</string>
     <string name="sms_critical_ignores_ack_desc">Dispensar um alarme não é o mesmo que tratar uma hipoglicemia.</string>
