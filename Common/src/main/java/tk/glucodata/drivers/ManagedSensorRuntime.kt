@@ -79,6 +79,7 @@ object ManagedSensorRuntime {
     @JvmStatic
     fun integratesUserCalibration(sensorId: String?, isRawMode: Boolean): Boolean {
         val resolved = SensorIdentity.resolveAppSensorId(sensorId) ?: sensorId ?: return false
+        if (!Applic.isWearable && tk.glucodata.CloneSensorRegistry.wearCloneIntegrated(resolved, isRawMode)) return true
         val key = "$resolved|$isRawMode"
         integratesUserCalibrationCache[key]?.let { return it }
         // No driver yet: don't cache — the answer can change once the sensor connects.

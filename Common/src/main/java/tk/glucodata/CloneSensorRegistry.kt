@@ -272,7 +272,36 @@ object CloneSensorRegistry {
             ?: CloneSensorKeyCodec.normalize(sensorId)
 
     @JvmStatic
-    fun markCloneSensor(sensorId: String?, transportCode: Int, connectionIdentity: String?): Boolean {
+    fun markCloneSensor(sensorId: String?, transportCode: Int, connectionIdentity: String?): Boolean =
+        markCloneSensor(sensorId, transportCode, connectionIdentity, null)
+
+    // Extend the existing read-only role value, not its storage key. Old
+    // values have no suffix and therefore confer no calibration ownership.
+    private fun roleConnection(value: String) = value.substringBefore('#')
+    private fun roleMask(value: String) = value.substringAfter('#', "0").toIntOrNull()?.takeIf { it in 0..3 } ?: 0
+
+    internal fun acceptWearCloneRole(sensorId: String, connection: String, mask: Int): Boolean {
+        if (mask !in 0..3 || !watchSourceIdentity.matches(connection) ||
+            SensorOwnershipRuntime.hasFreshLocalReadingProof(sensorId) ||
+            SensorBluetooth.mygatts().any { SensorIdentity.matches(it.SerialNumber, sensorId) && it.hasLocallyConnectedGatt() }) return false
+        return markCloneSensor(sensorId, CloneTransport.UNKNOWN.code, connection, mask)
+    }
+
+    internal fun wearCloneIntegrated(sensorId: String, raw: Boolean): Boolean {
+        val preferences = prefs() ?: return false
+        val encoded = preferences.getString(KEY_READ_ONLY_SOURCE, null) ?: return false
+        if ('#' !in encoded || !preferences.getBoolean(KEY_RECEPTION_ENABLED, true)) return false
+        val keys = candidateKeys(sensorId)
+        val matches = matcherFor(keys)
+        if (CloneSensorKeyCodec.decode(preferences.getString(KEY_SENSOR_IDS, null)).keys.none(matches)) return false
+        val role = CloneSensorConnectionCodec.decode(encoded).filterKeys(matches).values.singleOrNull() ?: return false
+        val owner = CloneSensorConnectionCodec.decode(preferences.getString(KEY_SENSOR_CONNECTIONS, null))
+            .filterKeys(matches).values.toSet()
+        return owner == setOf(roleConnection(role)) && watchSourceIdentity.matches(roleConnection(role)) &&
+            roleMask(role) and (if (raw) 2 else 1) != 0
+    }
+
+    private fun markCloneSensor(sensorId: String?, transportCode: Int, connectionIdentity: String?, integratedMask: Int?): Boolean {
         val key = registryKey(sensorId) ?: return false
         val aliases = candidateKeys(sensorId) + key
         val transport = CloneTransport.fromCode(transportCode)
@@ -282,8 +311,19 @@ object CloneSensorRegistry {
             // A sensor this phone took over still accepts what the sender
             // mirrors, but the sync must not flag it as Clone again: that would
             // pause the local connection the user just asked for.
-            if (isTakenOverLocked(preferences, aliases)) return true
+            if (isTakenOverLocked(preferences, aliases)) return integratedMask == null
             val current = CloneSensorKeyCodec.decode(preferences.getString(KEY_SENSOR_IDS, null))
+            val matches = matcherFor(aliases)
+            val priorRole = CloneSensorConnectionCodec.decode(preferences.getString(KEY_READ_ONLY_SOURCE, null))
+            val currentConnections = CloneSensorConnectionCodec.decode(preferences.getString(KEY_SENSOR_CONNECTIONS, null))
+            if (integratedMask != null) {
+                // Refuse to commandeer a provisioned local sensor or another
+                // source. Existing same-host followers may renew their policy.
+                if (current.keys.any(matches)) {
+                    if (currentConnections.filterKeys(matches).values.toSet() != setOf(connectionIdentity)) return false
+                } else if (priorRole.keys.any(matches) ||
+                    tk.glucodata.drivers.ManagedSensorIdentityRegistry.resolvePersistedFamily(sensorId) != null) return false
+            }
             val effectiveTransport = if (transport == CloneTransport.UNKNOWN) {
                 aliases.asSequence().mapNotNull(current::get).firstOrNull() ?: CloneTransport.UNKNOWN
             } else {
@@ -299,32 +339,30 @@ object CloneSensorRegistry {
             }
             val stableConnectionIdentity = connectionIdentity?.trim()?.takeIf { it.isNotEmpty() }
             if (stableConnectionIdentity != null) {
-                val currentConnections = CloneSensorConnectionCodec.decode(
-                    preferences.getString(KEY_SENSOR_CONNECTIONS, null)
-                )
                 val updatedConnections = currentConnections.filterKeys { it !in aliases } +
                     (key to stableConnectionIdentity)
                 if (updatedConnections != currentConnections) {
-                    editor.putString(
-                        KEY_SENSOR_CONNECTIONS,
-                        CloneSensorConnectionCodec.encode(updatedConnections),
-                    )
-                }
-                if (isReadOnlyConnection(stableConnectionIdentity)) {
-                    val stored = CloneSensorConnectionCodec.decode(
-                        preferences.getString(KEY_READ_ONLY_SOURCE, null),
-                    )
-                    val updatedReadOnly = stored + (key to stableConnectionIdentity)
-                    if (updatedReadOnly != stored) {
-                        editor.putString(KEY_READ_ONLY_SOURCE, CloneSensorConnectionCodec.encode(updatedReadOnly))
-                    }
+                    editor.putString(KEY_SENSOR_CONNECTIONS, CloneSensorConnectionCodec.encode(updatedConnections))
                 }
             }
+            val matchedRole = priorRole.filterKeys(matches).values.singleOrNull()
+            val roles = priorRole.filterKeys { !matches(it) }.toMutableMap()
+            if (stableConnectionIdentity != null && isReadOnlyConnection(stableConnectionIdentity)) {
+                val mask = integratedMask ?: matchedRole?.takeIf { roleConnection(it) == stableConnectionIdentity }?.let(::roleMask) ?: 0
+                roles[key] = if (mask == 0) stableConnectionIdentity else "$stableConnectionIdentity#$mask"
+            } else if (matchedRole != null) {
+                // Retain the original read-only tombstone, but never its mask.
+                roles[key] = roleConnection(matchedRole)
+            }
+            if (roles != priorRole) editor.putString(KEY_READ_ONLY_SOURCE, CloneSensorConnectionCodec.encode(roles))
             // Publish the Clone flag and its authorization together. The flag
             // cannot be visible in a persisted state without its read-only role.
-            editor.apply()
+            if (integratedMask != null) {
+                if (!editor.commit()) return false
+            } else editor.apply()
         }
         runCatching { SensorBluetooth.blockLocalCloneConnection(sensorId) }
+        if (integratedMask != null) CalibrationAccess.notifyExternalCalibrationPipelineChanged()
         return true
     }
 

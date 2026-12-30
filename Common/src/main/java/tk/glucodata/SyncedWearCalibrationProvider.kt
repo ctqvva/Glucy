@@ -339,7 +339,13 @@ object SyncedWearCalibrationProvider : CalibrationProvider {
             .map { it.sensorId }.distinct().toTypedArray()
     }
 
-    internal fun exportMirrorProfile(sensorId: String, selectedCompanion: String? = HistorySyncAccess.wearCloneCompanion()): String? {
+    internal fun exportMirrorProfile(sensorId: String, selectedCompanion: String? = HistorySyncAccess.wearCloneCompanion()): String? =
+        exportWearCloneLaneProfile(sensorId, 1, false, selectedCompanion, false)
+
+    @Synchronized
+    internal fun exportWearCloneLaneProfile(sensorId: String, nativeSource: Int, representationCapable: Boolean,
+        selectedCompanion: String? = HistorySyncAccess.wearCloneCompanion(), requireAgreement: Boolean = true,
+        runtimeIntegrates: (Boolean) -> Boolean = { raw -> tk.glucodata.drivers.ManagedSensorRuntime.integratesUserCalibration(sensorId, raw) }): String? {
         if (!SensorIdentity.isUsableSensorId(sensorId) || selectedCompanion == null) return null
         restoreLocked()
         val payload = selectPayload(payloads.values, sensorId, null) ?: return null
@@ -359,17 +365,22 @@ object SyncedWearCalibrationProvider : CalibrationProvider {
                         rows.optJSONObject(i)?.let { it.optBoolean("isEnabled", true) && it.optBoolean("isRawMode") == raw } == true
                     })
         }
-        // A Clone follower may have no managed BLE driver. Integrated or already
-        // corrected data cannot be identified as stock there from the manual
-        // profile, so refuse that source lane rather than applying a fit twice.
-        // An enabled integration option with no actual calibration is harmless.
+        var mask = 0
         for (raw in listOf(false, true)) {
-            if (!hasCalibration(raw)) continue
-            if (payload.valuesPrecalibrated || payload.overwriteSensorValues ||
-                integratedByDriver(payload, raw) ||
-                tk.glucodata.drivers.ManagedSensorRuntime.integratesUserCalibration(sensorId, raw)) return null
+            val hasPoints = hasCalibration(raw)
+            val source = integratedByDriver(payload, raw)
+            val actual = nativeSource == 1 && runtimeIntegrates(raw)
+            if (hasPoints && (payload.valuesPrecalibrated || payload.overwriteSensorValues)) return null
+            if ((hasPoints || representationCapable) && nativeSource == 1 && requireAgreement && actual != source) return null
+            if (source || actual) {
+                if (!representationCapable && hasPoints) return null
+                if (representationCapable) mask = mask or (if (raw) 2 else 1)
+            }
         }
-        return profile
+        // This is the source presentation policy for its stored lane, not a
+        // claim that every historical row was recomputed. The original source
+        // profile remains unchanged except for this negotiated optional field.
+        return if (mask == 0) profile else root.put("sourceIntegratedLanes", mask).toString()
     }
 
     private fun replaces(next: WearCalibrationPayload, old: WearCalibrationPayload): Boolean =

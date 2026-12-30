@@ -57,6 +57,58 @@ class MirrorCalibrationTransferTests {
     }
 
     @Test
+    fun integratedWearSourcePreservesNewerPersonalCalibrationForMeasuredRawLane() = runBlocking {
+        val registry = tk.glucodata.CloneSensorRegistry
+        val runtime = tk.glucodata.drivers.ManagedSensorRuntime
+        val prefs = Applic.app.getSharedPreferences("tk.glucodata_preferences", Context.MODE_PRIVATE)
+        val keys = listOf("clone_source_sensor_ids_v1", "clone_source_connection_labels_v1",
+            "clone_read_only_watch_source_v1", "clone_reception_enabled_v1")
+        fun reset() { prefs.edit().apply { keys.forEach { remove(it) } }.commit() }
+        reset()
+        val timestamp = System.currentTimeMillis() - 60_000
+        val source = "wear-source:WCS-123456789ab"
+        val other = "wear-source:WCS-abcdef12345"
+        val value = 110f
+        try {
+            CalibrationManager.setEnabledForMode(false, true, sensor)
+            CalibrationManager.setEnabledForMode(true, true, sensor)
+            assertTrue(CalibrationManager.addCalibration(timestamp, 110f, 115f, 147f, sensorId = sensor))
+            assertTrue(CalibrationManager.addCalibration(timestamp, 110f, 115f, 152f, sensorId = sensor, isRawMode = true))
+            fun scalar(raw: Boolean) = CalibrationManager.getCalibratedValue(value, timestamp + 1_000,
+                raw, sensorIdOverride = sensor)
+            val fittedAuto = scalar(false); val fittedRaw = scalar(true)
+            assertTrue(kotlin.math.abs(fittedAuto - value) > 0.1f)
+            assertTrue(kotlin.math.abs(fittedRaw - value) > 0.1f)
+            val exact = requireNotNull(CalibrationProfileAccess.exportWearCloneProfileForSensorAsJson(sensor))
+            val old = JSONObject(exact).apply {
+                put("createdAt", timestamp); put("revision", timestamp)
+                getJSONArray("calibrations").getJSONObject(0).put("userValue", 200.0)
+                put("sourceIntegratedLanes", 1)
+            }
+            assertFalse(CalibrationProfileAccess.applyWearCloneSourceProfile(old.toString(), sensor, "ordinary"))
+            assertTrue(CalibrationProfileAccess.applyWearCloneSourceProfile(old.toString(), sensor, source))
+            assertTrue(runtime.integratesUserCalibration(sensor, false))
+            assertFalse(runtime.integratesUserCalibration(sensor, true))
+            assertFalse(runtime.integratesUserCalibration("unrelated", false))
+            assertFalse(CalibrationProfileAccess.applyWearCloneSourceProfile(old.toString(), sensor, other))
+            assertEquals(value, scalar(false), 0.001f)
+            assertEquals(fittedRaw, scalar(true), 0.001f)
+            assertEquals(value, CalibrationManager.getCalibratedSeries(
+                listOf(CalibrationManager.CalibrationSample(value, timestamp + 1_000)),
+                false, sensorIdOverride = sensor).single(), 0.001f)
+            assertEquals(exact, CalibrationProfileAccess.exportWearCloneProfileForSensorAsJson(sensor))
+            old.remove("sourceIntegratedLanes")
+            assertTrue(CalibrationProfileAccess.applyWearCloneSourceProfile(old.toString(), sensor, source))
+            assertFalse(runtime.integratesUserCalibration(sensor, false))
+            assertEquals(fittedAuto, scalar(false), 0.001f)
+            old.put("sourceIntegratedLanes", 1)
+            assertTrue(CalibrationProfileAccess.applyWearCloneSourceProfile(old.toString(), sensor, source))
+            registry.markCloneSensor(sensor, tk.glucodata.CloneTransport.UNKNOWN.code, other)
+            assertFalse(runtime.integratesUserCalibration(sensor, false))
+        } finally { reset() }
+    }
+
+    @Test
     fun roomOnlyManualPointsAreDiscoverableThroughTheNativeBridge() = runBlocking {
         CalibrationManager.addCalibration(1_000L, 6f, 5f, 7f, sensorId = sensor)
         CalibrationManager.addCalibration(2_000L, 8f, 7f, 9f, sensorId = sensor, isRawMode = true)

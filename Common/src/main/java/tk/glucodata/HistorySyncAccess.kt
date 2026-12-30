@@ -71,9 +71,13 @@ object HistorySyncAccess {
     /** Native publication requires exact matching source provenance. Importing
      * paired-phone samples is never a local BLE receipt or an ownership claim. */
     @JvmStatic
-    fun maySendWearCloneLane(serial: String?, sampleSec: Long, nativeSource: Int): Boolean {
+    fun maySendWearCloneLane(serial: String?, sampleSec: Long, nativeSource: Int): Boolean =
+        wearCloneLaneProfile(serial, sampleSec, nativeSource, false) != null
+
+    @JvmStatic
+    fun wearCloneLaneProfile(serial: String?, sampleSec: Long, nativeSource: Int, representationCapable: Boolean): String? {
         if (!Applic.isWearable || serial.isNullOrBlank() ||
-            !SensorIdentity.isUsableSensorId(serial) || sampleSec <= 0L) return false
+            !SensorIdentity.isUsableSensorId(serial) || sampleSec <= 0L) return null
         return runCatching {
             val proof = when (nativeSource) {
                 1 -> SensorOwnershipRuntime.freshLocalReadingSample(serial)
@@ -81,15 +85,10 @@ object HistorySyncAccess {
                     cloneRelayReceipts.sample(cloneRelayKey(serial), wearCloneCompanion()) else null
                 else -> null
             }
-            WearCloneLanePolicy.allows(
-                clone = CloneSensorRegistry.isCloneSensor(serial),
-                proofMs = proof,
-                nativeSampleSec = sampleSec,
-                nowMs = System.currentTimeMillis(),
-                maxAgeMs = Notify.glucosetimeout,
-                profileReady = CalibrationProfileAccess.exportProfileForSensorAsJson(serial) != null,
-            )
-        }.getOrDefault(false)
+            if (!WearCloneLanePolicy.allows(CloneSensorRegistry.isCloneSensor(serial), proof,
+                    sampleSec, System.currentTimeMillis(), Notify.glucosetimeout, profileReady = true)) null
+            else SyncedWearCalibrationProvider.exportWearCloneLaneProfile(serial, nativeSource, representationCapable)
+        }.getOrNull()
     }
 
     /** Native sender refreshes source presentation metadata before copying info.dat. */

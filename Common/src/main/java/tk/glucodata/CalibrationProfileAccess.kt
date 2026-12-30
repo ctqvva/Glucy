@@ -65,4 +65,27 @@ object CalibrationProfileAccess {
             .onFailure { Log.stack(TAG, "importMirrorProfileFromJson failed for sensor=$overrideSensorId", it) }
             .getOrNull() ?: false
     }
+
+    /** Called only by native's authenticated read-only source path. Ordinary
+     * Clone revision and manual calibration arbitration stay exactly as before. */
+    @JvmStatic
+    fun applyWearCloneSourceProfile(profileJson: String?, nativeId: String?, authenticatedConnectionIdentity: String?): Boolean {
+        if (Applic.isWearable || profileJson.isNullOrBlank() || nativeId.isNullOrBlank() ||
+            authenticatedConnectionIdentity.isNullOrBlank()) return false
+        return runCatching {
+            val root = org.json.JSONObject(profileJson)
+            val source = root.optString("sensorId")
+            if (!SensorIdentity.isUsableSensorId(source) ||
+                (!SensorIdentity.sharesCalibrations(source, nativeId) &&
+                    SensorIdentity.resolveNativeHistorySensorNames(source).none { it.equals(nativeId, ignoreCase = true) }) ||
+                root.optInt("version") != 2 || root.optJSONArray("calibrations") == null) return false
+            val mask = if (root.has("sourceIntegratedLanes")) root.optInt("sourceIntegratedLanes", -1) else 0
+            if (mask !in 0..3 || mask != 0 && root.optBoolean("overwriteSensorValues")) return false
+            if (!CloneSensorRegistry.acceptWearCloneRole(nativeId, authenticatedConnectionIdentity, mask)) return false
+            val hadMarker = root.has("sourceIntegratedLanes")
+            root.remove("sourceIntegratedLanes")
+            importMirrorProfileFromJson(if (hadMarker) root.toString() else profileJson, nativeId)
+        }.getOrDefault(false)
+    }
+
 }

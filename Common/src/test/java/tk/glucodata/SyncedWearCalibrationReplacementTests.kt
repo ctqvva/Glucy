@@ -324,6 +324,26 @@ class SyncedWearCalibrationReplacementTests {
     }
 
     @Test
+    fun negotiatedSourceMarkerRetainsManualProfileAndRefusesLegacyIntegratedLane() {
+        val json = profile(serial, 100)
+        val p = payload(serial, 500, 100.0, 120.0, 1.0).copy(
+            mirrorProfileJson = json, autoIntegratedByDriver = true,
+            raw = WearCalibrationMode(doubleArrayOf(100.0, 115.0, 1.0)))
+        assertTrue(updateExact(p))
+        fun export(source: Int, capable: Boolean, agrees: Boolean = true) =
+            watch.exportWearCloneLaneProfile(serial, source, capable, phoneA, runtimeIntegrates = { !it && agrees })
+        assertNull(export(1, false))
+        assertNull(export(1, true, false))
+        for (encoded in listOf(export(1, true), export(2, true, false))) {
+            val root = org.json.JSONObject(requireNotNull(encoded))
+            assertEquals(1, root.remove("sourceIntegratedLanes"))
+            assertEquals(org.json.JSONObject(json).toString(), root.toString())
+        }
+        updateExact(p.copy(revision = 501, autoIntegratedByDriver = false))
+        assertEquals(json, export(1, true, false))
+    }
+
+    @Test
     fun exactProfileCannotFollowAChangedOrUnknownCompanion() {
         val firstJson = profile(serial, 100)
         val first = payload(serial, 500, 100.0, 120.0, 1.0).copy(mirrorProfileJson = firstJson)
