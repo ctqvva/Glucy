@@ -5127,6 +5127,16 @@ class AiDexBleManager(
             Log.w(TAG, "Original history minute $repairTime is outside sensor range $rawStart/$briefStart..$newest")
             algorithmRuntime.sourceHistoryUnavailable(repairTime)
         }
+        // Pick up any Direct handoff cursors persisted after this callback was constructed
+        // (e.g., an Auto standby callback that started at 0 before Direct transfer wrote prefs).
+        val storedRawNext = readIntPref("historyRawNextIndex", 0)
+        val storedBriefNext = readIntPref("historyBriefNextIndex", 0)
+        if (storedRawNext > historyRawNextIndex) {
+            historyRawNextIndex = storedRawNext
+        }
+        if (storedBriefNext > historyBriefNextIndex) {
+            historyBriefNextIndex = storedBriefNext
+        }
         val downloadPlan = AiDexHistoryPolicy.planInitialDownload(
             briefStart = briefStart,
             rawStart = rawStart,
