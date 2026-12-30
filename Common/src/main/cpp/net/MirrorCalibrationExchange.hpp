@@ -9,6 +9,27 @@
 inline constexpr uint32_t mirrorCalibrationMaximumBytes = 256U * 1024U;
 inline constexpr std::string_view mirrorCalibrationPrefix = "mirror/calibration/";
 inline constexpr std::string_view mirrorCalibrationSuffix = ".json";
+inline constexpr std::string_view wearClonePresentationCapabilityPath =
+    "mirror/wear-source/calibration-presentation-v1";
+inline constexpr std::string_view wearClonePresentationOfferPrefix =
+    "mirror/wear-source/profile-v1/";
+
+inline bool isWearClonePresentationOfferPath(std::string_view path) {
+    return path.starts_with(wearClonePresentationOfferPrefix);
+}
+
+inline std::string_view wearClonePresentationOfferSerial(std::string_view path) {
+    if (!isWearClonePresentationOfferPath(path) ||
+        !path.ends_with(mirrorCalibrationSuffix) ||
+        path.size() <= wearClonePresentationOfferPrefix.size() + mirrorCalibrationSuffix.size())
+        return {};
+    const auto id = path.substr(wearClonePresentationOfferPrefix.size(),
+        path.size() - wearClonePresentationOfferPrefix.size() - mirrorCalibrationSuffix.size());
+    if (id == "." || id == ".." ||
+        id.find_first_of("/\\") != std::string_view::npos ||
+        id.find('\0') != std::string_view::npos) return {};
+    return id;
+}
 // Per-session ICE pull cooldowns: active and Room-only sensors stay responsive
 // to receiver-entered calibrations while retired sensors refresh on the same
 // bounded interval as outbound calibration pushes.

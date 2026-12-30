@@ -3479,13 +3479,12 @@ public:
 #ifdef WEAROS
     if (wearSource) {
       if (!canShareWearCloneReadOnly()) return -1;
-      extern bool javaMaySendWearCloneLane(const char *, long long, int);
-      extern std::string javaExportCalibrationProfile(const char *);
+      extern std::string javaWearCloneLaneProfile(const char *, long long, int, bool);
       // The copied terminal and the exact forwarded profile must still
       // authorize this transfer. -1 is a deferred lane, not "unchanged".
       if (!capturedSource || wearCloneCommitSource(snapshot.terminal) != capturedSource ||
-          !javaMaySendWearCloneLane(shortsensorname()->data(), snapshot.terminal, capturedSource) ||
-          javaExportCalibrationProfile(shortsensorname()->data()) != *sourceProfile)
+          sourceProfile->empty() ||
+          javaWearCloneLaneProfile(shortsensorname()->data(), snapshot.terminal, capturedSource, true) != *sourceProfile)
         return -1;
     }
 #else

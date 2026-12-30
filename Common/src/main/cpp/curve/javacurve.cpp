@@ -110,7 +110,7 @@ jmethodID jdoglucose = nullptr, jupdateDevices = nullptr,
           jbluetoothEnabled = nullptr, jspeak = nullptr, jresetWearOS = nullptr,
           jbluePermission = nullptr;
 static jclass JNIHistorySyncAccess = nullptr;
-static jmethodID jwearCloneLaneAllowed = nullptr,
+static jmethodID jwearCloneLaneProfile = nullptr,
                  jhistoryRefreshManagedPresentationLifecycle = nullptr,
                  jhistoryMarkCloneSensor = nullptr,
                  jhistoryReconcilePrimaryCloneSensor = nullptr,
@@ -140,6 +140,9 @@ static jclass JNICalibrationProfileAccess = nullptr;
 static jmethodID jexportCalibrationProfile = nullptr,
                  jmirrorProfileSensorIds = nullptr,
                  jimportMirrorCalibrationProfile = nullptr;
+#ifndef WEAROS
+static jmethodID japplyWearCloneSourceProfile = nullptr;
+#endif
 // New declarations for MainActivity static methods
 jmethodID jopenSettingsPanel = nullptr, jopenSensorListPanel = nullptr,
           jlaunchQrScan = nullptr;
@@ -315,8 +318,8 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
     if (cl) {
       JNIHistorySyncAccess = (jclass)env->NewGlobalRef(cl);
       env->DeleteLocalRef(cl);
-      jwearCloneLaneAllowed = env->GetStaticMethodID(
-          JNIHistorySyncAccess, "maySendWearCloneLane", "(Ljava/lang/String;JI)Z");
+      jwearCloneLaneProfile = env->GetStaticMethodID(
+          JNIHistorySyncAccess, "wearCloneLaneProfile", "(Ljava/lang/String;JIZ)Ljava/lang/String;");
       if (env->ExceptionCheck()) env->ExceptionClear();
       jhistoryRefreshManagedPresentationLifecycle = env->GetStaticMethodID(
           JNIHistorySyncAccess, "refreshManagedPresentationLifecycle", "(Ljava/lang/String;)V");
@@ -517,6 +520,14 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
             R"(GetStaticMethodID(JNICalibrationProfileAccess,"importMirrorProfileFromJson","(Ljava/lang/String;Ljava/lang/String;)Z") failed)"
             "");
       }
+#ifndef WEAROS
+      if (!(japplyWearCloneSourceProfile = env->GetStaticMethodID(
+                JNICalibrationProfileAccess, "applyWearCloneSourceProfile",
+                "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z"))) {
+        LOGAR("Optional applyWearCloneSourceProfile bridge unavailable");
+        env->ExceptionClear();
+      }
+#endif
     } else {
       LOGAR(R"(FindClass("tk/glucodata/CalibrationProfileAccess") failed)");
       env->ExceptionClear();
@@ -1204,23 +1215,27 @@ bool javaReceiveCloneRecoveryCommit(const uint8_t *bytes, size_t size,
   return accepted;
 }
 
-bool javaMaySendWearCloneLane(const char *serial, long long sampleSec, int source) {
-  if (!serial || !*serial || !JNIHistorySyncAccess || !jwearCloneLaneAllowed)
-    return false;
+std::string javaWearCloneLaneProfile(const char *serial, long long sampleSec, int source, bool capable) {
+  if (!serial || !*serial || !JNIHistorySyncAccess || !jwearCloneLaneProfile) return {};
   JNIEnv *env = getenv();
-  if (!env)
-    return false;
+  if (!env) return {};
   jstring id = env->NewStringUTF(serial);
-  if (!id)
-    return false;
-  const bool allowed = env->CallStaticBooleanMethod(
-      JNIHistorySyncAccess, jwearCloneLaneAllowed, id, static_cast<jlong>(sampleSec), static_cast<jint>(source));
+  if (!id) { if (env->ExceptionCheck()) env->ExceptionClear(); return {}; }
+  auto json = static_cast<jstring>(env->CallStaticObjectMethod(JNIHistorySyncAccess,
+      jwearCloneLaneProfile, id, static_cast<jlong>(sampleSec),
+      static_cast<jint>(source), static_cast<jboolean>(capable)));
   env->DeleteLocalRef(id);
-  if (env->ExceptionCheck()) {
-    env->ExceptionClear();
-    return false;
+  if (env->ExceptionCheck()) { env->ExceptionClear(); return {}; }
+  if (!json) return {};
+  const char *chars = env->GetStringUTFChars(json, nullptr);
+  std::string result;
+  if (chars) {
+    result.assign(chars);
+    env->ReleaseStringUTFChars(json, chars);
   }
-  return allowed;
+  env->DeleteLocalRef(json);
+  if (env->ExceptionCheck()) { env->ExceptionClear(); return {}; }
+  return result;
 }
 
 void javaRefreshManagedPresentationLifecycle(const char *serial) {
@@ -1306,6 +1321,35 @@ void javaImportMirrorCalibrationProfile(const char *serial, const char *json) {
     env->ExceptionClear();
   }
 }
+#ifndef WEAROS
+bool javaWearCloneSourceProfileBridgeReady() {
+  return JNICalibrationProfileAccess && japplyWearCloneSourceProfile;
+}
+
+bool javaApplyWearCloneSourceProfile(const char *json, const char *nativeId,
+                                    const char *authenticatedConnectionIdentity) {
+  if (!javaWearCloneSourceProfileBridgeReady() || !json || !*json || !nativeId || !*nativeId ||
+      !authenticatedConnectionIdentity || !*authenticatedConnectionIdentity) return false;
+  JNIEnv *env = getenv();
+  jstring jjson = env->NewStringUTF(json);
+  jstring jserial = jjson ? env->NewStringUTF(nativeId) : nullptr;
+  jstring jconnection = jserial ? env->NewStringUTF(authenticatedConnectionIdentity) : nullptr;
+  jboolean result = JNI_FALSE;
+  if (jjson && jserial && jconnection && !env->ExceptionCheck())
+    result = env->CallStaticBooleanMethod(JNICalibrationProfileAccess, japplyWearCloneSourceProfile,
+                                          jjson, jserial, jconnection);
+  if (jconnection) env->DeleteLocalRef(jconnection);
+  if (jserial) env->DeleteLocalRef(jserial);
+  if (jjson) env->DeleteLocalRef(jjson);
+  if (env->ExceptionCheck()) {
+    LOGAR("javaApplyWearCloneSourceProfile exception");
+    env->ExceptionClear();
+    return false;
+  }
+  return result == JNI_TRUE;
+}
+#endif
+
 void telldoglucose(const char *name, int32_t mgdl, float glu, float rate,
                    int alarm, int64_t mmsec, bool wasnoblue, int64_t startmsec,
                    intptr_t sensorptr, int sensorgen) {

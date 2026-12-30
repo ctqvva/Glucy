@@ -323,6 +323,34 @@ bool Connect::sendStartSendCalibrate(crypt_t *pass,const uint16_t sensorindex) {
     return senduint16(pass,sStartSendCalibrate,sensorindex);
     }
 
+int Connect::probeWearClonePresentation(crypt_t *pass) {
+    // Match the existing zero-length profile size probe, without sending
+    // profile data to peers which do not understand lane representation.
+    constexpr auto path = wearClonePresentationCapabilityPath;
+    constexpr auto nameBytes = path.size() + 1;
+    alignas(4) uint8_t command[(sizeof(askfile) + nameBytes + 3) & ~size_t{3}]{};
+    auto *ask = reinterpret_cast<askfile *>(command);
+    ask->com = saskfile;
+    ask->namelen = static_cast<uint16_t>(nameBytes);
+    memcpy(ask->name, path.data(), path.size());
+    if (!s_noacksendcommand(pass, command, sizeof(command))) return 0;
+    const auto reply = receivedataonly_s(pass, 0);
+    if (!reply) return 0;
+    // Old receivers perform an ordinary zero-byte read (zero or -1).
+    return reply->len == 1 ? 1 : 2;
+}
+
+// Negotiated WCS receivers reply directly to this ordered fileonce offer.
+// 1/2 is an application decision; only a bad/missing frame loses the link.
+int Connect::offerWearCloneProfile(crypt_t *pass, std::string_view serial, std::string_view profile) {
+    const std::string path = std::string(wearClonePresentationOfferPrefix) + std::string(serial) + ".json";
+    const std::vector<subdata> parts{{reinterpret_cast<const senddata_t *>(profile.data()),
+                                      0, static_cast<int>(profile.size())}};
+    if (!senddata(pass, parts, path, 0, nullptr, 0, false)) return 0;
+    const auto reply = receivedataonly_s(pass, 0);
+    return reply && (reply->len == 1 || reply->len == 2) ? reply->len : 0;
+}
+
 int Connect::pushMirrorCalibrationProfile(crypt_t *pass, std::string_view path,
                                           std::string_view json) {
     const auto writeProfile = [&] {
@@ -441,7 +469,7 @@ bool Connect::sendrender(crypt_t *pass,const uint16_t type) {
 	}
 	
 
-bool Connect::senddata(crypt_t *pass,const std::vector<subdata>&data,const std::string_view naar,uint16_t dowith,const uint8_t *extra,int extralen) {
+bool Connect::senddata(crypt_t *pass,const std::vector<subdata>&data,const std::string_view naar,uint16_t dowith,const uint8_t *extra,int extralen,bool askAck) {
 	if(data.size()==0)
 		return true;
 	const int elnr= data.size();
@@ -480,7 +508,7 @@ bool Connect::senddata(crypt_t *pass,const std::vector<subdata>&data,const std::
 		}
 	stru->totlen=buflen;	
 	LOGGERTAG("senddata vect %s elnr=%d namelen=%d buflen=%d ptr-buf=%d extralen=%d dowith=%d\n",naar.data(),elnr,namelen,buflen,(int) (ptr-buf),extralen,dowith);
-	return sendcommand(pass,buf,buflen);
+	return askAck ? sendcommand(pass,buf,buflen) : s_noacksendcommand(pass,buf,buflen);
 	}
 
 bool Connect::senddata(crypt_t *pass,const int offset,const senddata_t *data,const int datalen,const string_view naar,uint16_t dowith,const uint8_t *extra,int extralen) {

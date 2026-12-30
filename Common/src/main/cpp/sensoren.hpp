@@ -1949,18 +1949,23 @@ public:
     const char *serial = shortsensorname_chars(index);
     if (!reading || !serial || !*serial || !hist->wearCloneCommitSource(reading->t))
       return 2;
-    extern bool javaMaySendWearCloneLane(const char *, long long, int);
-    if (!javaMaySendWearCloneLane(serial, reading->t, hist->wearCloneCommitSource(reading->t)))
-      return 2;
-    extern std::string javaExportCalibrationProfile(const char *);
-    const std::string profile = javaExportCalibrationProfile(serial);
-    if (profile.empty())
-      return 2;
-    // Forward exactly the accepted phone profile; don't pull a follower's
-    // calibration into the selected sensor on a separate Clone connection.
-    const std::string path = std::string("mirror/calibration/") + serial + ".json";
-    if (!connect->pushMirrorCalibrationProfile(pass, path, profile))
-      return 0;
+    extern std::string javaWearCloneLaneProfile(const char *, long long, int, bool);
+    const auto terminal = reading->t;
+    const auto source = hist->wearCloneCommitSource(terminal);
+    const std::string profile = javaWearCloneLaneProfile(serial, terminal, source, true);
+    if (profile.empty()) return 2;
+    const int capability = connect->probeWearClonePresentation(pass);
+    if (!capability) return 0; // socket failure, not a lane decision
+    if (!wearCloneLaneStillAllowed(index, hist, profile)) return 2;
+    if (capability == 1) {
+      const int accepted = connect->offerWearCloneProfile(pass, serial, profile);
+      if (accepted != 1) return accepted; // deferred: continue other sensor(s)
+    } else {
+      // The old follower cannot distinguish source-integrated from stock.
+      if (javaWearCloneLaneProfile(serial, terminal, source, false) != profile) return 2;
+      const std::string path = std::string("mirror/calibration/") + serial + ".json";
+      if (!connect->pushMirrorCalibrationProfile(pass, path, profile)) return 0;
+    }
     // Recheck after a potentially slow connection/profile write. A completed
     // handback cannot start a new source transfer.
     if (!wearCloneLaneStillAllowed(index, hist, profile))
@@ -1977,12 +1982,10 @@ public:
 #ifdef WEAROS
     const auto *current = hist->lastValidStream();
     const auto *serial = shortsensorname_chars(index);
-    extern bool javaMaySendWearCloneLane(const char *, long long, int);
-    extern std::string javaExportCalibrationProfile(const char *);
+    extern std::string javaWearCloneLaneProfile(const char *, long long, int, bool);
     return hist->canShareWearCloneReadOnly() && current && serial && *serial &&
-           hist->wearCloneCommitSource(current->t) &&
-           javaMaySendWearCloneLane(serial, current->t, hist->wearCloneCommitSource(current->t)) &&
-           javaExportCalibrationProfile(serial) == profile;
+           !profile.empty() && hist->wearCloneCommitSource(current->t) &&
+           javaWearCloneLaneProfile(serial, current->t, hist->wearCloneCommitSource(current->t), true) == profile;
 #else
     return false;
 #endif

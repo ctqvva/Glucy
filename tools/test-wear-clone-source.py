@@ -43,10 +43,22 @@ struct SensorGlucoseData {
 static std::string profile = "old";
 static long long accepted = 42;
 static int expectedSource = 1;
-bool javaMaySendWearCloneLane(const char *, long long time, int source) { return time == accepted && source == expectedSource; }
+static bool sourceApplied = false;
+bool javaMaySendWearCloneLane(const char *, long long time, int source) { return time == accepted && source == expectedSource && !sourceApplied; }
 std::string javaExportCalibrationProfile(const char *) { return profile; }
+std::string javaWearCloneLaneProfile(const char *id, long long time, int source, bool capable) {
+    return time == accepted && source == expectedSource && (!sourceApplied || capable) && !profile.empty()
+        ? (sourceApplied ? "owned:"+profile : profile) : "";
+}
 struct Connect {
-    int writes = 0;
+    int writes = 0, capability = 2, probes = 0;
+    bool declineFirst = false;
+    int offerWearCloneProfile(crypt_t *, const char *serial, const std::string &json) {
+        ++writes;
+        if (after) after();
+        return !ok ? 0 : (declineFirst && std::string_view(serial) == "sensor" ? 2 : 1);
+    }
+    int probeWearClonePresentation(crypt_t *) { ++probes; return capability; }
     std::vector<int> rosterOffsets;
     std::vector<int> rosterIds;
     int32_t rosterLast = -1;
@@ -69,7 +81,7 @@ struct Connect {
     bool pushMirrorCalibrationProfile(crypt_t *, const std::string &path,
                                       const std::string &json) {
         assert(path == "mirror/calibration/sensor.json");
-        assert(json == profile);
+        assert(json == (sourceApplied ? "owned:"+profile : profile));
         ++writes;
         if (after) after();
         return ok;
@@ -79,7 +91,7 @@ struct Sender {
     sensor descriptors[4] = {{11}, {22}, {33}, {44}};
     static constexpr std::string_view sensorfile = "sensors/sensors.dat";
     sensor *getsensor(int i) { return &descriptors[i]; }
-    const char *shortsensorname_chars(int) { return "sensor"; }
+    const char *shortsensorname_chars(int i) { return i == 0 ? "sensor" : "another"; }
 '''
 main = r'''
 };
@@ -139,6 +151,35 @@ int main() {
     second.committed.note(42, true);
     assert(prepare(second) == 2 && connection.writes == 6);
     assert(!sender.wearCloneLaneStillAllowed(0, &second, profile));
+    const int ordinaryProbes = connection.probes;
+    // Source-integrated output is ambiguous to an old receiver, so skip only
+    // this lane. A broken transport is not an unsupported capability.
+    sourceApplied = true;
+    assert(prepare(lane) == 2 && connection.writes == 6 && connection.probes == ordinaryProbes + 1);
+    connection.capability = 0;
+    assert(prepare(lane) == 0 && connection.writes == 6);
+    connection.capability = 1;
+    assert(sender.prepareWearCloneLane(nullptr, &connection, 0, &lane, &exactProfile) == 1);
+    assert(exactProfile == "owned:new" && connection.writes == 7);
+    lane.committed.noteCompanion(42); expectedSource = 2;
+    assert(prepare(lane) == 1 && connection.writes == 8);
+    connection.after = [] { sourceApplied = false; };
+    assert(prepare(lane) == 2 && connection.writes == 9);
+    connection.after = {};
+    assert(!sender.wearCloneLaneStillAllowed(0, &lane, exactProfile));
+    // Removing integration keeps standard profile content.
+    const int probes = connection.probes;
+    assert(prepare(lane) == 1 && connection.probes == probes + 1 && connection.writes == 10);
+    // One rejected profile (including an ordinary unintegrated one) defers
+    // just that lane; the same sender connection accepts the subsequent sensor.
+    second.shareable = true; second.committed.noteCompanion(42);
+    connection.declineFirst = true;
+    for (bool integrated : {false,true}) {
+        sourceApplied = integrated;
+        assert(prepare(lane) == 2);
+        assert(sender.prepareWearCloneLane(nullptr, &connection, 1, &second) == 1);
+    }
+    sourceApplied = false; connection.declineFirst = false;
     int rosterCursor = 0;
     assert(sender.sendWearCloneRoster(nullptr, &connection, {0, 3}, rosterCursor));
     assert((connection.rosterIds == std::vector<int>{11, 44}));
@@ -170,6 +211,62 @@ with tempfile.TemporaryDirectory() as temp:
                     "-I", str(CPP), str(src), "-o", str(out)], check=True)
     subprocess.run([str(out)], check=True)
 print("Wear Clone host role, exact commit, handback, calibration, sparse roster and immutable capture checks passed")
+
+# The capability uses the existing zero-length file-query frame; no payload is
+# sent or accepted until the authenticated receiver gives the exact answer.
+commands = (CPP / "net/sendcommands.cpp").read_text()
+probe = commands[commands.index("int Connect::probeWearClonePresentation("):
+                 commands.index("// Negotiated WCS receivers")]
+wire = r'''
+#include <cassert>
+#include <cstdint>
+#include <cstring>
+#include <memory>
+#include <string_view>
+#include "net/MirrorCalibrationExchange.hpp"
+using crypt_t = int;
+static constexpr int saskfile = 31;
+struct askfile { uint16_t com, namelen; uint32_t off, len; char name[]; };
+struct dataonly { int32_t len; };
+struct Connect {
+    bool writeOk = true, readOk = true;
+    int32_t peerLength = -1;
+    int reads = 0;
+    bool s_noacksendcommand(crypt_t *, const uint8_t *data, size_t n) {
+        const auto *q = reinterpret_cast<const askfile *>(data);
+        assert(n % 4 == 0 && n >= sizeof(askfile) + q->namelen);
+        assert(q->com == saskfile && q->off == 0 && q->len == 0);
+        const auto path = std::string_view(q->name, q->namelen - 1);
+        assert(path == "mirror/wear-source/calibration-presentation-v1" &&
+               q->name[q->namelen-1] == 0);
+        return writeOk;
+    }
+    std::unique_ptr<dataonly> receivedataonly_s(crypt_t *, int n) {
+        assert(n == 0); ++reads;
+        return readOk ? std::make_unique<dataonly>(dataonly{peerLength}) : nullptr;
+    }
+    int probeWearClonePresentation(crypt_t *);
+};
+'''
+with tempfile.TemporaryDirectory() as temp:
+    src = Path(temp) / "wire.cpp"
+    out = Path(temp) / "wire"
+    src.write_text(wire + probe + r'''
+int main() {
+    Connect c;
+    for (int32_t legacy : {-1, 0, 2, INT32_MAX}) {
+        c.peerLength = legacy;
+        assert(c.probeWearClonePresentation(nullptr) == 2);
+    }
+    c.peerLength = 1; assert(c.probeWearClonePresentation(nullptr) == 1);
+    c.readOk = false; assert(c.probeWearClonePresentation(nullptr) == 0);
+    c.writeOk = false; assert(c.probeWearClonePresentation(nullptr) == 0 && c.reads == 6);
+}
+''')
+    subprocess.run([os.environ.get("CXX", "c++"), "-std=c++20", "-I", str(CPP),
+                    str(src), "-o", str(out)], check=True)
+    subprocess.run([str(out)], check=True)
+print("Wear Clone representation probe: positive support, old receivers and broken transports")
 
 # Exercise actual receiver methods with the actual sender's wire slices. The
 # roster stands in for its mmap; the per-directory terminal simulates polls.dat

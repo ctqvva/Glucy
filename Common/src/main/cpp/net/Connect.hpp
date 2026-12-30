@@ -104,6 +104,9 @@ virtual int setindex(int index) {
     bool sendrender(crypt_t *pass);
     bool    senduint16(crypt_t*pass,uint16_t com,uint16_t arg);
     bool sendStartSendCalibrate(crypt_t *pass,const uint16_t sensorindex);
+    // Existing saskfile capability response: 0 = transport error, 1 = yes, 2 = no.
+    int probeWearClonePresentation(crypt_t *pass);
+    int offerWearCloneProfile(crypt_t *pass, std::string_view serial, std::string_view profile);
     int pushMirrorCalibrationProfile(crypt_t *pass, std::string_view path,
                                      std::string_view json);
     int pushCloneJournalSnapshot(crypt_t *pass, std::string_view json);
@@ -115,7 +118,7 @@ virtual int setindex(int index) {
    // bool newsenddata(crypt_t *pass,const std::vector<subdata>&data,const std::string_view naar,uint16_t dowith,const uint8_t *extra,int extralen);
    // bool newsenddata(crypt_t *pass,const int offset,const senddata_t *data,const int datalen,const string_view naar,uint16_t dowith,const uint8_t *extra,int extralen);
 
- bool senddata(crypt_t *pass,const std::vector<subdata>&data,const std::string_view naar,uint16_t dowith=0,const uint8_t *extra=nullptr, int extralen=0) ;
+ bool senddata(crypt_t *pass,const std::vector<subdata>&data,const std::string_view naar,uint16_t dowith=0,const uint8_t *extra=nullptr, int extralen=0,bool askAck=true) ;
     bool senddata(crypt_t *pass,const int offset,const senddata_t *data,const int datalen,const std::string_view naar,uint16_t dowith=0,const uint8_t *extra=nullptr,int extralen=0) ;
     void   sendpassinit(passhost_t *host,crypt_t *ctx);
     int testsendmagic(passhost_t *pass);

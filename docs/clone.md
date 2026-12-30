@@ -203,15 +203,19 @@ acquired by the watch or accepted from its paired phone. Updates can pause
 while acquisition changes hands or the watch cannot receive current readings.
 If the watch becomes unreachable, an independent follower may need a separate
 Clone connection to the phone. There is no automatic fallback between the two
-independent Clone sources, and using both at once may create confusing duplicate
-history. Check the age of the receiver's reading.
+independent sources. Pause the old source before enabling the other one on
+the same follower. Simultaneously receiving native rosters from unrelated
+masters can hide sensors, not just duplicate history. Check the age of the
+receiver's reading.
 
 The watch shares eligible native glucose readings and their associated history,
 with the paired phone's exact supported calibration profile where available.
-If the required calibration state is missing or cannot be represented safely
-by Clone (for example journal-derived or integrated/precalibrated modes),
-publication for that sensor is withheld rather than silently sending stock
-values in place of calibrated ones. Display-unit changes do not change the
+When a driver such as Adaptive V2 applies user calibration itself, updated
+Android followers display that lane as supplied. A separate raw lane keeps
+its own calibration behavior. An older receiver cannot make that distinction,
+so the watch withholds the affected sensor rather than applying a correction
+twice. Missing, journal-derived, or overwritten calibration states that
+cannot be transferred exactly are still withheld. Display-unit changes do not change the
 shared calibration profile. If the paired phone is replaced with one holding
 an older or conflicting profile revision, sharing that sensor pauses until
 the selected phone supplies a higher revision or the same revision with an

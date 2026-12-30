@@ -38,6 +38,7 @@
 #include "datbackup.hpp"
 #include "aligner.hpp"
 #include "mirrorerror.h"
+#include "MirrorCalibrationExchange.hpp"
 
 #define lerrortag(...) lerror("getcommands: " __VA_ARGS__)
 #define LOGGERTAG(...) LOGGER("getcommands: " __VA_ARGS__)
@@ -57,6 +58,11 @@ extern void javaMirrorSyncSensorWindow(const char *serial, int64_t startTimeMs,
                                        const char *cloneConnectionIdentity);
 extern void javaMirrorReconcilePrimarySensor(const char *serial);
 extern void javaImportMirrorCalibrationProfile(const char *serial, const char *json);
+#if defined(__ANDROID__) && !defined(WEAROS)
+extern bool javaWearCloneSourceProfileBridgeReady();
+extern bool javaApplyWearCloneSourceProfile(const char *json, const char *nativeId,
+                                            const char *authenticatedConnectionIdentity);
+#endif
 extern void javaImportCloneIobSnapshot(const char *json);
 extern void javaImportCloneJournalSnapshot(const char *json, int transportCode);
 extern bool javaReceiveCloneRecoveryRequest(const uint8_t *bytes, size_t size);
@@ -422,7 +428,6 @@ static bool mergeMirrorPollHoles(std::string_view path, int fp, uint32_t offset,
     return false;
 }
 
-#include "MirrorCalibrationExchange.hpp"
 static constexpr std::string_view mirrorIobSnapshotPath = "mirror/iob.json";
 static constexpr std::string_view mirrorJournalSnapshotPath = "mirror/journal.json";
 static constexpr std::string_view cloneRecoveryPrefix = "mirror/backfill/";
@@ -690,6 +695,64 @@ static std::string extractMirrorCalibrationSerial(std::string_view name) {
     return std::string(name.substr(start, len));
 }
 
+// A zero-length saskfile capability probe uses the existing dataonly envelope.
+// This reserved path is always virtual, even on unsupported builds/hosts.
+static bool sendWearClonePresentationCapability(Connect *connect, crypt_t *ctx,
+                                                uint32_t offset, uint32_t length,
+                                                bool wearCloneReceiver) {
+    bool accepted = false;
+#if defined(__ANDROID__) && !defined(WEAROS)
+    accepted = wearCloneReceiver && offset == 0 && length == 0 &&
+               javaWearCloneSourceProfileBridgeReady();
+#endif
+    // Keep normal malformed responses in framing, but never allocate an
+    // arbitrarily large response. Reject and end an oversized command.
+    const bool bounded = length <= mirrorCalibrationMaximumBytes;
+    const size_t wireBytes = aligner<alignof(dataonly)>(sizeof(dataonly) + (bounded ? length : 0));
+    std::unique_ptr<senddata_t[], ardeleter<4, senddata_t>> response(
+        new (std::align_val_t(4), std::nothrow) senddata_t[wireBytes],
+        ardeleter<4, senddata_t>());
+    if (!response) return false;
+    memset(response.get(), 0, wireBytes);
+    reinterpret_cast<dataonly *>(response.get())->len = accepted ? 1 : -1;
+    return connect->r_noacksendcommand(ctx, response.get(), wireBytes) && bounded;
+}
+
+#if defined(__ANDROID__) && !defined(WEAROS)
+// 0 = invalid frame, 1 = applied, 2 = valid offer declined by the receiver.
+static int applyWearCloneSourceProfile(const fileonce_t *command, std::string_view serial,
+                                       const uint8_t *payload, const char *connectionIdentity) {
+    if (command->nr != 1 || command->dowith != 0 || command->gegs[0].off != 0 ||
+        command->gegs[0].len <= 0 || command->gegs[0].len > mirrorCalibrationMaximumBytes ||
+        serial.empty() || !connectionIdentity || !*connectionIdentity ||
+        !javaWearCloneSourceProfileBridgeReady())
+        return 0;
+    const std::string json(reinterpret_cast<const char *>(payload), command->gegs[0].len);
+    if (json.find('\0') != std::string::npos) return 0;
+    const std::string nativeId(serial);
+    return javaApplyWearCloneSourceProfile(json.c_str(), nativeId.c_str(), connectionIdentity) ? 1 : 2;
+}
+#endif
+
+// The sender uses a no-ACK sfileonce for this virtual path. Report the
+// application result separately from transport success so declining one
+// sensor's profile does not close an otherwise healthy multi-sensor link.
+static bool receiveWearClonePresentationOffer(Connect *connect, crypt_t *ctx,
+                                               const fileonce_t *command, const ValidatedFileOnce &view,
+                                               const char *connectionIdentity, bool wearCloneReceiver) {
+#if defined(__ANDROID__) && !defined(WEAROS)
+    if (!wearCloneReceiver || ((view.structuredBytes + 3U) & ~size_t{3U}) !=
+                                  static_cast<size_t>(command->totlen)) return false;
+    const int result = applyWearCloneSourceProfile(command,
+        wearClonePresentationOfferSerial(view.path), view.payload, connectionIdentity);
+    if (!result) return false;
+    const dataonly reply{result};
+    return connect->r_noacksendcommand(ctx, reinterpret_cast<const uint8_t *>(&reply), sizeof(reply));
+#else
+    return false;
+#endif
+}
+
 static bool sendMirrorCalibrationProfile(Connect *connect, crypt_t *ctx,
                                           std::string_view path, uint32_t offset,
                                           uint32_t length) {
@@ -816,6 +879,11 @@ for(int it=0;it<len;) {
             if(it>len) {
                 return {it,comlen};
                 }
+            // The profile offer and capability are virtual, not writable
+            // files even via the older open/write/close commands.
+            const std::string_view path(com->name, strnlen(com->name, com->len));
+            if (isWearClonePresentationOfferPath(path) || path == wearClonePresentationCapabilityPath)
+                return {-1,0};
             ret=openfile(ctx,com->name);
             break;};
         case smklen: 
@@ -1001,6 +1069,11 @@ extern                bool updateDevices() ;
                 return {-1,0};
                 }
             it += comlen;
+            if (isWearClonePresentationOfferPath(path)) return {-1,0};
+            if (path == wearClonePresentationCapabilityPath) {
+                ret = sendWearClonePresentationCapability(this, ctx, ask->off, ask->len, wearCloneReceiver);
+                break;
+                }
             if (isMirrorCalibrationProfilePath(path)) {
                 ret = sendMirrorCalibrationProfile(this, ctx, path, ask->off, ask->len);
                 break;
@@ -1058,6 +1131,11 @@ extern                bool updateDevices() ;
                 return {-1,0};
                 }
             it += comlen;
+            if (isWearClonePresentationOfferPath(validated.path)) {
+                ret = receiveWearClonePresentationOffer(this, ctx, gegs, validated,
+                    cloneConnectionIdentity.c_str(), wearCloneReceiver);
+                break;
+                }
             if (recoveryKind != CloneRecoveryPathKind::none) {
                 ret = saveCloneRecoveryVirtualFile(recoveryKind, gegs, validated,
                                                    cloneTransportCode());
@@ -1543,6 +1621,13 @@ static bool savefileonce(const struct fileonce_t *gegs, int cloneTransport,
     const uint8_t *start=reinterpret_cast<const uint8_t*>(&gegs->gegs[nr]);
     const char *name=reinterpret_cast<const char *>(start);
     const std::string_view namesv{name};
+    if (namesv == wearClonePresentationCapabilityPath || isWearClonePresentationOfferPath(namesv))
+        return false;
+#if defined(__ANDROID__) && !defined(WEAROS)
+    if (wearCloneReceiver && isMirrorCalibrationProfilePath(namesv))
+        return applyWearCloneSourceProfile(gegs, mirrorCalibrationSerial(namesv),
+                                           start + gegs->namelen, cloneConnectionIdentity) == 1;
+#endif
     if (wearCloneReceiver && namesv == "sensors/sensors.dat")
         return mergeWearCloneRoster(gegs, start + gegs->namelen, cloneTransport,
                                    cloneConnectionIdentity);
