@@ -46,7 +46,9 @@ static constexpr const	int levels[] {250,180,69,53};
 	int GMImmol;
 	double EA1Cper;
 	int EA1Cmmol;
-	double active;
+	double active = 0;
+	bool hasActivity = true;
+	bool valid() const { return endtime != 0; }
 	uint32_t starttime=UINT32_MAX,endtime=0;
 
 template <class GlucoseEl> stats( std::vector<pair<const GlucoseEl*,const GlucoseEl*>> &polldata) {
@@ -71,7 +73,12 @@ template <class GlucoseEl> stats( std::vector<pair<const GlucoseEl*,const Glucos
 			int idint=last->getid()-start->getid();
 			totid+=idint;
 			int32_t late= start->gettime()-(prevtime+60);
-			if(prevtime&&late>0) {
+			// A warm-up exclusion can leave a single valid poll after a gap.
+			// Count its glucose, but don't infer a sampling rate from zero time.
+			if(prevtime && late>0 && last->gettime()<=start->gettime()) {
+				hasActivity=false;
+				}
+			else if(prevtime&&late>0) {
 				const uint32_t timeint=last->gettime()-start->gettime();
 				const int extraid=(uint64_t)late*idint/timeint;
 				totid+=extraid;
@@ -96,20 +103,15 @@ template <class GlucoseEl> stats( std::vector<pair<const GlucoseEl*,const Glucos
 				}
 			prevtime=last->gettime();
 			}
-		if(totid==0)
+		count= std::reduce( begin(counts), end(counts) );
+		if(count<2 || total==0)
 			return;
 		endtime=prevtime;
-
-		count= std::reduce( begin(counts), end(counts) );
-		if(count<2)
-			return;
-			
-		active=(double)count/totid;
+		if(totid<=0) hasActivity=false;
+		if(hasActivity) active=(double)count/totid;
 		std::transform(begin(counts), end(counts),pers,[this](int get){ return ((double)get)/count;});
 		pertarget=((double)intarget)/count;
 		prevtime=0;
-		if(total==0)
-			return ;
 		long double mean=total/count;
 		long double quadifsum=0;
 		for(auto [firstin,lastin]:polldata) {

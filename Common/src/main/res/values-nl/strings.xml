@@ -3895,5 +3895,6 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="warmup_balanced_detail">Stabiele metingen</string>
     <string name="warmup_full_detail">Minimale ruis</string>
     <string name="warmup_vendor_detail">Sensortimer</string>
+    <string name="warmup_waiting_watch">Wachten op horloge</string>
     <string name="warmup_skip">Opwarmen overslaan</string>
 </resources>

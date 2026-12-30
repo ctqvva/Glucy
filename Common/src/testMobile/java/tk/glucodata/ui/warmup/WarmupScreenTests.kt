@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -36,6 +37,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import tk.glucodata.R
+import tk.glucodata.SensorWarmup
 import tk.glucodata.ui.theme.AppTypography
 
 @RunWith(RobolectricTestRunner::class)
@@ -124,6 +126,29 @@ class WarmupScreenTests {
         val vendor = app.getString(R.string.warmup_vendor)
         compose.onNodeWithText(vendor).performScrollTo().assertIsDisplayed().performClick().assertIsSelected()
         save("rtl-vendor")
+    }
+
+    @Test fun overdueMirrorShowsWatchWaitUntilConfirmed() {
+        SensorWarmup.initialize(app)
+        val now = System.currentTimeMillis()
+        val session = WarmupSession("TESTA", now - 16 * MINUTE_MS, 60 * MINUTE_MS)
+        val active = WarmupWindow.begin(session, WarmupSettings(true, WarmupMode.BALANCED))
+        fun receive(window: WarmupWindow) =
+            SensorWarmup.receiveWindow(session.serial, SensorWarmup.encode(window).toByteArray(), localOwner = false)
+        receive(active)
+        compose.setContent {
+            MaterialTheme {
+                rememberWarmupNotice(session)?.let { WarmupRow(it, restricted = false) }
+            }
+        }
+        val status = app.getString(R.string.warmup_waiting_watch)
+        val skip = app.getString(R.string.warmup_skip)
+        compose.onNodeWithText(status).assertIsDisplayed()
+        compose.onNodeWithText(skip).performClick()
+        compose.onNodeWithText(skip).assertIsNotEnabled()
+        compose.onNodeWithText(status).assertIsDisplayed()
+        compose.runOnIdle { receive(active.finish(now)) }
+        compose.onNodeWithText(status).assertDoesNotExist()
     }
 
     @Test fun skipActionLeavesTheMasterSwitchOn() {

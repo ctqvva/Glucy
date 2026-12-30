@@ -652,9 +652,12 @@ bool mkpercentiles(int days) {
     polldata=getsensorranges(start,endt,calibrated,allvalues,calibratePast,globalcalibrates,WarmupTarget::Local);
     if(polldata.size()<=0)
         return false;
+    auto summary=std::make_unique<struct stats>(polldata);
+    if(!summary->valid())
+        return false;
+    statptr=std::move(summary);
     std::thread graph(makesummarygraph,&polldata, start, endt);
     graph.detach();
-    statptr=std::make_unique<struct stats>(polldata);
     showpers=true;
     LOGGER("end mkpercentiles(%d)\n",days); 
     return true;
@@ -768,9 +771,11 @@ void stats::otherstats(NVGcontext* vg,JCurve &jcurve,const jugglucotext *usedtex
     int len1=snprintf(buf,maxbuf,usedtext->duration,days);
     nvgText(vg, xpos,ypos,buf,buf+len1);
     ypos+=rowheight;
-    len1=snprintf(buf,maxbuf,usedtext->timeactive,active*100);
-    nvgText(vg, xpos,ypos,buf,buf+len1);
-    ypos+=rowheight;
+    if(hasActivity) {
+        len1=snprintf(buf,maxbuf,usedtext->timeactive,active*100);
+        nvgText(vg, xpos,ypos,buf,buf+len1);
+        ypos+=rowheight;
+    }
     len1=snprintf(buf,maxbuf,usedtext->nrmeasurement,count);
     nvgText(vg, xpos,ypos,buf,buf+len1);
     ypos+=rowheight;
@@ -1081,6 +1086,9 @@ std::span<char> getStatImage(int startpos,Getopts &opts) {
     auto stream=getsensorranges(start,endt,opts.calibratedmode,opts.allvaluesmode,calibratePast,calibrates,WarmupTarget::WebServer);
     if(stream.size()<=0)
         return {(char *)nullptr,0};
+    struct stats st(stream);
+    if(!st.valid())
+        return {(char *)nullptr,0};
     const auto *text=language::gettext(opts.lang);
     statimage.usedtext=text;
 //    constexpr int winHeight=640*mult;
@@ -1098,7 +1106,6 @@ std::span<char> getStatImage(int startpos,Getopts &opts) {
     statimage.initfont(vg);
     backgroundcolor(vg,*statimage.getwhite());
     statimage.startstepNVG(vg,winWidth,winHeight);
-    struct stats st(stream);
     showstats(vg,statimage,&st,text);
     nvgEndFrame(vg);
     unsigned char *rgba = nvgReadPixelsRT(vg);

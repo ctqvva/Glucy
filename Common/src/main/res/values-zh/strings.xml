@@ -4015,5 +4015,6 @@
     <string name="warmup_balanced_detail">读数稳定</string>
     <string name="warmup_full_detail">噪声极低</string>
     <string name="warmup_vendor_detail">按传感器计时</string>
+    <string name="warmup_waiting_watch">等待手表响应</string>
     <string name="warmup_skip">跳过预热</string>
 </resources>

@@ -142,6 +142,20 @@ class WarmupRuntimeTests {
         }
     }
 
+    @Test fun firstContactAfterBalancedDeadlineCannotReopenInLongerModes() {
+        val prefs = WarmupPreferences(context)
+        SensorWarmup.initialize(context)
+        val late = session.copy(startMs = now - 20 * MINUTE_MS, vendorDurationMs = 120 * MINUTE_MS)
+        assertTrue(SensorWarmup.register(late)!!.finished)
+        for (mode in listOf(WarmupMode.FULL, WarmupMode.VENDOR)) {
+            prefs.select(mode)
+            SensorWarmup.initialize(context)
+            assertTrue(SensorWarmup.register(late)!!.finished)
+            assertFalse(SensorWarmup.hidden("TESTA", now))
+            assertArrayEquals(longArrayOf(), SensorWarmup.exchangeWindows("TESTA", late.startMs))
+        }
+    }
+
     @Test fun disabledSessionCannotBeRetroactivelyHidden() {
         val prefs = WarmupPreferences(context)
         prefs.enable(false)

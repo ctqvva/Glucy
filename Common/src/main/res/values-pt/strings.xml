@@ -3855,5 +3855,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="warmup_balanced_detail">Leituras estáveis</string>
     <string name="warmup_full_detail">Ruído mínimo</string>
     <string name="warmup_vendor_detail">Temporizador do sensor</string>
+    <string name="warmup_waiting_watch">A aguardar o relógio</string>
     <string name="warmup_skip">Ignorar aquecimento</string>
 </resources>

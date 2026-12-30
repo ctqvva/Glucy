@@ -4,6 +4,7 @@ import tk.glucodata.CloneSensorRegistry
 import tk.glucodata.Natives
 import tk.glucodata.SensorIdentity
 import tk.glucodata.SensorVendor
+import tk.glucodata.SensorWarmup
 import tk.glucodata.drivers.ManagedSensorUiSnapshot
 import tk.glucodata.drivers.ottai.OttaiConstants
 
@@ -16,6 +17,8 @@ internal fun warmupSession(
     nowMs: Long = System.currentTimeMillis(),
 ): WarmupSession? {
     val startMs = managed?.startTimeMs ?: nativeStartMs
+    // The discovery horizon does not expire an existing unconfirmed watch decision.
+    SensorWarmup.pendingMirrorSession(serial, startMs)?.let { return it }
     if (startMs <= 0L || nowMs - startMs !in 0 until 255 * MINUTE_MS) return null
     if (managed != null && (!managed.readsOverBluetooth || managed.isSensorExpired || !managed.isUiEnabled)) return null
     val vendor = managed?.let { SensorVendor.fromManagedFamily(it.uiFamily) } ?: nativeVendor

@@ -3880,5 +3880,6 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="warmup_balanced_detail">Kararlı ölçümler</string>
     <string name="warmup_full_detail">Çok düşük gürültü</string>
     <string name="warmup_vendor_detail">Sensör zamanlayıcısı</string>
+    <string name="warmup_waiting_watch">Saatten yanıt bekleniyor</string>
     <string name="warmup_skip">Isınmayı atla</string>
 </resources>

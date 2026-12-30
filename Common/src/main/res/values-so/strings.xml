@@ -4038,5 +4038,6 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="warmup_balanced_detail">Cabbirro deggan</string>
     <string name="warmup_full_detail">Buuq aad u yar</string>
     <string name="warmup_vendor_detail">Waqtiga dareemaha</string>
+    <string name="warmup_waiting_watch">Waxaa la sugayaa saacadda</string>
     <string name="warmup_skip">Ka bood kululaynta</string>
 </resources>

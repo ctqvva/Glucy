@@ -98,6 +98,10 @@ object SensorWarmup {
         else windows[id] ?: windows[id.uppercase()].orEmpty()
     internal fun window(session: WarmupSession) = records(session.serial).find { it.session.key == session.key }
 
+    internal fun pendingMirrorSession(id: String, startMs: Long) = records(id).firstOrNull {
+        it.awaitingOwner && !it.finished && it.start == startMs / 1000 * 1000
+    }?.session
+
     @JvmStatic @JvmOverloads fun hidden(id: String?, time: Long, exchange: Boolean = false): Boolean =
         records(id).any { it.hides(time, exchange) }
 
@@ -144,12 +148,13 @@ object SensorWarmup {
     internal fun register(session: WarmupSession, now: Long = System.currentTimeMillis()): WarmupWindow? {
         if (!::preferences.isInitialized) return null
         window(session)?.let { return it }
-        val settings = preferences.read()
-        if (!session.activeAt(settings.mode, now)) return null
+        if (!session.activeAt(WarmupMode.FULL, now) && !session.activeAt(WarmupMode.VENDOR, now)) return null
         return synchronized(lock) {
+            val settings = preferences.read()
             window(session) ?: WarmupWindow.begin(session, settings).let {
-                // A session that already published normally must not disappear on re-enable.
-                val initial = if (settings.enabled) it else it.finish(it.start)
+                // First contact after this mode's deadline is a permanent pass for
+                // this activation, even if a longer mode is selected later.
+                val initial = if (settings.enabled && session.activeAt(settings.mode, now)) it else it.finish(it.start)
                 save(initial)
                 if (!initial.finished) schedule(initial)
                 initial

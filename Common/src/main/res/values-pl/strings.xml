@@ -3914,5 +3914,6 @@
     <string name="warmup_balanced_detail">Stabilne odczyty</string>
     <string name="warmup_full_detail">Minimalny szum</string>
     <string name="warmup_vendor_detail">Czas według sensora</string>
+    <string name="warmup_waiting_watch">Oczekiwanie na zegarek</string>
     <string name="warmup_skip">Pomiń rozgrzewanie</string>
 </resources>

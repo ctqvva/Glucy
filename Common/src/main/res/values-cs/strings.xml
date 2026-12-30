@@ -3963,5 +3963,6 @@ Stlačením OK se v tomto telefonu vytvoří připojení a zobrazí se QR kód, 
     <string name="warmup_balanced_detail">Stabilní hodnoty</string>
     <string name="warmup_full_detail">Minimální šum</string>
     <string name="warmup_vendor_detail">Časovač senzoru</string>
+    <string name="warmup_waiting_watch">Čekání na hodinky</string>
     <string name="warmup_skip">Přeskočit zahřívání</string>
 </resources>

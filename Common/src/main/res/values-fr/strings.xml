@@ -3860,5 +3860,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="warmup_balanced_detail">Mesures stables</string>
     <string name="warmup_full_detail">Très peu de bruit</string>
     <string name="warmup_vendor_detail">Minuterie du capteur</string>
+    <string name="warmup_waiting_watch">En attente de la montre</string>
     <string name="warmup_skip">Passer le préchauffage</string>
 </resources>

@@ -33,6 +33,7 @@ internal data class WarmupNotice(
     val elapsed: Int,
     val local: Boolean = true,
     val skipPending: Boolean = false,
+    val waitingForWatch: Boolean = false,
     val skip: () -> Unit,
 )
 
@@ -41,18 +42,27 @@ internal fun rememberWarmupNotice(session: WarmupSession?): WarmupNotice? {
     if (session == null) return null
     val revision by SensorWarmup.revision.collectAsStateWithLifecycle()
     val settings = rememberWarmupPreferences().observe()
-    if (!settings.enabled || settings.delayedMask == 0) return null
     val window = remember(session, revision, settings) { SensorWarmup.window(session) }
-    LaunchedEffect(session, settings) { SensorWarmup.register(session) }
-    if (window == null || window.finished) return null
+    if (window == null) {
+        if (settings.enabled && settings.delayedMask != 0) {
+            LaunchedEffect(session, settings) { SensorWarmup.register(session) }
+        }
+        return null
+    }
+    if (window.finished || window.delayed.last().mask == 0) return null
     val now by produceState(System.currentTimeMillis(), window) {
         while (value < window.until) {
             delay(minOf(window.until - value, MINUTE_MS - (value - session.startMs) % MINUTE_MS))
             value = System.currentTimeMillis()
         }
     }
-    if (now !in window.start until window.until) return null
-    return WarmupNotice(((now - window.start) / MINUTE_MS).toInt(), settings.delayLocal, window.skipRequested) {
+    if (now < window.start) return null
+    return WarmupNotice(
+        elapsed = ((now - window.start) / MINUTE_MS).toInt(),
+        local = window.hides(window.until - 1),
+        skipPending = window.skipRequested,
+        waitingForWatch = window.awaitingOwner && (now >= window.until || window.skipRequested),
+    ) {
         SensorWarmup.skip(session)
     }
 }
@@ -76,9 +86,14 @@ internal fun WarmupRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Symbols.HourglassEmptyFilled, contentDescription = null, modifier = Modifier.size(20.dp))
+            val status = when {
+                notice.waitingForWatch -> stringResource(R.string.warmup_waiting_watch)
+                notice.local -> stringResource(R.string.sensor_warming_up)
+                else -> stringResource(R.string.exchanges)
+            }
+            val elapsed = if (notice.waitingForWatch) null else stringResource(R.string.minutes_short_format, notice.elapsed)
             Text(
-                listOfNotNull(sensorName, stringResource(if (notice.local) R.string.sensor_warming_up else R.string.exchanges),
-                    stringResource(R.string.minutes_short_format, notice.elapsed)).joinToString("  "),
+                listOfNotNull(sensorName, status, elapsed).joinToString("  "),
                 style = MaterialTheme.typography.bodyMedium,
             )
         }

@@ -4182,5 +4182,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="warmup_balanced_detail">Steady readings</string>
     <string name="warmup_full_detail">Very low noise</string>
     <string name="warmup_vendor_detail">Sensor timer</string>
+    <string name="warmup_waiting_watch">Waiting for watch</string>
     <string name="warmup_skip">Skip warm-up</string>
 </resources>

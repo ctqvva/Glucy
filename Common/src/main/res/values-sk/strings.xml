@@ -4010,5 +4010,6 @@ Stlačením OK sa v tomto telefóne vytvorí pripojenie a zobrazí sa QR kód, k
     <string name="warmup_balanced_detail">Stabilné hodnoty</string>
     <string name="warmup_full_detail">Minimálny šum</string>
     <string name="warmup_vendor_detail">Časovač senzora</string>
+    <string name="warmup_waiting_watch">Čakanie na hodinky</string>
     <string name="warmup_skip">Preskočiť zahrievanie</string>
 </resources>

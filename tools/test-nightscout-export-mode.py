@@ -140,7 +140,12 @@ struct SensorGlucoseData {
         assert(p >= polls && p < polls+3); return raw[p-polls];
     }
 };
-struct Settings { bool DoCalibrate = false; Settings *data() { return this; } } setting;
+struct Settings {
+    bool DoCalibrate = false;
+    Settings *data() { return this; }
+    int targetlow() const { return 700; }
+    int targethigh() const { return 1800; }
+} setting;
 Settings *settings = &setting;
 double calibrateONE(const SensorGlucoseData *, uint32_t, double) { return NAN; }
 double calibrateONEtest(const SensorGlucoseData *, const ScanData &) { return NAN; }
@@ -185,6 +190,10 @@ SensorIndex *sensors = &sensorIndex;
                           "static int uploadValueMgdl(", "static float uploadChange("]:
             code += extract("net/watchserver/uploader.cpp", signature)
         code += f'\n#include "{ROOT}/Common/src/main/cpp/net/watchserver/exchangeWarmup.hpp"\n'
+        for name in ("firstvalid", "lastvalid"):
+            code += extract("curve/percentile.cpp", f"template <class GlucoseEl> static const GlucoseEl *{name}(") + "\n"
+        code += 'struct NVGcontext;\n#define logprint(...) ((void)0)\n'
+        code += f'#include "{ROOT}/Common/src/main/cpp/curve/stats.hpp"\n#undef logprint\n'
         code += extract("net/watchserver/common.cpp", "bool loadWarmupWindows(")
         code += extract("net/watchserver/uploader.cpp", "static void limitUploadHistory(")
         code += "template <class T>\n" + extract("net/watchserver/uploader.cpp", "int mkuploaditem(")
@@ -237,6 +246,15 @@ int main(int argc, char **argv) {
         vector<pair<const Sample*, const Sample*>> visible;
         watch.appendVisible(rows, rows+4, visible);
         assert(visible.size()==2 && visible[0].second==rows+1 && visible[1].first==rows+3);
+        const ScanData polls[]{{1760000000,1,100}, {1760000060,2,110}, {1760000120,3,300}, {1760000180,4,120}};
+        auto report = web;
+        report.windows = {1760000120, 1760000180};
+        vector<pair<const ScanData*, const ScanData*>> ranges;
+        report.appendVisible(polls, polls+4, ranges);
+        const stats split(ranges);
+        assert(split.valid() && split.count == 3 && split.mean == 110 && !split.hasActivity);
+        ranges.erase(ranges.begin());
+        assert(!stats(ranges).valid());
         vector<jlong> windows;
         assert(!loadWarmupWindows(&sensor, windows, WarmupTarget::LibreView));
         assert(loadWarmupWindows(&sensor, windows, WarmupTarget::WebServer) && windows.empty());

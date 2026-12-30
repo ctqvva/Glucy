@@ -3853,5 +3853,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="warmup_balanced_detail">Stabila värden</string>
     <string name="warmup_full_detail">Minimalt brus</string>
     <string name="warmup_vendor_detail">Sensorns timer</string>
+    <string name="warmup_waiting_watch">Väntar på klockan</string>
     <string name="warmup_skip">Hoppa över uppvärmning</string>
 </resources>
