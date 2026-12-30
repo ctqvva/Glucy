@@ -3041,10 +3041,7 @@ class SibionicsBleManager(
         tk.glucodata.CalibrationAccess.notifyExternalCalibrationPipelineChanged()
         scheduleAlgorithmRebuild("algorithm selection ${selection.name}", delayMs = 0L)
         if (!Applic.isWearable && !SensorOwnershipRuntime.readsLocally(SerialNumber)) {
-            Applic.app?.let { ctx ->
-                val payload = tk.glucodata.ManagedSensorHandoff.createStandbyPayload(ctx, SerialNumber, refresh = true)
-                tk.glucodata.MessageSender.sendsensorhandoffToAll(payload)
-            }
+            tk.glucodata.WearSync2.onAlgorithmSelectionChanged(SerialNumber)
         }
         UiRefreshBus.requestStatusRefresh()
         UiRefreshBus.requestDataRefresh()

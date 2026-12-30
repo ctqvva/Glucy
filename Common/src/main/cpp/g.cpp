@@ -1834,11 +1834,14 @@ static bool storeGlucoseStreamSample(SensorGlucoseData *hist, const char *sensor
                                              mgVal, timestamp, primaryIsResolved);
   // Persist before the sample, under the same lock as peer imports. A process
   // restart or temporary disconnect must not turn local history into peer data.
-  if (localSource &&
-      !hist->wearHistoryOrigin.markLocal(hist->getsensordir(),
-                                         static_cast<uint32_t>(timestamp))) {
-    LOGGER("cannot persist local Wear history provenance for %s\n", sensorId);
-    return false;
+  if (localSource) {
+    const bool hadExistingSamples = hist->pollcount() > 0;
+    if (!hist->wearHistoryOrigin.markLocal(hist->getsensordir(),
+                                           static_cast<uint32_t>(timestamp),
+                                           hadExistingSamples)) {
+      LOGGER("cannot persist local Wear history provenance for %s\n", sensorId);
+      return false;
+    }
   }
   const bool stored =
       dexslots ? (quiet ? hist->savepollallIDsQuiet<300>(

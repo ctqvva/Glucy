@@ -730,12 +730,6 @@ companion object {
     }
 
     @JvmStatic
-    public fun sendsensorhandoffToAll(data: ByteArray) {
-        val sender = messagesender ?: return
-        sender.sendmessage(WearMessagePath.SENSOR_HANDOFF, data)
-    }
-
-    @JvmStatic
     public fun sendwake() {
         val sender = messagesender ?: return
         val ar = byteArrayOf(0);

@@ -91,6 +91,9 @@ object WearSync2 {
     private var lastDeepAttemptMs = 0L
     private val pendingSealSyncFromSec = AtomicLong(Long.MAX_VALUE)
     private val sealSyncScheduled = AtomicBoolean(false)
+    private val pendingAlgorithmRebuildSerials = ConcurrentHashMap.newKeySet<String>()
+    private val pendingAlgorithmSelectionSerials = ConcurrentHashMap.newKeySet<String>()
+    private val algorithmSyncScheduled = AtomicBoolean(false)
     private val liveTailQueue = WearTailPushCoalescer(PUSH_THROTTLE_MS)
     private val watchLiveReceipts = WearLiveReadingReceipts { serial ->
         (SensorIdentity.canonicalSensorId(serial) ?: serial).lowercase(java.util.Locale.ROOT)
@@ -245,6 +248,7 @@ object WearSync2 {
         executor.execute {
             runCatching {
                 if (!wearCompanionEnabled()) return@execute
+                drainPendingAlgorithmSyncsNow()
                 serveDeep(force = true, fromSec = sanitizeFrom(0L))
             }.onFailure { Log.stack(LOG_ID, "serveAll", it) }
         }
@@ -264,20 +268,88 @@ object WearSync2 {
         }
     }
 
-    /** Push a phone-authored local algorithm rebuild immediately, bypassing deep-serve cooldown. */
+    /** Retain and push a phone-side Sibionics algorithm selection update until delivered to Watch. */
+    @JvmStatic
+    fun onAlgorithmSelectionChanged(serial: String) {
+        if (Applic.isWearable) return
+        val id = serial.takeIf { SensorIdentity.isUsableSensorId(it) } ?: return
+        pendingAlgorithmSelectionSerials.add(id)
+        schedulePendingAlgorithmSyncs()
+    }
+
+    /** Retain and push a phone-authored local algorithm rebuild until delivered to Watch. */
     @JvmStatic
     fun onAlgorithmRebuild(serial: String) {
         if (Applic.isWearable) return
         val id = serial.takeIf { SensorIdentity.isUsableSensorId(it) } ?: return
+        pendingAlgorithmRebuildSerials.add(id)
+        schedulePendingAlgorithmSyncs()
+    }
+
+    internal fun pendingAlgorithmSyncCountsForTests(): Pair<Int, Int> =
+        pendingAlgorithmSelectionSerials.size to pendingAlgorithmRebuildSerials.size
+
+    internal fun clearPendingAlgorithmSyncsForTests() {
+        pendingAlgorithmSelectionSerials.clear()
+        pendingAlgorithmRebuildSerials.clear()
+        algorithmSyncScheduled.set(false)
+    }
+
+    private fun schedulePendingAlgorithmSyncs() {
+        if (!algorithmSyncScheduled.compareAndSet(false, true)) return
         executor.execute {
-            runCatching {
-                if (!wearCompanionEnabled()) return@execute
-                lastDeepAttemptMs = System.currentTimeMillis()
-                if (serveSensorSince(id, sanitizeFrom(0L), allowTailInterleave = true, authoritativeRebuild = true)) {
-                    lastDeepServeMs = System.currentTimeMillis()
+            var failed = false
+            try {
+                failed = !drainPendingAlgorithmSyncsNow()
+            } finally {
+                algorithmSyncScheduled.set(false)
+                if (!failed &&
+                    (pendingAlgorithmSelectionSerials.isNotEmpty() || pendingAlgorithmRebuildSerials.isNotEmpty())
+                ) {
+                    schedulePendingAlgorithmSyncs()
                 }
-            }.onFailure { Log.stack(LOG_ID, "onAlgorithmRebuild", it) }
+            }
         }
+    }
+
+    /** Returns true if all currently queued items were delivered (or nothing was queued). */
+    private fun drainPendingAlgorithmSyncsNow(): Boolean {
+        if (Applic.isWearable) return true
+        if (!wearCompanionEnabled()) return false
+        var allDelivered = true
+        val ctx = Applic.app
+        if (ctx != null) {
+            for (serial in pendingAlgorithmSelectionSerials.toList()) {
+                val payload = runCatching {
+                    ManagedSensorHandoff.createStandbyPayload(ctx, serial, refresh = true)
+                }.getOrNull() ?: continue
+                val sent = runCatching {
+                    MessageSender.sendSyncMessageAwait(
+                        WearMessagePath.SENSOR_HANDOFF, payload, timeoutSeconds = 5L,
+                    )
+                }.getOrDefault(false)
+                if (sent) {
+                    pendingAlgorithmSelectionSerials.remove(serial)
+                } else {
+                    allDelivered = false
+                    break
+                }
+            }
+        }
+        for (serial in pendingAlgorithmRebuildSerials.toList()) {
+            lastDeepAttemptMs = System.currentTimeMillis()
+            val completed = runCatching {
+                serveSensorSince(serial, sanitizeFrom(0L), allowTailInterleave = true, authoritativeRebuild = true)
+            }.onFailure { Log.stack(LOG_ID, "onAlgorithmRebuild", it) }.getOrDefault(false)
+            if (completed) {
+                lastDeepServeMs = System.currentTimeMillis()
+                pendingAlgorithmRebuildSerials.remove(serial)
+            } else {
+                allDelivered = false
+                break
+            }
+        }
+        return allDelivered
     }
 
     /**
@@ -368,6 +440,7 @@ object WearSync2 {
         nodeId?.let(MessageSender::noteWearHistoryRequester)
         executor.execute {
             runCatching {
+                drainPendingAlgorithmSyncsNow()
                 val pendingSeal = pendingSealSyncFromSec.getAndSet(Long.MAX_VALUE)
                 val hasPendingSeal = pendingSeal != Long.MAX_VALUE
                 if (hasPendingSeal) {

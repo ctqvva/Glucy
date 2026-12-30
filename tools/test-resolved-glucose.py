@@ -767,6 +767,28 @@ int main() {
         batchSensor = nullptr;
     }
     {
+        // Upgraded watch with populated history and no wear-history-origin sidecar
+        // (Unknown + hasSamples): a new local write must keep earliestLocalSec == 0
+        // so pre-upgrade readings remain protected from phone authoritative rebuilds.
+        SensorGlucoseData upgraded{"SIBI:upgraded-watch"};
+        filesystem::create_directory(upgraded.id);
+        upgraded.capacity = 128;
+        batchSensor = &upgraded;
+        const uint32_t start = upgraded.getstarttime();
+        assert(storeGlucoseStreamSample(&upgraded, upgraded.id.c_str(), start + 2*60,
+                                        11.0f, 110.0f, 35.0f, true, true, true, nullptr));
+        assert(!filesystem::exists(upgraded.id + "/wear-history-origin"));
+        assert(addGlucoseStreamInternal(&env, start + 8*60, 15.0f, 150.0f, 35.0f,
+                                        upgraded.id.c_str(), true, true));
+        upgraded.wearHistoryOrigin = WearHistoryOrigin{};
+        vector<jlong> revisedTimes{start + 2*60, start + 8*60};
+        vector<float> revisedValues{9.0f, 19.0f}, revisedRaws{90, 190}, revisedTemps{0, 0};
+        assert(importWearAuthoritativeRebuildWithRawTemp(&env, nullptr, &revisedTimes, &revisedValues,
+                    &revisedRaws, &revisedTemps, upgraded.id.c_str(), true, 0) == 0);
+        assert(upgraded.polls[2].getmgdL() == 110 && upgraded.polls[8].getmgdL() == 150);
+        batchSensor = nullptr;
+    }
+    {
         SensorGlucoseData peer{"SIBI:peer-only"};
         filesystem::create_directory(peer.id);
         peer.capacity = 128;

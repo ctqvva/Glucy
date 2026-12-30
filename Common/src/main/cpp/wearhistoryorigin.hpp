@@ -75,14 +75,21 @@ public:
            static_cast<uint64_t>(sampleSec) < earliestLocalSec;
   }
 
-  bool markLocal(std::string_view directory, uint32_t sampleSec = 0) {
+  bool markLocal(std::string_view directory, uint32_t sampleSec = 0,
+                 bool hadExistingSamples = false) {
     const auto current = load(directory);
     uint64_t nextEarliest = earliestLocalSec;
-    if (sampleSec > 0 && (current != Local || nextEarliest == 0 || sampleSec < nextEarliest)) {
-      // If an older 1-byte Local sidecar already existed (unknown earliest),
-      // keep 0 so pre-existing local history remains protected.
-      if (current != Local || earliestLocalSec > 0)
+    if (sampleSec > 0) {
+      if (current == PeerOnly || (current == Unknown && !hadExistingSamples)) {
+        // Proven phone-only prior rows or an empty store: safe to record the
+        // first watch-local timestamp boundary.
         nextEarliest = sampleSec;
+      } else if (current == Local && earliestLocalSec > 0 && sampleSec < earliestLocalSec) {
+        nextEarliest = sampleSec;
+      }
+      // If current == Unknown && hadExistingSamples (upgraded watch without a
+      // sidecar), or current == Local with earliestLocalSec == 0 (legacy 1-byte
+      // sidecar), keep nextEarliest == 0 so older rows stay strictly protected.
     }
     return save(directory, Local, nextEarliest);
   }
