@@ -181,6 +181,7 @@ sensor_record = source[source.index("struct sensor {"):source.index("extern void
 receive_record = source[source.index("  int mergeWearCloneRosterRecord("):source.index("  // Existing Clone framing")]
 path_lookup = receiver[receiver.index("static std::string extractMirrorSensorSerial("):receiver.index("static std::string mirrorSensorSerialForPath(")]
 receive_roster = receiver[receiver.index("static bool mergeWearCloneRoster("):receiver.index("static bool savefileonce(", receiver.index("static bool mergeWearCloneRoster("))]
+refresh_path = receiver[receiver.index("static bool refreshMirrorReceivedStream("):receiver.index("static void mirrorSyncRecentSensorForPath(")]
 completion = curve[curve.index("void processglucosevalue(int sendindex, int newstart) {"):]
 completion = completion[:completion.index("\n}") + 2]
 wire_types = net_types[net_types.index("struct datel {"):net_types.index("struct renderstruct {")]
@@ -211,6 +212,7 @@ struct SensorGlucoseData {
     int back = -1;
     void backstream(int start) {back = start;}
     const ScanData *lastValidStream() const {return &sample;}
+    bool refreshMirrorPollStorage() const {return true;}
 };
 struct Connect {
     bool corrupt = false;
@@ -253,7 +255,7 @@ void javaMirrorSyncSensor(const char *id, bool full, int transport, const char *
     assert(full && transport==1 && std::string_view(identity)=="wear-source:WCS-0123456789a");
     synced.emplace_back(id);
 }
-'''+completion+path_lookup+receive_roster+r'''
+'''+completion+path_lookup+refresh_path+receive_roster+r'''
 bool Connect::senddata(crypt_t *, const std::vector<subdata> &parts, std::string_view path) {
     assert(path=="sensors/sensors.dat");
     std::vector<uint8_t> header(sizeof(fileonce_t)+parts.size()*sizeof(datel));

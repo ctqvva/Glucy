@@ -206,6 +206,16 @@ static bool mirrorPollHasExportableReading(const SensorGlucoseData *hist,
            el->t > 1598911200u && el->t < 2145909600u;
 }
 
+// A Clone file write extends the on-disk stream but not a mapping's published
+// logical size. Do not process an older terminal if a newly advertised range
+// cannot be made visible yet. New/unlisted native slots are retried by roster.
+static bool refreshMirrorReceivedStream(int localIndex) {
+    if (!sensors || localIndex < 0) return true;
+    if (auto *hist = sensors->getSensorData(localIndex))
+        return hist->refreshMirrorPollStorage();
+    return true;
+}
+
 static void mirrorSyncRecentSensorForPath(std::string_view path, int sendindex,
                                           int startpos, int cloneTransport,
                                           const char *cloneConnectionIdentity) {
@@ -1518,7 +1528,8 @@ static bool mergeWearCloneRoster(const fileonce_t *gegs, const uint8_t *payload,
     // terminal now (reactivateFromData refuses user-removed records). Existing
     // slots cannot be re-finished by the sender's local lifecycle metadata.
     for (size_t i = 0; i < localSlots.size(); ++i) {
-        processglucosevalue(localSlots[i], -1);
+        if (refreshMirrorReceivedStream(localSlots[i]))
+            processglucosevalue(localSlots[i], -1);
         // Unlike ordinary Clone's shared pending path list, these are exactly
         // the authenticated watch's descriptors, not another host's pending data.
         javaMirrorSyncSensor(records[i].name, true, cloneTransport, cloneConnectionIdentity);
@@ -1580,9 +1591,11 @@ static bool savefileonce(const struct fileonce_t *gegs, int cloneTransport,
         if((gegs->dowith&streamupdatebit)==streamupdatebit) {
                 const auto [sendindex,startpos]=getstartinfo(gegs,start);
                 const int localIndex = mirrorLocalSensorIndex(namesv, sendindex, wearCloneReceiver);
-                if (!wearCloneReceiver || localIndex >= 0) processglucosevalue(localIndex,startpos);
-                mirrorSyncRecentSensorForPath(namesv, localIndex, startpos, cloneTransport,
-                                              cloneConnectionIdentity);
+                if (refreshMirrorReceivedStream(localIndex)) {
+                    if (!wearCloneReceiver || localIndex >= 0) processglucosevalue(localIndex,startpos);
+                    mirrorSyncRecentSensorForPath(namesv, localIndex, startpos, cloneTransport,
+                                                  cloneConnectionIdentity);
+                }
 
                 }
         else {
