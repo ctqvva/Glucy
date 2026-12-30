@@ -18,6 +18,7 @@ scan=take(sensor,"struct ScanData {","struct CurData {")
 refresh=take(sensor,"  bool refreshMirrorPollStorage() {","  int streamingIsEnabled() const {")
 count=take(sensor,"  int pollcount() const {","  std::array<uint16_t, 16> &gettrendsbuf")
 terminal=take(sensor,"  const ScanData *lastValidStream() const {","  const ScanData *getscan(")
+route=take(receiver,"static bool refreshMirrorReceivedStream(","static void mirrorSyncRecentSensorForPath(")
 # Refresh before reading the terminal or queuing its sync.
 completion=take(receiver,"if((gegs->dowith&streamupdatebit)==streamupdatebit)","if((gegs->dowith&starthistoryupdate)")
 assert completion.index("refreshMirrorReceivedStream(localIndex)") < completion.index("processglucosevalue(localIndex") < completion.index("mirrorSyncRecentSensorForPath(namesv, localIndex")
@@ -50,6 +51,9 @@ struct SensorGlucoseData {
     static std::recursive_mutex &pollWriteMutex(){static std::recursive_mutex lock;return lock;}
 '''+refresh+count+terminal+r'''
 };
+struct Sensoren {SensorGlucoseData *local; SensorGlucoseData *getSensorData(int i){return i==0?local:nullptr;}};
+Sensoren *sensors=nullptr;
+'''+route+r'''
 template<class T> void writeSlot(std::string_view dir,std::string_view leaf,size_t slot,T value){
     const int fd=open(pathconcat(dir,"/",leaf),O_RDWR|O_CREAT,0600);assert(fd>=0);
     assert(pwrite(fd,&value,sizeof(value),slot*sizeof(value))==sizeof(value));close(fd);
@@ -65,6 +69,7 @@ int main(int argc,char **argv){
     assert(ExposedAlignment::roundMappingPages(34440*20,4096)==692224);
     assert(ExposedAlignment::roundMappingPages(34440*20,16384)==688128+16384);
     SensorGlucoseData hist(dir);
+    Sensoren roster{&hist};sensors=&roster;
     // Reservation must not enlarge the three physical files.
     assert(fileSize(dir,"polls.dat")==21600*sizeof(ScanData));
     assert(fileSize(dir,"rawpolls.dat")==21600*sizeof(RawData));
@@ -75,9 +80,9 @@ int main(int argc,char **argv){
     assert(held && held->t==first);
     // Do not publish until raw and temperature contain the range.
     writePoll(dir,34439,second);hist.info.pollcount=34440;
-    assert(!hist.refreshMirrorPollStorage());assert(hist.pollcount()==21600 && hist.lastValidStream()->t==first);
+    assert(!refreshMirrorReceivedStream(0));assert(hist.pollcount()==21600 && hist.lastValidStream()->t==first);
     writeAux(dir,34439);
-    assert(hist.refreshMirrorPollStorage());assert(hist.pollcount()==34440);
+    assert(refreshMirrorReceivedStream(0));assert(hist.pollcount()==34440);
     assert(hist.lastValidStream()->t==second && hist.lastValidStream()->id==34439);
     assert(hist.rawpolls.data()[34439].raw==45 && hist.temppolls.data()[34439]==300);
     assert(held==hist.polls.data()+21599 && held->t==first);
@@ -88,14 +93,14 @@ int main(int argc,char **argv){
     const int next=34439+page/sizeof(uint16_t)+1;
     assert(next<maxminutes);
     writePoll(dir,next,third);writeAux(dir,next);hist.info.pollcount=next+1;
-    assert(hist.refreshMirrorPollStorage() && hist.pollcount()==next+1 && hist.lastValidStream()->t==third);
+    assert(refreshMirrorReceivedStream(0) && hist.pollcount()==next+1 && hist.lastValidStream()->t==third);
     stop.store(true);reader.join();
     assert(heldRaw==hist.rawpolls.data() && heldTemp==hist.temppolls.data() && held->t==first);
     const size_t backed=hist.pollStorageCapacity();hist.info.pollcount=maxminutes+100;
-    assert(!hist.refreshMirrorPollStorage() && hist.pollStorageCapacity()==backed);
+    assert(!refreshMirrorReceivedStream(0) && hist.pollStorageCapacity()==backed);
     const std::string raw=dir+"/rawpolls.dat";assert(rename(raw.c_str(),(dir+"/oldraw.dat").c_str())==0);
     const int later=next+10;writePoll(dir,later,third+180);writeAux(dir,later);hist.info.pollcount=later+1;
-    assert(!hist.refreshMirrorPollStorage() && hist.pollStorageCapacity()==backed);
+    assert(!refreshMirrorReceivedStream(0) && hist.pollStorageCapacity()==backed);
     assert(held->t==first && heldRaw[34439].raw==45);
     // No-reservation mappings retain the old behavior safely.
     const std::string fixedDir=dir+"/fixed";assert(mkdir(fixedDir.c_str(),0700)==0);
