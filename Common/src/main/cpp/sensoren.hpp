@@ -1988,6 +1988,29 @@ public:
 #endif
   }
 
+  // An authenticated watch source can be a second Clone source. Its native
+  // slot is an outgoing wire index, not an identifier in this phone's roster.
+  // Match exact directory identity and append without initializing info.dat:
+  // the source already sent that file ahead of the roster.
+  int mergeWearCloneRosterRecord(const sensor &incoming) {
+    const auto name = incoming.fullname();
+    if (name.empty()) return -1;
+    if (const int existing = sensorindex(name); existing >= 0)
+      return existing; // preserve local lifecycle, including user removal
+    if (last() >= LISTEND - 1) return -1;
+    const int index = ++infoblockptr()->last;
+    sensorlistmap();
+    if (index >= getmaxhistory())
+      setmaxhistory((index + 1) * 2);
+    auto &local = sensorlist()[index];
+    local = incoming;
+    local.next = local.prev = 0;
+    // Only an actual fresh terminal already present in the receiver's data
+    // can reactivate this record. The sender's local finished bit is unrelated.
+    local.finished = sensorFinished;
+    return index;
+  }
+
   // Existing Clone framing supports sparse subdata writes. Keep the sender's
   // original sensor indices (stream/info commands refer to them); never copy
   // another lane's descriptor or linked-list/selection metadata. The receiver

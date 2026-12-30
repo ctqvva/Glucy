@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CPP = ROOT / "Common/src/main/cpp"
 source = (CPP / "sensoren.hpp").read_text()
 start = source.index("  int prepareWearCloneLane(")
-method = source[start:source.index("\n  // Existing Clone framing", start)]
+method = source[start:source.index("\n  // An authenticated watch source", start)]
 roster_start = source.index("  bool sendWearCloneRoster(")
 roster = source[roster_start:source.index("\n  int update(", roster_start)]
 fixture = r'''
@@ -170,3 +170,164 @@ with tempfile.TemporaryDirectory() as temp:
                     "-I", str(CPP), str(src), "-o", str(out)], check=True)
     subprocess.run([str(out)], check=True)
 print("Wear Clone host role, exact commit, handback, calibration, sparse roster and immutable capture checks passed")
+
+# Exercise actual receiver methods with the actual sender's wire slices. The
+# roster stands in for its mmap; the per-directory terminal simulates polls.dat
+# already written before stream completion/roster. No physical sensors involved.
+receiver = (CPP / "net/getcommand.cpp").read_text()
+curve = (CPP / "curve/appcurve.cpp").read_text()
+net_types = (CPP / "net/comtypes.hpp").read_text()
+sensor_record = source[source.index("struct sensor {"):source.index("extern void sendstartsensors")]
+receive_record = source[source.index("  int mergeWearCloneRosterRecord("):source.index("  // Existing Clone framing")]
+path_lookup = receiver[receiver.index("static std::string extractMirrorSensorSerial("):receiver.index("static std::string mirrorSensorSerialForPath(")]
+receive_roster = receiver[receiver.index("static bool mergeWearCloneRoster("):receiver.index("static bool savefileonce(", receiver.index("static bool mergeWearCloneRoster("))]
+completion = curve[curve.index("void processglucosevalue(int sendindex, int newstart) {"):]
+completion = completion[:completion.index("\n}") + 2]
+wire_types = net_types[net_types.index("struct datel {"):net_types.index("struct renderstruct {")]
+receiver_fixture = r'''
+#include <algorithm>
+#include <cassert>
+#include <cstdint>
+#include <cstring>
+#include <ctime>
+#include <map>
+#include <string>
+#include <string_view>
+#include <vector>
+using crypt_t = int;
+using senddata_t = uint8_t;
+using sensorname_t = char[17];
+constexpr int sensornamelen = 16, stdMaxDaysSI = 15, maxSIhours = 360;
+constexpr uint16_t LISTEND = 0xFFFF;
+constexpr uint8_t sensorFinished = 1, sensorRemovedByUser = 2;
+#define LOGGER(...) do {} while(0)
+#define logprint(...) do {} while(0)
+'''+sensor_record+wire_types+r'''
+static_assert(sizeof(sensor) == 32);
+struct subdata {const senddata_t *data; int offset, datalen;};
+struct ScanData {time_t t;};
+struct SensorGlucoseData {
+    ScanData sample;
+    int back = -1;
+    void backstream(int start) {back = start;}
+    const ScanData *lastValidStream() const {return &sample;}
+};
+struct Connect {
+    bool corrupt = false;
+    bool senddata(crypt_t *, const std::vector<subdata> &, std::string_view);
+};
+struct Sensoren {
+    struct Info {int32_t last, current;};
+    Info header;
+    std::vector<sensor> records;
+    std::map<std::string, SensorGlucoseData> histories;
+    int links = 0;
+    Sensoren(std::vector<sensor> r) : header{int32_t(r.size())-1, r.empty() ? -1 : 0}, records(std::move(r)) {}
+    Info *infoblockptr() {return &header;}
+    int last() const {return header.last;}
+    void sensorlistmap() {records.resize(last()+1);}
+    sensor *sensorlist() {return records.data();}
+    sensor *getsensor(int i) {return &records.at(i);}
+    int getmaxhistory() {return 1024;}
+    void setmaxhistory(int) {assert(false);}
+    void setindices() {++links;}
+    int sensorindex(std::string_view name) {
+        for (int i=0; i<=last(); ++i) if (records[i].fullname()==name) return i;
+        return -1;
+    }
+    void terminal(std::string name, time_t time) {histories.insert_or_assign(name, SensorGlucoseData{{time}});}
+    SensorGlucoseData *getSensorData(int i) {
+        assert(i>=0 && i<=last());
+        auto it=histories.find(std::string(records[i].fullname()));
+        return it==histories.end() ? nullptr : &it->second;
+    }
+    static constexpr std::string_view sensorfile = "sensors/sensors.dat";
+'''+receive_record+roster+r'''
+};
+struct Backup {void resensordata(int) {}} backupObject;
+Backup *backup=&backupObject;
+Sensoren *sensors=nullptr;
+constexpr int maxbluetoothage=300;
+std::vector<std::string> synced;
+void javaMirrorSyncSensor(const char *id, bool full, int transport, const char *identity) {
+    assert(full && transport==1 && std::string_view(identity)=="wear-source:WCS-0123456789a");
+    synced.emplace_back(id);
+}
+'''+completion+path_lookup+receive_roster+r'''
+bool Connect::senddata(crypt_t *, const std::vector<subdata> &parts, std::string_view path) {
+    assert(path=="sensors/sensors.dat");
+    std::vector<uint8_t> header(sizeof(fileonce_t)+parts.size()*sizeof(datel));
+    auto *frame=reinterpret_cast<fileonce_t *>(header.data());
+    frame->nr=parts.size();
+    std::vector<uint8_t> payload;
+    for (size_t i=0; i<parts.size(); ++i) {
+        frame->gegs[i]={parts[i].offset,parts[i].datalen};
+        payload.insert(payload.end(), parts[i].data, parts[i].data+parts[i].datalen);
+    }
+    if (corrupt) ++frame->gegs[1].off;
+    return mergeWearCloneRoster(frame,payload.data(),1,"wear-source:WCS-0123456789a");
+}
+sensor record(const char *name,int finished=0) {
+    sensor result{};
+    std::strncpy(result.name,name,sizeof(result.name)-1);
+    result.finished=finished;
+    result.present=1;
+    result.starttime=1700000000;
+    return result;
+}
+int main() {
+    Connect conn;
+    Sensoren watch({record("WATCH-LANE",sensorFinished),record("NOT-SHARED"),record("SECOND-WATCH")});
+    Sensoren phone({record("LOCAL-LANE",sensorFinished),record("WATCH-LANE",sensorFinished),record("OTHER-LANE")});
+    sensors=&phone;
+    phone.terminal("WATCH-LANE",time(nullptr));
+    phone.terminal("LOCAL-LANE",time(nullptr));
+    int cursor=0;
+    // Legacy ordinary Clone continues routing by sender index.
+    assert(mirrorLocalSensorIndex("sensors/WATCH-LANE/info.dat",0,false)==0);
+    // WCS stream completion selects the exact receiver identity at a different index.
+    const int local=mirrorLocalSensorIndex("sensors/WATCH-LANE/info.dat",0,true);
+    assert(local==1);
+    processglucosevalue(local,3);
+    assert(phone.records[0].finished==sensorFinished && phone.records[1].finished==0);
+    assert(phone.histories.at("WATCH-LANE").back==3 && phone.histories.at("LOCAL-LANE").back==-1);
+    // Production sparse roster must not re-finish the target, overwrite another slot,
+    // shrink the high-water mark, or copy the sender's local current identity.
+    assert(watch.sendWearCloneRoster(nullptr,&conn,{0},cursor));
+    assert(phone.last()==2 && phone.header.current==0 && phone.records[0].fullname()=="LOCAL-LANE");
+    assert(phone.records[1].finished==0 && phone.records[2].fullname()=="OTHER-LANE");
+    assert((synced==std::vector<std::string>{"WATCH-LANE"}));
+    // Preserve a local user removal even while the sender publishes fresh data.
+    phone.records[1].markRemovedByUser();
+    processglucosevalue(local,3);
+    assert(watch.sendWearCloneRoster(nullptr,&conn,{0},cursor));
+    assert(phone.records[1].wasRemovedByUser());
+    // First stream can arrive before the sparse roster, and must not act on the
+    // unrelated sensor at the wire slot or fall back to the last local slot.
+    assert(mirrorLocalSensorIndex("sensors/SECOND-WATCH/info.dat",2,true)==-1);
+    phone.terminal("SECOND-WATCH",time(nullptr));
+    assert(watch.sendWearCloneRoster(nullptr,&conn,{2},cursor));
+    assert(phone.last()==3 && phone.records[3].fullname()=="SECOND-WATCH" && phone.records[3].finished==0);
+    assert(mirrorLocalSensorIndex("sensors/SECOND-WATCH/info.dat",2,true)==3);
+    assert(phone.records[2].fullname()=="OTHER-LANE" && phone.header.current==0);
+    assert(watch.sendWearCloneRoster(nullptr,&conn,{2},cursor));
+    assert(phone.last()==3); // no duplicate slot from a retry
+    // Roster alone or a stale terminal does not authorize an active sensor.
+    Sensoren empty({}); sensors=&empty; cursor=0;
+    empty.terminal("WATCH-LANE",time(nullptr)-10000);
+    assert(watch.sendWearCloneRoster(nullptr,&conn,{0,2},cursor));
+    assert(empty.last()==1 && empty.records[0].finished==sensorFinished && empty.records[1].finished==sensorFinished);
+    assert(empty.header.current==-1);
+    // A malformed frame is rejected before changing the roster.
+    Sensoren intact({record("LOCAL-LANE")}); sensors=&intact; cursor=0; conn.corrupt=true;
+    assert(!watch.sendWearCloneRoster(nullptr,&conn,{0,2},cursor));
+    assert(intact.last()==0 && intact.records[0].fullname()=="LOCAL-LANE");
+}
+'''
+with tempfile.TemporaryDirectory() as temp:
+    src = Path(temp) / "receiver.cpp"
+    out = Path(temp) / "receiver"
+    src.write_text(receiver_fixture)
+    subprocess.run([os.environ.get("CXX", "c++"), "-std=c++20", str(src), "-o", str(out)], check=True)
+    subprocess.run([str(out)], check=True)
+print("Wear Clone receiver exact identity, tombstones, roster-before/after-stream and sparse coexistence checks passed")
