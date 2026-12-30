@@ -74,6 +74,16 @@ interface JournalDao {
     @Query("SELECT * FROM journal_entries WHERE timestamp BETWEEN :startMillis AND :endMillis ORDER BY timestamp ASC, id ASC")
     suspend fun getEntriesBetween(startMillis: Long, endMillis: Long): List<JournalEntryEntity>
 
+    // Keep the recent timestamp range indexed. Only activities can overlap
+    // the window from an earlier start, including multi-day exercise imports.
+    @Query("""
+        SELECT * FROM journal_entries WHERE timestamp BETWEEN :startMillis AND :endMillis
+        UNION ALL
+        SELECT * FROM journal_entries WHERE entryType = 'activity' AND timestamp < :startMillis
+            AND timestamp + durationMinutes * 60000 > :startMillis
+    """)
+    suspend fun getEntriesOverlapping(startMillis: Long, endMillis: Long): List<JournalEntryEntity>
+
     // Keyset pages over the timestamp index, without growing OFFSET scans.
     // The cursor is exclusive and uses the ID to break timestamp ties.
     @Query(

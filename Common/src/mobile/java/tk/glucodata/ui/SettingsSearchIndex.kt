@@ -8,6 +8,7 @@ import tk.glucodata.Natives
 import tk.glucodata.drivers.nightscout.NightscoutFollowerRegistry
 import tk.glucodata.NotificationForwardingSettings
 import tk.glucodata.R
+import tk.glucodata.data.calibration.CalibrationReminder
 import tk.glucodata.ui.restricted.RestrictedBiometrics
 import tk.glucodata.update.UpdateEligibility
 import tk.glucodata.ui.symbols.Symbols
@@ -161,6 +162,7 @@ internal enum class SettingsSearchCondition {
      * while the mode stays enabled after the last meter is removed.
      */
     CONNECTED_METER,
+    CALIBRATION_REMINDER,
 }
 
 /**
@@ -231,6 +233,7 @@ internal object SettingsSearchIndex {
         val customRendezvous: Boolean,
         val restrictedBiometrics: Boolean,
         val appUpdatesSupported: Boolean,
+        val calibrationReminder: Boolean,
         /** Whether each Nightscout mode sends insulin and carbs (Upload, then Follow). */
         val nightscoutUploadSendsTreatments: Boolean,
         val nightscoutFollowSendsTreatments: Boolean,
@@ -248,6 +251,7 @@ internal object SettingsSearchIndex {
             customRendezvous = customRendezvous,
             restrictedBiometrics = RestrictedBiometrics.isAvailable(context),
             appUpdatesSupported = UpdateEligibility.blocker(context) == null,
+            calibrationReminder = CalibrationReminder.settings(context).enabled,
             nightscoutUploadSendsTreatments = Natives.getpostTreatments(),
             nightscoutFollowSendsTreatments = NightscoutFollowerRegistry.loadSendTreatments(context),
         )
@@ -406,9 +410,11 @@ internal object SettingsSearchIndex {
             route("settings/calibrations"), terms = listOf("fingerstick", "meter"),
             condition = SettingsSearchCondition.CONNECTED_METER, inner = true),
         SettingsSearchEntry(R.string.calibration_reminder, CALIBRATION, Symbols.NotificationsFilled, P,
-            route("settings/calibrations"), terms = listOf("fingerstick", "meter"), inner = true),
+            route("settings/calibrations"), terms = listOf("fingerstick", "meter"),
+            anchor = row(R.string.calibration_reminder), inner = true),
         SettingsSearchEntry(R.string.calibration_reminder_interval, CALIBRATION, Symbols.NotificationsFilled, P,
-            route("settings/calibrations"), inner = true),
+            route("settings/calibrations"), condition = SettingsSearchCondition.CALIBRATION_REMINDER,
+            anchor = row(R.string.calibration_reminder_interval), otherwise = row(R.string.calibration_reminder), inner = true),
         SettingsSearchEntry(R.string.calibratepast, CALIBRATION, Symbols.WaterDropFilled, P,
             route("settings/calibrations"), inner = true),
         SettingsSearchEntry(R.string.calibrate_a, CALIBRATION, Symbols.WaterDropFilled, P,

@@ -32,6 +32,7 @@ internal data class ReminderSettings(
 internal object CalibrationReminderPolicy {
     const val MINUTE = 60_000L
     const val MAX_AGE = 5 * MINUTE
+    const val RECOVERY = 60 * MINUTE
     private const val MAX_GAP = 6 * MINUTE
     const val LOOKBACK = JournalCalibrationPolicy.STABILITY_WINDOW_MS + MAX_GAP
 
@@ -43,7 +44,7 @@ internal object CalibrationReminderPolicy {
             JournalEntryType.CARBS, JournalEntryType.FINGERSTICK -> timestamp
             else -> return false
         }
-        return timestamp <= now && now - end < 60 * MINUTE
+        return timestamp <= now && now - end < RECOVERY
     }
 
     /** Ordered, same-sensor stock samples. Room stores the live timestamp at

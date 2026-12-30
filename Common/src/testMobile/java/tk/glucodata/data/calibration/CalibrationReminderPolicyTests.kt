@@ -2,9 +2,15 @@ package tk.glucodata.data.calibration
 
 import java.time.Instant
 import java.time.ZoneOffset
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import tk.glucodata.CurrentDisplaySource
+import tk.glucodata.CurrentGlucoseSource
+import tk.glucodata.GlucosePoint
+import tk.glucodata.LiveReadingLanes
 import tk.glucodata.data.calibration.CalibrationReminderPolicy.MINUTE
 import tk.glucodata.data.calibration.CalibrationReminderPolicy.conflicts
 import tk.glucodata.data.calibration.JournalCalibrationPolicy.SensorLanes
@@ -17,6 +23,32 @@ class CalibrationReminderPolicyTests {
     private val enabled = ReminderSettings(enabled = true)
     private fun ReminderSettings.dueAt(time: Long, calibration: Long? = null, reminder: Long = 0L) =
         due(time, calibration, reminder, ZoneOffset.UTC)
+
+    @Test fun fewerReadingsUsesLiveValueAndRejectsMismatchedResolutions() {
+        val sensor = "test-sensor"
+        val live = CurrentGlucoseSource.Snapshot.of(
+            LiveReadingLanes.stock(111f, Float.NaN), now, "", 0f, sensor, 0, 0, "incoming",
+        )
+        val history = (15 downTo 1).map { GlucosePoint(now - it * MINUTE, 110f) }
+        fun resolve(incoming: Boolean) = requireNotNull(CurrentDisplaySource.resolveSnapshot(
+            current = live, recentPoints = history, historyStart = history.first().timestamp,
+            viewMode = 0, isMmol = false, sensorId = sensor, nowMillis = now,
+            smoothingMode = CurrentDisplaySource.SmoothingMode(false, 0, true, collapseMinutes = 5),
+            preferIncomingSample = incoming,
+        ))
+        val shown = resolve(false)
+        assertTrue(shown.timeMillis < now)
+        val current = resolve(true)
+        val prompt = requireNotNull(CalibrationReminder.displayForReading(shown, now) { current })
+        assertEquals(now, prompt.timeMillis)
+        assertEquals(111f, prompt.primaryValue, 0f)
+        assertEquals(current, CalibrationReminder.displayForReading(current, now) { error("already current") })
+        assertNull(CalibrationReminder.displayForReading(shown, now) { shown })
+        assertNull(CalibrationReminder.displayForReading(shown, now) { current.copy(sensorId = "other") })
+        assertNull(CalibrationReminder.displayForReading(shown, now) { current.copy(isMmol = true) })
+        assertNull(CalibrationReminder.displayForReading(shown, now) { current.copy(viewMode = 1) })
+        assertNull(CalibrationReminder.displayForReading(current, now - 1) { error("newer reading") })
+    }
 
     @Test fun optInAndCalibrationAge() {
         assertFalse(ReminderSettings().dueAt(now))

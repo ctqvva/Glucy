@@ -311,6 +311,7 @@ fun ExpressiveSettingsScreen(
                 SettingsSearchCondition.CLONE_CUSTOM_RENDEZVOUS -> hiddenRows.customRendezvous
                 SettingsSearchCondition.APP_UPDATES_SUPPORTED -> hiddenRows.appUpdatesSupported
                 SettingsSearchCondition.CONNECTED_METER -> showAutoMeterCalibration
+                SettingsSearchCondition.CALIBRATION_REMINDER -> hiddenRows.calibrationReminder
             }
         }
     }

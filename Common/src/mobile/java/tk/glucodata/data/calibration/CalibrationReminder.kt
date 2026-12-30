@@ -135,20 +135,39 @@ internal object CalibrationReminder {
         }
     }
 
+    // "Fewer readings" can leave the display on a completed bucket. Never
+    // borrow that bucket's calibrated value or trend for the incoming sample.
+    internal fun displayForReading(
+        shown: CurrentDisplaySource.Snapshot,
+        time: Long,
+        resolveLive: () -> CurrentDisplaySource.Snapshot?,
+    ): CurrentDisplaySource.Snapshot? {
+        if (shown.timeMillis == time) return shown
+        if (shown.timeMillis > time) return null
+        return resolveLive()?.takeIf {
+            it.timeMillis == time && it.sensorId == shown.sensorId &&
+                it.viewMode == shown.viewMode && it.isMmol == shown.isMmol
+        }
+    }
+
     private suspend fun evaluate(
         config: ReminderSettings, reading: LiveReadingLanes, rate: Float, time: Long,
-        display: CurrentDisplaySource.Snapshot, now: Long, ticket: Long,
+        shown: CurrentDisplaySource.Snapshot, now: Long, ticket: Long,
     ): Prompt? {
-        val sensor = SensorIdentity.resolveAppSensorId(display.sensorId) ?: return null
-        val raw = display.viewMode == 1 || display.viewMode == 3
-        if (now - time !in 0 until MAX_AGE || display.timeMillis != time || reading.isResolved ||
-            !SensorIdentity.isUsableSensorId(sensor) || display.isMmol != (Applic.unit == 1) ||
-            !(display.primaryValue in Natives.targetlow()..Natives.targethigh()) ||
-            abs(rate) >= 1f || !(abs(display.rate) < 1f) ||
+        val sensor = SensorIdentity.resolveAppSensorId(shown.sensorId) ?: return null
+        val raw = shown.viewMode == 1 || shown.viewMode == 3
+        if (now - time !in 0 until MAX_AGE || reading.isResolved || abs(rate) >= 1f ||
+            !SensorIdentity.isUsableSensorId(sensor) || shown.isMmol != (Applic.unit == 1) ||
             !CalibrationManager.isCalibrationStateLoaded() || !CalibrationManager.isEnabledForMode(raw, sensor)
         ) return null
         val lastCalibration = CalibrationManager.getVisibleCalibrations(raw, sensor).maxOfOrNull { it.timestamp }
         if (!config.due(now, lastCalibration, 0L)) return null
+        val display = displayForReading(shown, time) {
+            CurrentDisplaySource.resolveIncomingReading(
+                reading, rate, time, shown.sensorId, shown.sensorGen, preferIncomingSample = true,
+            )
+        } ?: return null
+        if (display.primaryValue !in Natives.targetlow()..Natives.targethigh() || !(abs(display.rate) < 1f)) return null
         val history = HistoryRepository().getHistoryForSensorOrNull(sensor, time - CalibrationReminderPolicy.LOOKBACK)
             ?: return null
         if (history.any { it.source != GlucoseReadingSource.SENSOR || !SensorIdentity.matches(it.sensorSerial, sensor) }) return null
@@ -161,7 +180,7 @@ internal object CalibrationReminder {
             samples.any { IntegratedStockBaseline.isAtFloor(sensor, it.timestamp, withinMs = MINUTE) } ||
             !CalibrationReminderPolicy.stable(samples, live, raw, display.isMmol)
         ) return null
-        val entries = JournalRepository().getEntriesBetweenSnapshot(now - 24 * 60 * MINUTE, now)
+        val entries = JournalRepository().getEntriesOverlapping(now - CalibrationReminderPolicy.RECOVERY, now)
         if (entries.any { CalibrationReminderPolicy.conflicts(it.type, it.timestamp, it.durationMinutes, now) }) return null
         return Prompt(sensor, live, display.viewMode, display.isMmol, ticket)
     }

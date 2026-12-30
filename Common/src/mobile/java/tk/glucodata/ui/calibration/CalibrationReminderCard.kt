@@ -15,6 +15,7 @@ import androidx.compose.ui.res.stringResource
 import tk.glucodata.R
 import tk.glucodata.data.calibration.CalibrationReminder
 import tk.glucodata.data.calibration.ReminderSettings
+import tk.glucodata.ui.SettingsSearchAnchors
 import tk.glucodata.ui.alerts.ExpressiveExpandableHeader
 import tk.glucodata.ui.alerts.TimeChip
 import tk.glucodata.ui.components.CardPosition
@@ -32,6 +33,7 @@ internal fun CalibrationReminderCard(calibrationEnabled: Boolean) {
     }
     DisclosingSwitchCard(
         title = stringResource(R.string.calibration_reminder),
+        searchAnchor = SettingsSearchAnchors.forRow(R.string.calibration_reminder),
         subtitle = stringResource(R.string.calibration_reminder_summary),
         subtitleMaxLines = 3,
         icon = Symbols.NotificationsFilled,
@@ -43,6 +45,7 @@ internal fun CalibrationReminderCard(calibrationEnabled: Boolean) {
         val options = listOf(12, 24)
         SettingsChoice(
             title = stringResource(R.string.calibration_reminder_interval),
+            searchAnchor = SettingsSearchAnchors.forRow(R.string.calibration_reminder_interval),
             options = options,
             labels = options.map { stringResource(R.string.stats_duration_hours, it) },
             selectedOption = settings.hours,

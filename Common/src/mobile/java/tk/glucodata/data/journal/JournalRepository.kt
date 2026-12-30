@@ -661,6 +661,9 @@ class JournalRepository {
         return dao.getEntriesBetween(startMillis, endMillis).map(JournalEntryEntity::toModel)
     }
 
+    internal suspend fun getEntriesOverlapping(startMillis: Long, endMillis: Long): List<JournalEntry> =
+        dao.getEntriesOverlapping(startMillis, endMillis).map(JournalEntryEntity::toModel)
+
     suspend fun ensureDefaultFoods() {
         if (prefs.getBoolean(DEFAULT_FOODS_SEEDED_KEY, false)) return
         foodLibrary.withWrites {
