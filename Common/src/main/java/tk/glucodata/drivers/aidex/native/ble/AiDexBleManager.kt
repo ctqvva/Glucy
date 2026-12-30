@@ -5117,6 +5117,17 @@ class AiDexBleManager(
             lastOffsetMinutes = newest
             ensureSensorStartTime(now)
         }
+        // Pick up any Direct handoff cursors persisted after an Auto standby callback
+        // was constructed at (0, 0), then apply the same cache-loss check used at construction.
+        if (historyRawNextIndex == 0 && historyBriefNextIndex == 0) {
+            val storedRawNext = readIntPref("historyRawNextIndex", 0)
+            val storedBriefNext = readIntPref("historyBriefNextIndex", 0)
+            if (storedRawNext > 0 || storedBriefNext > 0) {
+                historyRawNextIndex = storedRawNext
+                historyBriefNextIndex = storedBriefNext
+                rawCursorLostItsCache = historyRawNextIndex > historyBriefNextIndex
+            }
+        }
         if (rawCursorLostItsCache) rewindRawHistoryCursor()
         val repairTime = sourceHistoryRepairTime
         val repairOffset = repairTime?.let {
@@ -5126,16 +5137,6 @@ class AiDexBleManager(
         if (repairTime != null && repairOffset == null) {
             Log.w(TAG, "Original history minute $repairTime is outside sensor range $rawStart/$briefStart..$newest")
             algorithmRuntime.sourceHistoryUnavailable(repairTime)
-        }
-        // Pick up any Direct handoff cursors persisted after this callback was constructed
-        // (e.g., an Auto standby callback that started at 0 before Direct transfer wrote prefs).
-        val storedRawNext = readIntPref("historyRawNextIndex", 0)
-        val storedBriefNext = readIntPref("historyBriefNextIndex", 0)
-        if (storedRawNext > historyRawNextIndex) {
-            historyRawNextIndex = storedRawNext
-        }
-        if (storedBriefNext > historyBriefNextIndex) {
-            historyBriefNextIndex = storedBriefNext
         }
         val downloadPlan = AiDexHistoryPolicy.planInitialDownload(
             briefStart = briefStart,
