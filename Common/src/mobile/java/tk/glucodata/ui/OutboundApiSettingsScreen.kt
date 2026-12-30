@@ -13,7 +13,12 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ButtonDefaults
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.RadioButton
+import tk.glucodata.ui.components.AdaptiveFieldRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,7 +65,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -417,7 +421,7 @@ private fun DestinationIcon(preset: String, enabled: Boolean) {
 }
 
 @Composable
-private fun DestinationEditor(
+internal fun DestinationEditor(
     destination: OutboundApiSettings.Destination,
     showSecret: Boolean,
     onShowSecretChange: (Boolean) -> Unit,
@@ -444,7 +448,14 @@ private fun DestinationEditor(
         )
     }
 
-    SettingsSubsectionTitle(stringResource(R.string.outbound_api_connection))
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        SettingsSubsectionTitle(stringResource(R.string.outbound_api_connection))
+        DestinationChoice(
+            label = stringResource(R.string.outbound_api_provider),
+            value = stringResource(presetTitle(preset)),
+            onClick = { showPresetSheet = true }
+        )
+    }
     ExpressiveTextField(
         value = destination.name,
         onValueChange = { onChange(destination.copy(name = it)) },
@@ -455,11 +466,6 @@ private fun DestinationEditor(
             keyboardType = KeyboardType.Text,
             imeAction = ImeAction.Next
         )
-    )
-
-    PresetSummaryRow(
-        preset = preset,
-        onChangePreset = { showPresetSheet = true }
     )
 
     if (isSms) {
@@ -519,15 +525,16 @@ private fun DestinationEditor(
 
     ExpressiveTextField(
         value = destination.url.ifBlank { OutboundApiSettings.defaultUrl(preset) },
-        onValueChange = { onChange(destination.copy(url = it)) },
-        modifier = Modifier.fillMaxWidth(),
-        singleLine = true,
-        label = { Text(stringResource(R.string.outbound_api_url_label)) },
-        supportingText = {
-            if (isTelegram) {
-                Text(stringResource(R.string.outbound_api_url_template_help))
-            }
+        onValueChange = { url ->
+            // Wrap a long endpoint visually, but never save a line break in it.
+            if ('\r' !in url && '\n' !in url) onChange(destination.copy(url = url))
         },
+        modifier = Modifier.fillMaxWidth(),
+        maxLines = 3,
+        label = { Text(stringResource(R.string.outbound_api_url_label)) },
+        supportingText = if (isTelegram) {
+            { Text(stringResource(R.string.outbound_api_url_template_help)) }
+        } else null,
         leadingIcon = { Icon(Symbols.LinkFilled, contentDescription = null) },
         keyboardOptions = KeyboardOptions(
             keyboardType = KeyboardType.Uri,
@@ -574,64 +581,56 @@ private fun DeliverySection(
     destination: OutboundApiSettings.Destination,
     onChange: (OutboundApiSettings.Destination) -> Unit
 ) {
-    SettingsSubsectionTitle(stringResource(R.string.outbound_api_delivery))
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = cardShape(CardPosition.SINGLE, radius = 16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SettingsSubsectionTitle(stringResource(R.string.outbound_api_delivery))
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = cardShape(CardPosition.SINGLE, radius = 16.dp),
+            color = MaterialTheme.colorScheme.surface
         ) {
-            ExpressiveTextField(
-                value = destination.minIntervalMinutes.toString(),
-                onValueChange = { raw ->
-                    onChange(destination.copy(minIntervalMinutes = raw.filter { it.isDigit() }.toIntOrNull() ?: 0))
-                },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                label = { Text(stringResource(R.string.outbound_api_min_interval)) },
-                supportingText = { Text(stringResource(R.string.outbound_api_min_interval_desc)) },
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Number,
-                    imeAction = ImeAction.Next
+            Column(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                TriggerPicker(destination = destination, onChange = onChange)
+                ExpressiveTextField(
+                    value = destination.minIntervalMinutes.toString(),
+                    onValueChange = { raw ->
+                        onChange(destination.copy(minIntervalMinutes = raw.filter { it.isDigit() }.toIntOrNull() ?: 0))
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.outbound_api_min_interval)) },
+                    supportingText = { Text(stringResource(R.string.outbound_api_min_interval_desc)) },
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Next
+                    )
                 )
-            )
-            TriggerPicker(destination = destination, onChange = onChange)
+            }
         }
     }
 }
 
 @Composable
-private fun PresetSummaryRow(
-    preset: String,
-    onChangePreset: () -> Unit
-) {
+private fun DestinationChoice(label: String, value: String, onClick: () -> Unit) {
     Surface(
+        onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = cardShape(CardPosition.SINGLE, radius = 10.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer
+        shape = cardShape(CardPosition.SINGLE),
+        color = Color.Transparent
     ) {
         AdaptiveTrailingRow(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.heightIn(min = 48.dp).padding(vertical = 8.dp),
             trailingContent = {
-                TextButton(onClick = onChangePreset, shapes = ButtonDefaults.shapes(), contentPadding = ButtonDefaults.TextButtonContentPadding) {
-                    Text(stringResource(R.string.outbound_api_change_preset))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(value, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.primary)
+                    Icon(Symbols.ExpandMoreFilled, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 }
             }
         ) {
-            Column {
-                Text(
-                    text = stringResource(R.string.outbound_api_provider),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = stringResource(presetTitle(preset)),
-                    style = MaterialTheme.typography.bodyLarge
-                )
-            }
+            Text(label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
         }
     }
 }
@@ -650,31 +649,11 @@ private fun TriggerPicker(
         )
     }
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .clickable { showSheet = true }
-            .padding(horizontal = 2.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.outbound_api_trigger),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = triggerSummary(destination),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
-        TextButton(onClick = { showSheet = true }, shapes = ButtonDefaults.shapes(), contentPadding = ButtonDefaults.TextButtonContentPadding) {
-            Text(stringResource(R.string.outbound_api_change_trigger))
-        }
-    }
+    DestinationChoice(
+        label = stringResource(R.string.outbound_api_trigger),
+        value = triggerSummary(destination),
+        onClick = { showSheet = true }
+    )
 }
 
 @Composable
@@ -684,36 +663,65 @@ private fun TriggerEditorSheet(
     onChange: (OutboundApiSettings.Destination) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    StableModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        dragHandle = { CompactSheetDragHandle() },
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        TriggerEditorContent(destination, onChange)
+    }
+}
+
+@Composable
+internal fun TriggerEditorContent(
+    destination: OutboundApiSettings.Destination,
+    onChange: (OutboundApiSettings.Destination) -> Unit
+) {
     var lowText by rememberSaveable(destination.id) {
         mutableStateOf(formatThreshold(destination.triggerLowMgdl))
     }
     var highText by rememberSaveable(destination.id) {
         mutableStateOf(formatThreshold(destination.triggerHighMgdl))
     }
-    StableModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        dragHandle = { CompactSheetDragHandle() }
+    Column(
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.outbound_api_trigger),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(bottom = 2.dp)
-            )
-            triggerModes().forEach { (mode, titleRes, descRes) ->
-                TriggerModeRow(
-                    title = stringResource(titleRes),
-                    description = stringResource(descRes),
-                    selected = destination.normalizedTriggerMode() == mode,
-                    onClick = { onChange(destination.copy(triggerMode = mode)) }
-                )
+        Text(
+            text = stringResource(R.string.outbound_api_trigger),
+            style = MaterialTheme.typography.titleLarge
+        )
+        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            triggerModes.forEachIndexed { index, mode ->
+                val selected = destination.normalizedTriggerMode() == mode
+                val position = when (index) {
+                    0 -> CardPosition.TOP
+                    triggerModes.lastIndex -> CardPosition.BOTTOM
+                    else -> CardPosition.MIDDLE
+                }
+                Surface(
+                    shape = cardShape(position),
+                    color = if (selected) MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.surfaceContainerHigh
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .selectable(selected = selected, role = Role.RadioButton,
+                                onClick = { onChange(destination.copy(triggerMode = mode)) })
+                            .heightIn(min = 52.dp)
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        RadioButton(selected = selected, onClick = null)
+                        Text(triggerSummary(destination, mode), style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
             }
+        }
+        AdaptiveFieldRow {
             ExpressiveTextField(
                 value = lowText,
                 onValueChange = { raw ->
@@ -722,20 +730,10 @@ private fun TriggerEditorSheet(
                         onChange(destination.copy(triggerLowMgdl = threshold))
                     }
                 },
-                modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                label = {
-                    Text(
-                        stringResource(
-                            R.string.outbound_api_trigger_low_threshold,
-                            thresholdUnitLabel()
-                        )
-                    )
-                },
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Decimal,
-                    imeAction = ImeAction.Next
-                )
+                label = { Text(stringResource(R.string.low)) },
+                suffix = { Text(thresholdUnitLabel()) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next)
             )
             ExpressiveTextField(
                 value = highText,
@@ -745,20 +743,10 @@ private fun TriggerEditorSheet(
                         onChange(destination.copy(triggerHighMgdl = threshold))
                     }
                 },
-                modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                label = {
-                    Text(
-                        stringResource(
-                            R.string.outbound_api_trigger_high_threshold,
-                            thresholdUnitLabel()
-                        )
-                    )
-                },
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Decimal,
-                    imeAction = ImeAction.Done
-                )
+                label = { Text(stringResource(R.string.high)) },
+                suffix = { Text(thresholdUnitLabel()) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done)
             )
         }
     }
@@ -769,11 +757,21 @@ private fun BubbleRefreshSection(
     destination: OutboundApiSettings.Destination,
     onChange: (OutboundApiSettings.Destination) -> Unit
 ) {
-    SettingsSubsectionTitle(stringResource(R.string.outbound_api_bubble_title))
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SettingsSubsectionTitle(stringResource(R.string.outbound_api_bubble_title))
+        BubbleRefreshControls(destination, onChange)
+    }
+}
+
+@Composable
+private fun BubbleRefreshControls(
+    destination: OutboundApiSettings.Destination,
+    onChange: (OutboundApiSettings.Destination) -> Unit
+) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = cardShape(CardPosition.SINGLE, radius = 18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer
+        shape = cardShape(CardPosition.SINGLE, radius = 16.dp),
+        color = MaterialTheme.colorScheme.surface
     ) {
         Column(
             modifier = Modifier
@@ -969,39 +967,6 @@ internal fun NumberStepper(
 }
 
 @Composable
-private fun TriggerModeRow(
-    title: String,
-    description: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        shape = cardShape(CardPosition.SINGLE, radius = 12.dp),
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
-    ) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                }
-            )
-        }
-    }
-}
-
-@Composable
 private fun TemplateEditor(
     destination: OutboundApiSettings.Destination,
     onChange: (OutboundApiSettings.Destination) -> Unit
@@ -1175,7 +1140,8 @@ private fun PresetPickerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
@@ -1199,9 +1165,8 @@ private fun PresetSheetRow(
     onClick: () -> Unit
 ) {
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
         shape = cardShape(CardPosition.SINGLE, radius = 12.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh
     ) {
@@ -1290,36 +1255,23 @@ private fun presetTitle(preset: String): Int =
         else -> R.string.outbound_api_preset_custom_json
     }
 
-private fun triggerModes(): List<Triple<String, Int, Int>> =
-    listOf(
-        Triple(
-            OutboundApiSettings.TRIGGER_ALWAYS,
-            R.string.outbound_api_trigger_always,
-            R.string.outbound_api_trigger_always_desc
-        ),
-        Triple(
-            OutboundApiSettings.TRIGGER_AT_OR_BELOW,
-            R.string.outbound_api_trigger_at_or_below,
-            R.string.outbound_api_trigger_at_or_below_desc
-        ),
-        Triple(
-            OutboundApiSettings.TRIGGER_AT_OR_ABOVE,
-            R.string.outbound_api_trigger_at_or_above,
-            R.string.outbound_api_trigger_at_or_above_desc
-        ),
-        Triple(
-            OutboundApiSettings.TRIGGER_OUTSIDE_RANGE,
-            R.string.outbound_api_trigger_outside_range,
-            R.string.outbound_api_trigger_outside_range_desc
-        )
-    )
+private val triggerModes = listOf(
+    OutboundApiSettings.TRIGGER_ALWAYS,
+    OutboundApiSettings.TRIGGER_AT_OR_BELOW,
+    OutboundApiSettings.TRIGGER_AT_OR_ABOVE,
+    OutboundApiSettings.TRIGGER_OUTSIDE_RANGE
+)
 
 @Composable
-private fun triggerSummary(destination: OutboundApiSettings.Destination): String {
-    val unit = thresholdUnitLabel()
+private fun triggerSummary(
+    destination: OutboundApiSettings.Destination,
+    mode: String = destination.normalizedTriggerMode()
+): String {
+    // Keep the unit with its value, including at the slash on narrow screens.
+    val unit = thresholdUnitLabel().replace("/", "/\u2060")
     val low = formatThreshold(destination.triggerLowMgdl)
     val high = formatThreshold(destination.triggerHighMgdl)
-    return when (destination.normalizedTriggerMode()) {
+    return when (mode) {
         OutboundApiSettings.TRIGGER_AT_OR_BELOW ->
             stringResource(R.string.outbound_api_trigger_summary_low, low, unit)
         OutboundApiSettings.TRIGGER_AT_OR_ABOVE ->
@@ -1327,7 +1279,9 @@ private fun triggerSummary(destination: OutboundApiSettings.Destination): String
         OutboundApiSettings.TRIGGER_OUTSIDE_RANGE ->
             stringResource(R.string.outbound_api_trigger_summary_range, low, high, unit)
         else -> stringResource(R.string.outbound_api_trigger_summary_always)
-    }
+    }.replace(" $unit", "\u00A0$unit")
+        .replace("≤ ", "≤\u00A0")
+        .replace("≥ ", "≥\u00A0")
 }
 
 internal fun thresholdUnitLabel(): String =

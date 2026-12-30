@@ -184,7 +184,7 @@ private fun SmsContactsSection(policy: SmsPolicy, onChange: (SmsPolicy) -> Unit)
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = cardShape(CardPosition.SINGLE, radius = 16.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer
+                color = MaterialTheme.colorScheme.surface
             ) {
                 Text(
                     text = stringResource(R.string.sms_no_contacts),
@@ -254,7 +254,7 @@ private fun SmsContactCard(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = cardShape(CardPosition.SINGLE, radius = 16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer
+        color = MaterialTheme.colorScheme.surface
     ) {
         Column {
             Row(
@@ -645,7 +645,7 @@ private fun SmsCard(content: @Composable () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = cardShape(CardPosition.SINGLE, radius = 18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer
+        color = MaterialTheme.colorScheme.surface
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) { content() }
     }
