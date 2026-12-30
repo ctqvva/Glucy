@@ -739,6 +739,12 @@ class DashboardViewModel(
             _veryHighThreshold.value = Natives.alarmveryhigh()
         }
         observeJournalState()
+        viewModelScope.launch(Dispatchers.IO) {
+            while (true) {
+                journalRepository.pruneMeals()
+                delay(24 * 60 * 60 * 1000L)
+            }
+        }
         // Keep initial UI boot light. Room backfill/targeted sensor sync now cover cold start,
         // so do not force a full native history rebuild during app startup.
         refreshData()

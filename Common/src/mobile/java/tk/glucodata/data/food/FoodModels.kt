@@ -14,6 +14,9 @@ enum class FoodSource {
     /** A packaged product from Open Food Facts, fetched on request. */
     OPEN_FOOD_FACTS,
 
+    /** Printed package values reviewed locally, with their original nutrient basis. */
+    LABEL,
+
     /** Typed in from a label, not yet saved anywhere. */
     CUSTOM
 }

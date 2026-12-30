@@ -379,7 +379,13 @@ internal fun FoodLibraryContent(
     val focusManager = LocalFocusManager.current
     var expandedKey by remember { mutableStateOf<String?>(null) }
     var scannedFood by remember { mutableStateOf<FoodItem?>(null) }
-    val browseFoods = (listOfNotNull(scannedFood) + (picker.online as? FoodOnlineSearch.Done)?.foods.orEmpty())
+    // Capture every input that changes the row count here. LazyColumn can request
+    // keys and measure rows while a catalog lookup is publishing another shelf.
+    val query = picker.query
+    val shelves = picker.shelves
+    val online = picker.online
+    val scanned = scannedFood
+    val browseFoods = (listOfNotNull(scanned) + (online as? FoodOnlineSearch.Done)?.foods.orEmpty())
         .distinctBy { it.key }
     val savedBrowseIds = foods.filter { row -> row.kept && !row.isArchived && browseFoods.any { it.isLibraryCopy(row) } }
         .mapTo(HashSet()) { it.id }
@@ -388,11 +394,11 @@ internal fun FoodLibraryContent(
         foods.filter { !it.kept && !it.isArchived }.sortedByDescending { it.lastUsedAt }
     }
     val disabled = remember(foods) { foods.filter { it.isArchived } }
-    val ownMatches = (FoodCatalog.searchLibrary(foods, picker.query, limit = 40) +
-        foods.filter { it.id in savedBrowseIds || picker.shelves.library.any { found -> found.libraryId == it.id } })
+    val ownMatches = (FoodCatalog.searchLibrary(foods, query, limit = 40) +
+        foods.filter { it.id in savedBrowseIds || shelves.library.any { found -> found.libraryId == it.id } })
         .distinctBy { it.id }
     val unsavedBrowse = browseFoods.filter { item -> foods.none { it.kept && !it.isArchived && item.isLibraryCopy(it) } }
-    val visibleIds = (if (picker.query.isBlank()) foods else ownMatches).mapTo(HashSet()) { it.id }
+    val visibleIds = (if (query.isBlank()) foods else ownMatches).mapTo(HashSet()) { it.id }
     SideEffect { management.visibleIds = if (libraryEnabled) visibleIds else emptySet() }
     LaunchedEffect(visibleIds, libraryEnabled) {
         management.selectedIds = management.selectedIds.intersect(visibleIds)
@@ -410,7 +416,7 @@ internal fun FoodLibraryContent(
     val listState = rememberLazyListState().scrollsUnderTopBar()
     val reorder = rememberFoodLibraryReorder(listState, mine, actions.onMove)
     val orderedMine = reorder.ordered(mine)
-    val selectionOrder = if (picker.query.isBlank()) orderedMine + remembered + disabled else ownMatches
+    val selectionOrder = if (query.isBlank()) orderedMine + remembered + disabled else ownMatches
     // Keep the last scanner body while it folds away; closing a lookup must not
     // briefly replace its progress with a fresh camera/permission request.
     var lastScannerLookup by remember { mutableStateOf<FoodBarcodeLookup>(FoodBarcodeLookup.Idle) }
@@ -449,7 +455,7 @@ internal fun FoodLibraryContent(
 
         libraryItem(key = "food_search") {
             FoodSearchField(
-                query = picker.query,
+                query = query,
                 onQueryChange = {
                     expandedKey = null
                     scannedFood = null
@@ -497,12 +503,11 @@ internal fun FoodLibraryContent(
             }
         }
 
-        if (picker.query.isBlank()) {
+        if (query.isBlank()) {
             managedFoodGroup(myFoodsLabel, orderedMine, macrosEnabled, management, actions, reorder)
             managedFoodGroup(recentLabel, remembered, macrosEnabled, management, actions)
             managedFoodGroup(disabledLabel, disabled, macrosEnabled, management, actions)
         } else {
-            val shelves = picker.shelves
             managedFoodGroup(myFoodsLabel, ownMatches, macrosEnabled, management, actions)
             val toggle: (FoodItem) -> Unit = { food ->
                 focusManager.clearFocus()
@@ -516,7 +521,6 @@ internal fun FoodLibraryContent(
                     )
                 }
             }
-            val online = picker.online
             if (onlineEnabled && unsavedBrowse.isNotEmpty()) {
                 libraryItem(key = "food_shelf_online") {
                     FoodBrowseGroup(
@@ -533,11 +537,11 @@ internal fun FoodLibraryContent(
                     )
                 }
             }
-            if (onlineEnabled && online !is FoodOnlineSearch.Done && scannedFood == null) {
+            if (onlineEnabled && online !is FoodOnlineSearch.Done && scanned == null) {
                 libraryItem(key = "food_online") {
                     FoodOnlineButton(
                         online = online,
-                        enabled = picker.query.trim().length >= FoodCatalog.MIN_QUERY_LENGTH,
+                        enabled = query.trim().length >= FoodCatalog.MIN_QUERY_LENGTH,
                         onSearch = {
                             focusManager.clearFocus()
                             picker.searchOnline()

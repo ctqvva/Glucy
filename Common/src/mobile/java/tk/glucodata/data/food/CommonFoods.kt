@@ -38,6 +38,10 @@ class CommonFoods internal constructor(
 
     fun byKey(key: String): FoodItem? = foods.firstOrNull { it.item.key == key }?.item
 
+    internal fun pieceNames(): List<String> = foods.mapNotNull { entry ->
+        entry.item.name.takeIf { entry.item.portions.any { it.kind == FoodPortionKind.PIECE } }
+    }.distinct()
+
     companion object {
         const val ASSET_PATH = "foods/staples.tsv"
         const val KEY_PREFIX = "common:"

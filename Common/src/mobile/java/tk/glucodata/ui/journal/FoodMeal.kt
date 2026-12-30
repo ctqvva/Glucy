@@ -171,8 +171,9 @@ private fun FoodMealRow(
 
 /** The amount of one food: a stepper in the chosen unit, and the units to choose from. */
 @Composable
-private fun FoodAmountEditor(
+internal fun FoodAmountEditor(
     item: JournalDraftFoodItem,
+    showUnits: Boolean = true,
     onChange: (JournalDraftFoodItem) -> Unit
 ) {
     val food = item.food
@@ -203,7 +204,7 @@ private fun FoodAmountEditor(
             else -> stringResource(R.string.unit_carbs_short)
         }
     )
-    if (food.countedByWeight && food.portions.isNotEmpty()) {
+    if (showUnits && food.countedByWeight && food.portions.isNotEmpty()) {
         val units = listOf(FoodAmount.BASE_UNIT) + food.portions.indices.take(MAX_PORTION_UNITS)
         val labels = units.associateWith { index ->
             food.portions.getOrNull(index)?.let { foodPortionName(it) }

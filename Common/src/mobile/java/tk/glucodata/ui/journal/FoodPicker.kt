@@ -103,6 +103,7 @@ data class JournalDraftFoodItem(
     val amount: FoodAmount,
     val amountText: String = formatFoodQuantity(amount.quantity),
     /** False for a saved-meal snapshot whose quantity has no mapping to the library food. */
+    val alias: String = "",
     val rememberUse: Boolean = true
 ) {
     val nutrients: FoodNutrients get() = FoodMath.nutrients(food, amount)
@@ -141,6 +142,8 @@ internal class FoodPickerState(
     }
 ) {
     var library: List<JournalFood> = emptyList()
+    var packageAlias = ""
+    var packagePhoto: tk.glucodata.data.journal.MealAttachment? = null
     var searching by mutableStateOf(false)
     var query by mutableStateOf("")
         private set
@@ -169,10 +172,9 @@ internal class FoodPickerState(
         onlineJob?.cancel()
         online = FoodOnlineSearch.Idle
         searchJob?.cancel()
-        if (text.isBlank()) {
-            shelves = FoodCatalog.Shelves()
-            return
-        }
+        // Old library hits must not remain eligible for Select all during the debounce.
+        shelves = FoodCatalog.Shelves()
+        if (text.isBlank()) return
         searchJob = scope.launch {
             // A word being typed is not worth a search per letter.
             delay(SEARCH_DEBOUNCE_MILLIS)
@@ -237,6 +239,8 @@ internal class FoodPickerState(
 
     /** Back to the resting field: nothing typed, nothing listed, the camera off. */
     fun close() {
+        packageAlias = ""
+        packagePhoto = null
         searchJob?.cancel()
         onlineJob?.cancel()
         barcodeJob?.cancel()
@@ -280,6 +284,10 @@ internal fun customFood(name: String, barcode: String? = null): FoodItem = FoodI
  * @param row adds one keyed row to the sheet.
  */
 internal fun LazyListScope.journalFoodRows(
+    photo: (@Composable () -> Unit)? = null,
+    closePhoto: (() -> Unit)? = null,
+    onReadLabel: (() -> Unit)? = null,
+    repeatMeals: (@Composable () -> Unit)? = null,
     row: (key: String, content: @Composable () -> Unit) -> Unit,
     state: FoodPickerState,
     suggestions: FoodCatalog.Suggestions,
@@ -309,12 +317,14 @@ internal fun LazyListScope.journalFoodRows(
     row("food_search") {
         val focusManager = LocalFocusManager.current
         FoodSearchField(
+            photo = photo,
             query = state.query,
             onQueryChange = state::onQueryChange,
             active = state.searching,
-            scanning = state.scanning,
-            onActivate = state::activateSearch,
-            onClose = {
+            scanning = state.scanning || closePhoto != null,
+            readOnly = closePhoto != null,
+            onActivate = { if (closePhoto == null) state.activateSearch() },
+            onClose = closePhoto ?: {
                 focusManager.clearFocus()
                 state.close()
             },
@@ -330,16 +340,19 @@ internal fun LazyListScope.journalFoodRows(
         )
     }
 
+    if (closePhoto != null) return
     if (state.scanning) {
         row("food_scanner") {
             FoodBarcodeScanner(
                 lookup = state.barcode,
+                onReadLabel = onReadLabel,
                 onBarcode = { code -> state.lookUp(code, addAndClose) },
                 onEnterValues = { code -> addAndClose(customFood(name = code, barcode = code)) }
             )
         }
     } else if (state.searching) {
         if (state.query.isBlank()) {
+            if (repeatMeals != null) row("meal_repeat", repeatMeals)
             if (suggestions.recent.isNotEmpty()) {
                 row("food_shelf_recent") {
                     FoodShelf(stringResource(R.string.food_recent), suggestions.recent, macrosEnabled, onAddFood, addAndClose, countInMeal, removeFood, state.library)
@@ -421,7 +434,9 @@ internal fun FoodSearchField(
     enabled: Boolean = true,
     /** The keyboard's search key, when it has something to do. */
     onSearch: (() -> Unit)? = null,
-    scanning: Boolean = false
+    scanning: Boolean = false,
+    readOnly: Boolean = false,
+    photo: (@Composable () -> Unit)? = null
 ) {
     val haptics = LocalHapticFeedback.current
     Surface(
@@ -445,7 +460,8 @@ internal fun FoodSearchField(
             BasicTextField(
                 value = query,
                 onValueChange = onQueryChange,
-                enabled = enabled,
+                enabled = enabled && !readOnly,
+                readOnly = readOnly,
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { onSearch?.invoke() }),
@@ -469,6 +485,7 @@ internal fun FoodSearchField(
                     }
                 }
             )
+            if (!active && !scanning && query.isEmpty()) photo?.invoke()
             if (query.isNotEmpty() && !scanning) {
                 IconButtonTooltip(stringResource(R.string.clear)) {
                     IconButton(
@@ -769,7 +786,8 @@ internal fun FoodBarcodeScanner(
     lookup: FoodBarcodeLookup,
     onBarcode: (String) -> Unit,
     onEnterValues: (String) -> Unit,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    onReadLabel: (() -> Unit)? = null
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when (lookup) {
@@ -804,6 +822,15 @@ internal fun FoodBarcodeScanner(
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(horizontal = 4.dp)
                 )
+                if (onReadLabel != null) FilledTonalButton(
+                    onClick = onReadLabel,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                    shapes = ButtonDefaults.shapes()
+                ) {
+                    Icon(Symbols.PhotoCameraFilled, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(R.string.meal_label))
+                }
                 FilledTonalButton(
                     onClick = { onEnterValues(lookup.barcode) },
                     modifier = Modifier

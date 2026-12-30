@@ -91,6 +91,34 @@ class FoodLibraryManagementTests {
     }
 
     @Test
+    fun selectAllUsesOnlyTheNewQueryWhileCatalogResultsArePending() {
+        lateinit var picker: FoodPickerState
+        val management = FoodLibraryManagement()
+        compose.setContent {
+            JugglucoTheme(ThemeMode.DARK) {
+                picker = rememberFoodPickerState(foods)
+                FoodLibraryContent(foods, true, true, true, actions(), picker = picker, management = management)
+            }
+        }
+        compose.runOnIdle { picker.onQueryChange("Alba") }
+        compose.mainClock.advanceTimeBy(200)
+        compose.waitUntil(5000) { picker.shelves.library.any { it.libraryId == 1L } }
+
+        // Render the new query before its debounced catalog search can finish.
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.runOnIdle { picker.onQueryChange("ta") }
+            compose.mainClock.advanceTimeByFrame()
+            compose.runOnIdle {
+                management.toggleAll()
+                assertEquals(setOf(2L, 4L), management.selectedIds)
+            }
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
     fun selectAllInSearchCannotDeleteUnmatchedFoods() {
         var deleted = emptySet<Long>()
         show(actions(onDelete = { deleted = it }))

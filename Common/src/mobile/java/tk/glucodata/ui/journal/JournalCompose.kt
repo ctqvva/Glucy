@@ -77,6 +77,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
@@ -88,6 +89,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -151,6 +153,11 @@ import tk.glucodata.data.prediction.PredictionModelProfile
 import tk.glucodata.data.prediction.StateDoseHint
 import tk.glucodata.data.prediction.StateDoseHintKind
 import tk.glucodata.data.journal.JournalFoodUse
+import tk.glucodata.data.journal.LocalMeals
+import tk.glucodata.data.journal.MealAttachment
+import tk.glucodata.data.journal.PhotoLifetime
+import tk.glucodata.data.journal.LocalMeal
+import tk.glucodata.data.HistoryDatabase
 import tk.glucodata.data.food.FoodCatalog
 import tk.glucodata.data.food.FoodMath
 import tk.glucodata.ui.GlucosePoint
@@ -193,6 +200,8 @@ data class JournalEntryDraft(
     val pairedAmountText: String = "",
     val foodItems: List<JournalDraftFoodItem> = emptyList(),
     val recordFoodUses: Boolean = false,
+    val mealPhoto: MealAttachment? = null,
+    val loadedMeal: Boolean = false,
     // Preserve the saved value the forecast uses even when the editor cannot prove it was chosen.
     val unselectedImportedWorkoutIntensity: JournalIntensity? = null,
 )
@@ -380,7 +389,7 @@ fun JournalQuickDock(
 }
 
 @Composable
-fun JournalEntrySheet(
+internal fun JournalEntrySheet(
     unit: String,
     selectedTimestamp: Long,
     suggestedGlucoseMgDl: Float? = null,
@@ -403,16 +412,35 @@ fun JournalEntrySheet(
     onSave: (JournalEntryInput) -> Unit,
     onSaveEntries: ((List<JournalEntryInput>) -> Unit)? = null,
     onDelete: ((Long) -> Unit)? = null,
+    photoState: MealPhotoState = remember(existingEntry?.id, initialType, selectedTimestamp) { MealPhotoState() },
     sensorSerialProvider: () -> String?
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // Back, scrim and drag dismiss the active task. Keep the same window and Food draft.
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { target ->
+        target != SheetValue.Hidden || photoState.canHideSheet()
+    })
+    // Material asks to hide repeatedly during a drag. Changing height while the
+    // target is still Hidden can dismiss the whole editor on the same gesture.
+    val closingPhoto = photoState.draft?.takeIf { it.closeRequested }
+    LaunchedEffect(closingPhoto) {
+        if (closingPhoto != null) {
+            snapshotFlow {
+                sheetState.targetValue == SheetValue.Expanded && !sheetState.isAnimationRunning
+            }.first { it }
+            if (photoState.draft === closingPhoto) {
+                closingPhoto.closeRequested = false
+                closingPhoto.close()
+            }
+        }
+    }
     val context = LocalContext.current
     val activeInsulinPresets = remember(insulinPresets) { insulinPresets.filter { !it.isArchived } }
     val calculationInsulinPresets = remember(activeInsulinPresets) {
         activeInsulinPresets.filter { it.useForCalculation }
     }
     val presetsById = remember(insulinPresets) { insulinPresets.associateBy { it.id } }
-    val activeFoods = remember(foods) { foods.filter { !it.isArchived } }
+    var recentMeals by remember(existingEntry?.id) { mutableStateOf(emptyList<LocalMeal>()) }
+    val activeFoods = remember(foods, recentMeals) { foods.filterNot { it.isArchived }.withMealAliases(recentMeals) }
     val foodPicker = rememberFoodPickerState(activeFoods)
     val foodSuggestions = remember(activeFoods) { FoodCatalog.suggestions(activeFoods) }
     val providerWorkouts = LocalActivityChartHistory.current?.exercises?.value.orEmpty()
@@ -453,9 +481,23 @@ fun JournalEntrySheet(
     ) {
         mutableStateOf(initialDraft)
     }
+    LaunchedEffect(existingEntry, draft.type, foodLibraryEnabled, initialDraft) {
+        if (draft.type != JournalEntryType.CARBS) return@LaunchedEffect
+        val dao = HistoryDatabase.getInstance(context).journalDao()
+        val store = LocalMeals(context)
+        if (existingEntry != null && !draft.loadedMeal) {
+            val saved = store.load(dao, existingEntry)
+            if (draft.type == JournalEntryType.CARBS) {
+                val restore = draft.foodItems.isEmpty() && draft.amountText == initialDraft.amountText
+                draft = draft.copy(loadedMeal = true, mealPhoto = saved?.photo,
+                    foodItems = if (restore) saved?.draftItems(activeFoods).orEmpty() else draft.foodItems)
+            }
+        }
+        if (foodLibraryEnabled) recentMeals = store.recent(dao)
+    }
     var restoredFoodSelection by remember(existingEntry?.id) { mutableStateOf(false) }
-    LaunchedEffect(existingEntry?.id, foods) {
-        if (!restoredFoodSelection && draft.foodId == existingEntry?.foodId && draft.foodItems.isEmpty()) {
+    LaunchedEffect(existingEntry?.id, foods, draft.loadedMeal) {
+        if (draft.loadedMeal && !restoredFoodSelection && draft.foodId == existingEntry?.foodId && draft.foodItems.isEmpty()) {
             val saved = foods.firstOrNull { it.id == existingEntry?.foodId }
             if (saved != null && existingEntry != null) {
                 draft = draft.copy(foodItems = listOf(restoredFoodItem(saved, existingEntry)))
@@ -468,7 +510,8 @@ fun JournalEntrySheet(
     var noteFieldFocused by remember(existingEntry?.id) { mutableStateOf(false) }
     val selectedInsulinPreset = draft.insulinPresetId?.let(presetsById::get)
     val saveInputs = draft.toInputs(unit, sensorSerialProvider(), presetsById, foodMacrosEnabled)
-    val canSave = saveInputs.isNotEmpty()
+    val loadingMeal = existingEntry != null && draft.type == JournalEntryType.CARBS && !draft.loadedMeal
+    val canSave = saveInputs.isNotEmpty() && photoState.draft == null && !loadingMeal
     val calculatorProfile = remember(doseProfile, draft.timestamp, insulinUi.canAdd) {
         doseProfile?.at(draft.timestamp)?.takeIf {
             insulinUi.canAdd && it.enabled &&
@@ -599,7 +642,8 @@ fun JournalEntrySheet(
 
     StableModalBottomSheet(
         modifier = Modifier.testTag("journal_entry_sheet"),
-        onDismissRequest = onDismiss,
+        // Material can also call this after a vetoed system Back.
+        onDismissRequest = { if (sheetState.currentValue == SheetValue.Hidden) onDismiss() },
         sheetState = sheetState,
         dragHandle = { CompactSheetDragHandle() },
         containerColor = MaterialTheme.colorScheme.surface,
@@ -610,6 +654,8 @@ fun JournalEntrySheet(
         val keyboard = WindowInsets.ime
         val density = LocalDensity.current
         val listState = rememberLazyListState()
+        val photoDraft = photoState.draft
+        val reviewingPhoto = photoDraft?.initial != null || photoDraft?.pack != null
         val formFocus = remember { JournalFormFocus() }
         FormAboveKeyboardEffect(listState, formFocus) { keyboard.getBottom(density) > 0 }
         LazyColumn(
@@ -690,7 +736,8 @@ fun JournalEntrySheet(
                     selectedType = draft.type,
                     includeInsulin = insulinUi.canAdd || existingEntry?.type == JournalEntryType.INSULIN,
                     onTypeSelected = {
-                        draft = draft.withoutSuggestedAmount()
+                        if (photoDraft != null && it != draft.type) photoDraft.close()
+                        if (photoState.draft == null) draft = draft.withoutSuggestedAmount()
                             .copy(type = it)
                             .normalizedForType(unit, suggestedGlucoseMgDl, suggestedAmountFraction)
                     }
@@ -783,8 +830,31 @@ fun JournalEntrySheet(
                 }
 
                 JournalEntryType.CARBS -> {
+                    val photo: (@Composable () -> Unit)? = if (existingEntry == null && draft.acceptsMealPhoto()) {
+                        {
+                            if (photoDraft == null) MealPhotoAction { photoState.open() }
+                            else MealIconButton(Symbols.CloseFilled, R.string.close, photoDraft::close)
+                        }
+                    } else null
+                    if (!foodLibraryEnabled && photo != null) {
+                        journalSheetItem(formFocus, key = "meal_photo", content = photo)
+                    }
                     if (foodLibraryEnabled) {
                         journalFoodRows(
+                            photo = photo,
+                            closePhoto = photoDraft?.let { it::close },
+                            onReadLabel = if (photo == null) null else ({
+                                foodPicker.close()
+                                photoState.open(label = true)
+                            }),
+                            repeatMeals = if (existingEntry == null && draft.acceptsMealPhoto() &&
+                                recentMeals.any { it.items.size > 1 }) ({
+                                RepeatMeals(recentMeals) { meal ->
+                                    draft = draft.withFoodItems(meal.draftItems(activeFoods), foodMacrosEnabled)
+                                    foodPicker.close()
+                                    foodPicker.openItem = -1
+                                }
+                            }) else null,
                             row = { key, content -> journalSheetItem(formFocus, key, content) },
                             state = foodPicker,
                             suggestions = foodSuggestions,
@@ -794,15 +864,49 @@ fun JournalEntrySheet(
                             onItemsChange = { draft = draft.withFoodItems(it, foodMacrosEnabled) },
                             onAddFood = { food ->
                                 foodPicker.openItem = draft.foodItems.size
-                                draft = draft.withFoodItems(draft.foodItems + JournalDraftFoodItem(food, FoodMath.defaultAmount(food)), foodMacrosEnabled)
+                                val item = JournalDraftFoodItem(food, FoodMath.defaultAmount(food), alias = foodPicker.packageAlias)
+                                draft = draft.withFoodItems(draft.foodItems + item, foodMacrosEnabled)
+                                    .copy(mealPhoto = foodPicker.packagePhoto ?: draft.mealPhoto)
+                                foodPicker.packageAlias = ""
+                                foodPicker.packagePhoto = null
                             }
                         )
+                    }
+                    if (photoDraft != null) {
+                        journalSheetItem(formFocus, key = "meal_scanner") {
+                            MealPhotoContent(photoDraft, if (foodLibraryEnabled) foodPicker else null, online = foodOnlineEnabled) { review ->
+                                if (existingEntry == null && draft.acceptsMealPhoto()) {
+                                    draft = draft.withReviewedMeal(review, foodMacrosEnabled).copy(
+                                        mealPhoto = photoDraft.photo?.let { MealAttachment(it, PhotoLifetime.NONE, fingerprint = photoDraft.pack?.fingerprint) }
+                                    )
+                                    foodPicker.openItem = -1
+                                }
+                                photoDraft.dismiss()
+                            }
+                        }
+                        if (reviewingPhoto) return@LazyColumn
+                    }
+                    if (photoDraft == null && !foodPicker.scanning) {
+                        draft.mealPhoto?.let { photo ->
+                            journalSheetItem(formFocus, key = "meal_retention") {
+                                MealPhotoRetention(photo) { draft = draft.copy(mealPhoto = it) }
+                            }
+                        }
+                        if (!foodPicker.searching && (draft.foodItems.isNotEmpty() || existingEntry != null)) {
+                            journalSheetItem(formFocus, key = "meal_history") {
+                                MealRecall(draft, existingEntry, unit, foodMacrosEnabled)
+                            }
+                        }
                     }
                     journalSheetItem(formFocus, key = "carbs_amount") {
                         JournalStepperField(
                             value = draft.amountText,
-                            onValueChange = { draft = draft.copy(amountText = it, amountSuggested = false, recordFoodUses = false) },
+                            onValueChange = {
+                                photoDraft?.close()
+                                draft = draft.copy(amountText = it, amountSuggested = false, recordFoodUses = false)
+                            },
                             onStep = { delta ->
+                                photoDraft?.close()
                                 draft = draft.copy(
                                     amountText = adjustDecimalDraft(draft.amountText, delta, carbHabit.step, carbStart),
                                     amountSuggested = false,
@@ -840,7 +944,7 @@ fun JournalEntrySheet(
                         calculatorProfile != null &&
                         calculationInsulinPresets.isNotEmpty()
                     ) {
-                        journalSheetItem(formFocus, key = "carbs_dose_assist") {
+                        if (photoDraft == null) journalSheetItem(formFocus, key = "carbs_dose_assist") {
                             JournalDoseAssistCard(
                                 draft = draft,
                                 profile = calculatorProfile,
@@ -1262,6 +1366,16 @@ internal fun buildDraft(
     )
 }
 
+internal fun JournalEntryDraft.withReviewedMeal(review: ReviewedMeal, macrosEnabled: Boolean): JournalEntryDraft {
+    val result = if (review.items.isEmpty()) this else withFoodItems(review.items, macrosEnabled)
+    return result.copy(amountText = review.grams, amountSuggested = false, durationText = durationText,
+        proteinText = result.proteinText.takeIf { review.items.all { it.food.protein != null } }.orEmpty(),
+        fatText = result.fatText.takeIf { review.items.all { it.food.fat != null } }.orEmpty())
+}
+
+private fun JournalEntryDraft.acceptsMealPhoto(): Boolean =
+    type == JournalEntryType.CARBS && foodItems.isEmpty() && !pairWithDose && (amountText.isBlank() || amountSuggested)
+
 /**
  * Puts [suggestion] in an amount nobody has entered, and keeps an earlier suggestion in step with
  * it. Anything the person typed, stepped or picked stays.
@@ -1294,7 +1408,8 @@ internal fun JournalEntryDraft.withFoodItems(
             proteinText = "",
             fatText = "",
             durationText = JournalMealShape.MIXED.durationMinutes.toString(),
-            foodItems = emptyList()
+            foodItems = emptyList(),
+            mealPhoto = null
         )
     }
     val nutrients = items.map { it.nutrients }
@@ -1320,7 +1435,7 @@ internal fun JournalEntryDraft.withFoodItems(
     )
 }
 
-private fun roundToTenth(value: Float): Float = (value * 10f).roundToInt() / 10f
+internal fun roundToTenth(value: Float): Float = (value * 10f).roundToInt() / 10f
 
 private fun JournalEntryDraft.normalizedForType(
     unit: String,
@@ -1339,6 +1454,7 @@ private fun JournalEntryDraft.normalizedForType(
             proteinText = "",
             fatText = "",
             foodItems = emptyList(),
+            mealPhoto = null,
             pairWithDose = false,
             pairedAmountText = ""
         )
@@ -1368,6 +1484,7 @@ private fun JournalEntryDraft.normalizedForType(
             proteinText = "",
             fatText = "",
             foodItems = emptyList(),
+            mealPhoto = null,
             pairWithDose = false,
             pairedAmountText = "",
             glucoseText = glucoseText.ifBlank {
@@ -1384,6 +1501,7 @@ private fun JournalEntryDraft.normalizedForType(
             proteinText = "",
             fatText = "",
             foodItems = emptyList(),
+            mealPhoto = null,
             pairWithDose = false,
             pairedAmountText = ""
         )
@@ -1400,6 +1518,7 @@ private fun JournalEntryDraft.normalizedForType(
             proteinText = "",
             fatText = "",
             foodItems = emptyList(),
+            mealPhoto = null,
             pairWithDose = false,
             pairedAmountText = ""
         )
@@ -1451,9 +1570,13 @@ internal fun JournalEntryDraft.toInput(
                 fatGrams = if (foodMacrosEnabled) fatText.parseFloatOrNull()?.coerceAtLeast(0f) else null,
                 // A food still at zero was never filled in; the library has nothing to learn from it.
                 foodItemCount = foodItems.size,
+                editLocalMeal = loadedMeal || entryId == null || recordFoodUses,
+                mealPhoto = mealPhoto?.takeUnless { it.lifetime == PhotoLifetime.NONE },
+                mealItems = foodItems.filter { it.amount.quantity > 0f && it.food.name.isNotBlank() }
+                    .map { JournalFoodUse(it.food, it.amount, it.alias) }.takeIf { it.size == foodItems.size }.orEmpty(),
                 foodUses = foodItems.takeIf { recordFoodUses }.orEmpty()
                     .filter { it.rememberUse && it.amount.quantity > 0f && it.food.name.isNotBlank() }
-                    .map { JournalFoodUse(it.food, it.amount) }
+                    .map { JournalFoodUse(it.food, it.amount, it.alias) }
             )
         }
 
@@ -1990,7 +2113,7 @@ private fun JournalTypeSelector(
 
 /** Free text follows the same rounded, tonal treatment as the sheet's other inputs. */
 @Composable
-private fun JournalTextField(
+internal fun JournalTextField(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,
@@ -1998,8 +2121,10 @@ private fun JournalTextField(
     singleLine: Boolean = false,
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    isError: Boolean = false,
 ) {
     TextField(
+        isError = isError,
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },
@@ -3334,7 +3459,7 @@ private fun formatJournalDisplayAmount(value: Float, context: android.content.Co
     return DecimalFormat("0.##", DecimalFormatSymbols(locale)).format(displayValue)
 }
 
-private fun formatJournalDisplayGlucose(glucoseMgDl: Float, unit: String, context: android.content.Context): String {
+internal fun formatJournalDisplayGlucose(glucoseMgDl: Float, unit: String, context: android.content.Context): String {
     val isMmol = GlucoseFormatter.isMmol(unit)
     val value = GlucoseFormatter.displayFromMgDl(glucoseMgDl, isMmol)
     val locale = context.resources.configuration.locales[0] ?: Locale.getDefault()

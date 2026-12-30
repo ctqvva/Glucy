@@ -49,11 +49,19 @@ object FoodCatalog {
     }
 
     fun searchLibrary(library: List<JournalFood>, query: String, limit: Int = LIBRARY_LIMIT): List<JournalFood> {
+        val now = System.currentTimeMillis()
+        val zone = java.util.TimeZone.getDefault()
+        fun hour(time: Long) = ((time + zone.getOffset(time)) / 3_600_000L % 24).toInt()
         val indexed = library.map { food ->
-            food to FoodSearch.IndexedName(listOfNotNull(food.displayName, food.brand).joinToString(" "))
+            food to FoodSearch.IndexedName((listOfNotNull(food.displayName, food.brand) + food.localAliases).joinToString(" "))
         }
         // A food eaten often is the likelier answer among equals.
-        return FoodSearch.search(indexed, query, limit, preference = { it.first.useCount }) { it.second }
+        return FoodSearch.search(indexed, query, limit, preference = { (food, _) ->
+            val gap = kotlin.math.abs(hour(now) - hour(food.lastUsedAt))
+            val usualTime = food.lastUsedAt > 0 && minOf(gap, 24 - gap) <= 2
+            food.useCount.coerceIn(0, 1000000) * 4 + (if (usualTime) 2 else 0) +
+                (if (now - food.lastUsedAt in 0..7 * 86_400_000L) 1 else 0)
+        }) { it.second }
             .map { it.first }
     }
 
