@@ -296,6 +296,10 @@ class JournalRepository {
             Triple(rowId, entity, existing)
         }
         if (entity == null) return id to ActivityWrite.UNCHANGED
+        if (tk.glucodata.data.calibration.CalibrationReminderPolicy.conflicts(
+                JournalEntryType.fromStorage(entity.entryType), entity.timestamp, entity.durationMinutes, System.currentTimeMillis()
+            )
+        ) tk.glucodata.data.calibration.CalibrationReminder.invalidate()
         val mirroredWrite = isExternalJournalMirrorSource(JournalEntrySource.fromStorage(entity.source))
         if (affectsIob(entity.entryType) || affectsIob(existing?.entryType)) {
             if (mirroredWrite) {

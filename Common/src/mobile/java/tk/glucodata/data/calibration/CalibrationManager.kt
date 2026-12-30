@@ -410,6 +410,7 @@ object CalibrationManager {
     }
 
     private fun dropComputations() {
+        CalibrationReminder.invalidate()
         calibrationRevision++
         _revision.value = calibrationRevision
         synchronized(boundaryLock) {

@@ -1883,6 +1883,10 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="calibration_from_journal_title">Calibrar desde entradas de glucemia</string>
      <string name="calibration_from_journal_subtitle">La glucosa en sangre registrada en el diario, de un medidor o escrita, también cuenta como punto de calibración.</string>
      <string name="calibration_from_journal_badge">Desde el diario</string>
+    <string name="calibration_reminder">Recordatorio de calibración</string>
+    <string name="calibration_reminder_summary">Una vez al día con la glucosa estable</string>
+    <string name="calibration_reminder_interval">Tiempo desde la última calibración</string>
+    <string name="calibration_reminder_text">La glucosa lleva 15 minutos estable. Si vas a calibrar, mide la glucosa con una punción en el dedo.</string>
     <string name="calibration_auto_meter_title">Calibración automática desde el medidor conectado</string>
     <string name="calibration_auto_meter_subtitle">Una lectura de un medidor conectado calibra automáticamente, pero solo con la glucosa estable y cerca del valor del sensor. Si no, queda solo en el diario. Al activarlo se desactiva «Calibrar desde entradas de glucemia».</string>
      <string name="scan_with_follower">Escanea este código QR en el dispositivo seguidor</string>

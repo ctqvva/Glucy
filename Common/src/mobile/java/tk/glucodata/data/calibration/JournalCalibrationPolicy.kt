@@ -712,10 +712,11 @@ object JournalCalibrationPolicy {
         history: List<SensorLanes>,
         timestamp: Long,
         isMmol: Boolean,
+        windowMs: Long = STABILITY_WINDOW_MS,
         laneValue: (SensorLanes) -> Float = { it.pairedValue() ?: Float.NaN },
     ): Boolean {
         val window = history.mapNotNull { lanes ->
-            if (lanes.timestamp !in (timestamp - STABILITY_WINDOW_MS)..timestamp) {
+            if (lanes.timestamp !in (timestamp - windowMs)..timestamp) {
                 null
             } else {
                 laneValue(lanes).takeIf { it.isFinite() && it > 0f }

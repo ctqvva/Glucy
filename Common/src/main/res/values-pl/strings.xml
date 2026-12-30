@@ -1496,6 +1496,10 @@
     <string name="calibration_from_journal_title">Kalibruj na podstawie pomiarów glikemii</string>
     <string name="calibration_from_journal_subtitle">Glikemia zapisana w dzienniku, z glukometru lub wpisana ręcznie, liczy się także jako punkt kalibracji.</string>
     <string name="calibration_from_journal_badge">Z dziennika</string>
+    <string name="calibration_reminder">Przypomnienie o kalibracji</string>
+    <string name="calibration_reminder_summary">Raz dziennie przy stabilnej glikemii</string>
+    <string name="calibration_reminder_interval">Czas od ostatniej kalibracji</string>
+    <string name="calibration_reminder_text">Glikemia jest stabilna od 15 minut. Jeśli planujesz kalibrację, zmierz poziom glukozy we krwi z palca.</string>
     <string name="calibration_auto_meter_title">Automatyczna kalibracja z podłączonego glukometru</string>
     <string name="calibration_auto_meter_subtitle">Wynik z podłączonego glukometru kalibruje automatycznie, ale tylko przy stabilnej glikemii i blisko wartości sensora. W przeciwnym razie zostaje tylko w dzienniku. Włączenie tego wyłącza „Kalibruj na podstawie pomiarów glikemii”.</string>
     <string name="sibionics_ble_probe_title">Pobliskie urządzenia Sibionics BLE (FF30)</string>

@@ -1489,6 +1489,10 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="calibration_from_journal_title">Kan şekeri kayıtlarından kalibre et</string>
     <string name="calibration_from_journal_subtitle">Günlüğe kaydedilen kan şekeri — ölçüm cihazından gelen ya da elle girilen — kalibrasyon noktası olarak da sayılır.</string>
     <string name="calibration_from_journal_badge">Günlükten</string>
+    <string name="calibration_reminder">Kalibrasyon hatırlatıcısı</string>
+    <string name="calibration_reminder_summary">Glikoz sabitken günde bir kez</string>
+    <string name="calibration_reminder_interval">Son kalibrasyondan bu yana geçen süre</string>
+    <string name="calibration_reminder_text">Glikoz 15 dakikadır sabit. Kalibrasyon yapmayı planlıyorsanız parmak ucundan kan şekerinizi ölçün.</string>
     <string name="calibration_auto_meter_title">Bağlı ölçüm cihazından otomatik kalibrasyon</string>
     <string name="calibration_auto_meter_subtitle">Bağlı bir ölçüm cihazının değeri otomatik kalibre eder, ancak yalnızca glikoz dengeliyken ve sensör değerine yakınken. Aksi hâlde yalnızca günlükte kalır. Bunu açmak “Kan şekeri kayıtlarından kalibre et” seçeneğini kapatır.</string>
     <string name="sibionics_ble_probe_title">Yakındaki Sibionics BLE (FF30)</string>

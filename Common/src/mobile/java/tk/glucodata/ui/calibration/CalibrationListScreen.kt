@@ -361,6 +361,10 @@ fun CalibrationListScreen(
                     }
 
                     item {
+                        CalibrationReminderCard(isCalibrationEnabled)
+                    }
+
+                    item {
                         CalibrationAlgorithmCard(
                             isCalibrationEnabled = isCalibrationEnabled,
                             selectedAlgorithm = selectedAlgorithm,

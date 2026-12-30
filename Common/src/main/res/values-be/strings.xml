@@ -1460,6 +1460,10 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="calibration_from_journal_title">Калібраваць па запісах глюкозы</string>
     <string name="calibration_from_journal_subtitle">Глюкоза крыві з журнала — з глюкометра ці ўведзеная ўручную — таксама становіцца кропкай каліброўкі.</string>
     <string name="calibration_from_journal_badge">З журнала</string>
+    <string name="calibration_reminder">Напамін пра каліброўку</string>
+    <string name="calibration_reminder_summary">Раз на дзень пры стабільнай глюкозе</string>
+    <string name="calibration_reminder_interval">Час з апошняй каліброўкі</string>
+    <string name="calibration_reminder_text">Узровень глюкозы стабільны ўжо 15 хвілін. Калі плануеце каліброўку, вымерайце глюкозу па крыві з пальца.</string>
     <string name="calibration_auto_meter_title">Аўтаматычная каліброўка з падлучанага глюкометра</string>
     <string name="calibration_auto_meter_subtitle">Паказанне падлучанага глюкометра калібруе аўтаматычна, але толькі калі глікемія стабільная і блізкая да значэння датчыка. Інакш яно застаецца толькі ў дзённіку. Уключэнне гэтага адключае «Калібраваць па запісах глюкозы».</string>
     <string name="sibionics_ble_probe_title">Побач Sibionics BLE (FF30)</string>

@@ -8,6 +8,8 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.core.splashscreen.SplashScreen;
+import androidx.wear.phone.interactions.notifications.BridgingConfig;
+import androidx.wear.phone.interactions.notifications.BridgingManager;
 
 import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
 import static tk.glucodata.settings.Settings.removeContentView;
@@ -32,6 +34,15 @@ public class WearVariantBootstrap implements VariantBootstrap {
     @Override
     public void start(Application application) {
         Specific.registerBridges();
+        // Keep NO_BRIDGING for every other notification, especially glucose alarms.
+        try {
+            BridgingManager.fromContext(application).setConfig(
+                    new BridgingConfig.Builder(application, false)
+                            .addExcludedTag("calibration_reminder")
+                            .build());
+        } catch (RuntimeException e) {
+            Log.stack("WearBootstrap", "Calibration reminder bridging unavailable", e);
+        }
     }
 
     @Override
