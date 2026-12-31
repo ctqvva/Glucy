@@ -1,5 +1,8 @@
 package tk.glucodata.ui.journal
 
+import android.content.Context
+import tk.glucodata.Applic
+import tk.glucodata.R
 import tk.glucodata.data.journal.JournalBuiltInCurveProfile
 import tk.glucodata.data.journal.JournalInsulinPreset
 
@@ -17,6 +20,20 @@ import tk.glucodata.data.journal.JournalInsulinPreset
  * the app ships, plus wordings it used to ship. Anything else is a name the user typed and
  * is shown as it is, whatever it looks like.
  */
+internal fun journalPresetDisplayName(
+    context: Context?,
+    preset: JournalInsulinPreset?,
+): String? {
+    if (preset == null) return null
+    val resourcesContext = context ?: Applic.app ?: return preset.displayName
+    return journalPresetButtonLabel(
+        preset = preset,
+        rapidGenericName = resourcesContext.getString(R.string.journal_preset_rapid_generic),
+        longGenericName = resourcesContext.getString(R.string.journal_preset_long_generic),
+        seededNames = seededGenericPresetNames(resourcesContext),
+    )
+}
+
 internal fun journalPresetButtonLabel(
     preset: JournalInsulinPreset,
     rapidGenericName: String,
