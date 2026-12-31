@@ -263,7 +263,7 @@ fun buildJournalChartMarkers(
             timestamp = entry.timestamp,
             type = entry.type,
             title = if (entry.type == JournalEntryType.INSULIN) {
-                journalPresetDisplayName(context, preset) ?: entry.title
+                preset?.displayName ?: entry.title
             } else {
                 entry.title
             },
@@ -2298,7 +2298,7 @@ private fun journalInlineChipContent(
     return when (entry.type) {
         JournalEntryType.INSULIN -> {
             val amount = entry.amount?.let { context.getString(R.string.unit_insulin_value, formatJournalDisplayAmount(it, context)) }
-            val label = journalPresetDisplayName(context, insulinPreset).cleanJournalChipText()
+            val label = insulinPreset?.displayName.cleanJournalChipText()
                 ?: entry.title.cleanJournalChipText()
                 ?: journalMarkerDetail(entry, insulinPreset, unit, context)
             JournalInlineChipContent(
@@ -2429,7 +2429,7 @@ private fun JournalEntryChip(
                 // ui-guardrails: allow-end
                 Text(
                     text = if (entry.type == JournalEntryType.INSULIN) {
-                        journalPresetDisplayName(LocalContext.current, insulinPreset) ?: entry.title
+                        insulinPreset?.displayName ?: entry.title
                     } else {
                         entry.title
                     },
