@@ -1971,12 +1971,13 @@ extern "C" JNIEXPORT void JNICALL fromjava(summarygraph)(JNIEnv *env,
 
 extern int daystoanalyse;
 extern bool mkpercentiles(int days);
-extern "C" JNIEXPORT void JNICALL fromjava(analysedays)(JNIEnv *env,
+extern "C" JNIEXPORT jboolean JNICALL fromjava(analysedays)(JNIEnv *env,
                                                         jclass clazz,
                                                         jint days) {
   daystoanalyse = days;
-  mkpercentiles(days);
+  const bool ready = mkpercentiles(days);
   LOGGER("end analysedays(%d)\n", days);
+  return ready;
 }
 extern "C" JNIEXPORT jint JNICALL fromjava(getAnalysedays)(JNIEnv *env,
                                                            jclass clazz) {

@@ -641,6 +641,9 @@ static uint32_t statisticsendtime;
 static std::vector<std::unique_ptr<ScanData []>> globalcalibrates;
 bool mkpercentiles(int days) {
     showsummarygraph=false;
+    // Never leave a report for the previous Days selection visible on failure.
+    showpers=false;
+    statptr.reset();
     const auto [start,endt]=percStartEnd(statisticsendtime,days);
     if(start>=endt) return false;
     polldata.clear();

@@ -114,15 +114,21 @@ final Runnable closeonback=()-> {
       act.poponback();   
       act.curve.statspresent=false;
       act.curve.summarybutton=null;
-      Natives.analysedays(get);
+      final boolean ready = Natives.analysedays(get);
       removeContentView(layout);
       if(smallScreen) {
          help.hidekeyboard(act);
          }
       else
          act.curve.numberview.hidekeyboard() ;
-      act.requestRender();
-      mkstats(act);
+      if (ready) {
+         act.requestRender();
+         mkstats(act);
+      } else {
+         Natives.endstats();
+         act.requestRender();
+         Applic.argToaster(act, act.getString(R.string.no_data_available), Toast.LENGTH_SHORT);
+      }
       });
    act.setonback(closeonback);
    }

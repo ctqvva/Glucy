@@ -106,6 +106,8 @@ public class CausalGlucoseFilter {
 #include <cassert>
 #include <charconv>
 #include <climits>
+#include <memory>
+#include <thread>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -142,6 +144,7 @@ struct SensorGlucoseData {
 };
 struct Settings {
     bool DoCalibrate = false;
+    bool CalibratePast = false;
     Settings *data() { return this; }
     int targetlow() const { return 700; }
     int targethigh() const { return 1800; }
@@ -194,6 +197,25 @@ SensorIndex *sensors = &sensorIndex;
             code += extract("curve/percentile.cpp", f"template <class GlucoseEl> static const GlucoseEl *{name}(") + "\n"
         code += 'struct NVGcontext;\n#define logprint(...) ((void)0)\n'
         code += f'#include "{ROOT}/Common/src/main/cpp/curve/stats.hpp"\n#undef logprint\n'
+        code += r'''
+std::unique_ptr<stats> statptr;
+bool showsummarygraph = false, showpers = false;
+std::vector<pair<const ScanData*,const ScanData*>> polldata, reportFixture;
+static uint32_t statisticsendtime = 1760000180;
+static std::vector<std::unique_ptr<ScanData []>> globalcalibrates;
+static pair<uint32_t,uint32_t> percStartEnd(uint32_t, int days) {
+    return days == 0 ? pair<uint32_t,uint32_t>{0,0} : pair<uint32_t,uint32_t>{1760000000,1760000180};
+}
+auto getsensorranges(uint32_t, uint32_t, bool, bool, bool,
+        std::vector<std::unique_ptr<ScanData []>> &, WarmupTarget target) {
+    assert(target == WarmupTarget::Local);
+    return reportFixture;
+}
+void makesummarygraph(std::vector<pair<const ScanData*,const ScanData*>> *,uint32_t,uint32_t) {}
+int daystoanalyse = 20;
+'''
+        code += extract("curve/percentile.cpp", "bool mkpercentiles(")
+        code += extract("curve/javacurve.cpp", 'extern "C" JNIEXPORT jboolean JNICALL fromjava(analysedays)')
         code += extract("net/watchserver/common.cpp", "bool loadWarmupWindows(")
         code += extract("net/watchserver/uploader.cpp", "static void limitUploadHistory(")
         code += "template <class T>\n" + extract("net/watchserver/uploader.cpp", "int mkuploaditem(")
@@ -253,8 +275,21 @@ int main(int argc, char **argv) {
         report.appendVisible(polls, polls+4, ranges);
         const stats split(ranges);
         assert(split.valid() && split.count == 3 && split.mean == 110 && !split.hasActivity);
+        // Days action: a previously rendered report must disappear when the selected
+        // range contains one eligible sample, none, or is empty by date.
+        auto validRanges = ranges;
         ranges.erase(ranges.begin());
         assert(!stats(ranges).valid());
+        for (int days : {1, 2, 0}) {
+            statptr = std::make_unique<stats>(validRanges);
+            showpers = showsummarygraph = true;
+            reportFixture = days == 1 ? ranges : decltype(ranges){};
+            assert(!analysedays(nullptr, nullptr, days));
+            assert(daystoanalyse == days && !showpers && !showsummarygraph && !statptr);
+        }
+        reportFixture = validRanges;
+        assert(analysedays(nullptr, nullptr, 3));
+        assert(showpers && statptr && statptr->count == 3);
         vector<jlong> windows;
         assert(!loadWarmupWindows(&sensor, windows, WarmupTarget::LibreView));
         assert(loadWarmupWindows(&sensor, windows, WarmupTarget::WebServer) && windows.empty());
