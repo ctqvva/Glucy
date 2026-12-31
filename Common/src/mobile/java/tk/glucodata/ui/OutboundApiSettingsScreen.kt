@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
@@ -73,6 +74,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
@@ -105,7 +107,6 @@ import tk.glucodata.ui.components.AppTopBar
 import tk.glucodata.ui.components.scrollsUnderTopBar
 import tk.glucodata.ui.components.CardPosition
 import tk.glucodata.ui.components.CompactSheetDragHandle
-import tk.glucodata.ui.components.SectionLabel
 import tk.glucodata.ui.components.SettingsItem
 import tk.glucodata.ui.components.StableModalBottomSheet
 import tk.glucodata.ui.components.StyledSwitch
@@ -115,9 +116,10 @@ import tk.glucodata.ui.symbols.Symbols
 @Composable
 fun OutboundApiSettingsScreen(navController: NavController) {
     val context = LocalContext.current
+    val listState = rememberLazyListState()
     var config by remember { mutableStateOf(OutboundApiSettings.load(context)) }
     var expandedId by rememberSaveable {
-        mutableStateOf(config.destinations.firstOrNull { it.enabled }?.id ?: config.destinations.firstOrNull()?.id)
+        mutableStateOf(config.destinations.firstOrNull { it.enabled && !it.isReady() }?.id)
     }
     var showSecretForId by rememberSaveable { mutableStateOf<String?>(null) }
     var showAddSheet by rememberSaveable { mutableStateOf(false) }
@@ -146,6 +148,8 @@ fun OutboundApiSettingsScreen(navController: NavController) {
         val destination = OutboundApiSettings.createDestination(preset)
         save(config.copy(destinations = config.destinations + destination))
         expandedId = destination.id
+        // The heading occupies item zero. Keep the newly appended editor reachable.
+        if (config.destinations.size > 1) listState.requestScrollToItem(config.destinations.size)
         showSecretForId = null
         showAddSheet = false
     }
@@ -153,7 +157,7 @@ fun OutboundApiSettingsScreen(navController: NavController) {
     fun deleteDestination(destination: OutboundApiSettings.Destination) {
         val remaining = config.destinations.filterNot { it.id == destination.id }
         save(config.copy(destinations = remaining))
-        expandedId = remaining.firstOrNull { it.enabled }?.id ?: remaining.firstOrNull()?.id
+        if (expandedId == destination.id) expandedId = null
         pendingDelete = null
         showSecretForId = null
     }
@@ -180,14 +184,12 @@ fun OutboundApiSettingsScreen(navController: NavController) {
 
     LaunchedEffect(config.destinations.size) {
         if (expandedId != null && config.destinations.none { it.id == expandedId }) {
-            expandedId = config.destinations.firstOrNull { it.enabled }?.id ?: config.destinations.firstOrNull()?.id
+            expandedId = null
         }
     }
 
     if (showAddSheet) {
         PresetPickerSheet(
-            title = stringResource(R.string.outbound_api_preset_sheet_title),
-            presets = destinationPresetSpecs(),
             onDismiss = { showAddSheet = false },
             onPreset = ::addDestination
         )
@@ -229,62 +231,42 @@ fun OutboundApiSettingsScreen(navController: NavController) {
         }
     ) { padding ->
         LazyColumn(
-            state = rememberLazyListState().scrollsUnderTopBar(),
+            state = listState.scrollsUnderTopBar(),
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .consumeWindowInsets(padding),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 100.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            item("outbound_destinations") {
-                SectionLabel(stringResource(R.string.outbound_api_destinations), topPadding = 0.dp)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-
-                    if (config.destinations.isEmpty()) {
-                        EmptyDestinationsCard()
-                    } else {
-                        config.destinations.forEach { destination ->
-                            DestinationCard(
-                                destination = destination,
-                                expanded = destination.id == expandedId,
-                                showSecret = showSecretForId == destination.id,
-                                onToggleExpanded = {
-                                    expandedId = if (expandedId == destination.id) null else destination.id
-                                },
-                                onEnabledChange = { checked ->
-                                    updateDestination(destination.id) { it.copy(enabled = checked) }
-                                    if (checked) expandedId = destination.id
-                                },
-                                onDelete = { pendingDelete = destination },
-                                onShowSecretChange = { show -> showSecretForId = if (show) destination.id else null },
-                                onChange = { updated -> updateDestination(destination.id) { updated } },
-                                onChangePreset = { preset ->
-                                    updateDestination(destination.id) { it.withPreset(preset) }
-                                    showSecretForId = null
-                                },
-                                onSendTest = { sendTest(destination) }
-                            )
-                        }
-                    }
-                    FilledTonalButton(
-                        onClick = { showAddSheet = true },
-                        modifier = Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                        shapes = ButtonDefaults.shapes()
-                    ) {
-                        Icon(Symbols.AddFilled, contentDescription = null)
-                        Text(
-                            text = stringResource(R.string.outbound_api_add_destination),
-                            modifier = Modifier.padding(start = 12.dp)
-                        )
-                    }
-                }
+            item("outbound_destinations") { DestinationsHeading { showAddSheet = true } }
+            if (config.destinations.isEmpty()) item { EmptyDestinationsCard() }
+            items(config.destinations, key = { it.id }) { destination ->
+                DestinationCard(
+                    destination = destination,
+                    expanded = destination.id == expandedId,
+                    showSecret = showSecretForId == destination.id,
+                    onToggleExpanded = {
+                        expandedId = if (expandedId == destination.id) null else destination.id
+                    },
+                    onEnabledChange = { checked ->
+                        updateDestination(destination.id) { it.copy(enabled = checked) }
+                        if (checked) expandedId = destination.id
+                    },
+                    onDelete = { pendingDelete = destination },
+                    onShowSecretChange = { show -> showSecretForId = if (show) destination.id else null },
+                    onChange = { updated -> updateDestination(destination.id) { updated } },
+                    onChangePreset = { preset ->
+                        updateDestination(destination.id) { it.withPreset(preset) }
+                        showSecretForId = null
+                    },
+                    onSendTest = { sendTest(destination) }
+                )
             }
 
             item("api_source_entry") {
-                SectionLabel(stringResource(R.string.api_source_title), topPadding = 12.dp)
                 SettingsItem(
+                    modifier = Modifier.padding(top = 16.dp),
                     title = stringResource(R.string.api_source_settings_title),
                     subtitle = stringResource(R.string.api_source_desc),
                     icon = Symbols.CloudDownloadFilled,
@@ -293,6 +275,24 @@ fun OutboundApiSettingsScreen(navController: NavController) {
                     onClick = { navController.navigate("settings/api-source") }
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun DestinationsHeading(onAdd: () -> Unit) {
+    val addLabel = stringResource(R.string.outbound_api_add_destination)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.outbound_api_destinations), Modifier.weight(1f),
+            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        FilledTonalButton(
+            onClick = onAdd,
+            modifier = Modifier.semantics { contentDescription = addLabel },
+            shapes = ButtonDefaults.shapes(),
+            contentPadding = ButtonDefaults.ButtonWithIconContentPadding
+        ) {
+            Icon(Symbols.AddFilled, null, Modifier.size(18.dp))
+            Text(stringResource(R.string.stats_pinned_add), Modifier.padding(start = 8.dp))
         }
     }
 }
@@ -332,11 +332,17 @@ private fun DestinationCard(
     } else {
         MaterialTheme.colorScheme.surfaceContainer
     }
+    val title = destination.resolvedName()
+    val spec = presetSpec(destination.normalizedPreset())
     ExpandableEditorCard(
-        title = destination.resolvedName(), subtitle = stringResource(presetTitle(destination.normalizedPreset())),
-        expanded = expanded, onToggleExpanded = onToggleExpanded, onDelete = onDelete,
-        leadingContent = { DestinationIcon(destination.normalizedPreset(), destination.enabled) },
-        containerColor = container, expandedAlpha = if (destination.enabled) 1f else 0.68f,
+        title = title,
+        subtitle = when {
+            destination.enabled && !destination.isReady() -> stringResource(R.string.calibration_model_row_incomplete)
+            else -> stringResource(spec.titleRes).takeUnless { it.equals(title, ignoreCase = true) }
+        },
+        expanded = expanded, onToggleExpanded = onToggleExpanded, onDelete = null,
+        leadingContent = { DestinationIcon(spec.icon, destination.enabled) },
+        containerColor = container,
         headerControls = { StyledSwitch(checked = destination.enabled, onCheckedChange = onEnabledChange) },
     ) {
         DestinationEditor(
@@ -367,7 +373,7 @@ private fun DestinationCard(
                         confirmTestSms = false
                         onSendTest()
                     },
-            shapes = ButtonDefaults.shapes(),
+                    shapes = ButtonDefaults.shapes(),
                     contentPadding = ButtonDefaults.TextButtonContentPadding) {
                         Text(stringResource(R.string.sms_send_test))
                     }
@@ -379,35 +385,31 @@ private fun DestinationCard(
                 }
             )
         }
-        Button(
-            // A test SMS is charged and lands on somebody else's phone, so it
-            // always goes through a confirmation step.
-            onClick = { if (destination.isSms()) confirmTestSms = true else onSendTest() },
-            enabled = destination.isReady(),
-            modifier = Modifier.fillMaxWidth(),
-            shapes = ButtonDefaults.shapes(),
-            contentPadding = ButtonDefaults.ContentPadding
-        ) {
-            Icon(
-                if (destination.isSms()) Symbols.SmsFilled else Symbols.SendFilled,
-                contentDescription = null
-            )
-            Text(
-                text = stringResource(
-                    if (destination.isSms()) {
-                        R.string.sms_send_test
-                    } else {
-                        R.string.outbound_api_send_test
-                    }
-                ),
-                modifier = Modifier.padding(start = 8.dp)
-            )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // A test SMS is charged and must be confirmed.
+            Button(
+                onClick = { if (destination.isSms()) confirmTestSms = true else onSendTest() },
+                enabled = destination.isReady(),
+                modifier = Modifier.weight(1f),
+                shapes = ButtonDefaults.shapes(),
+                contentPadding = ButtonDefaults.ButtonWithIconContentPadding
+            ) {
+                Icon(if (destination.isSms()) Symbols.SmsFilled else Symbols.SendFilled, null)
+                Text(stringResource(if (destination.isSms()) R.string.sms_send_test else R.string.outbound_api_send_test),
+                    Modifier.padding(start = 8.dp))
+            }
+            val delete = stringResource(R.string.delete)
+            IconButtonTooltip(delete) {
+                IconButton(onClick = onDelete, shapes = IconButtonDefaults.shapes()) {
+                    Icon(Symbols.DeleteFilled, delete, tint = MaterialTheme.colorScheme.error)
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun DestinationIcon(preset: String, enabled: Boolean) {
+private fun DestinationIcon(icon: ImageVector, enabled: Boolean) {
     val tint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
     Surface(
         modifier = Modifier.size(42.dp),
@@ -416,13 +418,7 @@ private fun DestinationIcon(preset: String, enabled: Boolean) {
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
-                imageVector = when (preset) {
-                    OutboundApiSettings.PRESET_TELEGRAM_BOT,
-                    OutboundApiSettings.PRESET_GLUCO_WATCH_VK,
-                    OutboundApiSettings.PRESET_VK_MESSAGES -> Symbols.SendFilled
-                    OutboundApiSettings.PRESET_SMS -> Symbols.SmsFilled
-                    else -> Symbols.CloudUploadFilled
-                },
+                imageVector = icon,
                 contentDescription = null,
                 tint = tint,
                 modifier = Modifier.size(22.dp)
@@ -450,8 +446,7 @@ internal fun DestinationEditor(
 
     if (showPresetSheet) {
         PresetPickerSheet(
-            title = stringResource(R.string.outbound_api_preset_sheet_title),
-            presets = destinationPresetSpecs(),
+            selectedPreset = preset,
             onDismiss = { showPresetSheet = false },
             onPreset = {
                 onChangePreset(it)
@@ -465,7 +460,8 @@ internal fun DestinationEditor(
         else SettingsSubsectionTitle(stringResource(R.string.outbound_api_connection))
         ApiChoiceRow(
             label = stringResource(R.string.outbound_api_provider),
-            value = stringResource(presetTitle(preset)),
+            value = stringResource(presetSpec(preset).titleRes),
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
             onClick = { showPresetSheet = true }
         )
     }
@@ -645,6 +641,8 @@ internal fun ApiChoiceRow(
     label: String,
     value: String,
     spokenValue: String = value,
+    expanded: Boolean? = null,
+    containerColor: Color = Color.Transparent,
     onClick: () -> Unit
 ) {
     Surface(
@@ -653,15 +651,19 @@ internal fun ApiChoiceRow(
             if (spokenValue != value) contentDescription = "$label, $spokenValue"
         },
         shape = cardShape(CardPosition.SINGLE),
-        color = Color.Transparent
+        color = containerColor
     ) {
         AdaptiveTrailingRow(
-            modifier = Modifier.heightIn(min = 48.dp).padding(vertical = 8.dp),
+            modifier = Modifier.heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
             trailingContent = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(value, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.primary)
-                    Icon(Symbols.ExpandMoreFilled, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Icon(
+                        if (expanded == true) Symbols.ExpandLessFilled else Symbols.ExpandMoreFilled,
+                        contentDescription = expanded?.let { stringResource(if (it) R.string.show_less else R.string.show_more) },
+                        tint = MaterialTheme.colorScheme.primary
+                    )
                 }
             }
         ) {
@@ -1169,8 +1171,7 @@ internal fun SettingsSubsectionTitle(text: String) {
 
 @Composable
 private fun PresetPickerSheet(
-    title: String,
-    presets: List<PresetSpec>,
+    selectedPreset: String? = null,
     onDismiss: () -> Unit,
     onPreset: (String) -> Unit
 ) {
@@ -1188,62 +1189,34 @@ private fun PresetPickerSheet(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text = title,
+                text = stringResource(R.string.outbound_api_preset_sheet_title),
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(bottom = 4.dp)
             )
-            presets.forEach { preset ->
-                PresetSheetRow(
-                    spec = preset,
-                    onClick = { onPreset(preset.id) }
-                )
-            }
+            DestinationPresetList(selectedPreset, onPreset)
         }
     }
 }
 
 @Composable
-private fun PresetSheetRow(
-    spec: PresetSpec,
-    onClick: () -> Unit
-) {
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = cardShape(CardPosition.SINGLE, radius = 12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh
-    ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Surface(
-                modifier = Modifier.size(42.dp),
-                shape = cardShape(CardPosition.SINGLE, radius = 12.dp),
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = spec.icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(spec.titleRes),
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Text(
-                    text = stringResource(spec.descriptionRes),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Icon(Symbols.AddFilled, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun DestinationPresetList(selectedPreset: String?, onPreset: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        destinationPresets.forEachIndexed { index, spec ->
+            val current = selectedPreset == spec.id
+            SettingsItem(
+                title = stringResource(spec.titleRes),
+                subtitle = stringResource(spec.descriptionRes),
+                icon = spec.icon,
+                iconTint = MaterialTheme.colorScheme.primary,
+                position = when (index) {
+                    0 -> CardPosition.TOP
+                    destinationPresets.lastIndex -> CardPosition.BOTTOM
+                    else -> CardPosition.MIDDLE
+                },
+                modifier = Modifier.semantics { if (selectedPreset != null) selected = current },
+                trailingContent = if (current) { { Icon(Symbols.CheckFilled, null, tint = MaterialTheme.colorScheme.primary) } } else null,
+                onClick = { onPreset(spec.id) }
+            )
         }
     }
 }
@@ -1255,19 +1228,13 @@ private data class PresetSpec(
     val icon: ImageVector
 )
 
-private fun destinationPresetSpecs(): List<PresetSpec> =
+private val destinationPresets by lazy {
     listOf(
-        PresetSpec(
-            id = OutboundApiSettings.PRESET_GLUCIFER,
-            titleRes = R.string.glucifer_title,
-            descriptionRes = R.string.glucifer_description,
-            icon = Symbols.CloudUploadFilled
-        ),
         PresetSpec(
             id = OutboundApiSettings.PRESET_CUSTOM_JSON,
             titleRes = R.string.outbound_api_preset_custom_json,
             descriptionRes = R.string.outbound_api_preset_custom_json_desc,
-            icon = Symbols.CloudUploadFilled
+            icon = Symbols.WebhookFilled
         ),
         PresetSpec(
             id = OutboundApiSettings.PRESET_TELEGRAM_BOT,
@@ -1279,31 +1246,30 @@ private fun destinationPresetSpecs(): List<PresetSpec> =
             id = OutboundApiSettings.PRESET_GLUCO_WATCH_VK,
             titleRes = R.string.outbound_api_preset_gluco_watch_vk,
             descriptionRes = R.string.outbound_api_preset_gluco_watch_vk_desc,
-            icon = Symbols.SendFilled
+            icon = Symbols.WatchFilled
         ),
         PresetSpec(
             id = OutboundApiSettings.PRESET_VK_MESSAGES,
             titleRes = R.string.outbound_api_preset_vk,
             descriptionRes = R.string.outbound_api_preset_vk_desc,
-            icon = Symbols.SendFilled
+            icon = Symbols.MessageFilled
         ),
         PresetSpec(
             id = OutboundApiSettings.PRESET_SMS,
             titleRes = R.string.outbound_api_preset_sms,
             descriptionRes = R.string.outbound_api_preset_sms_desc,
             icon = Symbols.SmsFilled
+        ),
+        PresetSpec(
+            id = OutboundApiSettings.PRESET_GLUCIFER,
+            titleRes = R.string.glucifer_title,
+            descriptionRes = R.string.glucifer_description,
+            icon = Symbols.HubFilled
         )
     )
+}
 
-private fun presetTitle(preset: String): Int =
-    when (preset) {
-        OutboundApiSettings.PRESET_GLUCIFER -> R.string.glucifer_title
-        OutboundApiSettings.PRESET_TELEGRAM_BOT -> R.string.outbound_api_preset_telegram
-        OutboundApiSettings.PRESET_GLUCO_WATCH_VK -> R.string.outbound_api_preset_gluco_watch_vk
-        OutboundApiSettings.PRESET_VK_MESSAGES -> R.string.outbound_api_preset_vk
-        OutboundApiSettings.PRESET_SMS -> R.string.outbound_api_preset_sms
-        else -> R.string.outbound_api_preset_custom_json
-    }
+private fun presetSpec(preset: String) = destinationPresets.firstOrNull { it.id == preset } ?: destinationPresets.first()
 
 private val triggerModes = listOf(
     OutboundApiSettings.TRIGGER_ALWAYS,

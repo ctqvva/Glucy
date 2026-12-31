@@ -126,11 +126,15 @@ class GluciferSettingsLayoutTests {
     private fun tap(id: Int) = compose.onNodeWithText(label(id)).performScrollTo().performClick()
 
     private fun capture(name: String, dialog: Boolean = false) {
+        val node = if (dialog) compose.onNode(isDialog()) else compose.onNodeWithTag("editor")
+        save(name, node.captureToImage().asAndroidBitmap())
+    }
+
+    private fun save(name: String, bitmap: Bitmap) {
         val output = File("build/outputs/layout-regressions/glucifer-$name.png")
         output.parentFile?.mkdirs()
         output.outputStream().use {
-            (if (dialog) compose.onNode(isDialog()) else compose.onNodeWithTag("editor"))
-                .captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
         }
     }
 
@@ -184,6 +188,73 @@ class GluciferSettingsLayoutTests {
         capture("journal-clear-ru-light-large-font", dialog = true)
         compose.onNodeWithText(label(R.string.cancel)).assertIsDisplayed().performClick()
         compose.runOnIdle { assertTrue(destination.gluciferJournal) }
+    }
+
+    @Test
+    @Config(qualifiers = "en-w412dp-h900dp-mdpi")
+    fun addingFromTheHeaderOpensTheEditorWithoutASecondPresetSubtitle() {
+        compose.setContent {
+            context = LocalContext.current
+            MaterialTheme(colorScheme = colors, typography = AppTypography) {
+                OutboundApiSettingsScreen(androidx.navigation.compose.rememberNavController())
+            }
+        }
+        compose.onNodeWithContentDescription(label(R.string.outbound_api_add_destination)).performClick()
+        val custom = compose.onNodeWithText(label(R.string.outbound_api_preset_custom_json)).fetchSemanticsNode()
+        val ha = compose.onNodeWithText(label(R.string.glucifer_title))
+        assertTrue(custom.boundsInRoot.top < ha.fetchSemanticsNode().boundsInRoot.top)
+        capture("presets", dialog = true)
+        ha.performScrollTo().performClick()
+        compose.onNodeWithText(label(R.string.outbound_api_provider)).assertIsDisplayed()
+        save("destination", compose.onRoot().captureToImage().asAndroidBitmap())
+        compose.onNodeWithContentDescription(label(R.string.show_less)).performClick()
+        compose.onAllNodesWithText(label(R.string.glucifer_title), useUnmergedTree = true).assertCountEquals(1)
+        compose.onNodeWithContentDescription(label(R.string.delete)).assertDoesNotExist()
+        save("destinations", compose.onRoot().captureToImage().asAndroidBitmap())
+        compose.onNodeWithText(label(R.string.glucifer_title)).performClick()
+        compose.onNodeWithContentDescription(label(R.string.delete)).performScrollTo().performClick()
+        compose.onNodeWithText(label(R.string.deletequestion)).assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.delete)).performClick()
+        compose.onNodeWithText(label(R.string.outbound_api_no_destinations)).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en-w360dp-h720dp-mdpi")
+    fun addingToALongListShowsTheNewEditor() {
+        val app = RuntimeEnvironment.getApplication()
+        val existing = List(12) {
+            OutboundApiSettings.createDestination(OutboundApiSettings.PRESET_CUSTOM_JSON).copy(enabled = false)
+        }
+        OutboundApiSettings.save(app, OutboundApiSettings.Config(true, existing))
+        try {
+            compose.setContent {
+                context = LocalContext.current
+                MaterialTheme { OutboundApiSettingsScreen(androidx.navigation.compose.rememberNavController()) }
+            }
+            compose.onNodeWithContentDescription(label(R.string.outbound_api_add_destination)).performClick()
+            compose.onNodeWithText(label(R.string.glucifer_title)).performScrollTo().performClick()
+            compose.onNodeWithText(label(R.string.scan_qr_button)).assertIsDisplayed()
+        } finally {
+            OutboundApiSettings.save(app, OutboundApiSettings.Config(true, emptyList()))
+        }
+    }
+
+    @Test fun optionsOpenAtFullWidthOnTheFirstFrame() {
+        render()
+        for ((section, option) in listOf(R.string.glucifer_data_title to R.string.wear_prediction_title,
+            R.string.glucose_alerts_title to R.string.alert_low)) {
+            val header = compose.onNodeWithText(label(section))
+            val bounds = header.fetchSemanticsNode().boundsInRoot
+            compose.mainClock.autoAdvance = false
+            header.performClick()
+            compose.mainClock.advanceTimeByFrame()
+            val row = compose.onNodeWithText(label(option)).fetchSemanticsNode().boundsInRoot
+            assertEquals(bounds.left, row.left)
+            assertEquals(bounds.right, row.right)
+            compose.mainClock.autoAdvance = true
+            header.assertContentDescriptionEquals(label(R.string.show_less)).performClick()
+            compose.onNodeWithText(label(option)).assertDoesNotExist()
+        }
     }
 
     @Test fun overviewHidesExplanationsAndOptionalControls() {

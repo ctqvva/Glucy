@@ -2,7 +2,6 @@
 
 package tk.glucodata.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -132,23 +131,21 @@ internal fun GluciferOptions(
                 if (it) onChange(destination.copy(gluciferJournal = true)) else confirmJournalClear = true
             }
         )
-        AnimatedVisibility(visible = destination.gluciferJournal) {
-            Column {
-                ControlDivider()
-                GluciferChoice(
-                    title = stringResource(R.string.export_range_title),
-                    value = destination.gluciferJournalDays,
-                    options = listOf(1, 3, 7, 14, 30, 60, 90),
-                    label = { stringResource(R.string.stats_span_days, it) },
-                    onChange = { onChange(destination.copy(gluciferJournalDays = it)) }
-                )
-                ControlDivider()
-                ToggleRow(stringResource(R.string.glucifer_journal_notes), null,
-                    destination.gluciferJournalNotes, { onChange(destination.copy(gluciferJournalNotes = it)) })
-                Text(stringResource(R.string.glucifer_journal_help), style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+        if (destination.gluciferJournal) {
+            ControlDivider()
+            GluciferChoice(
+                title = stringResource(R.string.export_range_title),
+                value = destination.gluciferJournalDays,
+                options = listOf(1, 3, 7, 14, 30, 60, 90),
+                label = { stringResource(R.string.stats_span_days, it) },
+                onChange = { onChange(destination.copy(gluciferJournalDays = it)) }
+            )
+            ControlDivider()
+            ToggleRow(stringResource(R.string.glucifer_journal_notes), null,
+                destination.gluciferJournalNotes, { onChange(destination.copy(gluciferJournalNotes = it)) })
+            Text(stringResource(R.string.glucifer_journal_help), style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
     ApiDestinationControlPanel {
@@ -222,14 +219,10 @@ private fun GluciferDisclosure(
     onExpandedChange: (Boolean) -> Unit,
     content: @Composable () -> Unit
 ) {
-    Box(Modifier.padding(horizontal = 16.dp)) {
-        ApiChoiceRow(title, summary) { onExpandedChange(!expanded) }
-    }
-    AnimatedVisibility(visible = expanded) {
-        Column {
-            ControlDivider()
-            content()
-        }
+    ApiChoiceRow(title, summary, expanded = expanded) { onExpandedChange(!expanded) }
+    if (expanded) {
+        ControlDivider()
+        content()
     }
 }
 
@@ -252,7 +245,7 @@ private fun GluciferChoice(
     var expanded by rememberSaveable { mutableStateOf(false) }
     val labels = options.map { label(it) }
     Box {
-        Box(Modifier.padding(horizontal = 16.dp)) { ApiChoiceRow(title, label(value)) { expanded = true } }
+        ApiChoiceRow(title, label(value)) { expanded = true }
         DropdownMenuPopup(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuGroup(
                 shapes = MenuDefaults.groupShape(0, 1),
