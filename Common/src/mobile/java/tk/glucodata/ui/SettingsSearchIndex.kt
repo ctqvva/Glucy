@@ -790,6 +790,8 @@ internal object SettingsSearchIndex {
             route("settings/watch/wearos-config"), anchor = row(R.string.wear_direct_sensor_on_watch)),
         SettingsSearchEntry(R.string.watch_enter_amounts, WATCH + R.string.wear_os_title, Symbols.EditFilled, P,
             route("settings/watch/wearos-config"), anchor = row(R.string.watch_enter_amounts)),
+        SettingsSearchEntry(R.string.garmin_connect_iq, WATCH, Symbols.WatchFilled, P,
+            route("settings/watch"), terms = listOf("Kerfstok"), anchor = row(R.string.garmin_connect_iq)),
         SettingsSearchEntry(R.string.garmin_status_title, WATCH, Symbols.WatchFilled, P,
             route("settings/watch/garmin-status"), terms = listOf("Kerfstok", "Connect IQ")),
         SettingsSearchEntry(R.string.darkmode, WATCH + R.string.garmin_status_title, Symbols.DarkModeFilled, P,
