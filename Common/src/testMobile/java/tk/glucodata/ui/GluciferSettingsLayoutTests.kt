@@ -163,7 +163,9 @@ class GluciferSettingsLayoutTests {
         colors = androidx.compose.material3.lightColorScheme()
         destination = destination.copy(url = "https://ha.example/api/webhook/private")
         render(fullEditor = true)
-        compose.onNodeWithText("https://ha.example/api/webhook/private").assertDoesNotExist()
+        val field = compose.onNodeWithText(destination.url).fetchSemanticsNode()
+        assertEquals("•".repeat(destination.url.length),
+            field.config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text)
         capture("connection-light")
     }
 
@@ -224,7 +226,7 @@ class GluciferSettingsLayoutTests {
         destination = destination.copy(gluciferHistory = true, gluciferJournal = true, gluciferJournalNotes = true)
         render(telegramReference = true)
         val telegram = appearance(R.string.outbound_api_bubble_refresh_title)
-        assertEquals(colors.surfaceContainer.toArgb(), telegram.background)
+        assertEquals(colors.surface.toArgb(), telegram.background)
         tap(R.string.glucifer_data_title)
         assertEquals(telegram, appearance(R.string.stats_trend))
         tap(R.string.glucifer_data_title)

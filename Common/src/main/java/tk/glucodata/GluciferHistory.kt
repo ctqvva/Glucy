@@ -14,14 +14,17 @@ internal object GluciferHistory {
         if (sensor.isBlank()) return emptyList()
         val mode = CurrentDisplaySource.resolveViewModeForSensor(sensor)
         val mmol = Applic.unit == 1
-        return NotificationHistorySource.getDisplayHistory(since, mmol, sensor).mapNotNull { point ->
+        return calibrated(NotificationHistorySource.getDisplayHistory(since, mmol, sensor), sensor, mode, mmol)
+    }
+
+    internal fun calibrated(points: List<GlucosePoint>, sensor: String, mode: Int, mmol: Boolean) =
+        points.mapNotNull { point ->
             if (point.sensorSerial != null && !SensorIdentity.matches(point.sensorSerial, sensor)) return@mapNotNull null
             val base = if (mode == 1 || mode == 3) point.rawValue else point.value
             if (!base.isFinite() || base <= 0f) return@mapNotNull null
             val value = CurrentDisplaySource.resolveDisplayValuesForPoint(point, mode, mmol, sensor).primaryValue
             GlucosePoint(point.timestamp, if (mmol) value * 18.0182f else value).takeIf { it.value.isFinite() && it.value > 0f }
         }
-    }
 
     fun build(sourceId: String, points: List<GlucosePoint>, afterMs: Long, throughMs: Long, nowMs: Long): JSONObject? {
         val readings = points.asSequence()

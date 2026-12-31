@@ -23,10 +23,19 @@ internal class GluciferSendLimiter {
 
 /** Live events can bypass background pacing; all requests retain a one-second ceiling. */
 internal class GluciferDeliveryBudget {
-    private val lastLive = mutableSetOf<String>()
-    fun liveSent(id: String) { lastLive.add(id) }
-    fun journalChecked(id: String) { lastLive.remove(id) }
-    fun journalFirst(id: String, bypass: Boolean, queued: Boolean) = !bypass && queued && lastLive.remove(id)
+    // When all traffic shares a slot, alternate live and background work.
+    // Rotate the background preference so a busy journal cannot starve backfill.
+    enum class Turn { LIVE, JOURNAL, HISTORY }
+    private val next = mutableMapOf<String, Turn>()
+    private val historyNext = mutableSetOf<String>()
+
+    fun sent(id: String, kind: Turn) {
+        next[id] = if (kind != Turn.LIVE) Turn.LIVE
+            else if (historyNext.remove(id)) Turn.HISTORY else Turn.JOURNAL
+        if (kind == Turn.JOURNAL) historyNext.add(id)
+    }
+
+    fun turn(id: String, bypass: Boolean): Turn = if (bypass) Turn.LIVE else next[id] ?: Turn.LIVE
 
     private val requests = GluciferSendLimiter()
     private val background = GluciferSendLimiter()

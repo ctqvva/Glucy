@@ -15,6 +15,33 @@ class GluciferExtensionsTests {
         }
     }
 
+    @Test fun calibratedHistoryKeepsOneLaneAndNeverSubstitutesMissingRaw() {
+        CalibrationAccess.register(object : CalibrationProvider {
+            override fun hasActiveCalibration(isRawMode: Boolean, sensorId: String?) = true
+            override fun getCalibratedValue(value: Float, timestamp: Long, isRawMode: Boolean,
+                emitDiagnostics: Boolean, sensorId: String?) = value + 20f
+        })
+        try {
+            val points = listOf(GlucosePoint(now - 300000, 100f, 90f), GlucosePoint(now, 100f, 0f))
+            val auto = GluciferHistory.calibrated(points, "sensor", 0, false)
+            assertEquals(listOf(120f, 120f), auto.map { it.value })
+            assertEquals(110f, GluciferHistory.calibrated(points, "sensor", 1, false).single().value)
+        } finally { CalibrationAccess.unregisterForTests() }
+    }
+
+    @Test fun receiverChangesInvalidateReceiptsAndPreserveExchangedRawPrimary() {
+        val dest = OutboundApiSettings.createDestination(OutboundApiSettings.PRESET_GLUCIFER)
+            .copy(enabled = true, url = "https://ha.example/api/webhook/old")
+        val stored = JSONObject().put("receiver", dest.url).put("journal", true)
+        assertSame(stored, GluciferSender.forReceiver(stored, dest))
+        assertNull(GluciferSender.forReceiver(stored, dest.copy(url = dest.url + "new")))
+        assertFalse(dest.copy(url = dest.url.replace("https:", "http:")).isReady())
+        val raw = OutboundApi.Reading("id", "", "sensor", "120", 120.0, 120, 140f, 140, 120f, 0f, 0, "", 0f, now, 0, 0, false)
+        val auto = raw.copy(mgdl = 140)
+        assertSame(raw, GluciferSender.selectReading(raw, auto, now, 300000))
+        assertNull(GluciferSender.selectReading(raw, null, now + 300001, 300000))
+    }
+
     @Test fun `history batches are ordered bounded and contain no alert or live fields`() {
         val points = (1..400).reversed().map { GlucosePoint(now - it * 60000L, 123f, 110f) }
         val batch = GluciferHistory.build("phone", points, 0, now, now)!!

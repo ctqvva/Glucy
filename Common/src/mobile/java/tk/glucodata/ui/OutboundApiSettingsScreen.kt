@@ -84,10 +84,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
-import kotlinx.coroutines.delay
+import androidx.compose.runtime.DisposableEffect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.DateFormat
@@ -125,14 +122,9 @@ fun OutboundApiSettingsScreen(navController: NavController) {
     var showSecretForId by rememberSaveable { mutableStateOf<String?>(null) }
     var showAddSheet by rememberSaveable { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<OutboundApiSettings.Destination?>(null) }
-    val lifecycleOwner = LocalLifecycleOwner.current
-    LaunchedEffect(context, lifecycleOwner) {
-        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                delay(1000)
-                config = OutboundApiSettings.load(context)
-            }
-        }
+    DisposableEffect(context) {
+        val unsubscribe = OutboundApiSettings.observe(context) { config = it }
+        onDispose { unsubscribe() }
     }
 
     fun save(next: OutboundApiSettings.Config) {
@@ -554,7 +546,8 @@ internal fun DestinationEditor(
             if ('\r' !in url && '\n' !in url) onChange(destination.copy(url = url))
         },
         modifier = Modifier.fillMaxWidth(),
-        maxLines = 3,
+        singleLine = isGlucifer && !showSecret,
+        maxLines = if (isGlucifer && !showSecret) 1 else 3,
         label = { Text(stringResource(R.string.outbound_api_url_label)) },
         supportingText = if (invalidWebhook) {
             { Text(stringResource(R.string.nightscout_status_response_invalid_url) + " " + stringResource(R.string.glucifer_webhook_example)) }
@@ -567,8 +560,8 @@ internal fun DestinationEditor(
             { PasswordVisibilityButton(showSecret) { onShowSecretChange(!showSecret) } }
         } else null,
         keyboardOptions = KeyboardOptions(
-            keyboardType = KeyboardType.Uri,
-            imeAction = ImeAction.Next
+            keyboardType = if (isGlucifer) KeyboardType.Password else KeyboardType.Uri,
+            imeAction = if (isGlucifer) ImeAction.Done else ImeAction.Next
         )
     )
 

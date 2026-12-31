@@ -1,6 +1,7 @@
 package tk.glucodata
 
 import android.content.Context
+import tk.glucodata.GluciferDeliveryBudget.Turn
 import android.os.BatteryManager
 import android.os.SystemClock
 import org.json.JSONObject
@@ -108,14 +109,29 @@ object GluciferSender {
         val config = OutboundApiSettings.load(context)
         config.destinations.filter { it.isGlucifer() && it.isReady() && (fallbackIds == null || it.id in fallbackIds) }.forEach { destination ->
             try {
-                scheduleJournal(context, destination, fallbackIds == null)
-                val remaining = remaining(destination, fallbackIds == null)
-                if (remaining == 0L && limiter.journalFirst(destination.id, destination.gluciferLiveBypass,
-                        journalTasks.containsKey(destination.id))) {
-                    journalTasks.remove(destination.id)?.cancel(false)
-                    try { sendJournal(context, destination, true) } finally { scheduleUpdate(1000L) }
-                } else if (remaining == 0L) send(context, destination, fallbackIds == null)
-                else if (fallbackIds == null) scheduleUpdate(remaining)
+                val live = fallbackIds == null
+                val id = destination.id
+                scheduleJournal(context, destination, live)
+                if (remaining(destination, live) == 0L) {
+                    val turn = limiter.turn(id, destination.gluciferLiveBypass)
+                    if (turn != Turn.LIVE) {
+                        val previous = receipt(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE), destination)
+                        val payload = previous?.takeUnless { it.optBoolean("pending") }?.optJSONObject("payload")
+                        fun runHistory() {
+                            if (payload == null || id !in historyTasks) return
+                            historyTasks.remove(id)?.cancel(false)
+                            sendHistory(context, destination, payload, reserved = true)
+                        }
+                        if (turn == Turn.HISTORY) runHistory()
+                        if (remaining(destination, live) == 0L && id in journalTasks) {
+                            journalTasks.remove(id)?.cancel(false)
+                            sendJournal(context, destination, live)
+                        }
+                        if (turn == Turn.JOURNAL && remaining(destination, live) == 0L) runHistory()
+                    }
+                }
+                val delay = remaining(destination, live)
+                if (delay == 0L) send(context, destination, live) else if (live) scheduleUpdate(delay)
             } catch (_: Exception) {
                 // Exceptions can contain a secret endpoint URL; retain only a fixed status.
                 OutboundApiSettings.recordAttempt(context, destination.id, -1, context.getString(R.string.glucifer_delivery_failed))
@@ -128,7 +144,7 @@ object GluciferSender {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val key = destination.id
         val stored = prefs.getString(key, null)?.let { runCatching { JSONObject(it) }.getOrNull() }
-        val previous = stored?.takeIf { it.optString("receiver") == destination.resolvedUrl() }
+        val previous = forReceiver(stored, destination)
         val oldPayload = previous?.optJSONObject("payload")
         val current = selectReading(exchanged, OutboundApi.currentReadingOrNull(
             maxAgeMillis = Notify.glucosetimeout, exchange = true), System.currentTimeMillis(), Notify.glucosetimeout)
@@ -172,7 +188,7 @@ object GluciferSender {
             if (force) tests.add(destination.id)
             return
         }
-        limiter.liveSent(destination.id)
+        limiter.sent(destination.id, Turn.LIVE)
         val result = post(destination.resolvedUrl(), payload.toString())
         if (result.first in 200..299 && GluciferPayload.acknowledged(
                 result.second, destination.id, payload.getLong("sequence"), payload.getInt("schema_version"))) {
@@ -244,9 +260,12 @@ object GluciferSender {
         event?.takeIf { now - it.timeMillis in 0..maxAge && (resolved == null ||
             (it.sensorId == resolved.sensorId && it.timeMillis >= resolved.timeMillis)) } ?: resolved
 
+    internal fun forReceiver(stored: JSONObject?, destination: OutboundApiSettings.Destination) =
+        stored?.takeIf { it.optString("receiver") == destination.resolvedUrl() }
+
     private fun receipt(prefs: android.content.SharedPreferences, destination: OutboundApiSettings.Destination) =
         prefs.getString(destination.id, null)?.let { runCatching { JSONObject(it) }.getOrNull() }
-            ?.takeIf { it.optString("receiver") == destination.resolvedUrl() }
+            .let { forReceiver(it, destination) }
 
     private fun delta(reading: OutboundApi.Reading): Float? = runCatching {
         val points = GluciferHistory.measured(reading.sensorId, reading.timeMillis - 21 * 60_000L)
@@ -267,8 +286,8 @@ object GluciferSender {
         if (updateTask == null) 1000L else (updateDueMs - SystemClock.elapsedRealtime()).coerceAtLeast(1000L)
     }
 
-    private fun sendHistory(context: Context, destination: OutboundApiSettings.Destination, current: JSONObject) {
-        if (liveUpdateWaiting() || destination.id in journalTasks) {
+    private fun sendHistory(context: Context, destination: OutboundApiSettings.Destination, current: JSONObject, reserved: Boolean = false) {
+        if (!reserved && (liveUpdateWaiting() || destination.id in journalTasks)) {
             val journalDelay = journalTasks[destination.id]?.getDelay(TimeUnit.MILLISECONDS) ?: 0L
             scheduleHistory(context, destination, current, maxOf(liveUpdateDelay(), journalDelay))
             return
@@ -300,16 +319,17 @@ object GluciferSender {
         if (!prefs.edit().putString(key, saved.toString()).commit()) return
         val statusReady = reportBackfillStatus(context, destination, saved, pending != null)
         if (statusReady != true) {
-            if (statusReady == false) scheduleHistory(context, destination, current, liveUpdateDelay())
+            if (statusReady == false) scheduleHistory(context, destination, current, maxOf(remaining(destination, true), liveUpdateDelay()))
             return
         }
         if (pending == null) return
         val latest = OutboundApiSettings.load(context).findDestination(destination.id) ?: return
         if (!latest.isReady() || !latest.isGlucifer() || !latest.gluciferHistory || latest.url != destination.url) return
-        if (liveUpdateWaiting() || !acquire(latest, false)) {
+        if ((!reserved && liveUpdateWaiting()) || !acquire(latest, false)) {
             scheduleHistory(context, latest, current, maxOf(remaining(latest, false), liveUpdateDelay()))
             return
         }
+        limiter.sent(destination.id, Turn.HISTORY)
         val result = post(destination.resolvedUrl(), pending.toString())
         if (result.first in 200..299 && GluciferHistory.acknowledged(result.second, pending)) {
             val readings = pending.getJSONArray("readings")
@@ -337,8 +357,8 @@ object GluciferSender {
         if (!prefs.edit().putString("history:" + destination.id, state.toString()).commit()) return null
         val latest = OutboundApiSettings.load(context).findDestination(destination.id) ?: return null
         if (!latest.isGlucifer() || !latest.isReady() || latest.url != destination.url || (active && !latest.gluciferHistory)) return null
-        if (liveUpdateWaiting() || !limiter.acquire(destination.id, 1, true, true, SystemClock.elapsedRealtime())) return false
-        limiter.liveSent(destination.id)
+        if (!acquire(latest, true)) return false
+        limiter.sent(destination.id, Turn.HISTORY)
         val result = post(destination.resolvedUrl(), payload.toString())
         if (result.first !in 200..299 || !GluciferBackfillStatus.acknowledged(result.second, payload)) {
             OutboundApiSettings.recordAttempt(context, destination.id, result.first, context.getString(R.string.clone_history_failed))
@@ -374,6 +394,7 @@ object GluciferSender {
             journalTasks.remove(destination.id)
             val latest = OutboundApiSettings.load(context).findDestination(destination.id)
             if (latest != null && latest.isGlucifer() && latest.isReady()) {
+                if (!latest.gluciferLiveBypass && liveUpdateWaiting()) return@schedule
                 try { sendJournal(context, latest, live) } catch (_: Exception) {
                     OutboundApiSettings.recordAttempt(context, latest.id, -1, context.getString(R.string.glucifer_journal_failed))
                 }
@@ -389,7 +410,6 @@ object GluciferSender {
             scheduleJournal(context, destination, live, wait)
             return
         }
-        limiter.journalChecked(destination.id)
         val key = "journal:" + destination.id
         val saved = prefs.getString(key, null)?.let { runCatching { JSONObject(it) }.getOrNull() } ?: JSONObject()
         if (saved.optString("url") != destination.url) {
@@ -414,6 +434,7 @@ object GluciferSender {
             scheduleJournal(context, latest, live, remaining(latest, live))
             return
         }
+        limiter.sent(destination.id, Turn.JOURNAL)
         val result = post(latest.resolvedUrl(), payload.toString())
         if (result.first in 200..299 && GluciferJournal.acknowledged(result.second, payload)) {
             GluciferJournal.accept(saved, payload)

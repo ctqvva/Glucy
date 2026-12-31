@@ -603,14 +603,17 @@ object OutboundApiSettings {
                             encodeLongMap(destination.lastStaleAtMsByRecipient)
                         )
                         .put("smsPolicy", SmsPolicy.encode(destination.smsPolicy))
-                        .put("gluciferFields", JSONArray(destination.gluciferFields.sorted()))
-                        .put("gluciferHistory", destination.gluciferHistory)
-                        .put("gluciferMinIntervalSeconds", GluciferSendLimiter.interval(destination.gluciferMinIntervalSeconds))
-                        .put("gluciferFallbackSeconds", GluciferSendLimiter.interval(destination.gluciferFallbackSeconds))
-                        .put("gluciferLiveBypass", destination.gluciferLiveBypass)
-                        .put("gluciferJournal", destination.gluciferJournal)
-                        .put("gluciferJournalDays", destination.gluciferJournalDays.coerceIn(1, 90))
-                        .put("gluciferJournalNotes", destination.gluciferJournalNotes)
+                        .apply {
+                            if (!destination.isGlucifer()) return@apply
+                            put("gluciferFields", JSONArray(destination.gluciferFields.sorted()))
+                            put("gluciferHistory", destination.gluciferHistory)
+                            put("gluciferMinIntervalSeconds", GluciferSendLimiter.interval(destination.gluciferMinIntervalSeconds))
+                            put("gluciferFallbackSeconds", GluciferSendLimiter.interval(destination.gluciferFallbackSeconds))
+                            put("gluciferLiveBypass", destination.gluciferLiveBypass)
+                            put("gluciferJournal", destination.gluciferJournal)
+                            put("gluciferJournalDays", destination.gluciferJournalDays.coerceIn(1, 90))
+                            put("gluciferJournalNotes", destination.gluciferJournalNotes)
+                        }
                 )
             }
         }
@@ -728,6 +731,15 @@ object OutboundApiSettings {
             out[key] = obj.optInt(key, 0)
         }
         return out
+    }
+
+    internal fun observe(context: Context, onChange: (Config) -> Unit): () -> Unit {
+        val store = prefs(context)
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            onChange(load(context))
+        }
+        store.registerOnSharedPreferenceChangeListener(listener)
+        return { store.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
     private fun prefs(context: Context) =

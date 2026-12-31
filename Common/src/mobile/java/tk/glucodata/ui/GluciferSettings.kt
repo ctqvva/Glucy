@@ -3,8 +3,6 @@
 package tk.glucodata.ui
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,7 +29,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -107,7 +104,6 @@ internal fun GluciferOptions(
         listOf(R.string.glucifer_data_title to fields, R.string.glucose_alerts_title to alerts).forEach { (title, items) ->
             GluciferDisclosure(
                 title = stringResource(title),
-                compact = true,
                 summary = stringResource(R.string.glucifer_selection_summary,
                     items.count { it.first in destination.gluciferFields }, items.size),
                 expanded = expandedSection == title,
@@ -129,7 +125,7 @@ internal fun GluciferOptions(
         ControlDivider()
         ToggleRow(
             title = stringResource(R.string.clone_history_journal),
-            subtitle = stringResource(R.string.stats_span_days, destination.gluciferJournalDays),
+            subtitle = if (destination.gluciferJournal) null else stringResource(R.string.stats_span_days, destination.gluciferJournalDays),
             checked = destination.gluciferJournal,
             onCheckedChange = { onChange(destination.copy(gluciferJournal = it)) }
         )
@@ -155,7 +151,7 @@ internal fun GluciferOptions(
     ApiDestinationControlPanel {
         GluciferDisclosure(
             title = stringResource(R.string.outbound_api_delivery),
-            summary = if (destination.gluciferLiveBypass) stringResource(R.string.glucifer_live_short)
+            summary = if (destination.gluciferLiveBypass) stringResource(R.string.glucose_meter_recheck_now)
                 else stringResource(R.string.glucifer_spacing_summary, gluciferIntervalLabel(destination.gluciferMinIntervalSeconds)),
             expanded = expandedSection == R.string.outbound_api_delivery,
             onExpandedChange = { expandedSection = if (it) R.string.outbound_api_delivery else null }
@@ -197,38 +193,17 @@ internal fun GluciferOptions(
 private fun GluciferDisclosure(
     title: String,
     summary: String,
-    compact: Boolean = false,
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
     content: @Composable () -> Unit
 ) {
-    GluciferValueRow(title, summary, expanded, compact = compact) { onExpandedChange(!expanded) }
+    Box(Modifier.padding(horizontal = 16.dp)) {
+        ApiChoiceRow(title, summary) { onExpandedChange(!expanded) }
+    }
     AnimatedVisibility(visible = expanded) {
         Column {
             ControlDivider()
             content()
-        }
-    }
-}
-
-@Composable
-private fun GluciferValueRow(title: String, summary: String, expanded: Boolean, compact: Boolean = false, onClick: () -> Unit) {
-    val rotation by animateFloatAsState(if (expanded) 180f else 0f, label = "gluciferDisclosure")
-    AdaptiveTrailingRow(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
-            .heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 12.dp),
-        spacing = 16.dp,
-        trailingContent = {
-            androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (compact) Text(summary, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                Icon(Symbols.ExpandMoreFilled, contentDescription = null, modifier = Modifier.rotate(rotation),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    ) {
-        Column {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-            if (!compact && !expanded) Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -252,7 +227,7 @@ private fun GluciferChoice(
     var expanded by rememberSaveable { mutableStateOf(false) }
     val labels = options.map { label(it) }
     Box {
-        GluciferValueRow(title, label(value), expanded) { expanded = true }
+        Box(Modifier.padding(horizontal = 16.dp)) { ApiChoiceRow(title, label(value)) { expanded = true } }
         DropdownMenuPopup(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuGroup(
                 shapes = MenuDefaults.groupShape(0, 1),

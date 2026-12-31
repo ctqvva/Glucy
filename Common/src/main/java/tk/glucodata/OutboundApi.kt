@@ -747,7 +747,7 @@ class OutboundApiWorker(
             val destinationId = inputData.getString(IN_DESTINATION_ID).orEmpty()
             val config = OutboundApiSettings.load(context)
             val destination = config.findDestination(destinationId) ?: return Result.success()
-            if (!destination.isReady()) {
+            if (destination.isGlucifer() || !destination.isReady()) {
                 return Result.success()
             }
             val reading = OutboundApi.inputToReading(inputData) ?: return Result.success()

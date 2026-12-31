@@ -2,6 +2,7 @@ package tk.glucodata
 
 import org.junit.Assert.*
 import org.junit.Test
+import tk.glucodata.GluciferDeliveryBudget.Turn
 
 class GluciferSendLimiterTests {
     @Test fun `all intervals bound repeated live history test and retry attempts`() {
@@ -74,13 +75,17 @@ class GluciferSendLimiterTests {
 }
 
 class GluciferDeliveryBudgetTests {
-    @Test fun pacedLiveEventsYieldOneSlotToQueuedJournalWork() {
+    @Test fun pacedRequestsRotateWithoutStarvingAnyQueue() {
         val budget = GluciferDeliveryBudget()
-        budget.liveSent("phone")
-        assertFalse(budget.journalFirst("phone", true, true))
-        assertFalse(budget.journalFirst("other", false, true))
-        assertTrue(budget.journalFirst("phone", false, true))
-        assertFalse(budget.journalFirst("phone", false, true))
+        listOf(Turn.LIVE, Turn.JOURNAL, Turn.LIVE, Turn.HISTORY, Turn.LIVE).forEachIndexed { index, expected ->
+            val now = index * 360_000L
+            assertEquals(expected, budget.turn("phone", false))
+            assertEquals(Turn.LIVE, budget.turn("phone", true))
+            assertEquals(Turn.LIVE, budget.turn("other", false))
+            assertTrue(budget.acquire("phone", 360, false, expected == Turn.LIVE, now))
+            budget.sent("phone", expected)
+            assertFalse(budget.acquire("phone", 360, false, true, now + 60_000L))
+        }
     }
 
     @Test fun `a day long background interval never holds up minute glucose events`() {

@@ -501,40 +501,30 @@ touched; only the default for new destinations changes.
   destination is also applied to `editMessageText` so e.g.
   `Authorization: Bearer …` relays keep working.
 
-## Glucifer alert acknowledgement
+## Glucifer HA
 
-The Glucifer HA destination sends selected alerts as booleans. A production
-alert firing sets its value to `true`. Stop, dismiss or acknowledgement sets
-it to `false` and requests a live push, so an HA automation can stop its lights
-or sound without waiting for another glucose reading. Phone and watch snooze
-actions also clear the exported value. A later actual firing sets it to `true`
-again.
+Add **Glucifer HA** under API destinations. Scan the receiver QR code or paste
+its private HTTPS webhook URL. Check the host before confirming a scan. Enable
+the destination and send a test. Settings backups omit the URL and delivery
+state, so pair the receiver again after importing settings.
 
-Acknowledgement keeps the internal episode and dismissal suppression intact;
-it does not re-arm the same alert immediately. Manual alarm tests do not alter
-production alert values. The normal live-event delivery option applies: it
-bypasses the background interval by default, with delivery subject to network
-availability.
+Each snapshot includes the exchanged glucose value and its measurement time.
+Trend, five-minute delta and alerts default on. Optional glucose history covers
+up to seven days. Journal sync is separate, with notes off by default. Disabling
+journal sync requests a remote clear on the next successful connection.
 
-### Glucifer alert reasons and activity
+Live changes bypass background spacing by default, with at least one second
+between requests. With bypass off, live and background work share the interval.
+The inactivity check skips unchanged data. A successful HTTP response alone
+does not acknowledge delivery.
 
-Snapshots can include `alert_details` (latest change per selected alert),
-`alert_events` (the latest 32 changes in this NG process), and `reporting`
-(background interval in seconds and the live-event bypass setting). Each change
-has a stable `id`, `alert`, `reason`, and `time_ms`. Snoozes also include
-`snoozed_until_ms`. Reasons are `fired`, `acknowledged`, `snoozed`, and `cleared`.
-These fields accompany the existing selected alert booleans; disabling an alert
-also removes its metadata. Older receivers ignore the additional fields.
+Selected alert booleans are unknown until evaluated, true on production firing,
+and false on recovery, acknowledgement or snooze. Manual tests do not count.
+The export leaves episode suppression and rearming unchanged. A snapshot can
+include both a firing and its acknowledgement even when the boolean is off.
 
-NG takes the booleans and metadata under the same tracker lock. A quick firing
-and acknowledgement can share one snapshot: the boolean is already off, while
-both events remain in the buffer. Retry identities do not change. Repeated
-runtime evaluations do not overwrite an acknowledgement or snooze reason.
-A `cleared` event means the runtime reset an active episode or first evaluated
-it as inactive; it does not assert a particular glucose threshold was crossed.
-Manual alarm tests never add production alert events.
-
-The event buffer is bounded and process-local, not a complete archival log.
-Glucifer HA 0.7.0 retains received events separately and deduplicates retries.
-The reporting interval is a background fallback, not the sensor's measurement
-cadence or a heartbeat; unchanged data is still skipped.
+`alert_details` holds the latest change per selected alert. `alert_events` draws
+from the last 32 changes in this process. Each has a stable retry ID, alert,
+measurement-independent event time and reason (`fired`, `acknowledged`,
+`snoozed` or `cleared`). Snoozes also carry `snoozed_until_ms`. The first
+inactive evaluation may produce `cleared` without a preceding firing.
