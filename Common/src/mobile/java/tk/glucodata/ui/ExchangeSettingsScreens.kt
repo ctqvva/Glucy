@@ -355,8 +355,7 @@ internal fun WatchTransportOverview(
                 )
             }
             SettingsNavSwitchItem(
-                // ui-guardrails: allow text_property_literal - product name
-                title = "Garmin Connect IQ",
+                title = stringResource(R.string.garmin_connect_iq),
                 subtitle = stringResource(if (garminName != null) R.string.status_connected else R.string.watch_kerfstok_bridge),
                 icon = Symbols.CheckCircleFilled,
                 iconTint = MaterialTheme.colorScheme.secondary,

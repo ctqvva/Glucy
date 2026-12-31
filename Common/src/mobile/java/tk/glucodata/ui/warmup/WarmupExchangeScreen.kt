@@ -44,7 +44,7 @@ internal val WarmupOutput.title: Int get() = when (this) {
     WarmupOutput.JUGGLUCO -> R.string.exchange_toggle_glucodata
     WarmupOutput.WEAR_INT -> R.string.exchange_toggle_watchdrip
     WarmupOutput.GADGETBRIDGE -> R.string.exchange_toggle_gadgetbridge
-    WarmupOutput.GARMIN -> R.string.kerfstok
+    WarmupOutput.GARMIN -> R.string.garmin_connect_iq
 }
 
 @Composable

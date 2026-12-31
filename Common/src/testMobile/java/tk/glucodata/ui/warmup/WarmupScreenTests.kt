@@ -18,6 +18,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -71,6 +72,12 @@ class WarmupScreenTests {
 
     @Test fun changingModeAndTogglingKeepsTheSelectionAcrossRecreation() {
         screen()
+        fun textStart(id: Int) = compose.onNodeWithText(app.getString(id), useUnmergedTree = true)
+            .getUnclippedBoundsInRoot().left
+        val inset = textStart(R.string.warmup_notice)
+        WarmupMode.entries.forEach { assertEquals(inset, textStart(it.title)) }
+        assertEquals(inset, textStart(R.string.warmup_description))
+        assertEquals(inset, textStart(R.string.exchanges))
         compose.onNodeWithText(app.getString(R.string.warmup_balanced)).assertIsSelected()
         save("default")
         compose.onNodeWithText(app.getString(R.string.warmup_range, 7, 15)).assertIsDisplayed()
@@ -104,6 +111,7 @@ class WarmupScreenTests {
         toggle(WarmupOutput.LIBREVIEW)
         save("sharing")
         toggle(WarmupOutput.NIGHTSCOUT)
+        compose.onNodeWithText("Garmin Connect IQ").performScrollTo().assertIsDisplayed()
         toggle(WarmupOutput.GARMIN)
         toggle(WarmupOutput.NIGHTSCOUT)
         assertEquals(WarmupOutput.LOCAL or WarmupOutput.LIBREVIEW.bit or WarmupOutput.GARMIN.bit,

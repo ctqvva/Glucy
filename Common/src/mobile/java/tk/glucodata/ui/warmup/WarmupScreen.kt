@@ -101,8 +101,7 @@ internal fun WarmupContent(
                             ),
                             verticalAlignment = Alignment.CenterVertically,
                             leadingContent = {
-                                // SegmentedListItem adds 16 dp on either side of the leading slot.
-                                Box(Modifier.width(IconTileDefaults.TextInset - 32.dp), contentAlignment = Alignment.Center) {
+                                Box(Modifier.width(IconTileDefaults.Size), contentAlignment = Alignment.Center) {
                                     RadioButton(selected = chosen, onClick = null)
                                 }
                             },
@@ -140,6 +139,7 @@ internal fun WarmupContent(
                         checked = settings.delayLocal,
                         onCheckedChange = onDelayLocal,
                         icon = Symbols.SensorsFilled,
+                        iconTint = MaterialTheme.colorScheme.primary,
                         position = CardPosition.TOP,
                     )
                     val delayed = WarmupOutput.entries.filterNot(settings::shares)
@@ -155,6 +155,7 @@ internal fun WarmupContent(
                             Icon(Symbols.ChevronRightFilled, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         },
                         icon = Symbols.SwapHorizFilled,
+                        iconTint = MaterialTheme.colorScheme.primary,
                         position = CardPosition.BOTTOM,
                     )
                 }
