@@ -676,6 +676,7 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="libreview_active">Enviar a LibreView</string>
      <string name="libreview_active_desc">Activar subida a LibreView</string>
      <string name="libreview_current">Mostrar glucosa actual</string>
+    <string name="libreview_current_desc">Las nuevas lecturas pueden iniciar el envío. El historial se envía en ambos casos. Para ver ambas líneas en Libre 1/2, elige %1$s en el modo de datos del sensor.</string>
      <string name="libreview_is_viewed">Marcar como visto</string>
      <string name="libreview_send_numbers">Enviar insulina/carbohidratos</string>
      <string name="libreview_send_now">Enviar ahora</string>
@@ -1474,6 +1475,8 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="alert_reset_defaults">Restablecer valores predeterminados</string>
      <string name="delete_custom_alert">Eliminar alerta personalizada</string>
      <string name="duration_label">Duración</string>
+     <string name="media_button_silence">Silenciar con reproducir/pausa</string>
+     <string name="media_button_silence_desc">El botón del altavoz o de los auriculares silencia el tono actual. La alerta sigue activa.</string>
      <string name="sound_delay_title">Retrasar sonido de alarma</string>
      <string name="sound_delay_desc">Vibrar primero; añadir la alarma audible solo después de un retraso</string>
      <string name="sound_delay_label">Retraso de sonido</string>
@@ -2890,7 +2893,7 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="app_updates_verifying_title">Verificando descarga</string>
      <string name="app_updates_verifying_body">Comprobando la firma y la versión antes de instalar.</string>
      <string name="app_updates_ready_title">%1$s listo para instalar</string>
-     <string name="app_updates_ready_body">Android te pedirá confirmación. Glucy se cierra y se reabre; las conexiones del sensor se reanudan por sí solas.</string>
+     <string name="app_updates_ready_body">Android te pedirá confirmación</string>
      <string name="app_updates_up_to_date_title">Estás en la última versión</string>
      <string name="app_updates_last_checked">Última comprobación %1$s</string>
      <string name="app_updates_never_checked">nunca</string>

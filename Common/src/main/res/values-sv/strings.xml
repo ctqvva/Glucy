@@ -842,6 +842,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="libreview_active_desc">Aktivera LibreView-uppladdning</string>
     <string name="libreview_config">LibreView</string>
     <string name="libreview_current">Visa aktuell glukos</string>
+    <string name="libreview_current_desc">Nya värden kan starta en uppladdning. Historiken laddas upp i båda fallen. Välj %1$s i sensorns dataläge för att se båda kurvorna för Libre 1/2.</string>
     <string name="libreview_desc">Synkronisera med Abbott LibreView</string>
     <string name="libreview_email">E-post</string>
     <string name="libreview_get_account_id">Få konto-ID</string>
@@ -2267,6 +2268,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="sound_delay_desc">Vibrera först; lägg till det akustiska larmet först efter en fördröjning</string>
     <string name="sound_delay_hypo_warning">Varning: detta fördröjer det akustiska larmet för en varning för låg glukos.</string>
     <string name="sound_delay_label">Ljudfördröjning</string>
+    <string name="media_button_silence">Tysta med spela upp/pausa</string>
+    <string name="media_button_silence_desc">Knappen på högtalaren eller headsetet tystar den aktuella larmsignalen. Larmet är fortfarande aktivt.</string>
     <string name="sound_delay_title">Fördröj larmljudet</string>
     <plurals name="sensor_expires_in_days">
         <item quantity="one">Sensorn löper ut om dagen %d</item>
@@ -2664,7 +2667,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="app_updates_verifying_title">Kontrollerar nedladdningen</string>
     <string name="app_updates_verifying_body">Signatur och version kontrolleras före installation.</string>
     <string name="app_updates_ready_title">%1$s klar att installera</string>
-    <string name="app_updates_ready_body">Android ber om bekräftelse. Glucy stängs och öppnas igen; sensoranslutningar återupptas av sig själva.</string>
+    <string name="app_updates_ready_body">Android ber om bekräftelse</string>
     <string name="app_updates_up_to_date_title">Du har den senaste versionen</string>
     <string name="app_updates_last_checked">Senast kontrollerad %1$s</string>
     <string name="app_updates_never_checked">aldrig</string>

@@ -621,6 +621,7 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="libreview_active">Küldés a LibreView-ba</string>
     <string name="libreview_active_desc">LibreView-feltöltés engedélyezése</string>
     <string name="libreview_current">Aktuális glükózérték megjelenítése</string>
+    <string name="libreview_current_desc">Az új értékek feltöltést indíthatnak. Az előzmények mindkét esetben feltöltődnek. A Libre 1/2 mindkét görbéjéhez válaszd a szenzor adatmódjai közül ezt: %1$s.</string>
     <string name="libreview_is_viewed">Megjelölés megtekintettként</string>
     <string name="libreview_send_numbers">Inzulin/szénhidrát küldése</string>
     <string name="libreview_send_now">Küldés most</string>
@@ -1318,6 +1319,8 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="alert_reset_defaults">Alapértékek visszaállítása</string>
     <string name="delete_custom_alert">Egyéni riasztás törlése</string>
     <string name="duration_label">Időtartam</string>
+    <string name="media_button_silence">Némítás a lejátszás/szünet gombbal</string>
+    <string name="media_button_silence_desc">A hangszóró vagy a fejhallgató gombja elnémítja az aktuális riasztás hangját. A riasztás aktív marad.</string>
     <string name="sound_delay_title">Riasztási hang késleltetése</string>
     <string name="sound_delay_desc">Először rezgés; a hangos riasztás csak késleltetés után szólal meg</string>
     <string name="sound_delay_label">Hang késleltetése</string>
@@ -2749,7 +2752,7 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="app_updates_verifying_title">Letöltés ellenőrzése</string>
     <string name="app_updates_verifying_body">Aláírás és verzió ellenőrzése telepítés előtt.</string>
     <string name="app_updates_ready_title">%1$s telepítésre kész</string>
-    <string name="app_updates_ready_body">Az Android megerősítést kér. A Glucy bezárul és újra megnyílik; a szenzorkapcsolatok automatikusan helyreállnak.</string>
+    <string name="app_updates_ready_body">Az Android megerősítést kér</string>
     <string name="app_updates_up_to_date_title">A ‘legújabb\' verzió van telepítve</string>
     <string name="app_updates_last_checked">Utolsó ellenőrzés: %1$s</string>
     <string name="app_updates_never_checked">soha</string>

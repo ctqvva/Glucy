@@ -630,6 +630,7 @@ Stlačením OK se v tomto telefonu vytvoří připojení a zobrazí se QR kód, 
     <string name="libreview_active">Odesílat do LibreView</string>
     <string name="libreview_active_desc">Zapnout nahrávání do LibreView</string>
     <string name="libreview_current">Zobrazit aktuální glukózu</string>
+    <string name="libreview_current_desc">Nové hodnoty mohou spustit odesílání. Historie se odesílá v obou případech. Pro zobrazení obou křivek Libre 1/2 vyberte v režimu dat senzoru %1$s.</string>
     <string name="libreview_is_viewed">Označit jak zobrazené</string>
     <string name="libreview_send_numbers">Odesílat inzulin/sacharidy</string>
     <string name="libreview_send_now">Odeslat nyní</string>
@@ -1372,6 +1373,8 @@ Stlačením OK se v tomto telefonu vytvoří připojení a zobrazí se QR kód, 
     <string name="alert_reset_defaults">Obnovit výchozí nastavení</string>
     <string name="delete_custom_alert">Odstranit vlastní upozornění</string>
     <string name="duration_label">Trvání</string>
+    <string name="media_button_silence">Ztišit tlačítkem přehrávání a pozastavení</string>
+    <string name="media_button_silence_desc">Tlačítko na reproduktoru nebo sluchátkách ztiší zvuk aktuálního upozornění. Upozornění zůstane aktivní.</string>
     <string name="sound_delay_title">Zpoždění zvuku alarmu</string>
     <string name="sound_delay_desc">Nejprve vibrovat; zvukový alarm přidat až po zpoždění</string>
     <string name="sound_delay_label">Zpoždění zvuku</string>
@@ -2819,7 +2822,7 @@ Stlačením OK se v tomto telefonu vytvoří připojení a zobrazí se QR kód, 
     <string name="app_updates_verifying_title">Ověřuje se stažený soubor</string>
     <string name="app_updates_verifying_body">Před inštalací se kontroluje podpis a verze.</string>
     <string name="app_updates_ready_title">%1$s je připravená na instalaci</string>
-    <string name="app_updates_ready_body">Android vás požádá o potvrzení. Glucy se zavře a znovu otevře; připojení senzorů se obnoví samy.</string>
+    <string name="app_updates_ready_body">Android vás požádá o potvrzení</string>
     <string name="app_updates_up_to_date_title">Máte nejnovější verzi</string>
     <string name="app_updates_last_checked">Naposledy zkontrolováno %1$s</string>
     <string name="app_updates_never_checked">nikdy</string>

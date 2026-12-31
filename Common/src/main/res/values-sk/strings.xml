@@ -631,6 +631,7 @@ Stlačením OK sa v tomto telefóne vytvorí pripojenie a zobrazí sa QR kód, k
     <string name="libreview_active">Odosielať do LibreView</string>
     <string name="libreview_active_desc">Zapnúť nahrávanie do LibreView</string>
     <string name="libreview_current">Zobraziť aktuálnu glukózu</string>
+    <string name="libreview_current_desc">Nové hodnoty môžu spustiť odosielanie. História sa odosiela v oboch prípadoch. Ak chcete vidieť obe krivky Libre 1/2, v režime údajov senzora vyberte %1$s.</string>
     <string name="libreview_is_viewed">Označiť ako zobrazené</string>
     <string name="libreview_send_numbers">Odosielať inzulín/sacharidy</string>
     <string name="libreview_send_now">Odoslať teraz</string>
@@ -1375,6 +1376,8 @@ Stlačením OK sa v tomto telefóne vytvorí pripojenie a zobrazí sa QR kód, k
     <string name="alert_reset_defaults">Obnoviť predvolené nastavenia</string>
     <string name="delete_custom_alert">Odstrániť vlastné upozornenie</string>
     <string name="duration_label">Trvanie</string>
+    <string name="media_button_silence">Stíšiť tlačidlom prehrávania a pozastavenia</string>
+    <string name="media_button_silence_desc">Tlačidlo na reproduktore alebo slúchadlách stíši zvuk aktuálneho upozornenia. Upozornenie zostane aktívne.</string>
     <string name="sound_delay_title">Oneskorenie zvuku alarmu</string>
     <string name="sound_delay_desc">Najprv vibrovať; zvukový alarm pridať až po oneskorení</string>
     <string name="sound_delay_label">Oneskorenie zvuku</string>
@@ -2879,7 +2882,7 @@ Stlačením OK sa v tomto telefóne vytvorí pripojenie a zobrazí sa QR kód, k
     <string name="app_updates_verifying_title">Overuje sa stiahnutý súbor</string>
     <string name="app_updates_verifying_body">Pred inštaláciou sa kontroluje podpis a verzia.</string>
     <string name="app_updates_ready_title">%1$s je pripravená na inštaláciu</string>
-    <string name="app_updates_ready_body">Android vás požiada o potvrdenie. Glucy sa zavrie a znovu otvorí; pripojenia senzorov sa obnovia samy.</string>
+    <string name="app_updates_ready_body">Android vás požiada o potvrdenie</string>
     <string name="app_updates_up_to_date_title">Máte najnovšiu verziu</string>
     <string name="app_updates_last_checked">Naposledy skontrolované %1$s</string>
     <string name="app_updates_never_checked">nikdy</string>

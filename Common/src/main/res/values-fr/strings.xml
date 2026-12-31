@@ -812,6 +812,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="libreview_active_desc">Activer le téléchargement LibreView</string>
     <string name="libreview_config">LibreView</string>
     <string name="libreview_current">Afficher la glycémie actuelle</string>
+    <string name="libreview_current_desc">Les nouvelles mesures peuvent déclencher un envoi. L’historique est envoyé dans les deux cas. Pour voir les deux courbes sur Libre 1/2, choisissez %1$s dans le mode de données du capteur.</string>
     <string name="libreview_desc">Synchroniser avec Abbott LibreView</string>
     <string name="libreview_email">Courriel</string>
     <string name="libreview_get_account_id">Obtenir l\'identifiant du compte</string>
@@ -2274,6 +2275,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="sound_delay_desc">Vibrez d’abord ; ajouter l\'alarme sonore seulement après un délai</string>
     <string name="sound_delay_hypo_warning">Attention : cela retarde l\'alarme sonore d\'une alerte de faible taux de glucose.</string>
     <string name="sound_delay_label">Retard sonore</string>
+    <string name="media_button_silence">Couper le son avec lecture/pause</string>
+    <string name="media_button_silence_desc">Le bouton du casque ou de l’enceinte coupe le son de l’alerte en cours. Elle reste active.</string>
     <string name="sound_delay_title">Retarder le son de l\'alarme</string>
     <plurals name="sensor_expires_in_days">
         <item quantity="one">Le capteur expire dans le jour %d</item>
@@ -2670,7 +2673,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="app_updates_verifying_title">Vérification du téléchargement</string>
     <string name="app_updates_verifying_body">Contrôle de la signature et de la version avant installation.</string>
     <string name="app_updates_ready_title">%1$s prête à être installée</string>
-    <string name="app_updates_ready_body">Android vous demandera de confirmer. Glucy se ferme puis se rouvre ; les connexions aux capteurs reprennent d\'elles-mêmes.</string>
+    <string name="app_updates_ready_body">Android vous demandera de confirmer</string>
     <string name="app_updates_up_to_date_title">Vous avez la dernière version</string>
     <string name="app_updates_last_checked">Dernière vérification %1$s</string>
     <string name="app_updates_never_checked">jamais</string>

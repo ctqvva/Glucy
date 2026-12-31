@@ -880,6 +880,7 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="libreview_active_desc">LibreView yüklemesini etkinleştir</string>
     <string name="libreview_config">LibreView</string>
     <string name="libreview_current">Mevcut Glikozu Göster</string>
+    <string name="libreview_current_desc">Yeni ölçümler yüklemeyi başlatabilir. Geçmiş her iki durumda da yüklenir. Libre 1/2 için iki çizgiyi de görmek üzere sensörün veri modunda %1$s seçin.</string>
     <string name="libreview_desc">Abbott LibreView ile senkronizasyon</string>
     <string name="libreview_email">E-posta</string>
     <string name="libreview_get_account_id">Hesap Kimliğini Alın</string>
@@ -2294,6 +2295,8 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="sound_delay_desc">Önce titret; sesli alarmı yalnızca bir gecikmeden sonra ekleyin</string>
     <string name="sound_delay_hypo_warning">Dikkat: Bu, düşük glikoz uyarısı için sesli alarmı geciktirir.</string>
     <string name="sound_delay_label">Ses gecikmesi</string>
+    <string name="media_button_silence">Oynat/duraklat ile sessize al</string>
+    <string name="media_button_silence_desc">Hoparlör veya kulaklık düğmesi mevcut uyarı sesini susturur. Uyarı etkin kalır.</string>
     <string name="sound_delay_title">Gecikme alarmı sesi</string>
     <plurals name="sensor_expires_in_days">
         <item quantity="one">Sensörün süresi %d günde doluyor</item>
@@ -2691,7 +2694,7 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="app_updates_verifying_title">İndirme doğrulanıyor</string>
     <string name="app_updates_verifying_body">Kurulumdan önce imza ve sürüm denetleniyor.</string>
     <string name="app_updates_ready_title">%1$s kuruluma hazır</string>
-    <string name="app_updates_ready_body">Android onay isteyecek. Glucy kapanıp yeniden açılır; sensör bağlantıları kendiliğinden geri döner.</string>
+    <string name="app_updates_ready_body">Android onay isteyecek</string>
     <string name="app_updates_up_to_date_title">En son sürümü kullanıyorsunuz</string>
     <string name="app_updates_last_checked">Son denetim %1$s</string>
     <string name="app_updates_never_checked">hiç</string>

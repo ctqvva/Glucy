@@ -654,6 +654,7 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="libreview_active">U dir LibreView</string>
     <string name="libreview_active_desc">Daar gelinta LibreView</string>
     <string name="libreview_current">Muuji Gulukooska Hadda</string>
+    <string name="libreview_current_desc">Akhrisyada cusub ayaa bilaabi kara dirista. Labada xaaladoodba taariikhda waa la diraa. Si aad u aragto labada xariiq ee Libre 1/2, ka dooro %1$s habka xogta dareemaha.</string>
     <string name="libreview_is_viewed">U calaamadee sidii loo arkay</string>
     <string name="libreview_send_numbers">Soo dir Insulin/Carbs</string>
     <string name="libreview_send_now">Hadda dir</string>
@@ -2475,6 +2476,8 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="sound_delay_desc">Gariir marka hore; ku dar alaarmiga la maqli karo oo kaliya daahitaanka ka dib</string>
     <string name="sound_delay_hypo_warning">Digniin: tani waxay dib u dhigaysaa digniinta la maqli karo ee digniinta gulukooska hoose.</string>
     <string name="sound_delay_label">Daahitaanka dhawaqa</string>
+    <string name="media_button_silence">Ku aamusi badhanka daar/hakad</string>
+    <string name="media_button_silence_desc">Badhanka sameecadda ama dhegaha ayaa aamusiya codka digniinta hadda. Digniintu way sii shaqaynaysaa.</string>
     <string name="sound_delay_title">Dib u dhig codka alaarmiga</string>
     <plurals name="sensor_expires_in_days">
         <item quantity="one">Dareemuhu wuxuu dhacaa %d maalinta</item>
@@ -2854,7 +2857,7 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="app_updates_verifying_title">Soo dejinta ayaa la hubinayaa</string>
     <string name="app_updates_verifying_body">Saxeexa iyo nooca ayaa la hubinayaa ka hor rakibaadda.</string>
     <string name="app_updates_ready_title">%1$s waa diyaar u yahay rakibaad</string>
-    <string name="app_updates_ready_body">Android ayaa ku weydiin doona xaqiijin. Glucy wuu xirmi doonaa oo dib u furmi doonaa; xiriirka dareemayaasha ayaa iskiis u soo noqonaya.</string>
+    <string name="app_updates_ready_body">Android ayaa ku weydiin doona xaqiijin</string>
     <string name="app_updates_up_to_date_title">Waxaad haysataa nooca ugu dambeeyay</string>
     <string name="app_updates_last_checked">Markii ugu dambeysay la hubiyay %1$s</string>
     <string name="app_updates_never_checked">waligeed</string>

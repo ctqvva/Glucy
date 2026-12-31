@@ -757,6 +757,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="libreview_active_desc">Abilita il caricamento di LibreView</string>
     <string name="libreview_config">LibreView</string>
     <string name="libreview_current">Mostra glucosio attuale</string>
+    <string name="libreview_current_desc">Le nuove letture possono avviare l’invio. La cronologia viene inviata in entrambi i casi. Per vedere entrambe le curve su Libre 1/2, scegli %1$s nella modalità dati del sensore.</string>
     <string name="libreview_desc">Sincronizzazione con Abbott LibreView</string>
     <string name="libreview_email">E-mail</string>
     <string name="libreview_get_account_id">Ottieni l\'ID dell\'account</string>
@@ -2258,6 +2259,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="sound_delay_desc">Vibra prima; aggiungere l\'allarme acustico solo dopo un ritardo</string>
     <string name="sound_delay_hypo_warning">Attenzione: questo ritarda l\'allarme acustico per un avviso di glucosio basso.</string>
     <string name="sound_delay_label">Ritardo del suono</string>
+    <string name="media_button_silence">Silenzia con riproduci/pausa</string>
+    <string name="media_button_silence_desc">Il pulsante dell’altoparlante o delle cuffie silenzia il suono attuale. L’avviso resta attivo.</string>
     <string name="sound_delay_title">Ritarda il suono dell\'allarme</string>
     <plurals name="sensor_expires_in_days">
         <item quantity="one">Il sensore scade tra %d giorno</item>
@@ -2654,7 +2657,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="app_updates_verifying_title">Verifica del download</string>
     <string name="app_updates_verifying_body">Controllo di firma e versione prima dell\'installazione.</string>
     <string name="app_updates_ready_title">%1$s pronta per l\'installazione</string>
-    <string name="app_updates_ready_body">Android chiederà conferma. Glucy si chiude e si riapre; le connessioni ai sensori riprendono da sole.</string>
+    <string name="app_updates_ready_body">Android chiederà conferma</string>
     <string name="app_updates_up_to_date_title">Hai già l\'ultima versione</string>
     <string name="app_updates_last_checked">Ultimo controllo %1$s</string>
     <string name="app_updates_never_checked">mai</string>
