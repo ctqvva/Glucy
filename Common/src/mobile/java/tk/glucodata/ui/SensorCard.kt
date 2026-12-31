@@ -1622,15 +1622,13 @@ fun SensorCard(
                 fun setCalibration(enabled: Boolean) {
                     val updated = if (enabled) algorithmFeatures or 1 else algorithmFeatures and 1.inv()
                     if (algorithmFeatures == updated) return
-                    algorithmFeatures = updated
-                    viewModel.setSibionicsAlgorithmMode(sensor.serial, updated)
+                    viewModel.setSibionicsAlgorithmMode(sensor.serial, updated) { algorithmFeatures = updated }
                 }
 
                 fun setAlgorithm(modelBase: Int) {
                     val updated = modelBase or (algorithmFeatures and 1)
                     if (algorithmFeatures == updated) return
-                    algorithmFeatures = updated
-                    viewModel.setSibionicsAlgorithmMode(sensor.serial, updated)
+                    viewModel.setSibionicsAlgorithmMode(sensor.serial, updated) { algorithmFeatures = updated }
                 }
 
 

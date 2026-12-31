@@ -944,12 +944,22 @@ class SensorViewModel : ViewModel() {
         }
     }
 
-    fun setSibionicsAlgorithmMode(serial: String, mode: Int) {
+    fun setSibionicsAlgorithmMode(serial: String, mode: Int, onApplied: () -> Unit) {
         val gatt = findGatt(serial) ?: return
         if (gatt is ManagedSensorMaintenanceDriver && gatt.supportsCustomAlgorithm()) {
             viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                val success = runCatching { gatt.setCustomAlgorithmMode(mode) }.getOrDefault(false)
+                val blocked = gatt is tk.glucodata.drivers.sibionics.SibionicsBleManager &&
+                    gatt.isWatchAlgorithmSwitchBlocked(mode)
+                val success = !blocked && runCatching { gatt.setCustomAlgorithmMode(mode) }.getOrDefault(false)
                 android.util.Log.i("SensorVM", "Managed Sibionics algorithm mode=$mode result=$success serial=$serial")
+                if (success) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { onApplied() }
+                else if (blocked || (gatt is tk.glucodata.drivers.sibionics.SibionicsBleManager &&
+                    gatt.isWatchAlgorithmSwitchBlocked(mode))
+                ) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                    android.widget.Toast.makeText(
+                        Applic.app, tk.glucodata.R.string.sibionics_v3_return_to_phone, android.widget.Toast.LENGTH_LONG,
+                    ).show()
+                }
                 refreshSensors()
             }
         }
