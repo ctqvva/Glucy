@@ -424,6 +424,7 @@
     <string name="libreview_active">Отправлять в LibreView</string>
     <string name="libreview_active_desc">Включить загрузку в LibreView</string>
     <string name="libreview_current">Показывать текущую глюкозу</string>
+    <string name="libreview_current_desc">Новые показания могут запускать отправку. История отправляется в обоих случаях. Чтобы видеть обе линии Libre 1/2, выберите %1$s в режиме данных сенсора.</string>
     <string name="libreview_is_viewed">Отмечать как просмотренные</string>
     <string name="libreview_send_numbers">Отправлять инсулин/углеводы</string>
     <string name="libreview_send_now">Отправить сейчас</string>
@@ -2413,6 +2414,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="sound_delay_desc">Сначала вибрируйте; добавлять звуковой сигнал только после задержки</string>
     <string name="sound_delay_hypo_warning">Внимание: это задерживает звуковой сигнал предупреждения о низком уровне глюкозы.</string>
     <string name="sound_delay_label">Задержка звука</string>
+    <string name="media_button_silence">Отключать звук кнопкой воспроизведения/паузы</string>
+    <string name="media_button_silence_desc">Кнопка на колонке или гарнитуре выключает звук текущего оповещения. Само оповещение остаётся активным.</string>
     <string name="sound_delay_title">Задержка звукового сигнала</string>
     <plurals name="sensor_expires_in_days">
         <item quantity="one">Срок действия сенсора истекает через %d день.</item>
