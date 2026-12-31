@@ -23,6 +23,16 @@ class SettingsExporterSecretPrefsTests {
     private fun stringEntry(value: String): JSONObject =
         JSONObject().put("type", "string").put("value", value)
 
+    @Test fun webhookSecretsStayLocal() {
+        assertTrue(SettingsExporter.isSecretPreferenceFile("glucifer_sender"))
+        val safe = SettingsExporter.redactWebhookUrls(
+            """[{"preset":"glucifer","url":"secret","enabled":true},{"preset":"custom","url":"keep"}]"""
+        )
+        assertFalse(safe.contains("secret"))
+        assertTrue(safe.contains("keep"))
+        assertFalse(org.json.JSONArray(safe).getJSONObject(0).getBoolean("enabled"))
+    }
+
     @Test
     fun vendorCredentialPreferencesAreNeverExported() {
         assertTrue(SettingsExporter.isSecretPreferenceFile("lumiflex_cloud"))

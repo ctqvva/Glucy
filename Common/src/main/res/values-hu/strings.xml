@@ -3347,6 +3347,17 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     </plurals>
     <string name="nightscout_upload_sensor_start">Szenzorindítás küldése</string>
     <string name="nightscout_upload_sensor_start_desc">Sensor Start esemény küldése szenzoronként (életkor, típus és sorozatszám)</string>
+
+    <!-- Glucifer setup and compact destination controls. -->
+    <string name="glucifer_data_title">További adatok</string>
+    <string name="glucifer_live_short">Változások azonnali küldése</string>
+    <string name="glucifer_spacing_summary">Legalább %1$s a kérések között</string>
+    <string name="glucifer_fallback_short">Ellenőrzés inaktivitás után</string>
+    <string name="glucifer_spacing_short">Háttérkérések időköze</string>
+    <string name="glucifer_help_install">1. A Home Assistant rendszerben adja hozzá a pannal/glucifer-ha tárolót a HACS-hoz egyéni integrációként. Telepítse, indítsa újra, majd adja hozzá a Glucifer HA-t az Eszközök és szolgáltatások alatt.</string>
+    <string name="glucifer_help_pair">2. Nyissa meg az integráció beállításait. Olvassa be itt a QR-kódját, vagy illessze be a teljes kapcsolati URL-t. Tartsa titokban ezt az URL-t.</string>
+    <string name="glucifer_help_test">3. Kapcsolja be ezt a célt, és küldjön tesztüzenetet. Ellenőrizze az értéket a Home Assistant rendszerben. A módosítások automatikusan mentődnek.</string>
+    <string name="glucifer_setup_guide">Beállítási útmutató megnyitása</string>
     <string name="ican_calibration_marker">Kalibráció (F6)</string>
     <string name="ican_calibration_status">Kalibráció</string>
     <string name="ican_calibration_installed">Telepítve</string>
@@ -3898,4 +3909,24 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="wear_alarms_all_enabled">Minden riasztásnál be</string>
     <string name="wear_alarms_some_enabled">%1$d / %2$d riasztás</string>
     <string name="wear_alarms_phone_settings_desc">Határértékek, ütemezések és engedélyezett riasztások</string>
+    <string name="glucifer_delivery_failed">Sikertelen Glucifer HA-küldés, újrapróbálkozásra vár</string>
+    <string name="glucifer_not_acknowledged">A Glucifer HA nem igazolta vissza az adatokat, újrapróbálkozásra vár</string>
+    <string name="glucifer_qr_confirm">Használja az itt található fogadót: %1$s?</string>
+    <string name="glucifer_journal_help">Elküldi az inzulin- és szénhidrátbejegyzések létrehozását, módosítását és törlését. Kikapcsoláskor a következő sikeres csatlakozás törli a naplót a Home Assistantban.</string>
+    <string name="glucifer_journal_notes">Megjegyzések és jegyzetbejegyzések küldése</string>
+    <string name="glucifer_journal_failed">A napló fogadása nincs visszaigazolva</string>
+    <string name="glucifer_description">Kijelölt adatok küldése a Home Assistantnak</string>
+    <string name="glucifer_glucose_required">A glükózértéket és a mérés idejét mindig elküldi. Válassza ki a további adatokat és riasztásokat.</string>
+    <string name="glucifer_delta">Glükózváltozás (5 perc)</string>
+    <string name="glucifer_rate">Változási sebesség</string>
+    <string name="glucifer_raw">Nyers glükózérték</string>
+    <string name="glucifer_auto">Automatikusan kalibrált glükózérték</string>
+    <string name="glucifer_fallback_help">Ennyi idő után sikeres élő frissítés nélkül ellenőrzi a változásokat. A változatlan adatokat nem küldi el.</string>
+    <string name="glucifer_background_spacing_help">A háttérben várakozó adatok küldési sebességét korlátozza. Nem indít időszakos frissítést. Az élő események elsőbbséget élveznek.</string>
+    <string name="glucifer_all_spacing_help">Az élő és a háttérben küldött kérések közötti szünet. A függő frissítések a szünet végéig várnak.</string>
+    <string name="glucifer_all_spacing_title">Szünet az összes kérés között</string>
+    <string name="glucifer_live_bypass_help">Bekapcsolva az új méréseket, naplóváltozásokat és riasztásokat azonnal küldi, legfeljebb másodpercenként egyszer. Kikapcsolva ezekre is az alábbi időköz érvényes.</string>
+    <string name="glucifer_phone_battery">Telefon töltöttsége</string>
+    <string name="glucifer_sensor_id">Érzékelőazonosító</string>
+    <string name="glucifer_sensor_generation">Érzékelő generációja</string>
 </resources>

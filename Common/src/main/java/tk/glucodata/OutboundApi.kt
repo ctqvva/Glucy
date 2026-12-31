@@ -249,6 +249,15 @@ object OutboundApi {
         }
         val now = System.currentTimeMillis()
         resolveDestinations(config, destinationId).forEach { destination ->
+            if (destination.isGlucifer()) {
+                if (test) GluciferSender.requestTest(destination.id)
+                else GluciferSender.onGlucose(Reading(
+                    eventId, "", sensorId.orEmpty(), primaryText.orEmpty(), primaryDisplayValue,
+                    primaryMgdl, autoValue, autoMgdl, rawValue, rate, trendIndex,
+                    trendName.orEmpty(), trendRate, timeMillis, sensorGen, alarm, false
+                ))
+                return@forEach
+            }
             if (!test && !destination.shouldSendForGlucose(primaryMgdl)) {
                 return@forEach
             }
@@ -300,18 +309,21 @@ object OutboundApi {
      */
     internal fun currentReadingOrNull(
         recipient: String = "",
-        maxAgeMillis: Long = STALE_READING_LOOKBACK_MS
+        maxAgeMillis: Long = STALE_READING_LOOKBACK_MS,
+        exchange: Boolean = false
     ): Reading? {
-        val current = CurrentDisplaySource.resolveCurrent(maxAgeMillis) ?: return null
-        if (current.timeMillis <= 0L || current.sharedMgdl <= 0) return null
+        val current = (if (exchange) CurrentDisplaySource.resolveCurrentForExchange(maxAgeMillis)
+            else CurrentDisplaySource.resolveCurrent(maxAgeMillis)) ?: return null
+        val mgdl = if (exchange) displayToMgdl(current.primaryValue) else current.sharedMgdl
+        if (current.timeMillis <= 0L || mgdl <= 0) return null
         val trend = ExchangeTrend.resolve(current.sensorId, current.timeMillis, current.rate)
         return Reading(
-            eventId = "${current.sensorId.orEmpty()}:${current.timeMillis}:${current.sharedMgdl}",
+            eventId = "${current.sensorId.orEmpty()}:${current.timeMillis}:$mgdl",
             recipient = recipient,
             sensorId = current.sensorId.orEmpty(),
             primaryText = current.primaryStr,
             displayValue = current.primaryValue.toDouble(),
-            mgdl = current.sharedMgdl,
+            mgdl = mgdl,
             autoValue = current.autoValue,
             autoMgdl = displayToMgdl(current.autoValue),
             rawValue = current.rawValue,
@@ -531,7 +543,8 @@ object OutboundApi {
     internal data class JournalSnapshot(
         val iob: Float = Float.NaN,
         val cob: Float = Float.NaN,
-        val json: JSONObject? = null
+        val json: JSONObject? = null,
+        val eiob: Float = Float.NaN
     )
 
     internal fun renderMessage(
@@ -678,13 +691,14 @@ object OutboundApi {
         return asMgdl.isFinite() && asMgdl in 1f..600f
     }
 
-    private fun loadJournalSnapshot(timeMillis: Long): JournalSnapshot {
+    internal fun loadJournalSnapshot(timeMillis: Long): JournalSnapshot {
         val raw = JournalSnapshotAccess.snapshotJson(timeMillis)
         if (raw.isBlank()) return JournalSnapshot()
         return runCatching {
             val json = JSONObject(raw)
             JournalSnapshot(
                 iob = json.optDouble("iob", Double.NaN).toFloat(),
+                eiob = json.optDouble("eiob", Double.NaN).toFloat(),
                 cob = json.optDouble("cob", Double.NaN).toFloat(),
                 json = json
             )

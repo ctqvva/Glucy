@@ -23,6 +23,7 @@ import tk.glucodata.ui.components.AdaptiveFieldRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -83,6 +84,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.DateFormat
@@ -94,6 +99,8 @@ import tk.glucodata.OutboundApi
 import tk.glucodata.OutboundApiInsulinTokens
 import tk.glucodata.OutboundApiSettings
 import tk.glucodata.R
+import tk.glucodata.GluciferSetup
+import tk.glucodata.ui.setup.rememberUnifiedQrScanLauncher
 import tk.glucodata.data.journal.JournalRepository
 import tk.glucodata.sms.SmsWatchdog
 import tk.glucodata.ui.components.AppScaffold
@@ -118,6 +125,15 @@ fun OutboundApiSettingsScreen(navController: NavController) {
     var showSecretForId by rememberSaveable { mutableStateOf<String?>(null) }
     var showAddSheet by rememberSaveable { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<OutboundApiSettings.Destination?>(null) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(context, lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                delay(1000)
+                config = OutboundApiSettings.load(context)
+            }
+        }
+    }
 
     fun save(next: OutboundApiSettings.Config) {
         val normalized = next.copy(enabled = true)
@@ -432,6 +448,7 @@ internal fun DestinationEditor(
     onChangePreset: (String) -> Unit
 ) {
     val preset = destination.normalizedPreset()
+    val isGlucifer = destination.isGlucifer()
     val isCustom = preset == OutboundApiSettings.PRESET_CUSTOM_JSON
     val isVk = preset == OutboundApiSettings.PRESET_GLUCO_WATCH_VK ||
         preset == OutboundApiSettings.PRESET_VK_MESSAGES
@@ -452,7 +469,8 @@ internal fun DestinationEditor(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        SettingsSubsectionTitle(stringResource(R.string.outbound_api_connection))
+        if (isGlucifer) GluciferConnectionHeading()
+        else SettingsSubsectionTitle(stringResource(R.string.outbound_api_connection))
         ApiChoiceRow(
             label = stringResource(R.string.outbound_api_provider),
             value = stringResource(presetTitle(preset)),
@@ -526,7 +544,10 @@ internal fun DestinationEditor(
         )
     }
 
+    if (isGlucifer) GluciferQrSetup(destination, onChange)
+    val invalidWebhook = isGlucifer && destination.url.isNotBlank() && GluciferSetup.parseQr(destination.url) == null
     ExpressiveTextField(
+        isError = invalidWebhook,
         value = destination.url.ifBlank { OutboundApiSettings.defaultUrl(preset) },
         onValueChange = { url ->
             // Wrap a long endpoint visually, but never save a line break in it.
@@ -535,15 +556,26 @@ internal fun DestinationEditor(
         modifier = Modifier.fillMaxWidth(),
         maxLines = 3,
         label = { Text(stringResource(R.string.outbound_api_url_label)) },
-        supportingText = if (isTelegram) {
+        supportingText = if (invalidWebhook) {
+            { Text(stringResource(R.string.nightscout_status_response_invalid_url) + " " + stringResource(R.string.glucifer_webhook_example)) }
+        } else if (isTelegram) {
             { Text(stringResource(R.string.outbound_api_url_template_help)) }
         } else null,
         leadingIcon = { Icon(Symbols.LinkFilled, contentDescription = null) },
+        visualTransformation = if (isGlucifer && !showSecret) PasswordVisualTransformation() else VisualTransformation.None,
+        trailingIcon = if (isGlucifer) {
+            { PasswordVisibilityButton(showSecret) { onShowSecretChange(!showSecret) } }
+        } else null,
         keyboardOptions = KeyboardOptions(
             keyboardType = KeyboardType.Uri,
             imeAction = ImeAction.Next
         )
     )
+
+    if (isGlucifer) {
+        GluciferOptions(destination, onChange)
+        return
+    }
 
     ExpressiveTextField(
         value = destination.headers,
@@ -763,8 +795,20 @@ internal fun TriggerEditorContent(
     }
 }
 
+/** The nested control surface used by API destinations, matching Telegram. */
 @Composable
-private fun BubbleRefreshSection(
+internal fun ApiDestinationControlPanel(content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = cardShape(CardPosition.SINGLE, radius = 16.dp),
+        color = MaterialTheme.colorScheme.surface
+    ) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), content = content)
+    }
+}
+
+@Composable
+internal fun BubbleRefreshSection(
     destination: OutboundApiSettings.Destination,
     onChange: (OutboundApiSettings.Destination) -> Unit
 ) {
@@ -875,7 +919,7 @@ internal fun ToggleRow(
     onCheckedChange: (Boolean) -> Unit,
     enabled: Boolean = true,
 ) {
-    Row(
+    AdaptiveTrailingRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = if (subtitle.isNullOrBlank()) 64.dp else 88.dp)
@@ -886,10 +930,10 @@ internal fun ToggleRow(
                 onValueChange = onCheckedChange
             )
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
+        spacing = 16.dp,
+        trailingContent = { StyledSwitch(checked = checked, enabled = enabled, onCheckedChange = null) }
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column() {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
@@ -903,11 +947,6 @@ internal fun ToggleRow(
                 )
             }
         }
-        StyledSwitch(
-            checked = checked,
-            enabled = enabled,
-            onCheckedChange = null
-        )
     }
 }
 
@@ -1226,6 +1265,12 @@ private data class PresetSpec(
 private fun destinationPresetSpecs(): List<PresetSpec> =
     listOf(
         PresetSpec(
+            id = OutboundApiSettings.PRESET_GLUCIFER,
+            titleRes = R.string.glucifer_title,
+            descriptionRes = R.string.glucifer_description,
+            icon = Symbols.CloudUploadFilled
+        ),
+        PresetSpec(
             id = OutboundApiSettings.PRESET_CUSTOM_JSON,
             titleRes = R.string.outbound_api_preset_custom_json,
             descriptionRes = R.string.outbound_api_preset_custom_json_desc,
@@ -1259,6 +1304,7 @@ private fun destinationPresetSpecs(): List<PresetSpec> =
 
 private fun presetTitle(preset: String): Int =
     when (preset) {
+        OutboundApiSettings.PRESET_GLUCIFER -> R.string.glucifer_title
         OutboundApiSettings.PRESET_TELEGRAM_BOT -> R.string.outbound_api_preset_telegram
         OutboundApiSettings.PRESET_GLUCO_WATCH_VK -> R.string.outbound_api_preset_gluco_watch_vk
         OutboundApiSettings.PRESET_VK_MESSAGES -> R.string.outbound_api_preset_vk
@@ -1350,3 +1396,33 @@ private val templateTokens = listOf(
     "{status_emoji}",
     "{temp}"
 )
+
+@Composable
+private fun GluciferQrSetup(destination: OutboundApiSettings.Destination, onChange: (OutboundApiSettings.Destination) -> Unit) {
+    val context = LocalContext.current
+    var pendingUrl by remember(destination.id) { mutableStateOf<String?>(null) }
+    val scan = rememberUnifiedQrScanLauncher(requestCode = 0x4748, title = stringResource(R.string.scan_qr_button), onScanResult = { text ->
+        val url = GluciferSetup.parseQr(text)
+        if (url == null) Toast.makeText(context, R.string.mirror_invalid_qr_code, Toast.LENGTH_SHORT).show()
+        else pendingUrl = url
+    })
+    FilledTonalButton(onClick = scan, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shapes = ButtonDefaults.shapes(),
+        contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
+        Icon(
+            imageVector = Symbols.QrCodeScannerFilled,
+            contentDescription = null,
+            modifier = Modifier.size(20.dp)
+        )
+        Text(
+            text = stringResource(R.string.scan_qr_button),
+            modifier = Modifier.padding(start = 8.dp)
+        )
+    }
+    pendingUrl?.let { url ->
+        AlertDialog(onDismissRequest = { pendingUrl = null },
+            title = { Text(stringResource(R.string.glucifer_title)) },
+            text = { Text(stringResource(R.string.glucifer_qr_confirm, GluciferSetup.hostLabel(url))) },
+            confirmButton = { TextButton(onClick = { onChange(destination.copy(url = url)); pendingUrl = null }, shapes = ButtonDefaults.shapes(), contentPadding = ButtonDefaults.TextButtonContentPadding) { Text(stringResource(R.string.confirm)) } },
+            dismissButton = { TextButton(onClick = { pendingUrl = null }, shapes = ButtonDefaults.shapes(), contentPadding = ButtonDefaults.TextButtonContentPadding) { Text(stringResource(R.string.cancel)) } })
+    }
+}

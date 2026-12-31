@@ -42,7 +42,7 @@ object SettingsExporter {
      * therefore never restored by an import either.
      */
     internal val SECRET_PREFERENCE_FILES = setOf(
-        "lumiflex_cloud", "ican_cloud", "dexcom_share", tk.glucodata.RestrictedMode.PREFS_NAME,
+        "glucifer_sender", "lumiflex_cloud", "ican_cloud", "dexcom_share", tk.glucodata.RestrictedMode.PREFS_NAME,
     )
 
     internal fun isSecretPreferenceFile(name: String): Boolean =
@@ -285,6 +285,15 @@ object SettingsExporter {
             .put("locale", Locale.getDefault().toLanguageTag())
     }
 
+    internal fun redactWebhookUrls(raw: String): String = JSONArray(raw).apply {
+        for (i in 0 until length()) {
+            val item = getJSONObject(i)
+            if (item.optString("preset") == tk.glucodata.OutboundApiSettings.PRESET_GLUCIFER) {
+                item.put("url", "").put("enabled", false)
+            }
+        }
+    }.toString()
+
     private fun buildSharedPreferences(context: Context): JSONObject {
         tk.glucodata.drivers.libre3.Libre3Persistence.migrateSettingsForExport(context)
         val result = JSONObject()
@@ -305,7 +314,9 @@ object SettingsExporter {
                 .all
                 .toSortedMap()
                 .forEach { (key, value) ->
-                    values.put(key, preferenceEntry(value))
+                    val safe = if (name == "outbound_api" && key == "destinations_json")
+                        redactWebhookUrls(value as String) else value
+                    values.put(key, preferenceEntry(safe))
                 }
 
             result.put(
