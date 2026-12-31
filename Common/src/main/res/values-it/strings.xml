@@ -2003,7 +2003,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="glucifer_journal_notes">Includi note e annotazioni</string>
     <string name="glucifer_journal_failed">Ricezione del diario non confermata</string>
     <string name="glucifer_description">Invia i dati selezionati a Home Assistant</string>
-    <string name="glucifer_glucose_required">Glucosio e ora della misurazione vengono sempre inviati. Scegli ogni campo e allarme aggiuntivo qui sotto.</string>
+    <string name="glucifer_glucose_required">Glucosio e ora della misurazione vengono sempre inviati</string>
     <string name="glucifer_delta">Variazione del glucosio (5 min)</string>
     <string name="glucifer_rate">Velocità di variazione</string>
     <string name="glucifer_raw">Glucosio grezzo</string>
@@ -2023,8 +2023,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="outbound_api_destinations">Destinazioni</string>
     <string name="outbound_api_add_destination">Aggiungi destinazione</string>
     <string name="outbound_api_no_destinations">Nessuna destinazione aggiunta</string>
-    <string name="outbound_api_empty_hint">Invia i valori del glucosio a un bot o a un webhook, oppure gli avvisi via SMS.</string>
-    <string name="outbound_api_delete_destination_message">%1$s verrà rimossa.</string>
+    <string name="outbound_api_empty_hint">Invia i valori del glucosio a un bot o a un webhook, oppure gli avvisi via SMS</string>
+    <string name="outbound_api_delete_destination_message">%1$s verrà rimossa</string>
     <string name="outbound_api_destination_name">Nome destinazione</string>
     <string name="outbound_api_preset_custom_json">Webhook personalizzato</string>
     <string name="outbound_api_preset_telegram">Bot Telegram</string>

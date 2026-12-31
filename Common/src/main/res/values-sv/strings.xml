@@ -2013,7 +2013,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="glucifer_journal_notes">Inkludera anteckningar och anteckningsposter</string>
     <string name="glucifer_journal_failed">Mottagning av journalen bekräftades inte</string>
     <string name="glucifer_description">Skicka valda data till Home Assistant</string>
-    <string name="glucifer_glucose_required">Glukos och mättid skickas alltid. Välj varje ytterligare datafält och larm nedan.</string>
+    <string name="glucifer_glucose_required">Glukos och mättid skickas alltid</string>
     <string name="glucifer_delta">Glukosförändring (5 min)</string>
     <string name="glucifer_rate">Förändringshastighet</string>
     <string name="glucifer_raw">Råa glukosvärden</string>
@@ -2033,8 +2033,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="outbound_api_destinations">Mål</string>
     <string name="outbound_api_add_destination">Lägg till mål</string>
     <string name="outbound_api_no_destinations">Inga mål tillagda</string>
-    <string name="outbound_api_empty_hint">Skicka glukosvärden till en bot eller webbhook, eller varningar via sms.</string>
-    <string name="outbound_api_delete_destination_message">%1$s tas bort.</string>
+    <string name="outbound_api_empty_hint">Skicka glukosvärden till en bot eller webbhook, eller varningar via sms</string>
+    <string name="outbound_api_delete_destination_message">%1$s tas bort</string>
     <string name="outbound_api_destination_name">Målnamn</string>
     <string name="outbound_api_preset_custom_json">Egen webhook</string>
     <string name="outbound_api_preset_telegram">Telegram-bot</string>

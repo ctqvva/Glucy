@@ -2028,7 +2028,7 @@
     <string name="glucifer_journal_notes">包含备注和笔记条目</string>
     <string name="glucifer_journal_failed">日记接收未确认</string>
     <string name="glucifer_description">向 Home Assistant 发送所选数据</string>
-    <string name="glucifer_glucose_required">始终发送葡萄糖和测量时间。请在下方逐项选择其他数据和警报。</string>
+    <string name="glucifer_glucose_required">始终发送葡萄糖和测量时间</string>
     <string name="glucifer_delta">葡萄糖变化（5 分钟）</string>
     <string name="glucifer_rate">变化速率</string>
     <string name="glucifer_raw">原始葡萄糖</string>
@@ -2048,8 +2048,8 @@
     <string name="outbound_api_destinations">目标</string>
     <string name="outbound_api_add_destination">添加目标</string>
     <string name="outbound_api_no_destinations">未添加目标</string>
-    <string name="outbound_api_empty_hint">将血糖读数发送至机器人或 Webhook，或通过短信发送警报。</string>
-    <string name="outbound_api_delete_destination_message">%1$s 将被移除。</string>
+    <string name="outbound_api_empty_hint">将血糖读数发送至机器人或 Webhook，或通过短信发送警报</string>
+    <string name="outbound_api_delete_destination_message">%1$s 将被移除</string>
     <string name="outbound_api_destination_name">目标名称</string>
     <string name="outbound_api_preset_custom_json">自定义 Webhook</string>
     <string name="outbound_api_preset_telegram">Telegram 机器人</string>

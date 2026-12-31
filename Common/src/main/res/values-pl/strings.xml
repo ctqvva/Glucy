@@ -2047,7 +2047,7 @@
     <string name="glucifer_journal_notes">Uwzględnij notatki i wpisy notatek</string>
     <string name="glucifer_journal_failed">Nie potwierdzono odbioru dziennika</string>
     <string name="glucifer_description">Wysyłaj wybrane dane do Home Assistant</string>
-    <string name="glucifer_glucose_required">Glukoza i czas pomiaru są zawsze wysyłane. Poniżej wybierz każde dodatkowe pole i alarm.</string>
+    <string name="glucifer_glucose_required">Glukoza i czas pomiaru są zawsze wysyłane</string>
     <string name="glucifer_delta">Zmiana glukozy (5 min)</string>
     <string name="glucifer_rate">Tempo zmian</string>
     <string name="glucifer_raw">Surowa glukoza</string>
@@ -2067,8 +2067,8 @@
     <string name="outbound_api_destinations">Miejsca docelowe</string>
     <string name="outbound_api_add_destination">Dodaj miejsce docelowe</string>
     <string name="outbound_api_no_destinations">Nie dodano miejsc docelowych</string>
-    <string name="outbound_api_empty_hint">Wysyłaj odczyty glukozy do bota lub webhooka albo alerty SMS-em.</string>
-    <string name="outbound_api_delete_destination_message">%1$s zostanie usunięte.</string>
+    <string name="outbound_api_empty_hint">Wysyłaj odczyty glukozy do bota lub webhooka albo alerty SMS-em</string>
+    <string name="outbound_api_delete_destination_message">%1$s zostanie usunięte</string>
     <string name="outbound_api_destination_name">Nazwa miejsca docelowego</string>
     <string name="outbound_api_preset_custom_json">Własny webhook</string>
     <string name="outbound_api_preset_telegram">Bot Telegram</string>

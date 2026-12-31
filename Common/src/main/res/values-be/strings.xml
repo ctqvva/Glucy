@@ -2090,7 +2090,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="glucifer_journal_notes">Уключаць нататкі і запісы нататак</string>
     <string name="glucifer_journal_failed">Атрыманне дзённіка не пацверджана</string>
     <string name="glucifer_description">Адпраўляць выбраныя даныя ў Home Assistant</string>
-    <string name="glucifer_glucose_required">Глюкоза і час вымярэння адпраўляюцца заўсёды. Ніжэй выберыце кожнае дадатковае поле і апавяшчэнне.</string>
+    <string name="glucifer_glucose_required">Глюкоза і час вымярэння адпраўляюцца заўсёды</string>
     <string name="glucifer_delta">Змена глюкозы (5 хв)</string>
     <string name="glucifer_rate">Хуткасць змены</string>
     <string name="glucifer_raw">Неапрацаваная глюкоза</string>
@@ -2110,8 +2110,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="outbound_api_destinations">Прызначэнні</string>
     <string name="outbound_api_add_destination">Дадаць прызначэнне</string>
     <string name="outbound_api_no_destinations">Прызначэнні не дададзены</string>
-    <string name="outbound_api_empty_hint">Адпраўляйце паказанні глюкозы боту ці на вэбхук, а абвесткі — праз SMS.</string>
-    <string name="outbound_api_delete_destination_message">%1$s будзе выдалена.</string>
+    <string name="outbound_api_empty_hint">Адпраўляйце паказанні глюкозы боту ці на вэбхук, а абвесткі — праз SMS</string>
+    <string name="outbound_api_delete_destination_message">%1$s будзе выдалена</string>
     <string name="outbound_api_destination_name">Назва прызначэння</string>
     <string name="outbound_api_preset_custom_json">Свой webhook</string>
     <string name="outbound_api_preset_telegram">Бот Telegram</string>

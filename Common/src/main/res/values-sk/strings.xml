@@ -2615,8 +2615,8 @@ Stlačením OK sa v tomto telefóne vytvorí pripojenie a zobrazí sa QR kód, k
     <string name="outbound_api_destinations">Ciele</string>
     <string name="outbound_api_add_destination">Pridať cieľ</string>
     <string name="outbound_api_no_destinations">Nie sú pridané žiadne ciele</string>
-    <string name="outbound_api_empty_hint">Odosielajte hodnoty glukózy botovi alebo na webhook či upozornenia cez SMS.</string>
-    <string name="outbound_api_delete_destination_message">%1$s sa odstráni.</string>
+    <string name="outbound_api_empty_hint">Odosielajte hodnoty glukózy botovi alebo na webhook či upozornenia cez SMS</string>
+    <string name="outbound_api_delete_destination_message">%1$s sa odstráni</string>
     <string name="outbound_api_destination_name">Názov cieľa</string>
     <string name="outbound_api_preset_custom_json">Vlastný webhook</string>
     <string name="outbound_api_preset_telegram">Telegram bot</string>
@@ -3987,7 +3987,7 @@ Stlačením OK sa v tomto telefóne vytvorí pripojenie a zobrazí sa QR kód, k
     <string name="glucifer_journal_notes">Zahrnúť poznámky aj samostatné záznamy poznámok</string>
     <string name="glucifer_journal_failed">Príjem denníka nebol potvrdený</string>
     <string name="glucifer_description">Odosielať vybrané údaje do Home Assistanta</string>
-    <string name="glucifer_glucose_required">Glykémia a čas merania sa odosielajú vždy. Vyberte ďalšie údaje a upozornenia.</string>
+    <string name="glucifer_glucose_required">Glykémia a čas merania sa odosielajú vždy</string>
     <string name="glucifer_delta">Zmena glykémie (5 min)</string>
     <string name="glucifer_rate">Rýchlosť zmeny</string>
     <string name="glucifer_raw">Nespracovaná glykémia</string>

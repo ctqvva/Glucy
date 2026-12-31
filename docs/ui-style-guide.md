@@ -519,8 +519,12 @@ what the rows around a slider already use.
   Machine-readable formats must keep their protocol-defined locale.
 - **Every string is a resource**, in `values/strings.xml` and translated into every
   `values-*` locale. No `Text("…")` literals; product names are the only exception.
-- One or two sentences on a card. Implementation details (hosts, protocols, services) belong
-  on the advanced screen that configures them, not in everyday copy.
+- **Keep labels short.** Use a phrase or one sentence without a final period for labels,
+  supporting text, empty states and short confirmations in every locale. Keep question marks
+  on questions. Omit instructions that repeat the controls, such as “Choose the fields below”.
+- Add a second sentence only when omitting it would obscure a necessary action, risk or
+  consequence, such as which copy of a journal will be deleted. Punctuate multi-sentence
+  warnings and help text normally. Keep implementation details on the relevant advanced screen.
 
 ---
 

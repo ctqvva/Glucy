@@ -77,6 +77,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -656,7 +657,7 @@ internal fun ApiChoiceRow(
     value: String,
     spokenValue: String = value,
     expanded: Boolean? = null,
-    containerColor: Color = Color.Transparent,
+    containerColor: Color? = null,
     onClick: () -> Unit
 ) {
     Surface(
@@ -664,8 +665,9 @@ internal fun ApiChoiceRow(
         modifier = Modifier.fillMaxWidth().semantics {
             if (spokenValue != value) contentDescription = "$label, $spokenValue"
         },
-        shape = cardShape(CardPosition.SINGLE),
-        color = containerColor
+        // A grouped row inherits its outer corners from the panel.
+        shape = if (containerColor == null) RectangleShape else cardShape(CardPosition.SINGLE),
+        color = containerColor ?: Color.Transparent
     ) {
         AdaptiveTrailingRow(
             modifier = Modifier.heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -812,7 +814,7 @@ internal fun ApiDestinationControlPanel(content: @Composable ColumnScope.() -> U
         shape = cardShape(CardPosition.SINGLE, radius = 16.dp),
         color = MaterialTheme.colorScheme.surface
     ) {
-        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), content = content)
+        Column(Modifier.fillMaxWidth(), content = content)
     }
 }
 

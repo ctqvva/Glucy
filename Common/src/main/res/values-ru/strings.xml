@@ -2059,7 +2059,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="glucifer_journal_notes">Включать заметки и записи заметок</string>
     <string name="glucifer_journal_failed">Получение дневника не подтверждено</string>
     <string name="glucifer_description">Отправлять выбранные данные в Home Assistant</string>
-    <string name="glucifer_glucose_required">Глюкоза и время измерения отправляются всегда. Ниже выберите каждое дополнительное поле и оповещение.</string>
+    <string name="glucifer_glucose_required">Глюкоза и время измерения отправляются всегда</string>
     <string name="glucifer_delta">Изменение глюкозы (5 мин)</string>
     <string name="glucifer_rate">Скорость изменения</string>
     <string name="glucifer_raw">Исходная глюкоза</string>
@@ -2079,8 +2079,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="outbound_api_destinations">Назначения</string>
     <string name="outbound_api_add_destination">Добавить назначение</string>
     <string name="outbound_api_no_destinations">Назначения не добавлены</string>
-    <string name="outbound_api_empty_hint">Отправляйте показания глюкозы боту или на вебхук, а оповещения — по SMS.</string>
-    <string name="outbound_api_delete_destination_message">%1$s будет удалено.</string>
+    <string name="outbound_api_empty_hint">Отправляйте показания глюкозы боту или на вебхук, а оповещения — по SMS</string>
+    <string name="outbound_api_delete_destination_message">%1$s будет удалено</string>
     <string name="outbound_api_destination_name">Название назначения</string>
     <string name="outbound_api_preset_custom_json">Свой webhook</string>
     <string name="outbound_api_preset_telegram">Бот Telegram</string>

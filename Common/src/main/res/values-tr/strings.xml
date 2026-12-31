@@ -2040,7 +2040,7 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="glucifer_journal_notes">Notları ve not kayıtlarını dahil et</string>
     <string name="glucifer_journal_failed">Günlük teslimi onaylanmadı</string>
     <string name="glucifer_description">Seçilen verileri Home Assistant sistemine gönder</string>
-    <string name="glucifer_glucose_required">Glikoz ve ölçüm zamanı her zaman gönderilir. Aşağıdan her ek veri alanını ve alarmı seçin.</string>
+    <string name="glucifer_glucose_required">Glikoz ve ölçüm zamanı her zaman gönderilir</string>
     <string name="glucifer_delta">Glikoz değişimi (5 dk)</string>
     <string name="glucifer_rate">Değişim hızı</string>
     <string name="glucifer_raw">Ham glikoz</string>
@@ -2060,8 +2060,8 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="outbound_api_destinations">Hedefler</string>
     <string name="outbound_api_add_destination">Hedef ekle</string>
     <string name="outbound_api_no_destinations">Hedef eklenmedi</string>
-    <string name="outbound_api_empty_hint">Glikoz ölçümlerini bir bota veya webhook’a, uyarıları ise SMS ile gönderin.</string>
-    <string name="outbound_api_delete_destination_message">%1$s kaldırılacak.</string>
+    <string name="outbound_api_empty_hint">Glikoz ölçümlerini bir bota veya webhook’a, uyarıları ise SMS ile gönderin</string>
+    <string name="outbound_api_delete_destination_message">%1$s kaldırılacak</string>
     <string name="outbound_api_destination_name">Hedef adı</string>
     <string name="outbound_api_preset_custom_json">Özel webhook</string>
     <string name="outbound_api_preset_telegram">Telegram botu</string>

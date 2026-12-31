@@ -2206,7 +2206,7 @@ Durch Drücken von „OK“ wird eine Verbindung auf diesem Telefon hergestellt 
     <string name="glucifer_journal_notes">Notizen und Notizeinträge einschließen</string>
     <string name="glucifer_journal_failed">Tagebuchübertragung wurde nicht bestätigt</string>
     <string name="glucifer_description">Ausgewählte Daten an Home Assistant senden</string>
-    <string name="glucifer_glucose_required">Glukose und Messzeit werden immer gesendet. Weitere Datenfelder und Alarme einzeln auswählen.</string>
+    <string name="glucifer_glucose_required">Glukose und Messzeit werden immer gesendet</string>
     <string name="glucifer_delta">Glukoseänderung (5 Min.)</string>
     <string name="glucifer_rate">Änderungsrate</string>
     <string name="glucifer_raw">Rohe Glukosewerte</string>
@@ -2226,8 +2226,8 @@ Durch Drücken von „OK“ wird eine Verbindung auf diesem Telefon hergestellt 
     <string name="outbound_api_destinations">Ziele</string>
     <string name="outbound_api_add_destination">Ziel hinzufügen</string>
     <string name="outbound_api_no_destinations">Keine Ziele hinzugefügt</string>
-    <string name="outbound_api_empty_hint">Sende Glukosewerte an einen Bot oder Webhook oder Warnungen per SMS.</string>
-    <string name="outbound_api_delete_destination_message">%1$s wird entfernt.</string>
+    <string name="outbound_api_empty_hint">Sende Glukosewerte an einen Bot oder Webhook oder Warnungen per SMS</string>
+    <string name="outbound_api_delete_destination_message">%1$s wird entfernt</string>
     <string name="outbound_api_destination_name">Zielname</string>
     <string name="outbound_api_preset_custom_json">Eigener Webhook</string>
     <string name="outbound_api_preset_telegram">Telegram-Bot</string>

@@ -96,6 +96,7 @@ and verification.
 
 ## 6. Design exclusions
 
+- **Overwritten labels.** Avoid trailing periods on single-sentence labels, hints, empty states and confirmations. Cut extra sentences unless they explain a necessary action, risk or consequence. Apply this across locales.
 - **Fashionable AI-design slop:** Gratuitous asymmetry, eyebrow kickers above titles, oversized display type on settings screens, neon/mesh gradients, decorative glassmorphism, or visual novelty across sibling screens.
 - **Manufactured urgency:** Promoting routine, fallback, or healthy-state controls to filled primary CTAs just so every screen has a bright button.
 - **Equal-weight action walls:** Giving primary recovery, secondary alternatives, advanced options, and destructive actions the same filled accent style.

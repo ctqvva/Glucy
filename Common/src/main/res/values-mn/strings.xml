@@ -2042,7 +2042,7 @@ OK дарснаар энэ утсан дээр холболт үүсч, өөр A
     <string name="glucifer_journal_notes">Тайлбар болон тэмдэглэлийн бичлэгийг оруулах</string>
     <string name="glucifer_journal_failed">Тэмдэглэл хүлээн авсныг баталгаажуулаагүй</string>
     <string name="glucifer_description">Сонгосон өгөгдлийг Home Assistant руу илгээх</string>
-    <string name="glucifer_glucose_required">Глюкоз болон хэмжилтийн цагийг үргэлж илгээнэ. Доороос нэмэлт талбар, сэрэмжлүүлэг бүрийг сонгоно уу.</string>
+    <string name="glucifer_glucose_required">Глюкоз болон хэмжилтийн цагийг үргэлж илгээнэ</string>
     <string name="glucifer_delta">Глюкозын өөрчлөлт (5 мин)</string>
     <string name="glucifer_rate">Өөрчлөлтийн хурд</string>
     <string name="glucifer_raw">Түүхий глюкоз</string>
@@ -2062,8 +2062,8 @@ OK дарснаар энэ утсан дээр холболт үүсч, өөр A
     <string name="outbound_api_destinations">Destinations</string>
     <string name="outbound_api_add_destination">Add destination</string>
     <string name="outbound_api_no_destinations">No destinations added</string>
-    <string name="outbound_api_empty_hint">Глюкозын хэмжилтийг бот эсвэл вебхук руу, сэрэмжлүүлгийг SMS-ээр илгээнэ.</string>
-    <string name="outbound_api_delete_destination_message">%1$s will be removed.</string>
+    <string name="outbound_api_empty_hint">Глюкозын хэмжилтийг бот эсвэл вебхук руу, сэрэмжлүүлгийг SMS-ээр илгээнэ</string>
+    <string name="outbound_api_delete_destination_message">%1$s-г устгана</string>
     <string name="outbound_api_destination_name">Destination name</string>
     <string name="outbound_api_preset_custom_json">Custom webhook</string>
     <string name="outbound_api_preset_telegram">Telegram bot</string>

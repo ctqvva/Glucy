@@ -2623,8 +2623,8 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="outbound_api_destinations">Destinos</string>
      <string name="outbound_api_add_destination">Añadir destino</string>
      <string name="outbound_api_no_destinations">Sin destinos añadidos</string>
-    <string name="outbound_api_empty_hint">Envía lecturas de glucosa a un bot o webhook, o alertas por SMS.</string>
-     <string name="outbound_api_delete_destination_message">%1$s se eliminará.</string>
+    <string name="outbound_api_empty_hint">Envía lecturas de glucosa a un bot o webhook, o alertas por SMS</string>
+     <string name="outbound_api_delete_destination_message">%1$s se eliminará</string>
      <string name="outbound_api_destination_name">Nombre del destino</string>
      <string name="outbound_api_preset_custom_json">Webhook personalizado</string>
      <string name="outbound_api_preset_telegram">Bot de Telegram</string>
@@ -4098,7 +4098,7 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
     <string name="glucifer_journal_notes">Incluir notas y entradas de tipo nota</string>
     <string name="glucifer_journal_failed">No se confirmó la recepción del diario</string>
     <string name="glucifer_description">Enviar los datos seleccionados a Home Assistant</string>
-    <string name="glucifer_glucose_required">Siempre se envían la glucosa y la hora de medición. Elige los demás datos y alertas.</string>
+    <string name="glucifer_glucose_required">Siempre se envían la glucosa y la hora de medición</string>
     <string name="glucifer_delta">Cambio de glucosa (5 min)</string>
     <string name="glucifer_rate">Velocidad de cambio</string>
     <string name="glucifer_raw">Glucosa sin procesar</string>

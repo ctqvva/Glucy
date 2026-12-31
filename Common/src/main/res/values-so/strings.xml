@@ -2323,7 +2323,7 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="glucifer_journal_notes">Ku dar qoraallada iyo diiwaannada qoraalka</string>
     <string name="glucifer_journal_failed">Helitaanka diiwaanka lama xaqiijin</string>
     <string name="glucifer_description">U dir xogta la doortay Home Assistant</string>
-    <string name="glucifer_glucose_required">Gulukoosta iyo waqtiga cabbirka mar walba waa la diraa. Hoos ka dooro xog kasta iyo digniin kasta oo dheeraad ah.</string>
+    <string name="glucifer_glucose_required">Gulukoosta iyo waqtiga cabbirka mar walba waa la diraa</string>
     <string name="glucifer_delta">Isbeddelka gulukoosta (5 daqiiqo)</string>
     <string name="glucifer_rate">Xawaaraha isbeddelka</string>
     <string name="glucifer_raw">Gulukoosta ceeriin</string>
@@ -2343,7 +2343,7 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="outbound_api_destinations">Goobaha loo aado</string>
     <string name="outbound_api_add_destination">Ku dar meesha loo socdo</string>
     <string name="outbound_api_no_destinations">Meelo laguma darin</string>
-    <string name="outbound_api_empty_hint">Akhriska gulukoosta u dir bot ama webhook, ama digniinaha ku dir SMS.</string>
+    <string name="outbound_api_empty_hint">Akhriska gulukoosta u dir bot ama webhook, ama digniinaha ku dir SMS</string>
     <string name="outbound_api_delete_destination_message">%1$s waa laga saari doonaa</string>
     <string name="outbound_api_destination_name">Magaca meesha</string>
     <string name="outbound_api_preset_custom_json">Qaboojiyaha gaarka ah</string>

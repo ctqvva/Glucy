@@ -2508,8 +2508,8 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="outbound_api_destinations">Célok</string>
     <string name="outbound_api_add_destination">Cél hozzáadása</string>
     <string name="outbound_api_no_destinations">Nincs hozzáadott cél</string>
-    <string name="outbound_api_empty_hint">Küldjön glükózértékeket botnak vagy webhookra, illetve riasztásokat SMS-ben.</string>
-    <string name="outbound_api_delete_destination_message">%1$s eltávolításra kerül.</string>
+    <string name="outbound_api_empty_hint">Küldjön glükózértékeket botnak vagy webhookra, illetve riasztásokat SMS-ben</string>
+    <string name="outbound_api_delete_destination_message">%1$s eltávolításra kerül</string>
     <string name="outbound_api_destination_name">Cél neve</string>
     <string name="outbound_api_preset_custom_json">Egyéni webhook</string>
     <string name="outbound_api_preset_telegram">Telegram-bot</string>
@@ -3910,7 +3910,7 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="glucifer_journal_notes">Megjegyzések és jegyzetbejegyzések küldése</string>
     <string name="glucifer_journal_failed">A napló fogadása nincs visszaigazolva</string>
     <string name="glucifer_description">Kijelölt adatok küldése a Home Assistantnak</string>
-    <string name="glucifer_glucose_required">A glükózértéket és a mérés idejét mindig elküldi. Válassza ki a további adatokat és riasztásokat.</string>
+    <string name="glucifer_glucose_required">A glükózértéket és a mérés idejét mindig elküldi</string>
     <string name="glucifer_delta">Glükózváltozás (5 perc)</string>
     <string name="glucifer_rate">Változási sebesség</string>
     <string name="glucifer_raw">Nyers glükózérték</string>
