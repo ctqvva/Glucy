@@ -3862,4 +3862,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="wear_alarms_all_enabled">Ativo para todos os alarmes</string>
     <string name="wear_alarms_some_enabled">%1$d de %2$d alarmes</string>
     <string name="wear_alarms_phone_settings_desc">Limiares, horários e alertas ativos</string>
+    <string name="glucifer_journal_clear_title">Limpar o diário do Home Assistant?</string>
+    <string name="glucifer_journal_clear_body">Para a sincronização do diário e apaga as entradas no Home Assistant após a próxima ligação bem-sucedida. As entradas no Glucy são mantidas.</string>
+    <string name="glucifer_journal_clear_action">Limpar e parar sincronização</string>
 </resources>

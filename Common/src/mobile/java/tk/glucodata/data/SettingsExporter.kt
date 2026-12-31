@@ -294,7 +294,7 @@ object SettingsExporter {
         }
     }.toString()
 
-    private fun buildSharedPreferences(context: Context): JSONObject {
+    internal fun buildSharedPreferences(context: Context): JSONObject {
         tk.glucodata.drivers.libre3.Libre3Persistence.migrateSettingsForExport(context)
         val result = JSONObject()
         val prefsDir = File(context.applicationInfo.dataDir, "shared_prefs")
@@ -325,7 +325,9 @@ object SettingsExporter {
                     .put("byteCount", file.length())
                     .put("lastModifiedEpochMillis", file.lastModified())
                     .put("values", values)
-                    .put("rawXmlBase64", encodeFile(file))
+                    // This file's values are redacted above; its original XML still has the URL.
+                    // Imports use the typed values, so omit the redundant sensitive raw copy.
+                    .apply { if (name != "outbound_api") put("rawXmlBase64", encodeFile(file)) }
             )
         }
         return result

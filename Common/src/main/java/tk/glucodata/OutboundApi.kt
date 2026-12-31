@@ -497,10 +497,10 @@ object OutboundApi {
         val unit: String get() = if (Applic.unit == 1) "mmol/L" else "mg/dL"
         val mmol: Float get() = mgdl / MGDL_PER_MMOLL
         val autoMmol: Float get() = autoMgdl / MGDL_PER_MMOLL
-        val rawGlucoseMgdl: Float
-            get() = rawValue.takeIf { rawValueLooksGlucoseScaled(sensorId, it) }
-                ?.let { if (Applic.unit == 1) it * MGDL_PER_MMOLL else it }
-                ?: Float.NaN
+        // Freeze the canonical value before a cached reading outlives a display-unit change.
+        val rawGlucoseMgdl: Float = rawValue.takeIf { rawValueLooksGlucoseScaled(sensorId, it) }
+            ?.let { if (Applic.unit == 1) it * MGDL_PER_MMOLL else it }
+            ?: Float.NaN
         val rawGlucoseMmol: Float get() = rawGlucoseMgdl / MGDL_PER_MMOLL
         val rateMmolPerMinute: Float get() = rateMgdlPerMinute / MGDL_PER_MMOLL
         val trendRateMmolPerMinute: Float get() = trendRateMgdlPerMinute / MGDL_PER_MMOLL

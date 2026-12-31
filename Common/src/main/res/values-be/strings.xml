@@ -3952,4 +3952,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="wear_alarms_all_enabled">Уключана для ўсіх трывог</string>
     <string name="wear_alarms_some_enabled">%1$d з %2$d трывог</string>
     <string name="wear_alarms_phone_settings_desc">Парогі, расклад і ўключаныя трывогі</string>
+    <string name="glucifer_journal_clear_title">Ачысціць дзённік Home Assistant?</string>
+    <string name="glucifer_journal_clear_body">Сінхранізацыя дзённіка спыніцца, а запісы ў Home Assistant будуць выдалены пасля наступнага паспяховага падключэння. Запісы ў Glucy застануцца.</string>
+    <string name="glucifer_journal_clear_action">Ачысціць і спыніць сінхранізацыю</string>
 </resources>

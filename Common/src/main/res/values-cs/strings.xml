@@ -3968,4 +3968,7 @@ Stlačením OK se v tomto telefonu vytvoří připojení a zobrazí se QR kód, 
     <string name="glucifer_help_pair">2. Otevřete nastavení integrace. Zde naskenujte QR kód nebo vložte celou adresu URL pro připojení. Adresu uchovejte v tajnosti.</string>
     <string name="glucifer_help_test">3. Zapněte tento cíl a odešlete zkušební zprávu. Zkontrolujte hodnotu v Home Assistantu. Změny se ukládají automaticky.</string>
     <string name="glucifer_setup_guide">Otevřít návod k nastavení</string>
+    <string name="glucifer_journal_clear_title">Vymazat deník v Home Assistantu?</string>
+    <string name="glucifer_journal_clear_body">Zastaví synchronizaci deníku a po příštím úspěšném připojení vymaže záznamy v Home Assistantu. Záznamy v Glucy zůstanou.</string>
+    <string name="glucifer_journal_clear_action">Vymazat a zastavit synchronizaci</string>
 </resources>

@@ -70,6 +70,7 @@ internal fun GluciferOptions(
 ) {
     var expandedSection by rememberSaveable(destination.id) { mutableStateOf<Int?>(null) }
     var timingHelp by rememberSaveable(destination.id) { mutableStateOf(false) }
+    var confirmJournalClear by rememberSaveable(destination.id) { mutableStateOf(false) }
     val fields = listOf(
         "predictions" to R.string.wear_prediction_title,
         "trend" to R.string.stats_trend,
@@ -127,7 +128,9 @@ internal fun GluciferOptions(
             title = stringResource(R.string.clone_history_journal),
             subtitle = if (destination.gluciferJournal) null else stringResource(R.string.stats_span_days, destination.gluciferJournalDays),
             checked = destination.gluciferJournal,
-            onCheckedChange = { onChange(destination.copy(gluciferJournal = it)) }
+            onCheckedChange = {
+                if (it) onChange(destination.copy(gluciferJournal = true)) else confirmJournalClear = true
+            }
         )
         AnimatedVisibility(visible = destination.gluciferJournal) {
             Column {
@@ -186,6 +189,28 @@ internal fun GluciferOptions(
         }
     }
     if (timingHelp) GluciferHelpDialog(timing = true, onDismiss = { timingHelp = false })
+    if (confirmJournalClear) {
+        AlertDialog(
+            onDismissRequest = { confirmJournalClear = false },
+            title = { Text(stringResource(R.string.glucifer_journal_clear_title)) },
+            text = { Text(stringResource(R.string.glucifer_journal_clear_body),
+                modifier = Modifier.verticalScroll(rememberScrollState())) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmJournalClear = false
+                    onChange(destination.copy(gluciferJournal = false))
+                }, shapes = ButtonDefaults.shapes(),
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+                    Text(stringResource(R.string.glucifer_journal_clear_action))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmJournalClear = false }, shapes = ButtonDefaults.shapes()) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
 }
 
 /** A disclosure uses the API editor's row grid; its children own their single 16dp inset. */

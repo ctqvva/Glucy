@@ -3973,4 +3973,7 @@ Durch Drücken von „OK“ wird eine Verbindung auf diesem Telefon hergestellt 
     <string name="wear_alarms_all_enabled">Für alle Alarme ein</string>
     <string name="wear_alarms_some_enabled">%1$d von %2$d Alarmen</string>
     <string name="wear_alarms_phone_settings_desc">Schwellenwerte, Zeitpläne und aktive Alarme</string>
+    <string name="glucifer_journal_clear_title">Home-Assistant-Tagebuch löschen?</string>
+    <string name="glucifer_journal_clear_body">Beendet die Tagebuchsynchronisierung und löscht die Einträge in Home Assistant nach der nächsten erfolgreichen Verbindung. Die Einträge in Glucy bleiben erhalten.</string>
+    <string name="glucifer_journal_clear_action">Löschen und Synchronisierung beenden</string>
 </resources>

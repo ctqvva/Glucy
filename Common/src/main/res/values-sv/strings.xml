@@ -3860,4 +3860,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="wear_alarms_all_enabled">På för alla larm</string>
     <string name="wear_alarms_some_enabled">%1$d av %2$d larm</string>
     <string name="wear_alarms_phone_settings_desc">Gränsvärden, scheman och aktiverade larm</string>
+    <string name="glucifer_journal_clear_title">Rensa Home Assistant-dagboken?</string>
+    <string name="glucifer_journal_clear_body">Stoppar dagbokssynkroniseringen och raderar posterna i Home Assistant efter nästa lyckade anslutning. Posterna i Glucy finns kvar.</string>
+    <string name="glucifer_journal_clear_action">Rensa och stoppa synkronisering</string>
 </resources>

@@ -4126,4 +4126,7 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
     <string name="glucifer_help_pair">2. Abre la configuración de la integración. Escanea aquí el código QR o pega la URL completa de conexión. Mantenla en privado.</string>
     <string name="glucifer_help_test">3. Activa este destino y envía un mensaje de prueba. Comprueba el valor en Home Assistant. Los cambios se guardan automáticamente.</string>
     <string name="glucifer_setup_guide">Abrir guía de configuración</string>
+    <string name="glucifer_journal_clear_title">¿Borrar el diario de Home Assistant?</string>
+    <string name="glucifer_journal_clear_body">Detiene la sincronización del diario y borra sus entradas en Home Assistant tras la próxima conexión correcta. Las entradas de Glucy se conservan.</string>
+    <string name="glucifer_journal_clear_action">Borrar y detener sincronización</string>
 </resources>

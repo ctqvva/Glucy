@@ -3887,4 +3887,7 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="wear_alarms_all_enabled">Tüm alarmlar için açık</string>
     <string name="wear_alarms_some_enabled">%2$d alarmdan %1$d tanesi</string>
     <string name="wear_alarms_phone_settings_desc">Eşikler, zamanlamalar ve etkin uyarılar</string>
+    <string name="glucifer_journal_clear_title">Home Assistant günlüğü temizlensin mi?</string>
+    <string name="glucifer_journal_clear_body">Günlük eşitlemesini durdurur ve bir sonraki başarılı bağlantıdan sonra Home Assistant günlük kayıtlarını siler. Glucy kayıtları korunur.</string>
+    <string name="glucifer_journal_clear_action">Temizle ve eşitlemeyi durdur</string>
 </resources>

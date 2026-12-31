@@ -3961,4 +3961,7 @@ OK дарснаар энэ утсан дээр холболт үүсч, өөр A
     <string name="wear_alarms_all_enabled">Бүх дохиололд асаалттай</string>
     <string name="wear_alarms_some_enabled">%2$d дохиоллоос %1$d</string>
     <string name="wear_alarms_phone_settings_desc">Босго, цагийн хуваарь ба идэвхжүүлсэн дохиоллууд</string>
+    <string name="glucifer_journal_clear_title">Home Assistant-ын тэмдэглэлийг цэвэрлэх үү?</string>
+    <string name="glucifer_journal_clear_body">Тэмдэглэлийн синхрончлолыг зогсоож, дараагийн амжилттай холболтын дараа Home Assistant дахь бичлэгүүдийг устгана. Glucy дахь бичлэгүүд хэвээр үлдэнэ.</string>
+    <string name="glucifer_journal_clear_action">Цэвэрлэж, синхрончлолыг зогсоох</string>
 </resources>

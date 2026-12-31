@@ -33,6 +33,30 @@ class SettingsExporterSecretPrefsTests {
         assertFalse(org.json.JSONArray(safe).getJSONObject(0).getBoolean("enabled"))
     }
 
+    @Test fun fullPreferenceExportOmitsWebhookCredentialsFromValuesAndRawXml() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val url = "https://ha.example/api/webhook/private-test-credential"
+        context.getSharedPreferences("glucifer_sender", 0).edit()
+            .putString("history:phone", JSONObject().put("receiver", url).toString()).commit()
+        context.getSharedPreferences("outbound_api", 0).edit().putString("destinations_json",
+            """[{"preset":"glucifer","url":"$url","enabled":true},{"preset":"custom","url":"https://keep.example"}]""").commit()
+        val prefsDir = java.io.File(context.applicationInfo.dataDir, "shared_prefs").apply { mkdirs() }
+        // Robolectric preferences are in-memory; supply the matching disk files too.
+        java.io.File(prefsDir, "glucifer_sender.xml").writeText("<map><string name=\"receiver\">$url</string></map>")
+        java.io.File(prefsDir, "outbound_api.xml").writeText("<map><string name=\"url\">$url</string></map>")
+
+        val exported = SettingsExporter.buildSharedPreferences(context)
+        assertFalse(exported.has("glucifer_sender"))
+        val outbound = exported.getJSONObject("outbound_api")
+        assertFalse(outbound.has("rawXmlBase64"))
+        assertFalse(exported.toString().contains("private-test-credential"))
+        val safe = org.json.JSONArray(outbound.getJSONObject("values").getJSONObject("destinations_json").getString("value"))
+        assertEquals("", safe.getJSONObject(0).getString("url"))
+        assertFalse(safe.getJSONObject(0).getBoolean("enabled"))
+        assertEquals("https://keep.example", safe.getJSONObject(1).getString("url"))
+        assertTrue(context.getSharedPreferences("outbound_api", 0).getString("destinations_json", "")!!.contains(url))
+    }
+
     @Test
     fun vendorCredentialPreferencesAreNeverExported() {
         assertTrue(SettingsExporter.isSecretPreferenceFile("lumiflex_cloud"))

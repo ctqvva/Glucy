@@ -4045,4 +4045,7 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="wear_alarms_all_enabled">Shidan dhammaan digniinaha</string>
     <string name="wear_alarms_some_enabled">%1$d ka mid ah %2$d digniinood</string>
     <string name="wear_alarms_phone_settings_desc">Xuduudaha, jadwallada, iyo digniinaha shidan</string>
+    <string name="glucifer_journal_clear_title">Ma tirtirtaa diiwaanka Home Assistant?</string>
+    <string name="glucifer_journal_clear_body">Waxay joojinaysaa isku-dubaridka diiwaanka, waxayna tirtiraysaa qoraallada ku jira Home Assistant ka dib isku-xirka xiga ee guulaysta. Qoraallada Glucy way sii jiraan.</string>
+    <string name="glucifer_journal_clear_action">Tirtir oo jooji isku-dubaridka</string>
 </resources>

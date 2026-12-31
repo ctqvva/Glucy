@@ -4192,4 +4192,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="wear_alarms_all_enabled">On for all alarms</string>
     <string name="wear_alarms_some_enabled">%1$d of %2$d alarms</string>
     <string name="wear_alarms_phone_settings_desc">Thresholds, schedules, and enabled alerts</string>
+    <string name="glucifer_journal_clear_title">Clear Home Assistant journal?</string>
+    <string name="glucifer_journal_clear_body">Stops journal sync and clears journal entries in Home Assistant after the next successful connection. Entries in Glucy stay.</string>
+    <string name="glucifer_journal_clear_action">Clear and stop sync</string>
 </resources>

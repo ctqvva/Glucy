@@ -58,6 +58,14 @@ object AlertStateTracker {
         recordExport(type, "snoozed", untilMs)
     }
 
+    /** LOSS can fire without a tracker episode. Acknowledge only its exported delivery. */
+    @Synchronized
+    fun onAlertAcknowledgedForExport(type: AlertType) {
+        if (!manualTests.isActive(type) && activeEpisodeForExport(type) == true) {
+            recordExport(type, "acknowledged")
+        }
+    }
+
     // User dismissal suppresses this episode until the condition clears.
     private val dismissedAlerts = mutableSetOf<AlertType>()
 

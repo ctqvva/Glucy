@@ -3921,4 +3921,7 @@
     <string name="wear_alarms_all_enabled">Włączone dla wszystkich alarmów</string>
     <string name="wear_alarms_some_enabled">%1$d z %2$d alarmów</string>
     <string name="wear_alarms_phone_settings_desc">Progi, harmonogramy i włączone alarmy</string>
+    <string name="glucifer_journal_clear_title">Wyczyścić dziennik Home Assistant?</string>
+    <string name="glucifer_journal_clear_body">Zatrzymuje synchronizację dziennika i usuwa wpisy w Home Assistant po następnym udanym połączeniu. Wpisy w Glucy pozostają.</string>
+    <string name="glucifer_journal_clear_action">Wyczyść i zatrzymaj synchronizację</string>
 </resources>

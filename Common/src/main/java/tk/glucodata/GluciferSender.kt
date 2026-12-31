@@ -209,7 +209,7 @@ object GluciferSender {
         }
     }
 
-    private fun optionalValues(
+    internal fun optionalValues(
         context: Context, reading: OutboundApi.Reading?, selected: Set<String>, now: Long
     ): Map<String, Any?> {
         val values = mutableMapOf<String, Any?>()
@@ -225,15 +225,19 @@ object GluciferSender {
         if (selected.any { it in setOf("sensor_started_ms", "sensor_expires_ms", "sensor_warmup") }) {
             val sensorId = reading?.sensorId ?: NotificationHistorySource.resolveSensorSerial()
             val managed = ManagedSensorRuntime.resolveUiSnapshot(sensorId, sensorId)
-            val native = if (managed == null && sensorId != null) runCatching { Natives.str2sensorptr(SensorIdentity.resolveNativeSensorName(sensorId) ?: sensorId) }.getOrDefault(0L) else 0L
+            val nativeName = sensorId?.let { SensorIdentity.resolveNativeSensorName(it) ?: it }
+            val native = if (managed == null && nativeName != null) runCatching { Natives.str2sensorptr(nativeName) }.getOrDefault(0L) else 0L
             val start = managed?.startTimeMs ?: if (native != 0L) runCatching { Natives.getSensorStartmsecFromSensorptr(native) }.getOrDefault(0L) else 0L
             val end = managed?.let { it.expectedEndMs.takeIf { end -> end > 0 } ?: it.officialEndMs } ?: if (native != 0L) runCatching { Natives.getSensorEndTimeFromSensorptr(native, false) }.getOrDefault(0L) else 0L
             if ("sensor_started_ms" in selected) values["sensor_started_ms"] = start.takeIf { it > 0 }
             if ("sensor_expires_ms" in selected) values["sensor_expires_ms"] = end.takeIf { it > 0 }
             if ("sensor_warmup" in selected) {
                 val kind = if (native != 0L) runCatching { Natives.getSensorptrLibreVersion(native) }.getOrDefault(-1) else -1
+                val warmupMinutes = nativeName?.let {
+                    runCatching { Natives.getSensorWarmupMinutesByName(it) }.getOrDefault(0)
+                }?.takeIf { it > 0 } ?: 30
                 values["sensor_warmup"] = ManagedSensorRuntime.resolveDriver(sensorId)?.getWarmupState()
-                    ?: if (kind == 0x40 && start > 0 && now >= start) now - start < 30 * 60000L else null
+                    ?: if (kind == 0x40 && start > 0 && now >= start) now - start < warmupMinutes * 60000L else null
             }
         }
         if ("iob_u" in selected || "eiob_u" in selected || "cob_g" in selected) {

@@ -3913,4 +3913,7 @@
     <string name="glucifer_help_pair">2. Abra a configuração da integração. Leia aqui o código QR ou cole o URL de conexão completo. Mantenha este URL privado.</string>
     <string name="glucifer_help_test">3. Ative este destino e envie uma mensagem de teste. Verifique o valor no Home Assistant. As alterações são guardadas automaticamente.</string>
     <string name="glucifer_setup_guide">Abrir guia de configuração</string>
+    <string name="glucifer_journal_clear_title">Limpar o diário do Home Assistant?</string>
+    <string name="glucifer_journal_clear_body">Interrompe a sincronização do diário e apaga as entradas no Home Assistant após a próxima conexão bem-sucedida. As entradas no Glucy são mantidas.</string>
+    <string name="glucifer_journal_clear_action">Limpar e parar sincronização</string>
 </resources>

@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -145,6 +146,44 @@ class GluciferSettingsLayoutTests {
                 layout.getLineLeft(line) >= -1f && layout.getLineRight(line) <= layout.size.width + 1f)
         }
         assertFalse("Ellipsized: ${layout.layoutInput.text}", (0 until layout.lineCount).any { layout.isLineEllipsized(it) })
+    }
+
+    @Test
+    @Config(qualifiers = "en-w360dp-h800dp-mdpi")
+    fun disablingJournalRequiresConfirmationAndCancelKeepsSyncOn() {
+        destination = destination.copy(gluciferJournal = true)
+        render()
+        tap(R.string.clone_history_journal)
+        compose.onNodeWithText(label(R.string.glucifer_journal_clear_body)).assertExists()
+        compose.runOnIdle { assertTrue(destination.gluciferJournal) }
+        capture("journal-clear-confirmation", dialog = true)
+        compose.onNodeWithText(label(R.string.cancel)).performClick()
+        compose.runOnIdle { assertTrue(destination.gluciferJournal) }
+        tap(R.string.clone_history_journal)
+        compose.onNodeWithText(label(R.string.glucifer_journal_clear_action)).performClick()
+        compose.runOnIdle { assertFalse(destination.gluciferJournal) }
+        tap(R.string.clone_history_journal)
+        compose.runOnIdle { assertTrue(destination.gluciferJournal) }
+        compose.onNode(isDialog()).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "ru-w320dp-h800dp-mdpi")
+    fun journalConfirmationKeepsBothActionsAtLargeFontInLightTheme() {
+        RuntimeEnvironment.setFontScale(2f)
+        language = "ru"
+        fontScale = 2f
+        width = 320
+        colors = lightColorScheme()
+        destination = destination.copy(gluciferJournal = true)
+        render()
+        tap(R.string.clone_history_journal)
+        assertTextFits(R.string.glucifer_journal_clear_title)
+        assertTextFits(R.string.glucifer_journal_clear_action)
+        assertTextFits(R.string.cancel)
+        capture("journal-clear-ru-light-large-font", dialog = true)
+        compose.onNodeWithText(label(R.string.cancel)).assertIsDisplayed().performClick()
+        compose.runOnIdle { assertTrue(destination.gluciferJournal) }
     }
 
     @Test fun overviewHidesExplanationsAndOptionalControls() {

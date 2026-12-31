@@ -3851,4 +3851,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="wear_alarms_all_enabled">Attivo per tutti gli allarmi</string>
     <string name="wear_alarms_some_enabled">%1$d di %2$d allarmi</string>
     <string name="wear_alarms_phone_settings_desc">Soglie, orari e avvisi attivati</string>
+    <string name="glucifer_journal_clear_title">Cancellare il diario di Home Assistant?</string>
+    <string name="glucifer_journal_clear_body">Interrompe la sincronizzazione del diario e cancella le voci in Home Assistant dopo la prossima connessione riuscita. Le voci in Glucy vengono conservate.</string>
+    <string name="glucifer_journal_clear_action">Cancella e interrompi sincronizzazione</string>
 </resources>

@@ -9,6 +9,7 @@ import tk.glucodata.data.HistoryRepository
 import tk.glucodata.data.journal.JournalRepository
 import tk.glucodata.data.prediction.PredictionModelProfileStore
 import tk.glucodata.data.prediction.PredictiveSimulationSettings
+import tk.glucodata.settings.SettingsRegistry
 import tk.glucodata.ui.buildPredictionSeriesForChart
 import tk.glucodata.ui.buildSmoothedConsumerHistory
 import tk.glucodata.ui.util.GlucoseFormatter
@@ -29,7 +30,8 @@ object GluciferPredictionSnapshot {
         val isMmol = Applic.unit == 1
         val unit = if (isMmol) "mmol/L" else "mg/dL"
         val minutes = DataSmoothing.localSmoothingMinutes(context)
-        val points = prepareHistory(history, isMmol, minutes, DataSmoothing.localCollapseMinutes(context))
+        val points = prepareHistory(history, isMmol, minutes, DataSmoothing.localCollapseMinutes(context),
+            causal = DataSmoothing.useCausalFilter(context))
         val baseline = points.lastOrNull()?.timestamp ?: return@runBlocking "[]"
         if (glucoseTime - baseline > 120_000L) return@runBlocking "[]"
         val horizon = prefs.getInt("dashboard_prediction_horizon_minutes", 120).coerceIn(30, 360)
@@ -46,19 +48,27 @@ object GluciferPredictionSnapshot {
         val high = runCatching { Natives.targethigh() }.getOrDefault(defaultHigh).takeIf { it > 0 } ?: defaultHigh
         val series = buildPredictionSeriesForChart(
             points, CurrentDisplaySource.resolveViewModeForSensor(sensorId), entries, presets, unit, low, high,
-            PredictiveSimulationSettings(
-                enabled = true,
-                trendMomentumEnabled = prefs.getBoolean("dashboard_prediction_trend_momentum_enabled", true),
-                horizonMinutes = horizon,
-                foodMacrosEnabled = journalEnabled && prefs.getBoolean("dashboard_journal_food_macros_enabled", false),
-                modelProfile = PredictionModelProfileStore.load(prefs)
-            )
+            simulationSettings(context, journalEnabled, horizon)
         )
         serialize(series, isMmol)
     }
 
-    internal fun prepareHistory(history: List<tk.glucodata.ui.GlucosePoint>, isMmol: Boolean, minutes: Int, collapseMinutes: Int) =
-        buildSmoothedConsumerHistory(history.inDisplayUnit(isMmol), minutes, evaluationCollapseMinutes = collapseMinutes)
+    internal fun simulationSettings(context: Context, journalEnabled: Boolean, horizon: Int): PredictiveSimulationSettings {
+        val prefs = context.getSharedPreferences(SettingsRegistry.FILE, Context.MODE_PRIVATE)
+        return PredictiveSimulationSettings(
+            enabled = true,
+            trendMomentumEnabled = prefs.getBoolean("dashboard_prediction_trend_momentum_enabled", true),
+            horizonMinutes = horizon,
+            foodMacrosEnabled = journalEnabled && prefs.getBoolean("dashboard_journal_food_macros_enabled", false),
+            modelProfile = PredictionModelProfileStore.load(prefs),
+            adaptive = SettingsRegistry.PREDICTION_ADAPTIVE.readBool(context)
+        )
+    }
+
+    internal fun prepareHistory(history: List<tk.glucodata.ui.GlucosePoint>, isMmol: Boolean, minutes: Int,
+        collapseMinutes: Int, causal: Boolean = false) =
+        buildSmoothedConsumerHistory(history.inDisplayUnit(isMmol), minutes,
+            evaluationCollapseMinutes = collapseMinutes, causal = causal, isMmol = isMmol)
 
     internal fun serialize(series: List<GlucosePredictionSeries>, isMmol: Boolean): String =
         JSONArray().apply {

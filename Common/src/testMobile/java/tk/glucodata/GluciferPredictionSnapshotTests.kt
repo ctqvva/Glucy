@@ -1,14 +1,49 @@
 package tk.glucodata
 
+import android.app.Application
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import org.json.JSONArray
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import tk.glucodata.settings.SettingsRegistry
+import tk.glucodata.ui.buildSmoothedConsumerHistory
+import tk.glucodata.ui.util.inDisplayUnit
 import tk.glucodata.data.prediction.GlucosePredictionPoint
 import tk.glucodata.data.prediction.GlucosePredictionSeries
 import tk.glucodata.data.prediction.GlucosePredictionSeriesKind
 import tk.glucodata.ui.GlucosePoint
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class)
 class GluciferPredictionSnapshotTests {
+    @Test fun `export follows the saved adaptive prediction selection`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = context.getSharedPreferences(SettingsRegistry.FILE, Context.MODE_PRIVATE)
+        for (adaptive in listOf(true, false)) {
+            prefs.edit().putBoolean(SettingsRegistry.PREDICTION_ADAPTIVE.key, adaptive).commit()
+            val settings = GluciferPredictionSnapshot.simulationSettings(context, false, 120)
+            assertEquals(adaptive, settings.adaptive)
+            assertFalse(settings.foodMacrosEnabled)
+        }
+    }
+
+    @Test fun `causal prediction history matches the dashboard in either unit`() {
+        val history = (0..15).map { index ->
+            GlucosePoint(value = if (index < 10) 100f else 160f, rawValue = 90f + index,
+                timestamp = 1_700_000_100_000L + index * 60_000L, time = "")
+        }
+        for (mmol in listOf(false, true)) {
+            val expected = buildSmoothedConsumerHistory(history.inDisplayUnit(mmol), 5, 0,
+                causal = true, isMmol = mmol)
+            val actual = GluciferPredictionSnapshot.prepareHistory(history, mmol, 5, 0, causal = true)
+            assertEquals(expected, actual)
+            assertNotEquals(GluciferPredictionSnapshot.prepareHistory(history, mmol, 5, 0), actual)
+        }
+    }
     @Test fun `prediction history and sealed calibration follow phone units before canonical export`() {
         val history = listOf(GlucosePoint(value = 180f, rawValue = 200f, timestamp = 1000, time = "", sealedDisplayValue = 190f))
         for (mmol in listOf(false, true)) {
