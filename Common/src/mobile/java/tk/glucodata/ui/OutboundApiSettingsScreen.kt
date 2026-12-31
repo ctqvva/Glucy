@@ -16,7 +16,7 @@ import tk.glucodata.ui.components.IconButtonTooltip
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ButtonDefaults
 import android.widget.Toast
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -72,6 +72,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -476,6 +477,7 @@ internal fun DestinationEditor(
             label = stringResource(R.string.outbound_api_provider),
             value = stringResource(presetSpec(preset).titleRes),
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            wrapValue = true,
             onClick = { showPresetSheet = true }
         )
     }
@@ -657,6 +659,7 @@ internal fun ApiChoiceRow(
     spokenValue: String = value,
     expanded: Boolean? = null,
     containerColor: Color = Color.Transparent,
+    wrapValue: Boolean = false,
     onClick: () -> Unit
 ) {
     Surface(
@@ -669,12 +672,15 @@ internal fun ApiChoiceRow(
     ) {
         AdaptiveTrailingRow(
             modifier = Modifier.heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+            wrapTrailingValue = wrapValue,
             trailingContent = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(value, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.primary)
+                    val angle by animateFloatAsState(if (expanded == true) 180f else 0f,
+                        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), label = "disclosureChevron")
                     Icon(
-                        if (expanded == true) Symbols.ExpandLessFilled else Symbols.ExpandMoreFilled,
+                        Symbols.ExpandMoreFilled, modifier = Modifier.graphicsLayer { rotationZ = angle },
                         contentDescription = expanded?.let { stringResource(if (it) R.string.show_less else R.string.show_more) },
                         tint = MaterialTheme.colorScheme.primary
                     )

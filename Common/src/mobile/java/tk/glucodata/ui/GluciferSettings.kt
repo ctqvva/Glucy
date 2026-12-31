@@ -2,6 +2,11 @@
 
 package tk.glucodata.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
@@ -131,7 +137,7 @@ internal fun GluciferOptions(
                 if (it) onChange(destination.copy(gluciferJournal = true)) else confirmJournalClear = true
             }
         )
-        if (destination.gluciferJournal) {
+        GluciferDetails(destination.gluciferJournal) {
             ControlDivider()
             GluciferChoice(
                 title = stringResource(R.string.export_range_title),
@@ -220,9 +226,22 @@ private fun GluciferDisclosure(
     content: @Composable () -> Unit
 ) {
     ApiChoiceRow(title, summary, expanded = expanded) { onExpandedChange(!expanded) }
-    if (expanded) {
+    GluciferDetails(expanded) {
         ControlDivider()
         content()
+    }
+}
+
+/** Reveal rows from their header; their width and text wrapping never animate. */
+@Composable
+private fun GluciferDetails(visible: Boolean, content: @Composable () -> Unit) {
+    val motion = MaterialTheme.motionScheme
+    AnimatedVisibility(
+        visible = visible,
+        enter = expandVertically(motion.defaultSpatialSpec(), expandFrom = Alignment.Top) + fadeIn(motion.defaultEffectsSpec()),
+        exit = shrinkVertically(motion.defaultSpatialSpec(), shrinkTowards = Alignment.Top) + fadeOut(motion.fastEffectsSpec()),
+    ) {
+        Column(Modifier.fillMaxWidth()) { content() }
     }
 }
 

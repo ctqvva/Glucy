@@ -138,7 +138,7 @@ class GluciferSettingsLayoutTests {
         }
     }
 
-    private fun assertTextFits(id: Int) {
+    private fun assertTextFits(id: Int): TextLayoutResult {
         val results = mutableListOf<TextLayoutResult>()
         compose.onNodeWithText(label(id), useUnmergedTree = true)
             .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
@@ -150,6 +150,7 @@ class GluciferSettingsLayoutTests {
                 layout.getLineLeft(line) >= -1f && layout.getLineRight(line) <= layout.size.width + 1f)
         }
         assertFalse("Ellipsized: ${layout.layoutInput.text}", (0 until layout.lineCount).any { layout.isLineEllipsized(it) })
+        return layout
     }
 
     @Test
@@ -265,14 +266,22 @@ class GluciferSettingsLayoutTests {
         for ((section, option) in listOf(R.string.glucifer_data_title to R.string.wear_prediction_title,
             R.string.glucose_alerts_title to R.string.alert_low)) {
             val header = compose.onNodeWithText(label(section))
-            val bounds = header.fetchSemanticsNode().boundsInRoot
+            val bounds = header.getUnclippedBoundsInRoot()
+            val following = compose.onNodeWithText(label(R.string.clone_history_glucose))
+            val collapsedTop = following.getUnclippedBoundsInRoot().top
             compose.mainClock.autoAdvance = false
             header.performClick()
             compose.mainClock.advanceTimeByFrame()
-            val row = compose.onNodeWithText(label(option)).fetchSemanticsNode().boundsInRoot
+            // The very first frame may clip every pixel vertically. The row itself
+            // must already have its final width so labels never reflow as it opens.
+            val row = compose.onNodeWithText(label(option)).getUnclippedBoundsInRoot()
             assertEquals(bounds.left, row.left)
             assertEquals(bounds.right, row.right)
+            compose.mainClock.advanceTimeBy(48)
+            val openingTop = following.getUnclippedBoundsInRoot().top
             compose.mainClock.autoAdvance = true
+            val expandedTop = following.getUnclippedBoundsInRoot().top
+            assertTrue("Reveal vertically rather than jump", collapsedTop < openingTop && openingTop < expandedTop)
             header.assertContentDescriptionEquals(label(R.string.show_less)).performClick()
             compose.onNodeWithText(label(option)).assertDoesNotExist()
         }
@@ -298,6 +307,23 @@ class GluciferSettingsLayoutTests {
         assertEquals("•".repeat(destination.url.length),
             field.config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text)
         capture("connection-light")
+    }
+
+    @Test fun destinationTypeWrapsItsValueBeforeStacking() {
+        render(fullEditor = true)
+        val title = compose.onNodeWithText(label(R.string.outbound_api_provider), useUnmergedTree = true)
+        val value = compose.onNodeWithText(label(R.string.glucifer_preset), useUnmergedTree = true)
+        assertEquals(2, assertTextFits(R.string.glucifer_preset).lineCount)
+        val left = title.fetchSemanticsNode().boundsInRoot
+        val right = value.fetchSemanticsNode().boundsInRoot
+        assertTrue("Keep both texts beside one another", left.right < right.left)
+        assertEquals(left.center.y, right.center.y, 1f)
+
+        compose.runOnIdle { width = 300; fontScale = 2f }
+        assertTextFits(R.string.outbound_api_provider)
+        assertTextFits(R.string.glucifer_preset)
+        assertTrue("Stack rather than squeezing large text",
+            title.fetchSemanticsNode().boundsInRoot.bottom <= value.fetchSemanticsNode().boundsInRoot.top)
     }
 
     @Test fun connectionKeepsCommonFieldsAndOffersHelpBeforePairing() {
