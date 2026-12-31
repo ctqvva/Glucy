@@ -2,6 +2,7 @@
 
 package tk.glucodata.ui.alerts
 
+import tk.glucodata.ui.components.ExpressiveTextField
 import android.content.Context
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -59,7 +60,6 @@ import tk.glucodata.ui.components.scrollsUnderTopBar
 import tk.glucodata.ui.components.RevealSettingsSearchAnchor
 import tk.glucodata.ui.components.IconSectionHeader
 import tk.glucodata.ui.components.SettingsItem
-import tk.glucodata.ui.components.SettingsSwitchItem
 import tk.glucodata.ui.components.StyledSwitch
 import tk.glucodata.ui.components.SliderHeader
 import tk.glucodata.ui.components.SliderHeaderGap
@@ -126,10 +126,6 @@ fun AlertSettingsScreen(
         AlertRepository.saveConfig(updated)
     }
 
-    // Dialog States
-    // var showAddDialogType by remember { mutableStateOf<CustomAlertType?>(null) } // Removed, using instant add
-    var alertToEdit by remember { mutableStateOf<CustomAlertConfig?>(null) }
-    
     fun createDefaultCustomAlert(type: CustomAlertType) {
         val existingCount = customAlerts.count { it.type == type }
         val baseName = if (type == CustomAlertType.HIGH) context.getString(R.string.custom_high) else context.getString(R.string.custom_low)
@@ -210,7 +206,6 @@ fun AlertSettingsScreen(
                 SettingsSearchAnchors.HIGH_ALERTS, SettingsSearchAnchors.LOW_ALERTS,
                 SettingsSearchAnchors.PREDICTIVE_ALERTS, SettingsSearchAnchors.OTHER_ALERTS,
                 SettingsSearchAnchors.forRow(R.string.preemptive_snooze),
-                SettingsSearchAnchors.forRow(R.string.media_button_silence),
             )
         )
         LazyColumn(
@@ -309,22 +304,6 @@ fun AlertSettingsScreen(
                 item(key = "quiet-window") {
                     QuietWindowCard(anySound = anySound, searchAnchor = SettingsSearchAnchors.QUIET_WINDOW)
                     Spacer(Modifier.height(8.dp))
-                }
-            }
-
-            if (restricted.canStopAlarms) {
-                item(key = "media-button-silence") {
-                    var enabled by remember { mutableStateOf(AlertRepository.mediaButtonSilence) }
-                    SettingsSwitchItem(
-                        searchAnchor = SettingsSearchAnchors.forRow(R.string.media_button_silence),
-                        title = stringResource(R.string.media_button_silence),
-                        subtitle = stringResource(R.string.media_button_silence_desc),
-                        checked = enabled,
-                        onCheckedChange = {
-                            AlertRepository.mediaButtonSilence = it
-                            enabled = it
-                        }
-                    )
                 }
             }
 
@@ -610,16 +589,6 @@ fun AlertSettingsScreen(
             )
         }
 
-        if (alertToEdit != null) {
-            CustomAlertDialog(
-                initialConfig = alertToEdit,
-                onDismiss = { alertToEdit = null },
-                onSave = { updatedAlert ->
-                    upsertCustomAlert(updatedAlert)
-                }
-            )
-        }
-
         // Sound Picker Dialog
         if (soundPickerRequest != null) {
             val request = soundPickerRequest!!
@@ -876,7 +845,7 @@ fun CustomAlertCard(
                         },
                         headerContent = {
                             // Name Field
-                            OutlinedTextField(
+                            ExpressiveTextField(
                                 value = draftName,
                                 onValueChange = { draftName = it },
                                 label = { Text(stringResource(R.string.alert_name)) },

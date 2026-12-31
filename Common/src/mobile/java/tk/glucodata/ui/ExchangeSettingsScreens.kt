@@ -2,6 +2,9 @@
 
 package tk.glucodata.ui
 
+import tk.glucodata.ui.components.ExpressiveFieldDefaults
+import tk.glucodata.ui.components.ExpressiveTextField
+import tk.glucodata.ui.components.PasswordVisibilityButton
 import tk.glucodata.ui.components.RevealSettingsSearchAnchor
 import androidx.compose.foundation.lazy.rememberLazyListState
 import tk.glucodata.ui.components.AdaptiveButtonRow
@@ -34,7 +37,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.RadioButton
@@ -672,7 +674,7 @@ fun WebServerSettingsScreen(navController: NavController) {
     var shareTreatments by rememberSaveable { mutableStateOf(Natives.getsaytreatments()) }
     var localOnly by rememberSaveable { mutableStateOf(Natives.getXdripServerLocal()) }
     var apiSecret by rememberSaveable { mutableStateOf(Natives.getApiSecret() ?: "") }
-    var showSecret by rememberSaveable { mutableStateOf(false) }
+    var showSecret by rememberSaveable(active) { mutableStateOf(false) }
     var sslEnabled by rememberSaveable { mutableStateOf(Natives.getuseSSL()) }
     var sslExpanded by rememberSaveable { mutableStateOf(sslEnabled) }
     var httpPortText by rememberSaveable { mutableStateOf(Natives.getxdripport().toString()) }
@@ -983,7 +985,7 @@ fun WebServerSettingsScreen(navController: NavController) {
             }
 
             item("web_secret") {
-                OutlinedTextField(
+                ExpressiveTextField(
                     value = apiSecret,
                     onValueChange = {
                         apiSecret = it
@@ -999,21 +1001,14 @@ fun WebServerSettingsScreen(navController: NavController) {
                         .alpha(childAlpha),
                     visualTransformation = if (showSecret) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                        keyboardType = KeyboardType.Text,
+                        keyboardType = KeyboardType.Password,
                         imeAction = ImeAction.Done
                     ),
                     keyboardActions = KeyboardActions(
                         onDone = { applyCurrentInputs(showErrors = true) }
                     ),
                     trailingIcon = {
-                        IconButtonTooltip(if (showSecret) stringResource(R.string.hide_password) else stringResource(R.string.show_password)) {
-                            IconButton(enabled = childEnabled, onClick = { showSecret = !showSecret }, shapes = IconButtonDefaults.shapes()) {
-                                Icon(
-                                    imageVector = if (showSecret) Symbols.VisibilityFilled else Symbols.VisibilityOffFilled,
-                                    contentDescription = if (showSecret) stringResource(R.string.hide_password) else stringResource(R.string.show_password)
-                                )
-                            }
-                        }
+                        PasswordVisibilityButton(showSecret, enabled = childEnabled) { showSecret = !showSecret }
                     }
                 )
             }
@@ -1047,7 +1042,8 @@ fun WebServerSettingsScreen(navController: NavController) {
                         iconTint = MaterialTheme.colorScheme.secondary,
                         position = CardPosition.MIDDLE,
                         trailingContent = {
-                            OutlinedTextField(
+                            val httpPortTextLabel = stringResource(R.string.port)
+                            ExpressiveTextField(
                                 value = httpPortText,
                                 onValueChange = { httpPortText = it },
                                 enabled = childEnabled,
@@ -1061,6 +1057,7 @@ fun WebServerSettingsScreen(navController: NavController) {
                                     onDone = { applyCurrentInputs(showErrors = true) }
                                 ),
                                 modifier = Modifier
+                                    .semantics { contentDescription = httpPortTextLabel }
                                     .width(96.dp)
                                     .heightIn(min = 52.dp)
                             )
@@ -1098,7 +1095,7 @@ fun WebServerSettingsScreen(navController: NavController) {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = cardShape(CardPosition.MIDDLE),
-                            color = MaterialTheme.colorScheme.surfaceContainer
+                            color = ExpressiveFieldDefaults.panelColor
                         ) {
                             Column(
                                 modifier = Modifier
@@ -1240,7 +1237,8 @@ fun WebServerSettingsScreen(navController: NavController) {
                                         style = MaterialTheme.typography.labelLarge,
                                         modifier = Modifier.weight(1f)
                                     )
-                                    OutlinedTextField(
+                                    val sslPortTextLabel = stringResource(R.string.ssl_port)
+                                    ExpressiveTextField(
                                         value = sslPortText,
                                         onValueChange = { sslPortText = it },
                                         enabled = childEnabled,
@@ -1253,6 +1251,7 @@ fun WebServerSettingsScreen(navController: NavController) {
                                             onDone = { applyCurrentInputs(showErrors = true) }
                                         ),
                                         modifier = Modifier
+                                            .semantics { contentDescription = sslPortTextLabel }
                                             .width(96.dp)
                                             .heightIn(min = 52.dp)
                                     )
@@ -1299,11 +1298,13 @@ fun WebServerSettingsScreen(navController: NavController) {
                                 style = MaterialTheme.typography.titleMedium,
                                 modifier = Modifier.weight(1f)
                             )
-                            OutlinedTextField(
+                            val intervalTextLabel = stringResource(R.string.interval)
+                            ExpressiveTextField(
                                 value = intervalText,
                                 onValueChange = { intervalText = it },
                                 enabled = childEnabled,
                                 modifier = Modifier
+                                    .semantics { contentDescription = intervalTextLabel }
                                     .width(82.dp)
                                     .heightIn(min = 52.dp),
                                 singleLine = true,
