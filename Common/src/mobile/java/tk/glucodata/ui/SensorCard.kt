@@ -135,6 +135,46 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import tk.glucodata.ui.symbols.Symbols
 
+@Composable
+internal fun SensorDataModeChoices(
+    isLibreStreamHistory: Boolean,
+    selectedMode: Int,
+    onModeSelected: (Int) -> Unit
+) {
+    val modeLabels = if (isLibreStreamHistory) listOf(
+        stringResource(R.string.streamname),
+        stringResource(R.string.historyname),
+        stringResource(R.string.stream_history_mode),
+        stringResource(R.string.history_stream_mode)
+    ) else listOf(
+        stringResource(R.string.auto),
+        stringResource(R.string.raw),
+        stringResource(R.string.auto_raw),
+        stringResource(R.string.raw_auto)
+    )
+    ConnectedButtonGroup(
+        options = modeLabels.indices.toList(),
+        selectedOption = selectedMode,
+        onOptionSelected = onModeSelected,
+        // The group uses labelText as its actual single-line label; use the wrapping slot for Libre.
+        labelText = if (isLibreStreamHistory) null else { mode: Int -> modeLabels[mode] },
+        label = {
+            Text(
+                text = if (isLibreStreamHistory) modeLabels[it].replace("+", "+\u200B") else modeLabels[it],
+                maxLines = if (isLibreStreamHistory) Int.MAX_VALUE else 1,
+                softWrap = isLibreStreamHistory,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            )
+        },
+        modifier = Modifier.fillMaxWidth(),
+        selectedContainerColor = MaterialTheme.colorScheme.primary,
+        selectedContentColor = MaterialTheme.colorScheme.onPrimary,
+        unselectedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+        unselectedContentColor = MaterialTheme.colorScheme.onSurface
+    )
+}
+
 private fun formatSibionicsSensitivity(value: Float): String =
     String.format(Locale.getDefault(), "%.2f", value)
 
@@ -3071,37 +3111,10 @@ fun SensorCard(
                         }
                     )
                 }
-                val modeLabels = if (isLibreStreamHistory) listOf(
-                    stringResource(R.string.streamname),
-                    stringResource(R.string.historyname),
-                    stringResource(R.string.stream_history_mode),
-                    stringResource(R.string.history_stream_mode)
-                ) else listOf(
-                    stringResource(R.string.auto),
-                    stringResource(R.string.raw),
-                    stringResource(R.string.auto_raw),
-                    stringResource(R.string.raw_auto)
-                )
-                ConnectedButtonGroup(
-                    options = modeLabels.indices.toList(),
-                    selectedOption = sensor.viewMode,
-                    onOptionSelected = { viewModel.setCalibrationMode(sensor.serial, it) },
-                    // Size to the individual lane names; the combined choices can wrap at '+'.
-                    labelText = { if (isLibreStreamHistory) modeLabels[it].substringBefore('+') else modeLabels[it] },
-                    label = {
-                        Text(
-                            text = if (isLibreStreamHistory) modeLabels[it].replace("+", "+\u200B") else modeLabels[it],
-                            maxLines = if (isLibreStreamHistory) Int.MAX_VALUE else 1,
-                            softWrap = isLibreStreamHistory,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                    selectedContentColor = MaterialTheme.colorScheme.onPrimary,
-                    unselectedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    unselectedContentColor = MaterialTheme.colorScheme.onSurface
+                SensorDataModeChoices(
+                    isLibreStreamHistory = isLibreStreamHistory,
+                    selectedMode = sensor.viewMode,
+                    onModeSelected = { viewModel.setCalibrationMode(sensor.serial, it) }
                 )
                 Spacer(modifier = Modifier.height(20.dp))
 
