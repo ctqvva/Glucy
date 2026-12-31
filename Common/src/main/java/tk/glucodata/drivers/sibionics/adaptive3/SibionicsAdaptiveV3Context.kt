@@ -33,13 +33,30 @@ import tk.glucodata.drivers.sibionics.adaptive2.SibionicsAdaptiveV2Context
 internal class SibionicsAdaptiveV3Context {
     private val frontEnd = SibionicsOpenFrontEnd()
     private val estimator = SibionicsAdaptiveV2Context()
+    private var configuredSensitivity = SibionicsOpenFrontEnd.DEFAULT_FACTORY_SENSITIVITY
+    private var configuredV116AScale = false
+    private var configuredCalibrationEnabled = false
     private var hasReferenceAnchor = false
     private var lastFrontEndSigmaMmol = UNCALIBRATED_FRONT_END_SIGMA_MMOL
     private var latestAdjustedEstimate: ProbabilisticGlucoseEstimate? = null
 
-    fun configure(sensitivity: Float, usesV116AScale: Boolean) {
+    fun configure(
+        sensitivity: Float,
+        usesV116AScale: Boolean,
+        calibrationEnabled: Boolean = false,
+    ) {
+        val changed =
+            sensitivity.toRawBits() != configuredSensitivity.toRawBits() ||
+                usesV116AScale != configuredV116AScale ||
+                calibrationEnabled != configuredCalibrationEnabled
+        configuredSensitivity = sensitivity
+        configuredV116AScale = usesV116AScale
+        configuredCalibrationEnabled = calibrationEnabled
         frontEnd.configure(sensitivity, usesV116AScale)
         estimator.configure(sensitivity)
+        if (changed) {
+            reset()
+        }
     }
 
     fun reset() {
@@ -168,6 +185,7 @@ internal class SibionicsAdaptiveV3Context {
         DataOutputStream(bytes).use { output ->
             output.writeInt(SNAPSHOT_MAGIC)
             output.writeInt(SNAPSHOT_VERSION)
+            output.writeBoolean(configuredCalibrationEnabled)
             output.writeBoolean(hasReferenceAnchor)
             output.writeFloat(lastFrontEndSigmaMmol)
             frontEnd.writeTo(output)
@@ -184,6 +202,8 @@ internal class SibionicsAdaptiveV3Context {
             DataInputStream(ByteArrayInputStream(snapshot)).use { input ->
                 if (input.readInt() != SNAPSHOT_MAGIC) return@use false
                 if (input.readInt() != SNAPSHOT_VERSION) return@use false
+                val savedCalibrationEnabled = input.readBoolean()
+                if (savedCalibrationEnabled != configuredCalibrationEnabled) return@use false
                 val savedAnchored = input.readBoolean()
                 val savedSigma = input.readFloat()
                 if (!savedSigma.isFinite() || savedSigma <= 0f) return@use false
@@ -206,7 +226,7 @@ internal class SibionicsAdaptiveV3Context {
 
     private companion object {
         private const val SNAPSHOT_MAGIC = 0x5349_4235
-        private const val SNAPSHOT_VERSION = 3
+        private const val SNAPSHOT_VERSION = 4
         private const val MAX_ESTIMATOR_SNAPSHOT_BYTES = 16 * 1024
         private const val WARNING_FLAG_MASK = 0x0F
         private const val Z_90 = 1.6448536f

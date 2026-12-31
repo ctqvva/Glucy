@@ -231,6 +231,51 @@ class SibionicsAdaptiveV3Test {
     }
 
     @Test
+    fun collapseFollowedBySustainedLowDoesNotHideHypoglycaemiaDuringRelease() {
+        val frontEnd = SibionicsOpenFrontEnd(factorySensitivity = 1.11f, usesV116AScale = false)
+        val v3 = SibionicsAdaptiveV3Context().apply { configure(1.11f, usesV116AScale = false) }
+        // Build up a large Day-0 depression offset during a 3-hour signal collapse.
+        for (idx in 1..240) {
+            val raw = if (idx <= 60) 6.5f else 0.8f
+            frontEnd.process(raw, 34.5f, idx)
+            v3.process(raw, 34.5f, 2_900f, idx, idx * 60_000L)
+        }
+        assertTrue(
+            "expected large depressionOffsetMmol after Day-0 collapse, got ${frontEnd.latestDepressionOffsetMmol}",
+            frontEnd.latestDepressionOffsetMmol > 2.5f,
+        )
+
+        // Immediately transition into a genuine sustained 3.0 mmol/L low (above engageThreshold).
+        // Residual depression must never hide the low in the normal range or delay low warnings.
+        var maxFrontEndDuringLow = 0f
+        var maxV3AfterFiveMinutes = 0f
+        var v3AtTwentyMinutes = Float.NaN
+        for (offset in 1..45) {
+            val idx = 240 + offset
+            val day = idx / 1440.0
+            val ageOffset = 2.45 - (2.45 - (-0.25)) * kotlin.math.exp(-day / 5.5)
+            val rawForLow = ((3.0 - ageOffset) * 1.40).coerceAtLeast(0.3).toFloat()
+            val obs = frontEnd.process(rawForLow, 34.5f, idx)!!
+            val est = v3.process(rawForLow, 34.5f, 2_900f, idx, idx * 60_000L)!!
+            if (obs.calibratedMmol > maxFrontEndDuringLow) maxFrontEndDuringLow = obs.calibratedMmol
+            if (offset >= 5 && est.glucoseMmol > maxV3AfterFiveMinutes) maxV3AfterFiveMinutes = est.glucoseMmol
+            if (offset == 20) v3AtTwentyMinutes = est.glucoseMmol
+        }
+        assertTrue(
+            "front end must immediately cap release below Level-1 hypo boundary (< 3.9), got $maxFrontEndDuringLow",
+            maxFrontEndDuringLow < 3.9f,
+        )
+        assertTrue(
+            "V3 estimate 5+ min into sustained 3.0 low must stay in low range (< 3.9), got $maxV3AfterFiveMinutes",
+            maxV3AfterFiveMinutes < 3.9f,
+        )
+        assertTrue(
+            "V3 estimate 20 min into sustained 3.0 low should converge near 3.0 (<= 3.35), got $v3AtTwentyMinutes",
+            v3AtTwentyMinutes <= 3.35f,
+        )
+    }
+
+    @Test
     fun calmSettledSensorMaintainsTightCredibleRibbon() {
         val v3 = SibionicsAdaptiveV3Context().apply { configure(1.11f, usesV116AScale = false) }
         var lastWidth = Float.NaN
@@ -457,7 +502,8 @@ class SibionicsAdaptiveV3Test {
     }
 
     @Test
-    fun switchingFromAdaptiveV3ToVendorModelDefersLiveSwitchAndRejectsV3Snapshot() {
+    fun switchingAcrossVendorFreeBoundaryOrCalibrationDefersLiveSwitchAndRejectsMismatchedSnapshots() {
+        // Switching away from V3 mid-session must defer until rebuild advances the vendor core.
         assertTrue(
             SibionicsBleManager.shouldDeferLiveSelectionSwitch(
                 previousApplied = SibionicsAlgorithmSelection.ADAPTIVE_V3,
@@ -472,10 +518,48 @@ class SibionicsAdaptiveV3Test {
                 lastIndex = 200,
             ),
         )
-        assertFalse(
+        // Switching INTO V3 or toggling V3 calibration mid-session must also defer so V3
+        // never cold-starts mid-wear or persists a 1-sample un-warmed checkpoint.
+        assertTrue(
+            SibionicsBleManager.shouldDeferLiveSelectionSwitch(
+                previousApplied = SibionicsAlgorithmSelection.STOCK,
+                requested = SibionicsAlgorithmSelection.ADAPTIVE_V3,
+                lastIndex = 200,
+            ),
+        )
+        assertTrue(
+            SibionicsBleManager.shouldDeferLiveSelectionSwitch(
+                previousApplied = SibionicsAlgorithmSelection.ADAPTIVE_V2,
+                requested = SibionicsAlgorithmSelection.ADAPTIVE_V3_CALIBRATED,
+                lastIndex = 200,
+            ),
+        )
+        assertTrue(
             SibionicsBleManager.shouldDeferLiveSelectionSwitch(
                 previousApplied = SibionicsAlgorithmSelection.ADAPTIVE_V3,
                 requested = SibionicsAlgorithmSelection.ADAPTIVE_V3_CALIBRATED,
+                lastIndex = 200,
+            ),
+        )
+        assertTrue(
+            SibionicsBleManager.shouldDeferLiveSelectionSwitch(
+                previousApplied = SibionicsAlgorithmSelection.ADAPTIVE_V3_CALIBRATED,
+                requested = SibionicsAlgorithmSelection.ADAPTIVE_V3,
+                lastIndex = 200,
+            ),
+        )
+        // Same selection, vendor-to-vendor, or fresh start (lastIndex <= 1) do not defer.
+        assertFalse(
+            SibionicsBleManager.shouldDeferLiveSelectionSwitch(
+                previousApplied = SibionicsAlgorithmSelection.ADAPTIVE_V3,
+                requested = SibionicsAlgorithmSelection.ADAPTIVE_V3,
+                lastIndex = 200,
+            ),
+        )
+        assertFalse(
+            SibionicsBleManager.shouldDeferLiveSelectionSwitch(
+                previousApplied = SibionicsAlgorithmSelection.STOCK,
+                requested = SibionicsAlgorithmSelection.ADAPTIVE_V2,
                 lastIndex = 200,
             ),
         )
@@ -490,21 +574,81 @@ class SibionicsAdaptiveV3Test {
             SibionicsBleManager.shouldDeferLiveSelectionSwitch(
                 previousApplied = SibionicsAlgorithmSelection.STOCK,
                 requested = SibionicsAlgorithmSelection.ADAPTIVE_V3,
-                lastIndex = 200,
+                lastIndex = 1,
             ),
         )
 
-        // A snapshot captured while V3 ran has an unadvanced vendor core and must not
-        // be restored into a vendor-backed selection like STOCK or ADAPTIVE_V2.
+        // Snapshots must never cross the vendor-free boundary in either direction,
+        // nor mix calibrated and uncalibrated V3 estimator states.
         val v3 = context(SibionicsAlgorithmSelection.ADAPTIVE_V3)
+        val v3Cal = context(SibionicsAlgorithmSelection.ADAPTIVE_V3_CALIBRATED)
+        val stock = context(SibionicsAlgorithmSelection.STOCK)
+        val v2 = context(SibionicsAlgorithmSelection.ADAPTIVE_V2)
         repeat(100) { offset ->
             val idx = offset + 1
             v3.process(6.0f, 34.5f, idx, SibionicsAlgorithmMode.LIVE, 2_900f, idx * 60_000L)
+            v3Cal.process(6.0f, 34.5f, idx, SibionicsAlgorithmMode.LIVE, 2_900f, idx * 60_000L)
+            stock.process(6.0f, 34.5f, idx, SibionicsAlgorithmMode.LIVE, 2_900f, idx * 60_000L)
+            v2.process(6.0f, 34.5f, idx, SibionicsAlgorithmMode.LIVE, 2_900f, idx * 60_000L)
         }
         val v3Snapshot = v3.snapshot()
+        val v3CalSnapshot = v3Cal.snapshot()
+        val stockSnapshot = stock.snapshot()
+        val v2Snapshot = v2.snapshot()
+
+        // V3 -> vendor-backed rejected
         assertFalse(context(SibionicsAlgorithmSelection.STOCK).restore(v3Snapshot))
         assertFalse(context(SibionicsAlgorithmSelection.ADAPTIVE_V2).restore(v3Snapshot))
+        // vendor-backed -> V3 rejected (forces startup/journal recovery instead of cold-starting V3)
+        assertFalse(context(SibionicsAlgorithmSelection.ADAPTIVE_V3).restore(stockSnapshot))
+        assertFalse(context(SibionicsAlgorithmSelection.ADAPTIVE_V3).restore(v2Snapshot))
+        assertFalse(context(SibionicsAlgorithmSelection.ADAPTIVE_V3_CALIBRATED).restore(stockSnapshot))
+        // V3 <-> V3_CALIBRATED rejected so fingerstick-shifted EKF state cannot leak across calibration toggle
+        assertFalse(context(SibionicsAlgorithmSelection.ADAPTIVE_V3).restore(v3CalSnapshot))
+        assertFalse(context(SibionicsAlgorithmSelection.ADAPTIVE_V3_CALIBRATED).restore(v3Snapshot))
+        // Exact same selection restores cleanly
         assertTrue(context(SibionicsAlgorithmSelection.ADAPTIVE_V3).restore(v3Snapshot))
+        assertTrue(context(SibionicsAlgorithmSelection.ADAPTIVE_V3_CALIBRATED).restore(v3CalSnapshot))
+    }
+
+    @Test
+    fun reconfiguringV3ContextOrAlgorithmSelectionClearsStaleEstimatorState() {
+        val v3 = SibionicsAdaptiveV3Context().apply {
+            configure(sensitivity = 1.11f, usesV116AScale = false, calibrationEnabled = true)
+        }
+        val anchor = tk.glucodata.drivers.sibionics.adaptive2.AdaptiveV2Reference(7.5f, 120 * 60_000L)
+        for (idx in 1..150) {
+            val raw = if (idx < 80) 5.5f else 0.9f
+            v3.process(
+                rawMmol = raw,
+                temperatureC = 34.5f,
+                impedance = 2_900f,
+                index = idx,
+                eventTimeMs = idx * 60_000L,
+                references = listOf(anchor),
+            )
+        }
+        assertNotNull(v3.latestEstimate())
+        assertEquals(150, v3.continuationIndex())
+
+        // Changing calibrationEnabled or sensitivity must reset front-end, EKF, and wrapper state.
+        v3.configure(sensitivity = 1.11f, usesV116AScale = false, calibrationEnabled = false)
+        assertNull(v3.latestEstimate())
+        assertNull(v3.latestObservation())
+        assertNull(v3.continuationIndex())
+
+        // Reconfiguring SibionicsAlgorithmContext to a different selection must also clear stale custom state.
+        val ctx = context(SibionicsAlgorithmSelection.ADAPTIVE_V3)
+        repeat(60) { offset ->
+            val idx = offset + 1
+            ctx.process(6.0f, 34.5f, idx, SibionicsAlgorithmMode.LIVE, 2_900f, idx * 60_000L)
+        }
+        assertEquals(60, ctx.customContinuationIndex())
+        assertNotNull(ctx.latestProbabilisticEstimate())
+
+        ctx.configure("46HU804EBJ4", 1.4f, SibionicsConstants.Variant.CHINESE, SibionicsAlgorithmSelection.ADAPTIVE_V2)
+        assertNull("changing selection via configure must not keep stale continuation", ctx.customContinuationIndex())
+        assertNull("changing selection via configure must clear stale probabilistic estimate", ctx.latestProbabilisticEstimate())
     }
 
     @Test

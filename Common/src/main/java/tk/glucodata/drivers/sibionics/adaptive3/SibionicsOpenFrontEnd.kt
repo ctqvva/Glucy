@@ -184,20 +184,23 @@ internal class SibionicsOpenFrontEnd(
             val alpha = 1.0 - exp(-dtMinutes / tau)
             depressionOffsetMmol += alpha * (target - depressionOffsetMmol)
         } else if (depressionOffsetMmol > 0.0) {
-            val excess = uncompensatedBase - engageThreshold
-            val reboundFraction = min(1.0, excess / REBOUND_EXCESS_SPAN_MMOL)
-            var tauRelease = DEPRESSION_TAU_RELEASE_SLOW_MIN *
-                (DEPRESSION_TAU_RELEASE_FAST_MIN / DEPRESSION_TAU_RELEASE_SLOW_MIN).pow(reboundFraction)
-            if (excess > REBOUND_EXCESS_SPAN_MMOL) {
-                tauRelease /= min(
-                    MAX_REBOUND_ACCEL,
-                    1.0 + (excess - REBOUND_EXCESS_SPAN_MMOL) / REBOUND_ACCEL_SCALE_MMOL,
-                )
-            }
-            val alpha = 1.0 - exp(-dtMinutes / tauRelease)
-            depressionOffsetMmol *= (1.0 - alpha)
-            if (depressionOffsetMmol < DEPRESSION_ZERO_EPSILON) {
-                depressionOffsetMmol = 0.0
+            // Once uncompensatedBase is back above engageThreshold, the electrode is no
+            // longer in zero-current collapse and may be reporting genuine hypoglycaemia.
+            // Cap the residual depression offset immediately so it can never lift a low
+            // reading above the Level-1 hypo boundary (3.85 mmol/L), and fade the
+            // remainder quickly so sustained lows converge to their true level.
+            val safeHeadroom = max(0.0, min(activeFloor, RELEASE_HYPO_CEILING_MMOL) - uncompensatedBase)
+            depressionOffsetMmol = min(depressionOffsetMmol, safeHeadroom)
+            if (depressionOffsetMmol > 0.0) {
+                val excess = uncompensatedBase - engageThreshold
+                val reboundFraction = min(1.0, excess / REBOUND_EXCESS_SPAN_MMOL)
+                val tauRelease = DEPRESSION_TAU_RELEASE_SLOW_MIN *
+                    (DEPRESSION_TAU_RELEASE_FAST_MIN / DEPRESSION_TAU_RELEASE_SLOW_MIN).pow(reboundFraction)
+                val alpha = 1.0 - exp(-dtMinutes / tauRelease)
+                depressionOffsetMmol *= (1.0 - alpha)
+                if (depressionOffsetMmol < DEPRESSION_ZERO_EPSILON) {
+                    depressionOffsetMmol = 0.0
+                }
             }
         }
         depressionOffsetMmol = depressionOffsetMmol.coerceIn(0.0, MAX_DEPRESSION_OFFSET_MMOL)
@@ -304,11 +307,10 @@ internal class SibionicsOpenFrontEnd(
         private const val DEPRESSION_TAU_UP_MIN_GAIN = 0.60
         private const val DEPRESSION_TAU_UP_SPAN_GAIN = 2.40
         private const val DEPRESSION_TAU_HOLD_MIN = 480.0
-        private const val DEPRESSION_TAU_RELEASE_SLOW_MIN = 240.0
-        private const val DEPRESSION_TAU_RELEASE_FAST_MIN = 14.0
+        private const val DEPRESSION_TAU_RELEASE_SLOW_MIN = 12.0
+        private const val DEPRESSION_TAU_RELEASE_FAST_MIN = 5.0
+        private const val RELEASE_HYPO_CEILING_MMOL = 3.85
         private const val REBOUND_EXCESS_SPAN_MMOL = 1.60
-        private const val MAX_REBOUND_ACCEL = 2.50
-        private const val REBOUND_ACCEL_SCALE_MMOL = 1.50
         private const val DEPRESSION_ZERO_EPSILON = 1e-4
         private const val ACTIVE_DEPRESSION_FLAG_MMOL = 0.40
 

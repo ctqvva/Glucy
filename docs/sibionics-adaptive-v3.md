@@ -45,8 +45,8 @@ Given `(rawMmol, temperatureC, index, factorySensitivity, usesV116AScale)`:
    - Handles severe Day-0 membrane wet-in / zero-current collapse without reproducing vendor stair-steps, stuck multi-hour overshoots, or hardcoded 24-hour cliff-drops, while keeping genuine clinical hypoglycaemia unmasked:
      - **Age-dependent collapse gate:** `engageThreshold(day) = 1.95 + 0.70 * exp(-day / 0.85)`. Any uncompensated reading above `2.65 mmol/L` on Day 0 or `1.95 mmol/L` on settled days receives **zero** depression lift, so Level-1 (`< 3.9`) and Level-2 (`< 3.0`) hypoglycaemia on settled sensors (and `>= 2.7 mmol/L` on Day 0) are never masked.
      - **Cubic Hermite ramp & multi-hour hold:** Below the gate, severity ramps smoothly (`depth^2 * (3 - 2 * depth)` over `1.2 mmol/L`) toward an active basal floor (`~4.05` during wet-in / active deep depression, `~2.60` settled, capped at `+3.40 mmol/L`). While the electrode remains pinned near zero current, `b_dep` holds steady (`tau_hold = 480 min`) instead of sinking prematurely with wall-clock time.
-     - **Rebound-accelerated release:** Once `u_base` rises back above the gate, `b_dep` releases gently near the threshold (`240 min`, avoiding chatter) and briskly on clear recovery (`14 min` accelerated up to `2.5×` for strong rebounds), eliminating both recovery spikes and vendor 24-hour cliff-drops.
-   - `b_dep` is persisted in `SibionicsOpenFrontEnd` snapshots (snapshot v2 / V3 wrapper v3) for deterministic restart continuation.
+     - **Hypo-safe release:** Once `u_base` rises back above the gate, residual `b_dep` is immediately capped so `u_base + b_dep` cannot exceed the Level-1 hypo boundary (`3.85 mmol/L`), and the remainder fades rapidly (`12 → 5 min`), preventing leftover collapse lift from hiding a genuine low or causing rebound overshoots.
+   - `b_dep` is persisted in `SibionicsOpenFrontEnd` snapshots (snapshot v2 / V3 wrapper v4) for deterministic restart continuation.
 5. **Honest quality flags and depression-scaled uncertainty:**
    - `SibionicsOpenFrontEnd` raises open quality flags:
      - `FLAG_WARMUP` (`0x01`): `index < 60`
@@ -65,7 +65,7 @@ Reference is vendor stock output (not capillary blood glucose; see [Limitations]
 | --- | ---: | ---: | ---: | --- |
 | 11-day GS1 (`sibionics_exact_v115g_replay.csv`, `n = 3,146` post-warmup 5-min points, Kotlin `SibionicsAdaptiveV3Test`) | 27.04% | **12.27%** (MAE 0.54, bias +0.32) | **81.4%** | Constant-slope + additive-drift prior through IMM EKF, zero vendor code (`b_dep` inactive on healthy wear) |
 | 3.2-day `v1.1.6A` (`sibionics_v116a_real_events.csv`, `n = 4,526`, `S0 = 1.197`, Kotlin `SibionicsAdaptiveV3Test`) | 16.95% | **12.12%** (MAE 0.54) | **80.2%** | Uses QR factory sensitivity directly, zero vendor code |
-| 14.2-day fresh GS1 (`SIBI:U99T345GHS4`, full wear incl. 16h Day-0 wet-in, offline front-end replay) | 28.44% | **8.66%** (MAE 0.43, bias −0.10) | — | Days 1–14: 8.01% MARD; Day-0 wet-in recovers smoothly to ~3.6–4.3 mmol/L with wide band and releases cleanly on rebound |
+| 14.2-day fresh GS1 (`SIBI:U99T345GHS4`, full wear incl. 16h Day-0 wet-in, offline front-end replay) | 28.44% | **8.80%** (MAE 0.44, bias −0.13) | — | Days 1–14: 8.01% MARD; Day-0 wet-in recovers smoothly to ~3.6–4.0 mmol/L with wide band and caps/fades cleanly on release without hiding lows |
 
 ## Limitations and open validation
 

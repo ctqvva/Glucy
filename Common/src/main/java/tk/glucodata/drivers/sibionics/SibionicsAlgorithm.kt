@@ -206,23 +206,32 @@ class SibionicsAlgorithmContext(
         balancedCore.configure(sensitivity)
         responsiveCore.configure(sensitivity)
         adaptiveV2Core.configure(sensitivity)
-        adaptiveV3Core.configure(sensitivity, variant.usesV116AAlgorithm)
+        adaptiveV3Core.configure(sensitivity, variant.usesV116AAlgorithm, selection.calibrationEnabled)
         configuredSensitivity = sensitivity
         shadowV1 = null
-        this.selection = selection
+        if (this.selection != selection) {
+            this.selection = selection
+            resetCustomModels()
+        }
     }
 
     fun currentSelection(): SibionicsAlgorithmSelection = selection
 
     /**
-     * Switches the active selection on this context. Callers switching away
-     * from a vendor-free model mid-session must keep the running context active
-     * until a journal rebuild produces a replacement context with an advanced
-     * vendor core; see [SibionicsBleManager.shouldDeferLiveSelectionSwitch].
+     * Switches the active selection on this context. Callers switching across
+     * a vendor-free boundary (or toggling calibration on a vendor-free model)
+     * mid-session must keep the running context active until a journal rebuild
+     * produces a replacement context replayed through the current index; see
+     * [SibionicsBleManager.shouldDeferLiveSelectionSwitch].
      */
     fun setSelection(selection: SibionicsAlgorithmSelection) {
         if (this.selection == selection) return
         this.selection = selection
+        adaptiveV3Core.configure(
+            configuredSensitivity,
+            family == AlgorithmFamily.V116A,
+            selection.calibrationEnabled,
+        )
         resetCustomModels()
     }
 
@@ -666,9 +675,12 @@ class SibionicsAlgorithmContext(
                     if (adaptiveSize !in 1..MAX_ADAPTIVE_SNAPSHOT_BYTES) return@use false
                     val adaptiveState = ByteArray(adaptiveSize)
                     input.readFully(adaptiveState)
-                    if (savedModel.isVendorFree && !selection.model.isVendorFree) {
-                        // A vendor-free context never advanced the vendor core, so its core
-                        // snapshot cannot seed a vendor-backed model mid-session.
+                    if (savedModel.isVendorFree != selection.model.isVendorFree) {
+                        // Vendor-free and vendor-backed models maintain disjoint state:
+                        // a vendor-free snapshot has an unadvanced vendor core, and a
+                        // vendor-backed snapshot has no warm vendor-free front-end/EKF
+                        // state. Force startup recovery or journal rebuild instead of
+                        // continuing mid-session from stale or empty estimator state.
                         return@use false
                     }
                     if (savedModel == selection.model) {
@@ -680,6 +692,9 @@ class SibionicsAlgorithmContext(
                         // state; rejecting the whole snapshot would also discard the exact core.
                         resetCustomModels()
                     }
+                } else if (selection.model.isVendorFree) {
+                    // Legacy v2/v3/v4 snapshots contain only vendor-backed state.
+                    return@use false
                 } else if (version == CHEMICAL_STATE_SNAPSHOT_VERSION) {
                     val adaptiveSize = input.readInt()
                     if (adaptiveSize !in 1..MAX_ADAPTIVE_SNAPSHOT_BYTES) return@use false
@@ -739,6 +754,7 @@ class SibionicsAlgorithmContext(
     }
 
     private fun restoreLegacyCoreSnapshot(snapshot: ByteArray): Boolean {
+        if (selection.model.isVendorFree) return false
         if (!restoreCore(snapshot)) return false
         resetCustomModels()
         resetWrapperState()

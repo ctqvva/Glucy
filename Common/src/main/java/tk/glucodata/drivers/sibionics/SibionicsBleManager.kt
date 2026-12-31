@@ -149,9 +149,9 @@ class SibionicsBleManager(
             previousApplied: SibionicsAlgorithmSelection,
             requested: SibionicsAlgorithmSelection,
             lastIndex: Int,
-        ): Boolean = previousApplied.model.isVendorFree &&
-            !requested.model.isVendorFree &&
-            lastIndex > 1
+        ): Boolean = lastIndex > 1 &&
+            previousApplied != requested &&
+            (previousApplied.model.isVendorFree || requested.model.isVendorFree)
 
         internal fun integratesUserCalibrationFor(
             isRawMode: Boolean,
@@ -510,7 +510,7 @@ class SibionicsBleManager(
             // the first actual connection attempt, not while in standby.
             pendingHandoffLivePriority = provisionedByPeer && lastIndex > 1
             Log.i(SibionicsConstants.TAG, "restored exact algorithm state idx=$lastIndex")
-        } else if (restoredAlgorithm) {
+        } else if (restoredAlgorithm && !algorithmSelection.model.isVendorFree) {
             // The stock core is exact; only the custom model is out of step (a
             // selection change since the checkpoint). It starts fresh on the live
             // stream and the journal rebuild replaces it, exactly as a live
@@ -524,9 +524,10 @@ class SibionicsBleManager(
                 "restored stock algorithm state idx=$lastIndex; custom model rebuilt from journal",
             )
         } else if (lastIndex > 1) {
-            // An app update can invalidate the snapshot format without losing
-            // its raw inputs. Try those off the main thread before asking BLE
-            // to replay the sensor's entire lifetime.
+            // Either the snapshot could not be restored, or a vendor-free
+            // snapshot does not match lastIndex (no exact vendor core backs V3).
+            // Reset stale state and recover cleanly from the local journal or BLE.
+            synchronized(algorithmLock) { algorithm.reset() }
             startupRecoveryIndex = lastIndex
         }
         // Clamped: a value saved while the clock ran ahead must not outlive a corrected clock.
@@ -546,7 +547,14 @@ class SibionicsBleManager(
         sessionKey = SibionicsProtocol.deriveSessionKey(variant)
         // Wear receives already-computed history from the phone via WearSync2 and continues
         // live from the exact checkpoint; do not trigger a full-sensor BLE journal reload.
-        rebuildAfterNextSourceSample = !Applic.isWearable && algorithmSelection != SibionicsAlgorithmSelection.STOCK
+        val savedFingerprint = SibionicsRegistry.loadLocalRebuildFingerprint(context, SerialNumber)
+        val fingerprintMismatch = savedFingerprint.isNotEmpty() &&
+            savedFingerprint != algorithmRebuildFingerprint(algorithmSelection)
+        rebuildAfterNextSourceSample = !Applic.isWearable && (
+            algorithmSelection != SibionicsAlgorithmSelection.STOCK ||
+                startupRecoveryIndex > 1 ||
+                fingerprintMismatch
+            )
         constatstatusstr = currentStatusText()
     }
 
@@ -613,6 +621,9 @@ class SibionicsBleManager(
         if (mBluetoothGatt != null || phase != Phase.IDLE ||
             SensorOwnershipRuntime.readsLocally(SerialNumber)) return
         val context = Applic.app ?: return
+        var clearCaches = false
+        var calibrationPolicyChanged = false
+        var clearUncertainty = false
         synchronized(algorithmLock) {
             if (protocolMode == SibionicsConstants.ProtocolMode.UNKNOWN)
                 protocolMode = SibionicsConstants.initialProtocolMode(variant, SibionicsRegistry.loadProtocolMode(context, SerialNumber))
@@ -632,6 +643,7 @@ class SibionicsBleManager(
                 SibionicsRegistry.clearPendingHandoffCheckpoint(context, SerialNumber)
                 return
             }
+            val previousApplied = algorithm.currentSelection()
             // Configuration can change at an unchanged (or older peer) cursor. Do not rewind.
             val checkpoint = if (reconfigure) pending.copy(nextIndex = maxOf(pending.nextIndex, localIndex), state = null) else pending
             if (reconfigure) {
@@ -660,12 +672,16 @@ class SibionicsBleManager(
             startupRecoveryIndex = if (exact) 0 else lastIndex
             algorithmStateDirty = false
             lastIndexDirty = false
-            if (reconfigure) {
-                algorithm = replacement
-                ManagedSensorRuntime.clearCaches()
+            // Always install the replacement context so a non-exact or reconfigured
+            // handoff never leaves stale estimator state from before the switch.
+            algorithm = replacement
+            if (reconfigure || previousApplied != algorithmSelection) {
+                clearCaches = true
+                calibrationPolicyChanged =
+                    previousApplied.calibrationEnabled != algorithmSelection.calibrationEnabled
+                clearUncertainty = !algorithmSelection.model.providesUncertainty
             }
             if (exact) {
-                algorithm = replacement
                 pendingHandoffLivePriority = true
             } else {
                 handoffLivePriority.reset()
@@ -682,8 +698,18 @@ class SibionicsBleManager(
                 Log.w(SibionicsConstants.TAG, "handoff checkpoint persistence failed; retained stage")
             }
             if (firstAnchor) scheduleResetMaintenanceCheck()
-            forceInitialLocalRebuild = !Applic.isWearable && algorithmSelection != SibionicsAlgorithmSelection.STOCK
-            rebuildAfterNextSourceSample = forceInitialLocalRebuild
+            forceInitialLocalRebuild = !Applic.isWearable &&
+                (reconfigure || algorithmSelection != SibionicsAlgorithmSelection.STOCK)
+            rebuildAfterNextSourceSample = forceInitialLocalRebuild || (!Applic.isWearable && startupRecoveryIndex > 1)
+        }
+        if (clearUncertainty) {
+            tk.glucodata.GlucoseUncertaintyAccess.clearForSensor(SerialNumber)
+        }
+        if (clearCaches) {
+            ManagedSensorRuntime.clearCaches()
+        }
+        if (calibrationPolicyChanged) {
+            tk.glucodata.CalibrationAccess.notifyExternalCalibrationPipelineChanged()
         }
     }
 
@@ -876,14 +902,19 @@ class SibionicsBleManager(
                     }
                     startupRecoveryIndex = 0
                     if (result != null && result.context.hasExactContinuation(nextIndex)) {
+                        var previousApplied: SibionicsAlgorithmSelection
+                        var appliedSelection: SibionicsAlgorithmSelection
                         synchronized(algorithmLock) {
+                            previousApplied = algorithm.currentSelection()
                             algorithm = result.context
+                            appliedSelection = result.context.currentSelection()
                             lastIndex = nextIndex
                             lastLiveAlgorithmIndexSeen = nextIndex - 1
                             algorithmStateDirty = true
                             lastIndexDirty = true
                             flushAlgorithmCheckpointIfDirty()
                         }
+                        notifySelectionTakeoverIfChanged(previousApplied, appliedSelection)
                         Log.i(SibionicsConstants.TAG, "restored algorithm from local journal idx=$nextIndex")
                     } else {
                         beginAlgorithmRehydration(nextIndex, "no complete local checkpoint inputs")
@@ -1572,9 +1603,11 @@ class SibionicsBleManager(
                             "$keyGroupIndex); ${variant.id} did not answer serial=$SerialNumber",
                     )
                 }
-                synchronized(algorithmLock) {
-                    algorithm.configure(shortCode, sensitivity, variant, algorithmSelection)
-                }
+                // Variant is locked at setup and does not change on V120 auth ACK.
+                // Do not call algorithm.configure(..., algorithmSelection) here:
+                // doing so on reconnect would bypass a deferred live selection
+                // switch (e.g. V3 <-> Stock/V2) or apply a pending sensitivity
+                // override mid-session onto an unadvanced/stale core.
                 phase = Phase.ACTIVATING
                 publishStatus()
                 writeCommand(SibionicsProtocol.buildActivationPacket(), "activation", retryWhenBusy = true)
@@ -2062,8 +2095,14 @@ class SibionicsBleManager(
             }
         }
         var uncertaintyMmol: tk.glucodata.GlucoseUncertainty? = null
+        var selectionBeforeReset: SibionicsAlgorithmSelection? = null
+        var selectionAfterReset: SibionicsAlgorithmSelection? = null
         val displayMmol = synchronized(algorithmLock) {
-            if (index <= 1) algorithm.reset()
+            if (index <= 1) {
+                val (before, after) = resetAlgorithmToRequestedSelectionLocked()
+                selectionBeforeReset = before
+                selectionAfterReset = after
+            }
             val liveSelection = algorithm.currentSelection()
             val value = if (liveSelection.model.isVendorFree) {
                 algorithm.process(
@@ -2098,6 +2137,11 @@ class SibionicsBleManager(
             // processed, and another packet arriving first would replace it.
             uncertaintyMmol = algorithm.latestUncertaintyMmol()
             value
+        }
+        val beforeReset = selectionBeforeReset
+        val afterReset = selectionAfterReset
+        if (beforeReset != null && afterReset != null) {
+            notifySelectionTakeoverIfChanged(beforeReset, afterReset)
         }
         if (live) lastLiveAlgorithmIndexSeen = index
         algorithmStateDirty = true
@@ -2572,13 +2616,37 @@ class SibionicsBleManager(
         }
     }
 
+    private fun resetAlgorithmToRequestedSelectionLocked(): Pair<SibionicsAlgorithmSelection, SibionicsAlgorithmSelection> {
+        val previousApplied = algorithm.currentSelection()
+        algorithm.reset()
+        algorithm.setSelection(algorithmSelection)
+        return previousApplied to algorithm.currentSelection()
+    }
+
+    private fun notifySelectionTakeoverIfChanged(
+        previousApplied: SibionicsAlgorithmSelection,
+        currentApplied: SibionicsAlgorithmSelection,
+    ) {
+        if (previousApplied == currentApplied) return
+        if (!currentApplied.model.providesUncertainty && previousApplied.model.providesUncertainty) {
+            tk.glucodata.GlucoseUncertaintyAccess.clearForSensor(SerialNumber)
+        }
+        if (previousApplied.calibrationEnabled != currentApplied.calibrationEnabled) {
+            ManagedSensorRuntime.clearCaches()
+            tk.glucodata.CalibrationAccess.notifyExternalCalibrationPipelineChanged()
+        }
+    }
+
     private fun beginAlgorithmRehydration(previousIndex: Int, reason: String) {
         handoffLivePriority.reset()
         pendingHandoffLivePriority = false
         journalBackfillFromIndex = -1
         journalBackfillTurn = false
         unrequestedPageConnections = 0
-        synchronized(algorithmLock) { algorithm.reset() }
+        val (previousApplied, currentApplied) = synchronized(algorithmLock) {
+            resetAlgorithmToRequestedSelectionLocked()
+        }
+        notifySelectionTakeoverIfChanged(previousApplied, currentApplied)
         algorithmStateDirty = false
         algorithmRehydrating = true
         rehydrationExpectedIndex = -1
@@ -2597,7 +2665,10 @@ class SibionicsBleManager(
         pendingHandoffLivePriority = false
         Log.i(SibionicsConstants.TAG, "sensor index restarted; clearing exact algorithm state")
         rebuildGeneration++
-        synchronized(algorithmLock) { algorithm.reset() }
+        val (previousApplied, currentApplied) = synchronized(algorithmLock) {
+            resetAlgorithmToRequestedSelectionLocked()
+        }
+        notifySelectionTakeoverIfChanged(previousApplied, currentApplied)
         sampleJournal?.clear()
         Applic.app?.let { SibionicsPeerTimeline.clearForSensor(it, SerialNumber) }
         lastIndex = 0
@@ -3087,10 +3158,11 @@ class SibionicsBleManager(
         val deferLiveSwitch = synchronized(algorithmLock) {
             val previousApplied = algorithm.currentSelection()
             algorithmSelection = selection
-            // Switching away from a vendor-free model (e.g. V3 -> Stock/V2) cannot
-            // immediately run processStock on a vendor core that V3 never advanced.
-            // Keep V3 active on live packets until rebuildAlgorithmLocally replays
-            // the target model through lastIndex and swaps the context atomically.
+            // Switching across a vendor-free boundary (V3 <-> Stock/V2) or toggling
+            // V3 calibration mid-session cannot immediately run on an unadvanced
+            // vendor core or a cold-started V3 estimator. Keep the currently warm
+            // model active on live packets until rebuildAlgorithmLocally replays
+            // the requested model through lastIndex and swaps the context atomically.
             val mustWaitForRebuild = shouldDeferLiveSelectionSwitch(
                 previousApplied = previousApplied,
                 requested = selection,
@@ -3148,9 +3220,13 @@ class SibionicsBleManager(
                     startupRecoveryRunning = false
                     startupRecoveryIndex = maxOf(lastIndex, rehydrationTargetIndex)
                     sensitivity = effective
-                    synchronized(algorithmLock) {
+                    val (previousApplied, currentApplied) = synchronized(algorithmLock) {
+                        val before = algorithm.currentSelection()
+                        algorithm.reset()
                         algorithm.configure(shortCode, sensitivity, variant, algorithmSelection)
+                        before to algorithm.currentSelection()
                     }
+                    notifySelectionTakeoverIfChanged(previousApplied, currentApplied)
                     SibionicsRegistry.clearAlgorithmState(context, SerialNumber)
                     algorithmStateDirty = false
                     forceInitialLocalRebuild = true
