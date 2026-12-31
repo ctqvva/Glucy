@@ -533,12 +533,12 @@ class OttaiRegionalTransportTests {
         for ((mac, version) in listOf("AABBCCDDEEFF" to "V1.7", "001122334455" to "V1.8")) {
             val server = Server()
             server.businessForPath = { path ->
-                if (path.endsWith("/bindV3")) JSONObject().put("code", "BIND_FAILED")
+                if (path.endsWith("/bindV3")) JSONObject().put("code", "OTA_UPGRADE_REQUIRED")
                 else JSONObject("""{"code":"OK","data":{"mac":"$mac","keyA":"encrypted-key","deviceVersion":"$version"}}""")
             }
             val client = OttaiCloudClient.OtaClient(OttaiConstants.API_BASE_GLOBAL, headers, server::connection, userId = "synthetic-user")
             try {
-                assertEquals("BIND_FAILED", assertThrows(OttaiOtaCloudException::class.java) {
+                assertEquals("OTA_UPGRADE_REQUIRED", assertThrows(OttaiOtaCloudException::class.java) {
                     client.bindMaterials("001122334455", "V1.7")
                 }.businessCode)
                 assertEquals(3, server.calls.size)
@@ -547,15 +547,17 @@ class OttaiRegionalTransportTests {
     }
 
     @Test fun mandatoryOtaRefusalNeverReadsEvenMatchingCachedBinding() {
-        val server = Server()
+        val server = Server(OttaiConstants.API_BASE)
         server.businessForPath = { path ->
             if (path.endsWith("/bindV3")) JSONObject().put("code", "OTA_UPGRADE_REQUIRED")
-            else JSONObject("""{"code":"OK","data":{"mac":"001122334455","keyA":"encrypted-key","deviceVersion":"V1.7"}}""")
+            else JSONObject("""{"code":"OK","data":{"mac":"001122334455","keyA":"encrypted-key","deviceVersion":"E1.4.0(V2.0.S2637.f)"}}""")
         }
-        val client = OttaiCloudClient.OtaClient(OttaiConstants.API_BASE_GLOBAL, headers, server::connection, userId = "synthetic-user")
+        val client = OttaiCloudClient.OtaClient(OttaiConstants.API_BASE,
+            OttaiCloudClient.cnPhoneHeaders("n:synthetic-cn", "synthetic-token", 0L, "synthetic"),
+            server::connection, userId = "synthetic-user")
         try {
             assertEquals("OTA_UPGRADE_REQUIRED", assertThrows(OttaiOtaCloudException::class.java) {
-                client.bindMaterials("001122334455", "V1.7")
+                client.bindMaterials("001122334455", "E1.4.0(V2.0.S2637.f)")
             }.businessCode)
             assertEquals(2, server.calls.size)
             assertTrue(server.calls.none { it.url.endsWith("/deviceBind/getBindDevice") })

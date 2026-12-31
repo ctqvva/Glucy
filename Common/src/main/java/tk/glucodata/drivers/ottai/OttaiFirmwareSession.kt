@@ -162,7 +162,8 @@ internal class OttaiFirmwareSession private constructor(
         } catch (error: Exception) {
             if (Thread.currentThread().isInterrupted ||
                 error is InterruptedException || (error is OttaiOtaCloudException &&
-                    (error.diagnostic == "cancelled" || error.businessCode.equals(OttaiCloudClient.BIZ_OTA_UPGRADE_REQUIRED, true)))) throw error
+                    (error.diagnostic == "cancelled" || (OttaiOtaProtocol.isCnV20Profile(version) &&
+                        error.businessCode.equals(OttaiCloudClient.BIZ_OTA_UPGRADE_REQUIRED, true))))) throw error
             val minor = OttaiOtaProtocol.factoryParameterLevel(version)
             val reusable = cached.authKeys != null && OttaiOtaProtocol.materialsVersionMatches(version, cached.deviceVersion) &&
                 minor >= 0 && (minor < 6 || runCatching { OttaiOtaProtocol.coefficientPacket(cached.coefficient) }.isSuccess) &&

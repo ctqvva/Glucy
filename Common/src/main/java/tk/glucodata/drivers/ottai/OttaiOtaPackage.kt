@@ -109,7 +109,7 @@ internal object OttaiOtaProtocol {
 
     // Only the composite V2.0.S build family has hardware evidence for this protocol (#1386).
     // Do not assume arbitrary later major/minor profiles use the same factory format.
-    private fun isCnV20Profile(version: String): Boolean {
+    fun isCnV20Profile(version: String): Boolean {
         val profile = application(version) ?: return false
         return profile.composite && profile.numbers == listOf(BigInteger.valueOf(2L), BigInteger.ZERO) &&
             profile.build.matches(Regex("\\.S[0-9]+\\.[A-Za-z0-9]+"))

@@ -419,6 +419,6 @@ checks remain mandatory. Failure always leaves the explicit discard path availab
 zero-extended CRC16/MODBUS over the bytes before the END tag; the existing v3/CRC32 format
 remains unchanged. The V2.0.S profile uses the same `09` coefficient and `0B` calibration
 packets as V1.8 after target readback and local authentication. Other unknown profiles do not
-inherit these factory writes. An explicit mandatory-OTA bind rejection cannot be converted into
+inherit these factory writes. A V2.0.S mandatory-OTA bind rejection cannot be converted into
 cached credentials or read-only binding recovery. A new sensor test of the Glucy implementation
 is still needed; the reported hardware sequence is not validation of this patch.
