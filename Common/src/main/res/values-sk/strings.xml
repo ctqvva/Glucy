@@ -2615,6 +2615,7 @@ Stlačením OK sa v tomto telefóne vytvorí pripojenie a zobrazí sa QR kód, k
     <string name="outbound_api_destinations">Ciele</string>
     <string name="outbound_api_add_destination">Pridať cieľ</string>
     <string name="outbound_api_no_destinations">Nie sú pridané žiadne ciele</string>
+    <string name="outbound_api_empty_hint">Odosielajte hodnoty glukózy botovi alebo na webhook či upozornenia cez SMS.</string>
     <string name="outbound_api_delete_destination_message">%1$s sa odstráni.</string>
     <string name="outbound_api_destination_name">Názov cieľa</string>
     <string name="outbound_api_preset_custom_json">Vlastný webhook</string>

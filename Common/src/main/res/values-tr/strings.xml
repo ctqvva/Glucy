@@ -2060,6 +2060,7 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="outbound_api_destinations">Hedefler</string>
     <string name="outbound_api_add_destination">Hedef ekle</string>
     <string name="outbound_api_no_destinations">Hedef eklenmedi</string>
+    <string name="outbound_api_empty_hint">Glikoz ölçümlerini bir bota veya webhook’a, uyarıları ise SMS ile gönderin.</string>
     <string name="outbound_api_delete_destination_message">%1$s kaldırılacak.</string>
     <string name="outbound_api_destination_name">Hedef adı</string>
     <string name="outbound_api_preset_custom_json">Özel webhook</string>

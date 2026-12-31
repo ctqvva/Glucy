@@ -199,8 +199,10 @@ class GluciferSettingsLayoutTests {
                 OutboundApiSettingsScreen(androidx.navigation.compose.rememberNavController())
             }
         }
-        val add = compose.onNodeWithText(label(R.string.outbound_api_add_destination))
+        val add = compose.onNodeWithContentDescription(label(R.string.outbound_api_add_destination))
         compose.onNodeWithText(label(R.string.outbound_api_preset_custom_json)).assertDoesNotExist()
+        compose.onNodeWithText(label(R.string.outbound_api_empty_hint)).assertIsDisplayed()
+        val expandedWidth = add.fetchSemanticsNode().boundsInRoot.width
         save("empty", compose.onRoot().captureToImage().asAndroidBitmap())
         add.assertIsDisplayed().performClick()
         val custom = compose.onNodeWithText(label(R.string.outbound_api_preset_custom_json)).fetchSemanticsNode()
@@ -213,12 +215,13 @@ class GluciferSettingsLayoutTests {
         compose.onNodeWithContentDescription(label(R.string.show_less)).performClick()
         compose.onAllNodesWithText(label(R.string.glucifer_title), useUnmergedTree = true).assertCountEquals(1)
         compose.onNodeWithContentDescription(label(R.string.outbound_api_add_destination)).assertIsDisplayed()
-        add.assertDoesNotExist()
+        compose.onNodeWithText(label(R.string.outbound_api_add_destination)).assertDoesNotExist()
+        assertTrue(add.fetchSemanticsNode().boundsInRoot.width < expandedWidth)
         save("destinations", compose.onRoot().captureToImage().asAndroidBitmap())
         compose.onNodeWithContentDescription(label(R.string.delete)).performScrollTo().performClick()
         compose.onNodeWithText(label(R.string.deletequestion)).assertIsDisplayed()
         compose.onNodeWithText(label(R.string.delete)).performClick()
-        add.assertIsDisplayed()
+        assertEquals(expandedWidth, add.assertIsDisplayed().fetchSemanticsNode().boundsInRoot.width)
     }
 
     @Test
@@ -234,6 +237,7 @@ class GluciferSettingsLayoutTests {
                 context = LocalContext.current
                 MaterialTheme { OutboundApiSettingsScreen(androidx.navigation.compose.rememberNavController()) }
             }
+            save("long-names", compose.onRoot().captureToImage().asAndroidBitmap())
             compose.onNodeWithContentDescription(label(R.string.outbound_api_add_destination)).performClick()
             compose.onNodeWithText(label(R.string.glucifer_title)).performScrollTo().performClick()
             compose.onNodeWithText(label(R.string.scan_qr_button)).assertIsDisplayed()

@@ -2039,6 +2039,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="outbound_api_destinations">Destinations</string>
     <string name="outbound_api_add_destination">Ajouter une destination</string>
     <string name="outbound_api_no_destinations">Aucune destination ajoutée</string>
+    <string name="outbound_api_empty_hint">Envoyez vos mesures de glucose à un bot ou à un webhook, ou vos alertes par SMS.</string>
     <string name="outbound_api_delete_destination_message">%1$s sera supprimé.</string>
     <string name="outbound_api_destination_name">Nom de la destination</string>
     <string name="outbound_api_preset_custom_json">Webhook personnalisé</string>

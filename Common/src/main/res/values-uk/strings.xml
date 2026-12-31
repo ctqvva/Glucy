@@ -2115,6 +2115,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="outbound_api_destinations">Призначення</string>
     <string name="outbound_api_add_destination">Додати призначення</string>
     <string name="outbound_api_no_destinations">Призначення не додано</string>
+    <string name="outbound_api_empty_hint">Надсилайте показники глюкози боту чи на вебхук, а сповіщення — через SMS.</string>
     <string name="outbound_api_delete_destination_message">%1$s буде видалено.</string>
     <string name="outbound_api_destination_name">Назва призначення</string>
     <string name="outbound_api_preset_custom_json">Власний webhook</string>

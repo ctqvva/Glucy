@@ -2623,6 +2623,7 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="outbound_api_destinations">Destinos</string>
      <string name="outbound_api_add_destination">Añadir destino</string>
      <string name="outbound_api_no_destinations">Sin destinos añadidos</string>
+    <string name="outbound_api_empty_hint">Envía lecturas de glucosa a un bot o webhook, o alertas por SMS.</string>
      <string name="outbound_api_delete_destination_message">%1$s se eliminará.</string>
      <string name="outbound_api_destination_name">Nombre del destino</string>
      <string name="outbound_api_preset_custom_json">Webhook personalizado</string>

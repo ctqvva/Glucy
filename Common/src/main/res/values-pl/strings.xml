@@ -2067,6 +2067,7 @@
     <string name="outbound_api_destinations">Miejsca docelowe</string>
     <string name="outbound_api_add_destination">Dodaj miejsce docelowe</string>
     <string name="outbound_api_no_destinations">Nie dodano miejsc docelowych</string>
+    <string name="outbound_api_empty_hint">Wysyłaj odczyty glukozy do bota lub webhooka albo alerty SMS-em.</string>
     <string name="outbound_api_delete_destination_message">%1$s zostanie usunięte.</string>
     <string name="outbound_api_destination_name">Nazwa miejsca docelowego</string>
     <string name="outbound_api_preset_custom_json">Własny webhook</string>

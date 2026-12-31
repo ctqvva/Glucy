@@ -30,6 +30,7 @@ fun ExpandableEditorCard(
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     expandedAlpha: Float = 1f,
+    titleMaxLines: Int = 1,
     enabled: Boolean = true,
     deleting: Boolean = false,
     deleteLabel: String = stringResource(R.string.delete),
@@ -46,24 +47,26 @@ fun ExpandableEditorCard(
             ) {
                 leadingContent()
                 Column(Modifier.weight(1f)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = titleMaxLines, overflow = TextOverflow.Ellipsis)
                     subtitle?.takeIf { it.isNotBlank() }?.let {
                         Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                headerControls()
-                IconButtonTooltip(deleteLabel) {
-                    IconButton(onClick = onDelete, enabled = enabled, shapes = IconButtonDefaults.shapes(),
-                        modifier = Modifier.semantics { contentDescription = deleteLabel }) {
-                        if (deleting) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                        else Icon(Symbols.DeleteFilled, null)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    headerControls()
+                    IconButtonTooltip(deleteLabel) {
+                        IconButton(onClick = onDelete, enabled = enabled, shapes = IconButtonDefaults.shapes(),
+                            modifier = Modifier.semantics { contentDescription = deleteLabel }) {
+                            if (deleting) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                            else Icon(Symbols.DeleteFilled, null)
+                        }
                     }
-                }
-                val expandLabel = stringResource(if (expanded) R.string.show_less else R.string.show_more)
-                IconButtonTooltip(expandLabel) {
-                    IconButton(onClick = onToggleExpanded, enabled = enabled, shapes = IconButtonDefaults.shapes()) {
-                        Icon(if (expanded) Symbols.ExpandLessFilled else Symbols.ExpandMoreFilled, expandLabel)
+                    val expandLabel = stringResource(if (expanded) R.string.show_less else R.string.show_more)
+                    IconButtonTooltip(expandLabel) {
+                        IconButton(onClick = onToggleExpanded, enabled = enabled, shapes = IconButtonDefaults.shapes()) {
+                            Icon(if (expanded) Symbols.ExpandLessFilled else Symbols.ExpandMoreFilled, expandLabel)
+                        }
                     }
                 }
             }

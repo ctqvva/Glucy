@@ -69,6 +69,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -150,7 +156,7 @@ fun OutboundApiSettingsScreen(navController: NavController) {
         save(config.copy(destinations = config.destinations + destination))
         expandedId = destination.id
         // The heading occupies item zero. Keep the newly appended editor reachable.
-        if (config.destinations.size > 1) listState.requestScrollToItem(config.destinations.size)
+        listState.requestScrollToItem(if (config.destinations.size == 1) 0 else config.destinations.size)
         showSecretForId = null
         showAddSheet = false
     }
@@ -230,7 +236,8 @@ fun OutboundApiSettingsScreen(navController: NavController) {
             ExtendedFloatingActionButton(
                 expanded = empty,
                 onClick = { showAddSheet = true },
-                icon = { Icon(Symbols.AddFilled, if (empty) null else label) },
+                modifier = Modifier.semantics { contentDescription = label },
+                icon = { Icon(Symbols.AddFilled, null) },
                 text = { Text(label) }
             )
         },
@@ -287,6 +294,22 @@ fun OutboundApiSettingsScreen(navController: NavController) {
                     onClick = { navController.navigate("settings/api-source") }
                 )
             }
+            if (config.destinations.isEmpty()) item("empty_destinations") {
+                Column(
+                    Modifier.fillMaxWidth().fillParentMaxHeight(0.75f).padding(vertical = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    DestinationIllustration()
+                    Text(stringResource(R.string.outbound_api_no_destinations),
+                        Modifier.padding(top = 20.dp), style = MaterialTheme.typography.titleLarge,
+                        textAlign = TextAlign.Center)
+                    Text(stringResource(R.string.outbound_api_empty_hint),
+                        Modifier.widthIn(max = 320.dp).padding(top = 8.dp, start = 12.dp, end = 12.dp),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center)
+                }
+            }
         }
     }
 }
@@ -309,16 +332,18 @@ private fun DestinationCard(
     } else {
         MaterialTheme.colorScheme.surfaceContainer
     }
-    val title = destination.resolvedName()
     val spec = presetSpec(destination.normalizedPreset())
+    val presetLabel = stringResource(spec.titleRes)
+    val title = destination.resolvedName().takeUnless { it == OutboundApiSettings.defaultName(spec.id) } ?: presetLabel
     ExpandableEditorCard(
         title = title,
         subtitle = when {
             destination.enabled && !destination.isReady() -> stringResource(R.string.calibration_model_row_incomplete)
-            else -> stringResource(spec.titleRes).takeUnless { it.equals(title, ignoreCase = true) }
+            else -> presetLabel.takeUnless { it.equals(title, ignoreCase = true) }
         },
         expanded = expanded, onToggleExpanded = onToggleExpanded, onDelete = onDelete,
-        leadingContent = { DestinationIcon(spec.icon, destination.enabled) },
+        titleMaxLines = 2,
+        leadingContent = { Icon(spec.icon, null, tint = MaterialTheme.colorScheme.primary) },
         containerColor = container,
         headerControls = { StyledSwitch(checked = destination.enabled, onCheckedChange = onEnabledChange) },
     ) {
@@ -378,21 +403,36 @@ private fun DestinationCard(
 }
 
 @Composable
-private fun DestinationIcon(icon: ImageVector, enabled: Boolean) {
-    val tint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-    Surface(
-        modifier = Modifier.size(42.dp),
-        shape = cardShape(CardPosition.SINGLE, radius = 12.dp),
-        color = tint.copy(alpha = if (enabled) 0.14f else 0.08f)
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(22.dp)
-            )
+private fun DestinationIllustration() {
+    val colors = MaterialTheme.colorScheme
+    Box(Modifier.size(184.dp, 140.dp)) {
+        Canvas(Modifier.fillMaxSize()) {
+            val scale = size.width / 184f
+            fun point(x: Int, y: Int) = Offset(x * scale, y * scale)
+            fun line(from: Offset, to: Offset, tint: Color, width: Int) =
+                drawLine(tint, from, to, width * scale, StrokeCap.Round)
+            fun rect(x: Int, y: Int, w: Int, h: Int, radius: Int, tint: Color) =
+                drawRoundRect(tint, point(x, y), Size(w * scale, h * scale), CornerRadius(radius * scale))
+            drawCircle(colors.surfaceContainerHigh, 65 * scale, point(84, 70))
+            for (end in listOf(point(128, 22), point(162, 70), point(128, 118))) {
+                line(point(68, 70), end, colors.outlineVariant, 3)
+            }
+            rect(6, 14, 66, 112, 14, colors.onSurfaceVariant)
+            rect(10, 18, 58, 104, 10, colors.primaryContainer)
+            line(point(32, 25), point(46, 25), colors.onPrimaryContainer, 3)
+            line(point(30, 115), point(48, 115), colors.onPrimaryContainer, 2)
+            val trace = listOf(point(17, 81), point(28, 73), point(38, 76), point(52, 57), point(60, 59))
+            trace.zipWithNext { a, b -> line(a, b, colors.onPrimaryContainer, 3) }
+            drawCircle(colors.onPrimaryContainer, 4 * scale, trace.last())
         }
+        @Composable fun endpoint(x: Int, y: Int, icon: ImageVector, background: Color, tint: Color) {
+            Surface(Modifier.absoluteOffset(x.dp, y.dp).size(44.dp), shape = MaterialTheme.shapes.large, color = background) {
+                Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = tint) }
+            }
+        }
+        endpoint(106, 0, Symbols.SendFilled, colors.secondaryContainer, colors.onSecondaryContainer)
+        endpoint(140, 48, Symbols.WebhookFilled, colors.primaryContainer, colors.onPrimaryContainer)
+        endpoint(106, 96, Symbols.SmsFilled, colors.tertiaryContainer, colors.onTertiaryContainer)
     }
 }
 
@@ -1129,7 +1169,9 @@ internal fun SettingsSubsectionTitle(text: String) {
 }
 
 @Composable
-private fun PresetPickerSheet(
+internal fun PresetPickerSheet(
+    title: String = stringResource(R.string.outbound_api_preset_sheet_title),
+    presets: List<ApiPresetSpec> = destinationPresets,
     selectedPreset: String? = null,
     onDismiss: () -> Unit,
     onPreset: (String) -> Unit
@@ -1148,28 +1190,28 @@ private fun PresetPickerSheet(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text = stringResource(R.string.outbound_api_preset_sheet_title),
+                text = title,
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(bottom = 4.dp)
             )
-            DestinationPresetList(selectedPreset, onPreset)
+            ApiPresetList(presets, selectedPreset, onPreset)
         }
     }
 }
 
 @Composable
-private fun DestinationPresetList(selectedPreset: String?, onPreset: (String) -> Unit) {
+private fun ApiPresetList(presets: List<ApiPresetSpec>, selectedPreset: String?, onPreset: (String) -> Unit) {
     val colors = ListItemDefaults.segmentedColors(
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         leadingContentColor = MaterialTheme.colorScheme.primary
     )
     Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-        destinationPresets.forEachIndexed { index, spec ->
+        presets.forEachIndexed { index, spec ->
             val current = selectedPreset == spec.id
             SegmentedListItem(
                 onClick = { onPreset(spec.id) },
                 modifier = Modifier.fillMaxWidth().semantics { if (selectedPreset != null) selected = current },
-                shapes = ListItemDefaults.segmentedShapes(index, destinationPresets.size),
+                shapes = ListItemDefaults.segmentedShapes(index, presets.size),
                 colors = colors,
                 verticalAlignment = Alignment.CenterVertically,
                 leadingContent = { Icon(spec.icon, null) },
@@ -1180,13 +1222,13 @@ private fun DestinationPresetList(selectedPreset: String?, onPreset: (String) ->
                     else -> null
                 }
             ) {
-                Text(stringResource(spec.titleRes), style = MaterialTheme.typography.titleMediumEmphasized)
+                Text(stringResource(spec.titleRes))
             }
         }
     }
 }
 
-private data class PresetSpec(
+internal data class ApiPresetSpec(
     val id: String,
     val titleRes: Int,
     val descriptionRes: Int,
@@ -1195,37 +1237,37 @@ private data class PresetSpec(
 
 private val destinationPresets by lazy {
     listOf(
-        PresetSpec(
+        ApiPresetSpec(
             id = OutboundApiSettings.PRESET_CUSTOM_JSON,
             titleRes = R.string.outbound_api_preset_custom_json,
             descriptionRes = R.string.outbound_api_preset_custom_json_desc,
             icon = Symbols.WebhookFilled
         ),
-        PresetSpec(
+        ApiPresetSpec(
             id = OutboundApiSettings.PRESET_TELEGRAM_BOT,
             titleRes = R.string.outbound_api_preset_telegram,
             descriptionRes = R.string.outbound_api_preset_telegram_desc,
             icon = Symbols.SendFilled
         ),
-        PresetSpec(
+        ApiPresetSpec(
             id = OutboundApiSettings.PRESET_GLUCO_WATCH_VK,
             titleRes = R.string.outbound_api_preset_gluco_watch_vk,
             descriptionRes = R.string.outbound_api_preset_gluco_watch_vk_desc,
             icon = Symbols.WatchFilled
         ),
-        PresetSpec(
+        ApiPresetSpec(
             id = OutboundApiSettings.PRESET_VK_MESSAGES,
             titleRes = R.string.outbound_api_preset_vk,
             descriptionRes = R.string.outbound_api_preset_vk_desc,
             icon = Symbols.MessageFilled
         ),
-        PresetSpec(
+        ApiPresetSpec(
             id = OutboundApiSettings.PRESET_SMS,
             titleRes = R.string.outbound_api_preset_sms,
             descriptionRes = R.string.outbound_api_preset_sms_desc,
             icon = Symbols.SmsFilled
         ),
-        PresetSpec(
+        ApiPresetSpec(
             id = OutboundApiSettings.PRESET_GLUCIFER,
             titleRes = R.string.glucifer_title,
             descriptionRes = R.string.glucifer_description,

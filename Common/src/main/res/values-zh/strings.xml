@@ -2048,6 +2048,7 @@
     <string name="outbound_api_destinations">目标</string>
     <string name="outbound_api_add_destination">添加目标</string>
     <string name="outbound_api_no_destinations">未添加目标</string>
+    <string name="outbound_api_empty_hint">将血糖读数发送至机器人或 Webhook，或通过短信发送警报。</string>
     <string name="outbound_api_delete_destination_message">%1$s 将被移除。</string>
     <string name="outbound_api_destination_name">目标名称</string>
     <string name="outbound_api_preset_custom_json">自定义 Webhook</string>

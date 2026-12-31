@@ -2508,6 +2508,7 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="outbound_api_destinations">Célok</string>
     <string name="outbound_api_add_destination">Cél hozzáadása</string>
     <string name="outbound_api_no_destinations">Nincs hozzáadott cél</string>
+    <string name="outbound_api_empty_hint">Küldjön glükózértékeket botnak vagy webhookra, illetve riasztásokat SMS-ben.</string>
     <string name="outbound_api_delete_destination_message">%1$s eltávolításra kerül.</string>
     <string name="outbound_api_destination_name">Cél neve</string>
     <string name="outbound_api_preset_custom_json">Egyéni webhook</string>

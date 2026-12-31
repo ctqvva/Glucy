@@ -2075,6 +2075,7 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="outbound_api_destinations">Bestemmingen</string>
     <string name="outbound_api_add_destination">Bestemming toevoegen</string>
     <string name="outbound_api_no_destinations">Geen bestemmingen toegevoegd</string>
+    <string name="outbound_api_empty_hint">Stuur glucosewaarden naar een bot of webhook, of meldingen via sms.</string>
     <string name="outbound_api_delete_destination_message">%1$s wordt verwijderd.</string>
     <string name="outbound_api_destination_name">Bestemmingsnaam</string>
     <string name="outbound_api_preset_custom_json">Aangepaste webhook</string>

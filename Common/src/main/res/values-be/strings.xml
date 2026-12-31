@@ -2110,6 +2110,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="outbound_api_destinations">Прызначэнні</string>
     <string name="outbound_api_add_destination">Дадаць прызначэнне</string>
     <string name="outbound_api_no_destinations">Прызначэнні не дададзены</string>
+    <string name="outbound_api_empty_hint">Адпраўляйце паказанні глюкозы боту ці на вэбхук, а абвесткі — праз SMS.</string>
     <string name="outbound_api_delete_destination_message">%1$s будзе выдалена.</string>
     <string name="outbound_api_destination_name">Назва прызначэння</string>
     <string name="outbound_api_preset_custom_json">Свой webhook</string>
