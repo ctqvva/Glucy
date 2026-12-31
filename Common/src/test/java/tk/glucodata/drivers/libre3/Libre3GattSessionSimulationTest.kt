@@ -8,6 +8,8 @@ import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothGattService
 import android.bluetooth.BluetoothProfile
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.SharedPreferences
 import android.os.Handler
 import android.security.keystore.KeyGenParameterSpec
 import java.io.InputStream
@@ -148,6 +150,7 @@ class Libre3GattSessionSimulationTest {
         HistoryRepositoryAccess::class.java.getDeclaredField("bridge").apply { isAccessible = true }.set(HistoryRepositoryAccess, oldBridge)
         HealthConnectAccess::class.java.getDeclaredField("bridge").apply { isAccessible = true }.set(HealthConnectAccess, oldHealth)
         Security.removeProvider("AndroidKeyStore")
+        FakeAndroidKeyStore.unavailable = false
         FakeAndroidKeyStore.keys.clear()
         Applic.app = null
     }
@@ -657,6 +660,102 @@ class Libre3GattSessionSimulationTest {
         }
     }
 
+    @Test fun settingsInstallOnlyTheFreshDefaultBundleOffline() {
+        assertEquals("sim/app", Libre3Persistence.loadIdentitiesForSettings(context).single().label)
+        val prefs = context.getSharedPreferences(Libre3Persistence.PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        val custom = Libre3IdentitySource.custom("https://example.test/keys", "a".repeat(64))!!
+        Libre3Persistence.setCustomIdentitySource(context, custom)
+        assertTrue(Libre3Persistence.loadIdentitiesForSettings(context).isEmpty())
+        Libre3Persistence.setCustomIdentitySource(context, null)
+
+        val installed = Libre3Persistence.loadIdentitiesForSettings(context)
+        if (tk.glucodata.BuildConfig.LIBRE3_BUNDLED &&
+            Libre3Persistence.buildIdentitySource == Libre3IdentityProvisioning.defaultSource
+        ) {
+            assertTrue(installed.isNotEmpty())
+            assertEquals("apk", Libre3Persistence.identityVersions(context).single().origin)
+            val initial = prefs.all
+            assertEquals(installed.map { it.label }, Libre3Persistence.loadIdentitiesForSettings(context).map { it.label })
+            assertEquals(initial, prefs.all)
+        } else {
+            assertTrue(installed.isEmpty())
+        }
+        Libre3Persistence.clearIdentities(context)
+        assertTrue(Libre3Persistence.loadIdentitiesForSettings(context).isEmpty())
+        assertTrue(Libre3Persistence.autoProvisionBlocked(context))
+    }
+
+    @Test fun keystoreOutageRetriesWithBackoffAndPreservesTheImportedSet() {
+        val gatt = connect()
+        manager.onConnectionStateChange(gatt, 19, BluetoothProfile.STATE_DISCONNECTED)
+        settle()
+        sim.reconnect(nextLife = life + 1, mgdl = 104)
+        FakeAndroidKeyStore.unavailable = true
+        repeat(5) {
+            connect()
+            assertTrue(sim.commands.isEmpty())
+            assertFalse(manager.isWaitingForCredentials())
+            assertTrue(reconnectScheduled())
+        }
+        assertTrue(reconnectDelay() > 3_000L)
+        FakeAndroidKeyStore.unavailable = false
+        connect()
+        assertEquals(listOf(0x11, 0x08), sim.commands)
+        assertEquals("sim/app", Libre3Persistence.loadIdentities(context).single().label)
+        assertEquals(104f, field("lastReadingMgdl").get(manager) as Float)
+        assertEquals(Libre3BleManager.Phase.STREAMING, manager.phase)
+        assertEquals(3_000L, reconnectDelay())
+    }
+
+    @Test fun failedCacheCommitIsAStorageFailureWithValidCredentials() {
+        val original = context.getSharedPreferences(Libre3Persistence.PREFS_NAME, Context.MODE_PRIVATE)
+        val failing = object : ContextWrapper(context) {
+            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences =
+                if (name != Libre3Persistence.PREFS_NAME) super.getSharedPreferences(name, mode) else object : SharedPreferences by original {
+                    override fun edit(): SharedPreferences.Editor = object : SharedPreferences.Editor by original.edit() {
+                        override fun putString(key: String, value: String?) = this
+                        override fun commit() = false
+                    }
+                }
+        }
+        val result = Libre3Persistence.saveCachedAuth(
+            failing, sensorId, ByteArray(16), "sim/app", Libre3Persistence.credentialRevision(context),
+        )
+        assertEquals(Libre3Persistence.AuthCacheResult.STORAGE_FAILURE, result)
+        assertFalse(Libre3Persistence.hasCachedAuth(context, sensorId))
+        assertTrue(Libre3Persistence.hasIdentities(context))
+    }
+
+    @Test fun cacheWriteExceptionKeepsLiveDataAndAllowsFullReconnect() {
+        sim.beforeChallengeReply = { FakeAndroidKeyStore.unavailable = true }
+        val gatt = connect()
+        assertEquals(Libre3BleManager.Phase.STREAMING, manager.phase)
+        assertEquals(98f, field("lastReadingMgdl").get(manager) as Float)
+        assertFalse(manager.isWaitingForCredentials())
+        assertFalse(Libre3Persistence.hasCachedAuth(context, sensorId))
+
+        sim.beforeChallengeReply = null
+        FakeAndroidKeyStore.unavailable = false
+        manager.onConnectionStateChange(gatt, 19, BluetoothProfile.STATE_DISCONNECTED)
+        settle()
+        assertTrue(reconnectScheduled())
+        sim.reconnect(nextLife = life + 1, mgdl = 104)
+        connect()
+        assertEquals(0x01, sim.commands.first())
+        assertTrue(Libre3Persistence.hasCachedAuth(context, sensorId))
+        assertEquals(104f, field("lastReadingMgdl").get(manager) as Float)
+    }
+
+    @Test fun removalDuringChallengeStillStopsTheLink() {
+        sim.beforeChallengeReply = { Libre3Persistence.clearIdentities(context) }
+        connect()
+        assertTrue(manager.isWaitingForCredentials())
+        assertFalse(reconnectScheduled())
+        assertFalse(Libre3Persistence.hasCachedAuth(context, sensorId))
+        assertEquals(Libre3BleManager.Phase.IDLE, manager.phase)
+    }
+
     @Test fun firstAuthorizationUsesOnlyAnEligiblePackagedIdentity() {
         val prefs = context.getSharedPreferences(Libre3Persistence.PREFS_NAME, Context.MODE_PRIVATE)
         val record = Libre3Persistence.loadSensor(context, sensorId)!!
@@ -1049,6 +1148,7 @@ class SimulatedLibre3Sensor(private val appStaticPub: ByteArray, private val pin
     private val session = Libre3DataPlaneSession(kEnc, ivEnc)
     var glucoseBeforeFinalAck = false
     private var liveMgdl = 98
+    var beforeChallengeReply: (() -> Unit)? = null
     var disconnectAtChallengeCommand: Int? = null
     var kAuth: ByteArray? = null
     var appCertificate: ByteArray? = null
@@ -1223,6 +1323,7 @@ class SimulatedLibre3Sensor(private val appStaticPub: ByteArray, private val pin
                 check(pt.copyOfRange(0, 16).contentEquals(r1)) { "R1 not echoed" }
                 check(pt.copyOfRange(32, 36).contentEquals(pin)) { "BLE PIN mismatch" }
                 val r2 = pt.copyOfRange(16, 32)
+                beforeChallengeReply?.invoke()
                 notify(response, byteArrayOf(0x08, 67))
                 notifyMessage(Libre3Gatt.SEC_CHALLENGE_DATA, Libre3AesCcm(key).encrypt(nonce6, r2 + r1 + kEnc + ivEnc, 4) + nonce6)
             }
@@ -1320,8 +1421,13 @@ object FakeAndroidKeyStore {
     val keys = ConcurrentHashMap<String, Key>()
     val reads = java.util.concurrent.atomic.AtomicInteger()
 
+    @Volatile var unavailable = false
+
     class Store : KeyStoreSpi() {
-        override fun engineGetKey(alias: String, password: CharArray?): Key? = keys[alias].also { reads.incrementAndGet() }
+        override fun engineGetKey(alias: String, password: CharArray?): Key? {
+            if (unavailable) throw java.security.ProviderException("simulated Keystore outage")
+            return keys[alias].also { reads.incrementAndGet() }
+        }
         override fun engineGetCertificateChain(alias: String?): Array<Certificate>? = null
         override fun engineGetCertificate(alias: String?): Certificate? = null
         override fun engineGetCreationDate(alias: String?): Date? = null
