@@ -21,15 +21,14 @@ import tk.glucodata.drivers.sibionics.adaptive2.SibionicsAdaptiveV2Context
  * Vendor-free Adaptive V3 pipeline for Sibionics sensors.
  *
  * Composes [SibionicsOpenFrontEnd] (first-principles temperature compensation,
- * electrode scaling, saturating additive zero-current baseline decay and
- * open quality flags) directly with Glucy's open probabilistic IMM EKF
- * ([SibionicsAdaptiveV2Context]). No vendor algorithm core is imported,
- * instantiated or consulted at any stage.
+ * electrode scaling, saturating additive zero-current baseline decay, smooth
+ * online zero-current depression recovery and open quality flags) directly
+ * with Glucy's open probabilistic IMM EKF ([SibionicsAdaptiveV2Context]). No
+ * vendor algorithm core is imported, instantiated or consulted at any stage.
  *
- * Because the open front end intentionally omits vendor-proprietary low-signal
- * heuristics, this wrapper also adds the front end's honest unmodelled
- * baseline/wet-in variance in quadrature to the EKF's posterior bounds so the
- * reported 90% credible interval stays calibrated instead of overconfident.
+ * Front-end uncertainty is added in quadrature to the EKF's posterior bounds
+ * and scales smoothly with the active depression offset so calm settled
+ * periods stay tight while wet-in / zero-current recovery widens honestly.
  */
 internal class SibionicsAdaptiveV3Context {
     private val frontEnd = SibionicsOpenFrontEnd()
@@ -112,17 +111,27 @@ internal class SibionicsAdaptiveV3Context {
         if (abs(estimator.latestReferenceShiftMmol()) > 1e-6f) {
             hasReferenceAnchor = true
         }
-        val frontEndSigma = frontEndUncertaintySigma(observation.qualityFlags)
+        val frontEndSigma = frontEndUncertaintySigma(
+            qualityFlags = observation.qualityFlags,
+            depressionOffsetMmol = frontEnd.latestDepressionOffsetMmol,
+        )
         lastFrontEndSigmaMmol = frontEndSigma
         val adjusted = inflateEstimate(rawEstimate, frontEndSigma)
         latestAdjustedEstimate = adjusted
         return adjusted
     }
 
-    private fun frontEndUncertaintySigma(qualityFlags: Int): Float {
+    private fun frontEndUncertaintySigma(
+        qualityFlags: Int,
+        depressionOffsetMmol: Float,
+    ): Float {
         var variance = (
             if (hasReferenceAnchor) ANCHORED_FRONT_END_SIGMA_MMOL else UNCALIBRATED_FRONT_END_SIGMA_MMOL
             ).let { it * it }
+        if (depressionOffsetMmol > 0f) {
+            val depressionSigma = depressionOffsetMmol * DEPRESSION_SIGMA_PER_MMOL
+            variance += depressionSigma * depressionSigma
+        }
         if (qualityFlags and SibionicsOpenFrontEnd.FLAG_WET_IN_COLLAPSE != 0) {
             variance += WET_IN_EXTRA_SIGMA_MMOL * WET_IN_EXTRA_SIGMA_MMOL
         }
@@ -197,17 +206,18 @@ internal class SibionicsAdaptiveV3Context {
 
     private companion object {
         private const val SNAPSHOT_MAGIC = 0x5349_4235
-        private const val SNAPSHOT_VERSION = 2
+        private const val SNAPSHOT_VERSION = 3
         private const val MAX_ESTIMATOR_SNAPSHOT_BYTES = 16 * 1024
         private const val WARNING_FLAG_MASK = 0x0F
         private const val Z_90 = 1.6448536f
         private const val SQRT_2 = 1.4142135623730951
         private const val MIN_SIGMA_MMOL = 0.05f
         private const val CONFIDENCE_SCALE_MMOL = 3.0f
-        private const val UNCALIBRATED_FRONT_END_SIGMA_MMOL = 0.62f
-        private const val ANCHORED_FRONT_END_SIGMA_MMOL = 0.45f
-        private const val WET_IN_EXTRA_SIGMA_MMOL = 0.85f
-        private const val WARNING_EXTRA_SIGMA_MMOL = 0.30f
+        private const val UNCALIBRATED_FRONT_END_SIGMA_MMOL = 0.49f
+        private const val ANCHORED_FRONT_END_SIGMA_MMOL = 0.28f
+        private const val DEPRESSION_SIGMA_PER_MMOL = 0.48f
+        private const val WET_IN_EXTRA_SIGMA_MMOL = 0.45f
+        private const val WARNING_EXTRA_SIGMA_MMOL = 0.25f
 
         /** Abramowitz & Stegun 7.1.26 erf approximation (max error < 1.5e-7). */
         private fun erfApprox(x: Double): Double {

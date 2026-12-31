@@ -122,12 +122,20 @@ class SibionicsAdaptiveV3Test {
     }
 
     @Test
-    fun dayZeroWetInCollapseRaisesSevereFlagAndWidensCredibleBandInsteadOfFabricating() {
+    fun dayZeroWetInCollapseRecoversSmoothlyWidensBandAndReleasesWithoutOvershoot() {
         val v3 = SibionicsAdaptiveV3Context().apply { configure(1.11f, usesV116AScale = false) }
-        var normalUpperHalf = 0f
-        var wetInUpperHalf = 0f
-        for (i in 1..240) {
-            val raw = if (i <= 120) 6.5f else 0.9f
+        var normalWidth = 0f
+        var wetInGlucose = 0f
+        var wetInWidth = 0f
+        var peakReboundGlucose = 0f
+        var settledGlucose = 0f
+        var settledWidth = 0f
+        for (i in 1..480) {
+            val raw = when {
+                i <= 120 -> 6.5f
+                i <= 360 -> 0.8f
+                else -> 6.5f
+            }
             val est = v3.process(
                 rawMmol = raw,
                 temperatureC = 34.5f,
@@ -135,22 +143,111 @@ class SibionicsAdaptiveV3Test {
                 index = i,
                 eventTimeMs = i * 60_000L,
             )!!
-            val upperHalf = est.upper90Mmol - est.glucoseMmol
-            if (i == 120) normalUpperHalf = upperHalf
-            if (i == 150) {
-                wetInUpperHalf = upperHalf
+            val width = est.upper90Mmol - est.lower90Mmol
+            if (i == 120) normalWidth = width
+            if (i == 300) {
+                wetInGlucose = est.glucoseMmol
+                wetInWidth = width
                 val flags = v3.latestObservation()!!.qualityFlags
                 assertTrue(
                     "expected FLAG_WET_IN_COLLAPSE in 0x${flags.toString(16)}",
                     flags and SibionicsOpenFrontEnd.FLAG_WET_IN_COLLAPSE != 0,
                 )
             }
+            if (i in 361..420 && est.glucoseMmol > peakReboundGlucose) {
+                peakReboundGlucose = est.glucoseMmol
+            }
+            if (i == 480) {
+                settledGlucose = est.glucoseMmol
+                settledWidth = width
+            }
         }
-        // Lower bound clips at the physiological floor during a collapse, so
-        // the widened uncertainty shows cleanly on the upper half-width.
         assertTrue(
-            "wetInUpperHalf=$wetInUpperHalf should greatly exceed normalUpperHalf=$normalUpperHalf",
-            wetInUpperHalf > normalUpperHalf * 1.5f,
+            "wet-in recovery should lift flatlined 0.8 raw into 3.0..4.3 mmol/L, got $wetInGlucose",
+            wetInGlucose in 3.0f..4.3f,
+        )
+        assertTrue(
+            "wetInWidth=$wetInWidth should be much wider than normalWidth=$normalWidth",
+            wetInWidth > normalWidth * 1.8f,
+        )
+        assertTrue(
+            "rebound peak ($peakReboundGlucose) must release smoothly without severe overshoot (< 7.2 mmol/L)",
+            peakReboundGlucose < 7.2f,
+        )
+        assertTrue(
+            "post-recovery glucose ($settledGlucose) should return to normal ~4.0..5.2 mmol/L",
+            settledGlucose in 4.0f..5.2f,
+        )
+        assertTrue(
+            "settledWidth=$settledWidth should tighten back down after rebound vs wetInWidth=$wetInWidth",
+            settledWidth < wetInWidth * 0.6f,
+        )
+    }
+
+    @Test
+    fun realHypoglycaemiaIsNeverMaskedByDepressionRecovery() {
+        fun verifyHypo(day: Double, targetMmol: Float, holdMinutes: Int, maxAllowedError: Float) {
+            val frontEnd = SibionicsOpenFrontEnd(factorySensitivity = 1.11f, usesV116AScale = false)
+            val v3 = SibionicsAdaptiveV3Context().apply { configure(1.11f, usesV116AScale = false) }
+            val startIdx = (day * 1440.0).toInt()
+            val ageOffset = 2.45 - (2.45 - (-0.25)) * kotlin.math.exp(-day / 5.5)
+            var maxDepression = 0f
+            var maxHoldEstimate = 0f
+            for (k in 0 until 120 + holdMinutes) {
+                val idx = startIdx + k
+                val trueGlucose = when {
+                    k < 60 -> 5.5
+                    k < 75 -> 5.5 - (5.5 - targetMmol) * ((k - 60) / 15.0)
+                    k < 75 + holdMinutes -> targetMmol.toDouble()
+                    else -> 5.5
+                }
+                val raw = ((trueGlucose - ageOffset) * 1.40).coerceAtLeast(0.3).toFloat()
+                frontEnd.process(raw, 34.5f, idx)
+                val est = v3.process(raw, 34.5f, 2_900f, idx, idx * 60_000L)!!
+                if (k in (80 until 75 + holdMinutes)) {
+                    if (frontEnd.latestDepressionOffsetMmol > maxDepression) {
+                        maxDepression = frontEnd.latestDepressionOffsetMmol
+                    }
+                    if (est.glucoseMmol > maxHoldEstimate) {
+                        maxHoldEstimate = est.glucoseMmol
+                    }
+                }
+            }
+            assertTrue(
+                "day=$day hypo=$targetMmol should not engage depression lift (maxDepression=$maxDepression)",
+                maxDepression < 0.05f,
+            )
+            assertTrue(
+                "day=$day hypo=$targetMmol estimate ($maxHoldEstimate) drifted too high (limit ${targetMmol + maxAllowedError})",
+                maxHoldEstimate <= targetMmol + maxAllowedError,
+            )
+        }
+
+        // Day 0.25 genuine hypo >= 2.8 mmol/L and settled Day 4 hypos down to 2.2 mmol/L stay unmasked.
+        verifyHypo(day = 0.25, targetMmol = 3.0f, holdMinutes = 45, maxAllowedError = 0.30f)
+        verifyHypo(day = 4.0, targetMmol = 3.3f, holdMinutes = 60, maxAllowedError = 0.25f)
+        verifyHypo(day = 4.0, targetMmol = 2.8f, holdMinutes = 45, maxAllowedError = 0.25f)
+        verifyHypo(day = 4.0, targetMmol = 2.3f, holdMinutes = 30, maxAllowedError = 0.25f)
+    }
+
+    @Test
+    fun calmSettledSensorMaintainsTightCredibleRibbon() {
+        val v3 = SibionicsAdaptiveV3Context().apply { configure(1.11f, usesV116AScale = false) }
+        var lastWidth = Float.NaN
+        for (k in 0 until 180) {
+            val idx = 20_000 + k
+            val est = v3.process(
+                rawMmol = 3.4f,
+                temperatureC = 34.5f,
+                impedance = 2_900f,
+                index = idx,
+                eventTimeMs = idx * 60_000L,
+            )!!
+            lastWidth = est.upper90Mmol - est.lower90Mmol
+        }
+        assertTrue(
+            "calm Day-14 sensor 90% credible band should stay tight (< 1.90 mmol/L), got $lastWidth",
+            lastWidth in 0.8f..1.90f,
         )
     }
 
@@ -159,8 +256,10 @@ class SibionicsAdaptiveV3Test {
         val original = context(SibionicsAlgorithmSelection.ADAPTIVE_V3)
         repeat(240) { offset ->
             val idx = offset + 1
+            // Include a Day-0 wet-in dip so non-zero depressionOffsetMmol is captured in the snapshot.
+            val raw = if (idx < 150) 5.5f + (idx % 7) * 0.1f else 0.9f
             original.process(
-                rawMmol = 5.5f + (idx % 7) * 0.1f,
+                rawMmol = raw,
                 temperatureC = 34.3f,
                 index = idx,
                 mode = SibionicsAlgorithmMode.REPLAY,
@@ -172,8 +271,8 @@ class SibionicsAdaptiveV3Test {
         assertTrue(restored.restore(original.snapshot()))
         assertEquals(original.customContinuationIndex(), restored.customContinuationIndex())
 
-        for (idx in 241..255) {
-            val raw = 6.2f + (idx - 241) * 0.08f
+        for (idx in 241..265) {
+            val raw = if (idx < 250) 0.9f else 5.2f + (idx - 250) * 0.1f
             val expected = original.process(raw, 34.4f, idx, SibionicsAlgorithmMode.REPLAY, 2_900f, idx * 60_000L)
             val actual = restored.process(raw, 34.4f, idx, SibionicsAlgorithmMode.REPLAY, 2_900f, idx * 60_000L)
             assertEquals("idx=$idx", expected, actual, 0f)

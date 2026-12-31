@@ -5,6 +5,8 @@ import java.io.DataOutputStream
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
 import tk.glucodata.drivers.sibionics.SibionicsSensorObservation
 import tk.glucodata.drivers.sibionics.SibionicsSensitivity
 
@@ -26,13 +28,23 @@ import tk.glucodata.drivers.sibionics.SibionicsSensitivity
  *      short-code sensitivity token; any per-sensor residual is left to user
  *      reference anchors in the downstream Bayesian filter.
  * 3. Saturating additive zero-current baseline decay over wear life:
- *    `b(day) = bInf - (bInf - b0) * exp(-day / tauDays)`, capturing the
+ *    `b_age(day) = bInf - (bInf - b0) * exp(-day / tauDays)`, capturing the
  *    electrode background-current settling observed across full 11–14 day
  *    wears without amplifying late-wear meal excursions.
- * 4. Honest telemetry quality flags for warm-up, Day-0 wet-in collapse,
- *    low current, extreme temperature and single-minute raw spikes. Low-signal
- *    events widen posterior uncertainty in the downstream IMM EKF instead of
- *    synthesising a heuristic floor.
+ * 4. Smooth online zero-current depression state `b_dep(t)` for severe
+ *    Day-0 wet-in / zero-current collapse:
+ *    - Only engages when the uncompensated baseline estimate `u_base` drops
+ *      below an age-dependent collapse gate (`2.65 mmol/L` on Day 0 decaying
+ *      to `1.95 mmol/L` on settled days), so clinical hypoglycaemia
+ *      (`2.2–3.9 mmol/L` on settled days, `>= 2.7 mmol/L` on Day 0) receives
+ *      zero lift and is never masked.
+ *    - Ramps smoothly using a cubic Hermite severity weight, holds steady
+ *      while the electrode stays pinned near zero current (avoiding wall-clock
+ *      drift during multi-hour wet-in), and releases cleanly on rebound
+ *      without vendor cliff-drops or recovery overshoots.
+ * 5. Honest telemetry quality flags for warm-up, active wet-in / depression
+ *    recovery, low current, extreme temperature and single-minute raw spikes,
+ *    scaling downstream credible-band width proportionally to `b_dep`.
  */
 internal class SibionicsOpenFrontEnd(
     factorySensitivity: Float = DEFAULT_FACTORY_SENSITIVITY,
@@ -42,9 +54,13 @@ internal class SibionicsOpenFrontEnd(
     private var usesV116AScale: Boolean = usesV116AScale
     private var lastRawMmol: Float = Float.NaN
     private var lastIndex: Int = -1
+    private var depressionOffsetMmol: Double = 0.0
 
     var latestObservation: SibionicsSensorObservation? = null
         private set
+
+    val latestDepressionOffsetMmol: Float
+        get() = depressionOffsetMmol.toFloat()
 
     fun configure(factorySensitivity: Float, usesV116AScale: Boolean) {
         val normalized = normalizeSensitivity(factorySensitivity)
@@ -62,6 +78,7 @@ internal class SibionicsOpenFrontEnd(
     fun reset() {
         lastRawMmol = Float.NaN
         lastIndex = -1
+        depressionOffsetMmol = 0.0
         latestObservation = null
     }
 
@@ -73,6 +90,12 @@ internal class SibionicsOpenFrontEnd(
         if (!rawMmol.isFinite() || rawMmol <= 0f || index < 1) {
             latestObservation = null
             return null
+        }
+
+        val dtMinutes = when {
+            lastIndex < 1 -> 1.0
+            index > lastIndex -> (index - lastIndex).coerceAtMost(MAX_DT_MINUTES).toDouble()
+            else -> 0.0
         }
 
         val day = index.toDouble() / MINUTES_PER_DAY
@@ -87,14 +110,24 @@ internal class SibionicsOpenFrontEnd(
         val effectiveScale = if (usesV116AScale) factorySensitivity else GS1_NOMINAL_SCALE
         val chemicalMmol = (rawMmol * tempCorrection) / effectiveScale
         val b0 = if (usesV116AScale) V116A_INITIAL_BASELINE_MMOL else GS1_INITIAL_BASELINE_MMOL
-        val baselineOffset = (
+        val ageBaselineOffset = (
             ASYMPTOTIC_BASELINE_MMOL -
                 (ASYMPTOTIC_BASELINE_MMOL - b0) * exp(-day / BASELINE_TAU_DAYS)
-            ).toFloat()
+            )
+        val uncompensatedBase = chemicalMmol.toDouble() + ageBaselineOffset
 
-        // Clamp strictly positive so severe early wet-in stays representable as
-        // a wide-uncertainty observation rather than triggering a silent drop.
-        val calibratedMmol = max(MIN_OBSERVATION_MMOL, chemicalMmol + baselineOffset)
+        if (dtMinutes > 0.0) {
+            updateDepressionOffset(
+                uncompensatedBase = uncompensatedBase,
+                day = day,
+                dtMinutes = dtMinutes,
+            )
+        }
+
+        val totalCompensation = (ageBaselineOffset + depressionOffsetMmol).toFloat()
+        val calibratedMmol = (uncompensatedBase + depressionOffsetMmol)
+            .toFloat()
+            .coerceIn(MIN_OBSERVATION_MMOL, MAX_OBSERVATION_MMOL)
 
         val qualityFlags = evaluateQualityFlags(
             rawMmol = rawMmol,
@@ -102,6 +135,7 @@ internal class SibionicsOpenFrontEnd(
             temperatureC = temperatureC,
             index = index,
             day = day,
+            depressionOffset = depressionOffsetMmol,
         )
 
         lastRawMmol = rawMmol
@@ -110,7 +144,7 @@ internal class SibionicsOpenFrontEnd(
         val observation = SibionicsSensorObservation(
             calibratedMmol = calibratedMmol,
             chemicalMmol = chemicalMmol,
-            sensorStateCompensationMmol = baselineOffset,
+            sensorStateCompensationMmol = totalCompensation,
             qualityFlags = qualityFlags,
             factorySensitivity = factorySensitivity,
             activeSensitivity = effectiveScale,
@@ -121,12 +155,61 @@ internal class SibionicsOpenFrontEnd(
         return observation
     }
 
+    private fun updateDepressionOffset(
+        uncompensatedBase: Double,
+        day: Double,
+        dtMinutes: Double,
+    ) {
+        val wetInWeight = exp(-day / WET_IN_GATE_TAU_DAYS)
+        val engageThreshold = SETTLED_ENGAGE_THRESHOLD_MMOL +
+            (WET_IN_ENGAGE_THRESHOLD_MMOL - SETTLED_ENGAGE_THRESHOLD_MMOL) * wetInWeight
+
+        // Keep the wet-in basal floor active while a deep depression persists so
+        // multi-hour Day-0 flatlines do not sink prematurely with wall-clock time.
+        val activeWeight = max(wetInWeight, min(1.0, depressionOffsetMmol / DEPRESSION_HOLD_SCALE_MMOL))
+        val activeFloor = SETTLED_RECOVERY_FLOOR_MMOL +
+            (WET_IN_RECOVERY_FLOOR_MMOL - SETTLED_RECOVERY_FLOOR_MMOL) * activeWeight
+
+        if (uncompensatedBase < engageThreshold) {
+            val depth = min(1.0, (engageThreshold - uncompensatedBase) / COLLAPSE_DEPTH_SPAN_MMOL)
+            val smoothSeverity = depth * depth * (3.0 - 2.0 * depth)
+            val fullDeficit = max(0.0, activeFloor - uncompensatedBase)
+            val target = min(MAX_DEPRESSION_OFFSET_MMOL, fullDeficit * smoothSeverity)
+
+            val tau = if (target > depressionOffsetMmol) {
+                DEPRESSION_TAU_UP_BASE_MIN / (DEPRESSION_TAU_UP_MIN_GAIN + DEPRESSION_TAU_UP_SPAN_GAIN * smoothSeverity)
+            } else {
+                DEPRESSION_TAU_HOLD_MIN
+            }
+            val alpha = 1.0 - exp(-dtMinutes / tau)
+            depressionOffsetMmol += alpha * (target - depressionOffsetMmol)
+        } else if (depressionOffsetMmol > 0.0) {
+            val excess = uncompensatedBase - engageThreshold
+            val reboundFraction = min(1.0, excess / REBOUND_EXCESS_SPAN_MMOL)
+            var tauRelease = DEPRESSION_TAU_RELEASE_SLOW_MIN *
+                (DEPRESSION_TAU_RELEASE_FAST_MIN / DEPRESSION_TAU_RELEASE_SLOW_MIN).pow(reboundFraction)
+            if (excess > REBOUND_EXCESS_SPAN_MMOL) {
+                tauRelease /= min(
+                    MAX_REBOUND_ACCEL,
+                    1.0 + (excess - REBOUND_EXCESS_SPAN_MMOL) / REBOUND_ACCEL_SCALE_MMOL,
+                )
+            }
+            val alpha = 1.0 - exp(-dtMinutes / tauRelease)
+            depressionOffsetMmol *= (1.0 - alpha)
+            if (depressionOffsetMmol < DEPRESSION_ZERO_EPSILON) {
+                depressionOffsetMmol = 0.0
+            }
+        }
+        depressionOffsetMmol = depressionOffsetMmol.coerceIn(0.0, MAX_DEPRESSION_OFFSET_MMOL)
+    }
+
     private fun evaluateQualityFlags(
         rawMmol: Float,
         chemicalMmol: Float,
         temperatureC: Float,
         index: Int,
         day: Double,
+        depressionOffset: Double,
     ): Int {
         var flags = 0
         if (index < WARMUP_MINUTES) flags = flags or FLAG_WARMUP
@@ -140,7 +223,10 @@ internal class SibionicsOpenFrontEnd(
                 flags = flags or FLAG_RAW_SPIKE
             }
         }
-        if (day < WET_IN_WINDOW_DAYS && chemicalMmol < WET_IN_CHEMICAL_THRESHOLD_MMOL) {
+        if (
+            (day < WET_IN_WINDOW_DAYS && chemicalMmol < WET_IN_CHEMICAL_THRESHOLD_MMOL) ||
+            depressionOffset >= ACTIVE_DEPRESSION_FLAG_MMOL
+        ) {
             flags = flags or FLAG_WET_IN_COLLAPSE
         }
         return flags
@@ -152,6 +238,7 @@ internal class SibionicsOpenFrontEnd(
         output.writeBoolean(usesV116AScale)
         output.writeFloat(lastRawMmol)
         output.writeInt(lastIndex)
+        output.writeDouble(depressionOffsetMmol)
     }
 
     fun readFrom(input: DataInputStream): Boolean {
@@ -160,15 +247,18 @@ internal class SibionicsOpenFrontEnd(
         val savedV116 = input.readBoolean()
         val savedLastRaw = input.readFloat()
         val savedLastIndex = input.readInt()
+        val savedDepression = input.readDouble()
         if (!savedSensitivity.isFinite() || savedSensitivity !in SibionicsSensitivity.MIN_SENSITIVITY..SibionicsSensitivity.MAX_SENSITIVITY) {
             return false
         }
         if (savedLastIndex < -1) return false
         if (!savedLastRaw.isNaN() && (!savedLastRaw.isFinite() || savedLastRaw < 0f)) return false
+        if (!savedDepression.isFinite() || savedDepression !in 0.0..MAX_DEPRESSION_OFFSET_MMOL) return false
         factorySensitivity = savedSensitivity
         usesV116AScale = savedV116
         lastRawMmol = savedLastRaw
         lastIndex = savedLastIndex
+        depressionOffsetMmol = savedDepression
         latestObservation = null
         return true
     }
@@ -188,8 +278,9 @@ internal class SibionicsOpenFrontEnd(
         internal const val GS1_NOMINAL_SCALE = 1.40f
         internal const val DEFAULT_FACTORY_SENSITIVITY = 1.27f
 
-        private const val SNAPSHOT_VERSION = 1
+        private const val SNAPSHOT_VERSION = 2
         private const val MINUTES_PER_DAY = 1440.0
+        private const val MAX_DT_MINUTES = 60
         private const val REFERENCE_TEMP_C = 34.5
         private const val TEMP_COEFF_PER_C = 0.03
         private const val MIN_TEMP_CORRECTION = 0.80
@@ -200,7 +291,29 @@ internal class SibionicsOpenFrontEnd(
         private const val V116A_INITIAL_BASELINE_MMOL = 0.55
         private const val BASELINE_TAU_DAYS = 5.5
 
+        // Smooth zero-current depression state parameters.
+        private const val WET_IN_GATE_TAU_DAYS = 0.85
+        private const val SETTLED_ENGAGE_THRESHOLD_MMOL = 1.95
+        private const val WET_IN_ENGAGE_THRESHOLD_MMOL = 2.65
+        private const val SETTLED_RECOVERY_FLOOR_MMOL = 2.60
+        private const val WET_IN_RECOVERY_FLOOR_MMOL = 4.05
+        private const val DEPRESSION_HOLD_SCALE_MMOL = 2.20
+        private const val COLLAPSE_DEPTH_SPAN_MMOL = 1.20
+        private const val MAX_DEPRESSION_OFFSET_MMOL = 3.40
+        private const val DEPRESSION_TAU_UP_BASE_MIN = 55.0
+        private const val DEPRESSION_TAU_UP_MIN_GAIN = 0.60
+        private const val DEPRESSION_TAU_UP_SPAN_GAIN = 2.40
+        private const val DEPRESSION_TAU_HOLD_MIN = 480.0
+        private const val DEPRESSION_TAU_RELEASE_SLOW_MIN = 240.0
+        private const val DEPRESSION_TAU_RELEASE_FAST_MIN = 14.0
+        private const val REBOUND_EXCESS_SPAN_MMOL = 1.60
+        private const val MAX_REBOUND_ACCEL = 2.50
+        private const val REBOUND_ACCEL_SCALE_MMOL = 1.50
+        private const val DEPRESSION_ZERO_EPSILON = 1e-4
+        private const val ACTIVE_DEPRESSION_FLAG_MMOL = 0.40
+
         private const val MIN_OBSERVATION_MMOL = 0.5f
+        private const val MAX_OBSERVATION_MMOL = 35.0f
         private const val WARMUP_MINUTES = 60
         private const val WET_IN_WINDOW_DAYS = 1.0
         private const val WET_IN_CHEMICAL_THRESHOLD_MMOL = 1.8f

@@ -41,14 +41,21 @@ Given `(rawMmol, temperatureC, index, factorySensitivity, usesV116AScale)`:
    b(day) = 2.45 - (2.45 - b0) * exp(-day / 5.5)
    ```
    with `b0 = -0.25 mmol/L` for `v1.1.5G`-family sensors and `b0 = +0.55 mmol/L` for `v1.1.6A`-family sensors.
-4. **Honest quality flags (no synthetic low floor):**
-   - Instead of synthesizing `+3 to +4 mmol/L` during Day-0 wet-in or low-current dips, `SibionicsOpenFrontEnd` raises open quality flags:
+4. **Smooth online zero-current depression state (`b_dep(t)`):**
+   - Handles severe Day-0 membrane wet-in / zero-current collapse without reproducing vendor stair-steps, stuck multi-hour overshoots, or hardcoded 24-hour cliff-drops, while keeping genuine clinical hypoglycaemia unmasked:
+     - **Age-dependent collapse gate:** `engageThreshold(day) = 1.95 + 0.70 * exp(-day / 0.85)`. Any uncompensated reading above `2.65 mmol/L` on Day 0 or `1.95 mmol/L` on settled days receives **zero** depression lift, so Level-1 (`< 3.9`) and Level-2 (`< 3.0`) hypoglycaemia on settled sensors (and `>= 2.7 mmol/L` on Day 0) are never masked.
+     - **Cubic Hermite ramp & multi-hour hold:** Below the gate, severity ramps smoothly (`depth^2 * (3 - 2 * depth)` over `1.2 mmol/L`) toward an active basal floor (`~4.05` during wet-in / active deep depression, `~2.60` settled, capped at `+3.40 mmol/L`). While the electrode remains pinned near zero current, `b_dep` holds steady (`tau_hold = 480 min`) instead of sinking prematurely with wall-clock time.
+     - **Rebound-accelerated release:** Once `u_base` rises back above the gate, `b_dep` releases gently near the threshold (`240 min`, avoiding chatter) and briskly on clear recovery (`14 min` accelerated up to `2.5×` for strong rebounds), eliminating both recovery spikes and vendor 24-hour cliff-drops.
+   - `b_dep` is persisted in `SibionicsOpenFrontEnd` snapshots (snapshot v2 / V3 wrapper v3) for deterministic restart continuation.
+5. **Honest quality flags and depression-scaled uncertainty:**
+   - `SibionicsOpenFrontEnd` raises open quality flags:
      - `FLAG_WARMUP` (`0x01`): `index < 60`
      - `FLAG_LOW_SIGNAL` (`0x02`): `chemicalMmol < 1.0`
      - `FLAG_TEMP_OUT_OF_RANGE` (`0x04`): `temperatureC` outside `10–42 °C`
      - `FLAG_RAW_SPIKE` (`0x08`): single-minute raw jump `> max(2.5, 0.35 * prevRaw)`
-     - `FLAG_WET_IN_COLLAPSE` (`0x10`, severe): `day < 1.0` and `chemicalMmol < 1.8`
-   - Severe flags pause online baseline-noise adaptation and shift prior mass into the IMM EKF's `ARTIFACT` mode so the 90% credible interval widens honestly.
+     - `FLAG_WET_IN_COLLAPSE` (`0x10`, severe): (`day < 1.0` and `chemicalMmol < 1.8`) or `b_dep >= 0.40 mmol/L`
+   - Severe flags pause online baseline-noise adaptation and shift prior mass into the IMM EKF's `ARTIFACT` mode.
+   - `SibionicsAdaptiveV3Context` adds front-end uncertainty in quadrature: a tighter calm base (`0.49 mmol/L` uncalibrated, `0.28 mmol/L` once anchored by user calibration) plus `0.48 * b_dep` (and `0.45 mmol/L` while `FLAG_WET_IN_COLLAPSE` is active), so calm settled periods stay compact while active wet-in recovery visibly widens the 90% credible band.
 
 ## Offline evaluation
 
@@ -56,13 +63,13 @@ Reference is vendor stock output (not capillary blood glucose; see [Limitations]
 
 | Dataset | Bare Raw MARD | Adaptive V3 (0 BG) | 90% Interval Coverage | Notes |
 | --- | ---: | ---: | ---: | --- |
-| 11-day GS1 (`sibionics_exact_v115g_replay.csv`, `n = 3,146` post-warmup 5-min points, Kotlin `SibionicsAdaptiveV3Test`) | 27.04% | **12.27%** (MAE 0.54, bias +0.32) | **89.4%** | Constant-slope + additive-drift prior through IMM EKF, zero vendor code |
-| 3.2-day `v1.1.6A` (`sibionics_v116a_real_events.csv`, `n = 4,526`, `S0 = 1.197`, Kotlin `SibionicsAdaptiveV3Test`) | 16.95% | **12.12%** (MAE 0.54) | **84.9%** | Uses QR factory sensitivity directly, zero vendor code |
-| 14.2-day fresh GS1 (`SIBI:U99T345GHS4`, Days 1–14, offline Python prototype) | 24.87% | **8.37%** (MAE 0.42, bias −0.07) | **89.7%** | Full 14.2d incl. 16h Day-0 wet-in: 11.37% MARD |
+| 11-day GS1 (`sibionics_exact_v115g_replay.csv`, `n = 3,146` post-warmup 5-min points, Kotlin `SibionicsAdaptiveV3Test`) | 27.04% | **12.27%** (MAE 0.54, bias +0.32) | **81.4%** | Constant-slope + additive-drift prior through IMM EKF, zero vendor code (`b_dep` inactive on healthy wear) |
+| 3.2-day `v1.1.6A` (`sibionics_v116a_real_events.csv`, `n = 4,526`, `S0 = 1.197`, Kotlin `SibionicsAdaptiveV3Test`) | 16.95% | **12.12%** (MAE 0.54) | **80.2%** | Uses QR factory sensitivity directly, zero vendor code |
+| 14.2-day fresh GS1 (`SIBI:U99T345GHS4`, full wear incl. 16h Day-0 wet-in, offline front-end replay) | 28.44% | **8.66%** (MAE 0.43, bias −0.10) | — | Days 1–14: 8.01% MARD; Day-0 wet-in recovers smoothly to ~3.6–4.3 mmol/L with wide band and releases cleanly on rebound |
 
 ## Limitations and open validation
 
 - **No capillary BG (fingerstick) clinical ground truth:** Offline benchmarks compare against Sibionics's stock algorithm output. Hardware validation across multiple users, sensor lots, and capillary/parallel-CGM references is required before considering V3 as a default or clinically equivalent replacement.
 - **GS1 QR sensitivity vs nominal `1.40`:** Because vendor `v1.1.5G` ignores QR sensitivity internally, stock-referenced evaluation cannot tell whether GS1's true electrode slope against blood glucose follows QR `S0` or nominal `1.40`. Parallel capillary / reference-CGM wears across distinct GS1 QR lots are needed to settle this.
-- **Day-0 wet-in & compression lows:** V3 intentionally refuses to fabricate `+3 to +4 mmol/L` offsets during severe low-current collapses; it reports the low observation with widened uncertainty and elevated artifact probability.
+- **Day-0 wet-in & compression lows:** While `b_dep` recovers multi-hour Day-0 zero-current collapses smoothly and guards genuine clinical hypoglycaemia (`>= 2.7 mmol/L` on Day 0, `>= 2.0 mmol/L` settled), an extreme real hypoglycaemia below `1.95 mmol/L` on a fresh Day-0 sensor could overlap with wet-in collapse; the widened 90% credible band signals low certainty whenever `b_dep` is active, and a fingerstick should always be used to confirm unexpected low readings on Day 0.
 - **Sibionics 2 14-char AI(21) probe codes:** V3 itself contains zero vendor code, while Sibionics 2 QR sensitivity decoding (`SibionicsProbeSensitivity.kt`) remains a separate pairing-time barcode parser (or printed P-format serial via `SibionicsSensitivity.tryDecode`).
