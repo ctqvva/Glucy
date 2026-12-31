@@ -47,6 +47,7 @@
 
 extern Backup *backup;
 extern void        processglucosevalue(int sendindex,int newstart=-1);
+extern void javaMirrorRosterPublished();
 extern void javaMirrorSyncSensor(const char *serial, bool forceFull, int cloneTransport,
                                  const char *cloneConnectionIdentity);
 extern void javaMirrorSyncRecentSensor(const char *serial, int64_t anchorTimeMs,
@@ -1523,6 +1524,7 @@ static bool mergeWearCloneRoster(const fileonce_t *gegs, const uint8_t *payload,
         localSlots.push_back(index);
     }
     sensors->setindices();
+    javaMirrorRosterPublished();
     // The full sender pass writes stream files and their completion before its
     // roster. For newly discovered slots, process that already-received fresh
     // terminal now (reactivateFromData refuses user-removed records). Existing
@@ -1640,6 +1642,7 @@ static bool savefileonce(const struct fileonce_t *gegs, int cloneTransport,
     // only one 32-byte sensor record and leave the receiver's own current field
     // untouched.
     if (namesv == "sensors/sensors.dat") {
+        javaMirrorRosterPublished();
         flushPendingMirrorSensorSyncs(cloneTransport, cloneConnectionIdentity);
     }
     LOGARTAG("savedata success");
