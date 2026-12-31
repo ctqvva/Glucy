@@ -4,9 +4,8 @@ package tk.glucodata.ui
 
 import tk.glucodata.ui.components.ExpressiveFieldDefaults
 import androidx.compose.material3.TextField
-import androidx.compose.material3.ListItem
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.foundation.clickable
 import tk.glucodata.ui.components.ExpressiveTextField
 import tk.glucodata.ui.components.GlucoseFieldLabel
 import tk.glucodata.ui.components.PasswordVisibilityButton
@@ -1161,19 +1160,25 @@ private fun PresetPickerSheet(
 
 @Composable
 private fun DestinationPresetList(selectedPreset: String?, onPreset: (String) -> Unit) {
-    Column {
-        destinationPresets.forEach { spec ->
+    val colors = ListItemDefaults.segmentedColors(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        leadingContentColor = MaterialTheme.colorScheme.primary
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+        destinationPresets.forEachIndexed { index, spec ->
             val current = selectedPreset == spec.id
-            ListItem(
-                modifier = Modifier.fillMaxWidth()
-                    .clickable { onPreset(spec.id) }
-                    .semantics { if (selectedPreset != null) selected = current },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                leadingContent = { Icon(spec.icon, null, tint = MaterialTheme.colorScheme.primary) },
-                headlineContent = { Text(stringResource(spec.titleRes)) },
+            SegmentedListItem(
+                onClick = { onPreset(spec.id) },
+                modifier = Modifier.fillMaxWidth().semantics { if (selectedPreset != null) selected = current },
+                shapes = ListItemDefaults.segmentedShapes(index, destinationPresets.size),
+                colors = colors,
+                verticalAlignment = Alignment.CenterVertically,
+                leadingContent = { Icon(spec.icon, null) },
                 supportingContent = { Text(stringResource(spec.descriptionRes)) },
                 trailingContent = if (current) { { Icon(Symbols.CheckFilled, null, tint = MaterialTheme.colorScheme.primary) } } else null
-            )
+            ) {
+                Text(stringResource(spec.titleRes), style = MaterialTheme.typography.titleMediumEmphasized)
+            }
         }
     }
 }
