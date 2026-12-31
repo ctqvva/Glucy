@@ -2474,7 +2474,7 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="cgm_readiness_bluetooth_off">Bluetooth desactivado</string>
      <string name="cgm_readiness_bluetooth_detail">Los sensores Bluetooth no se pueden conectar si el Bluetooth está desactivado</string>
      <string name="cgm_readiness_nearby_title">Dispositivos cercanos</string>
-     <string name="cgm_readiness_nearby_detail">Permite el acceso para conectar el sensor</string>
+     <string name="cgm_readiness_nearby_detail">Permite el acceso para conectarte al sensor</string>
      <string name="cgm_readiness_location_permission_title">Permiso de ubicación para BLE</string>
      <string name="cgm_readiness_location_permission_detail">Android 6-11 requiere permiso de ubicación antes de que las apps puedan escanear sensores BLE</string>
      <string name="cgm_readiness_location_services_title">Servicios de ubicación</string>
