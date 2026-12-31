@@ -711,6 +711,7 @@ dependencies {
     wearImplementation 'androidx.constraintlayout:constraintlayout:2.2.2'
     wearImplementation 'com.google.android.material:material:1.14.0'
     wearImplementation 'androidx.wear:wear:1.4.0'
+    wearImplementation 'androidx.wear:wear-phone-interactions:1.1.0'
     wearImplementation 'androidx.percentlayout:percentlayout:1.0.0'
     wearImplementation 'androidx.legacy:legacy-support-v4:1.0.0'
     wearImplementation 'androidx.wear.watchface:watchface-style:1.2.1'

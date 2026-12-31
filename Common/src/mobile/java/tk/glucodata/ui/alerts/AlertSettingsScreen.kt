@@ -1919,7 +1919,7 @@ private fun TimeRangeSlider(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TimeChip(
+internal fun TimeChip(
     label: String,
     hour: Int,
     minute: Int = 0,

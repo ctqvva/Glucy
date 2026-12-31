@@ -1478,6 +1478,10 @@
     <string name="calibration_from_journal_title">用血糖记录校准</string>
     <string name="calibration_from_journal_subtitle">日志中的血糖记录，无论来自血糖仪还是手动输入，都会作为校准点。</string>
     <string name="calibration_from_journal_badge">来自日志</string>
+    <string name="calibration_reminder">校准提醒</string>
+    <string name="calibration_reminder_summary">葡萄糖稳定时每天提醒一次</string>
+    <string name="calibration_reminder_interval">距上次校准的时间</string>
+    <string name="calibration_reminder_text">葡萄糖已稳定 15 分钟。如需校准，请测量指尖血糖。</string>
     <string name="calibration_auto_meter_title">从已连接的血糖仪自动校准</string>
     <string name="calibration_auto_meter_subtitle">已连接血糖仪的读数会自动校准，但仅在血糖稳定且接近传感器值时。否则它只保留在日志中。开启此项会关闭“用血糖记录校准”。</string>
     <string name="sibionics_ble_probe_title">附近的 Sibionics BLE（FF30）</string>

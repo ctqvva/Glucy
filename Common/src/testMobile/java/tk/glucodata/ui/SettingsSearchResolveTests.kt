@@ -33,6 +33,16 @@ class SettingsSearchResolveTests {
     }
 
     @Test
+    fun calibrationIntervalLeadsToItsSwitchUntilEnabled() {
+        val switch = SettingsSearchAnchors.forRow(R.string.calibration_reminder)
+        val interval = SettingsSearchAnchors.forRow(R.string.calibration_reminder_interval)
+        val off = resolve(shown = false)
+        assertEquals(switch, off.of(R.string.calibration_reminder)?.anchor)
+        assertEquals(switch, off.of(R.string.calibration_reminder_interval)?.anchor)
+        assertEquals(interval, resolve(shown = true).of(R.string.calibration_reminder_interval)?.anchor)
+    }
+
+    @Test
     fun mediaButtonSilenceResolvesOnlyWhenStoppingIsAllowed() {
         val title = R.string.media_button_silence
         val result = checkNotNull(resolve(shown = true).of(title))

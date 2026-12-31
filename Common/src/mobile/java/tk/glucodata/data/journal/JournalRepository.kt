@@ -296,6 +296,10 @@ class JournalRepository {
             Triple(rowId, entity, existing)
         }
         if (entity == null) return id to ActivityWrite.UNCHANGED
+        if (tk.glucodata.data.calibration.CalibrationReminderPolicy.conflicts(
+                JournalEntryType.fromStorage(entity.entryType), entity.timestamp, entity.durationMinutes, System.currentTimeMillis()
+            )
+        ) tk.glucodata.data.calibration.CalibrationReminder.invalidate()
         val mirroredWrite = isExternalJournalMirrorSource(JournalEntrySource.fromStorage(entity.source))
         if (affectsIob(entity.entryType) || affectsIob(existing?.entryType)) {
             if (mirroredWrite) {
@@ -656,6 +660,9 @@ class JournalRepository {
     suspend fun getEntriesBetweenSnapshot(startMillis: Long, endMillis: Long): List<JournalEntry> {
         return dao.getEntriesBetween(startMillis, endMillis).map(JournalEntryEntity::toModel)
     }
+
+    internal suspend fun getEntriesOverlapping(startMillis: Long, endMillis: Long): List<JournalEntry> =
+        dao.getEntriesOverlapping(startMillis, endMillis).map(JournalEntryEntity::toModel)
 
     suspend fun ensureDefaultFoods() {
         if (prefs.getBoolean(DEFAULT_FOODS_SEEDED_KEY, false)) return

@@ -65,6 +65,8 @@ import tk.glucodata.ui.components.scrollsUnderTopBar
 import tk.glucodata.GlucoseMeterManager
 import tk.glucodata.R
 import tk.glucodata.ui.UndoSnackbar
+import tk.glucodata.ui.SettingsSearchAnchors
+import tk.glucodata.ui.components.RevealSettingsSearchAnchor
 import tk.glucodata.SensorIdentity
 import tk.glucodata.data.HistoryRepository
 import tk.glucodata.data.calibration.CalibrationEntity
@@ -299,8 +301,18 @@ fun CalibrationListScreen(
                 .padding(innerPadding)
         ) {
             // Main List Content
+            val listState = rememberLazyListState().scrollsUnderTopBar()
+            if (!isSelectionMode) {
+                RevealSettingsSearchAnchor(
+                    listState,
+                    setOf(
+                        SettingsSearchAnchors.forRow(R.string.calibration_reminder),
+                        SettingsSearchAnchors.forRow(R.string.calibration_reminder_interval),
+                    ),
+                )
+            }
             LazyColumn(
-                state = rememberLazyListState().scrollsUnderTopBar(),
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
                     start = 16.dp, 
@@ -358,6 +370,10 @@ fun CalibrationListScreen(
                                 CalibrationManager.setAutoMeterCalibration(enabled)
                             }
                         )
+                    }
+
+                    item {
+                        CalibrationReminderCard(isCalibrationEnabled)
                     }
 
                     item {

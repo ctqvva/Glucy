@@ -1453,6 +1453,10 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="calibration_from_journal_title">Calibra dalle voci di glicemia</string>
     <string name="calibration_from_journal_subtitle">La glicemia registrata nel diario, da un misuratore o inserita a mano, conta anche come punto di calibrazione.</string>
     <string name="calibration_from_journal_badge">Dal diario</string>
+    <string name="calibration_reminder">Promemoria di calibrazione</string>
+    <string name="calibration_reminder_summary">Una volta al giorno con glicemia stabile</string>
+    <string name="calibration_reminder_interval">Tempo dall’ultima calibrazione</string>
+    <string name="calibration_reminder_text">La glicemia è stabile da 15 minuti. Se vuoi calibrare, misura la glicemia con una puntura al dito.</string>
     <string name="calibration_auto_meter_title">Calibrazione automatica dal misuratore collegato</string>
     <string name="calibration_auto_meter_subtitle">Una lettura di un misuratore collegato calibra automaticamente, ma solo con glicemia stabile e vicina al valore del sensore. Altrimenti resta solo nel diario. Attivandola si disattiva «Calibra dalle voci di glicemia».</string>
     <string name="sibionics_ble_probe_title">Sibionics BLE nelle vicinanze (FF30)</string>

@@ -140,6 +140,7 @@ fun DisclosingSwitchCard(
     iconTint: Color? = null,
     enabled: Boolean = true,
     searchAnchor: String? = null,
+    subtitleMaxLines: Int = 1,
     content: @Composable () -> Unit,
 ) {
     val tint = iconTint ?: MaterialTheme.colorScheme.primary
@@ -169,7 +170,7 @@ fun DisclosingSwitchCard(
                             text = subtitle,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
+                            maxLines = subtitleMaxLines,
                             overflow = TextOverflow.Ellipsis
                         )
                     }

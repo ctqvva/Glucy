@@ -85,6 +85,7 @@ import tk.glucodata.ui.restricted.RestrictedModeSettingsScreen
 import tk.glucodata.ui.restricted.RestrictedPinSetupScreen
 import tk.glucodata.R
 import tk.glucodata.SensorIdentity
+import tk.glucodata.data.calibration.CalibrationReminder
 import tk.glucodata.data.journal.JournalEntry
 import tk.glucodata.data.journal.JournalEntryType
 import tk.glucodata.ui.components.AppScaffold
@@ -1030,9 +1031,21 @@ fun MainApp(themeMode: ThemeMode, onThemeChanged: (ThemeMode) -> Unit) {
         PendingNavigation.route.collect { route ->
             if (route != null) {
                 runCatching {
-                    navController.navigate(route) {
-                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                        launchSingleTop = true
+                    val reminder = route == CalibrationReminder.ROUTE
+                    val prompt = if (reminder) CalibrationReminder.currentPrompt() else null
+                    // A cold start or a changed sensor has no trustworthy prefill.
+                    if (prompt != null && prompt.lanes.autoValue.isFinite() && prompt.lanes.autoValue > 0f &&
+                        calibrationSheetState == CalibrationSheetState.Hidden && RestrictedMode.current().canCalibrate
+                    ) {
+                        onTriggerCalibration(CalibrationSheetState.New(
+                            prompt.lanes.autoValue, prompt.lanes.rawValue, prompt.lanes.timestamp,
+                            prompt.sensor, prompt.viewMode
+                        ))
+                    } else if (!reminder || !RestrictedMode.current().locked) {
+                        navController.navigate(if (reminder) "calibrations" else route) {
+                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                        }
                     }
                 }
                 PendingNavigation.consume()

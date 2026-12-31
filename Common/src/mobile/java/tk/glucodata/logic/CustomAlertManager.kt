@@ -55,6 +55,7 @@ object CustomAlertManager {
             preferredSensorId = sensorId,
             sensorGen = sensorGen
         ) ?: return
+        tk.glucodata.data.calibration.CalibrationReminder.onReading(context, reading, rate, timestamp, snapshot)
         @Suppress("NAME_SHADOWING") val glucose = snapshot.primaryValue
         @Suppress("NAME_SHADOWING") val rate = snapshot.rate
 

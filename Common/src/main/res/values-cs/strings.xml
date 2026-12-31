@@ -1826,6 +1826,10 @@ Stlačením OK se v tomto telefonu vytvoří připojení a zobrazí se QR kód, 
     <string name="calibration_from_journal_title">Kalibrovat ze záznamů glykémie</string>
     <string name="calibration_from_journal_subtitle">Hodnota glykémie zapsaná v deníku, ať už z glukometru, nebo ručně, se také použije jako kalibrační bod.</string>
     <string name="calibration_from_journal_badge">Z deníku</string>
+    <string name="calibration_reminder">Připomenutí kalibrace</string>
+    <string name="calibration_reminder_summary">Jednou denně při stabilní glykémii</string>
+    <string name="calibration_reminder_interval">Čas od poslední kalibrace</string>
+    <string name="calibration_reminder_text">Glykémie je stabilní už 15 minut. Pokud chcete kalibrovat, změřte si glykémii z prstu.</string>
     <string name="calibration_auto_meter_title">Automatická kalibrace z připojeného glukometru</string>
     <string name="calibration_auto_meter_subtitle">Hodnota z připojeného glukometru kalibruje automaticky, ale jen při stabilní glykémii a blízko hodnoty senzoru. Inak zůstane jen v deníku. Zapnutím se vypne „Kalibrovat ze záznamů glykémie“.</string>
     <string name="scan_with_follower">Naskenujte tento QR kód na zařízení sledujícího</string>

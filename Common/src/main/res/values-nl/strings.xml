@@ -1505,6 +1505,10 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="calibration_from_journal_title">Kalibreren met bloedglucosemetingen</string>
     <string name="calibration_from_journal_subtitle">Bloedglucose in het dagboek, van een meter of handmatig ingevoerd, telt ook als kalibratiepunt.</string>
     <string name="calibration_from_journal_badge">Uit dagboek</string>
+    <string name="calibration_reminder">Kalibratieherinnering</string>
+    <string name="calibration_reminder_summary">Eenmaal per dag bij stabiele glucose</string>
+    <string name="calibration_reminder_interval">Tijd sinds de laatste kalibratie</string>
+    <string name="calibration_reminder_text">De glucosewaarde is al 15 minuten stabiel. Meet je bloedglucose met een vingerprik als je wilt kalibreren.</string>
     <string name="calibration_auto_meter_title">Automatisch kalibreren vanaf verbonden meter</string>
     <string name="calibration_auto_meter_subtitle">Een meting van een verbonden meter kalibreert automatisch, maar alleen bij stabiele glucose en dicht bij de sensorwaarde. Anders blijft deze alleen in het dagboek. Dit inschakelen schakelt “Kalibreren met bloedglucosemetingen” uit.</string>
     <string name="sibionics_ble_probe_title">Sibionics BLE in de buurt (FF30)</string>

@@ -1495,6 +1495,10 @@ OK дарснаар энэ утсан дээр холболт үүсч, өөр A
     <string name="calibration_from_journal_title">Цусны сахарын бичлэгээр калибрлах</string>
     <string name="calibration_from_journal_subtitle">Журналд бүртгэсэн цусны сахар — хэмжигчээс ирсэн ч, гараар оруулсан ч — мөн калибрлах цэг болно.</string>
     <string name="calibration_from_journal_badge">Журналаас</string>
+    <string name="calibration_reminder">Тохируулгын сануулга</string>
+    <string name="calibration_reminder_summary">Глюкоз тогтвортой үед өдөрт нэг удаа</string>
+    <string name="calibration_reminder_interval">Сүүлийн тохируулгаас хойших хугацаа</string>
+    <string name="calibration_reminder_text">Глюкозын түвшин 15 минутын турш тогтвортой байна. Тохируулга хийх бол хурууны цуснаас глюкозоо хэмжээрэй.</string>
     <string name="calibration_auto_meter_title">Холбогдсон хэмжигчээс автоматаар тохируулах</string>
     <string name="calibration_auto_meter_subtitle">Холбогдсон хэмжигчийн заалт автоматаар тохируулна, гэхдээ зөвхөн глюкоз тогтвортой бөгөөд мэдрэгчийн утгад ойр үед. Эс бөгөөс зөвхөн тэмдэглэлд үлдэнэ. Үүнийг асаахад «Цусны сахарын бичлэгээр калибрлах» унтарна.</string>
     <string name="calibration_apply_past_subtitle">When off, calibration starts near the first calibration point and extends forward.</string>
