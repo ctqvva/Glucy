@@ -192,29 +192,33 @@ class GluciferSettingsLayoutTests {
 
     @Test
     @Config(qualifiers = "en-w412dp-h900dp-mdpi")
-    fun emptyListShowsPresetsAndConfiguredListHasFabAndHeaderDelete() {
+    fun addFabCollapsesAfterSetupAndExpandsAfterLastDeletion() {
         compose.setContent {
             context = LocalContext.current
             MaterialTheme(colorScheme = colors, typography = AppTypography) {
                 OutboundApiSettingsScreen(androidx.navigation.compose.rememberNavController())
             }
         }
-        compose.onNodeWithContentDescription(label(R.string.outbound_api_add_destination)).assertDoesNotExist()
+        val add = compose.onNodeWithText(label(R.string.outbound_api_add_destination))
+        compose.onNodeWithText(label(R.string.outbound_api_preset_custom_json)).assertDoesNotExist()
+        save("empty", compose.onRoot().captureToImage().asAndroidBitmap())
+        add.assertIsDisplayed().performClick()
         val custom = compose.onNodeWithText(label(R.string.outbound_api_preset_custom_json)).fetchSemanticsNode()
         val ha = compose.onNodeWithText(label(R.string.glucifer_title))
         assertTrue(custom.boundsInRoot.top < ha.fetchSemanticsNode().boundsInRoot.top)
-        save("presets", compose.onRoot().captureToImage().asAndroidBitmap())
+        capture("presets", dialog = true)
         ha.performScrollTo().performClick()
         compose.onNodeWithText(label(R.string.outbound_api_provider)).assertIsDisplayed()
         save("destination", compose.onRoot().captureToImage().asAndroidBitmap())
         compose.onNodeWithContentDescription(label(R.string.show_less)).performClick()
         compose.onAllNodesWithText(label(R.string.glucifer_title), useUnmergedTree = true).assertCountEquals(1)
         compose.onNodeWithContentDescription(label(R.string.outbound_api_add_destination)).assertIsDisplayed()
+        add.assertDoesNotExist()
         save("destinations", compose.onRoot().captureToImage().asAndroidBitmap())
         compose.onNodeWithContentDescription(label(R.string.delete)).performScrollTo().performClick()
         compose.onNodeWithText(label(R.string.deletequestion)).assertIsDisplayed()
         compose.onNodeWithText(label(R.string.delete)).performClick()
-        compose.onNodeWithText(label(R.string.outbound_api_preset_custom_json)).assertIsDisplayed()
+        add.assertIsDisplayed()
     }
 
     @Test

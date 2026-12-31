@@ -48,7 +48,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -225,11 +225,14 @@ fun OutboundApiSettingsScreen(navController: NavController) {
     AppScaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
         floatingActionButton = {
-            if (config.destinations.isNotEmpty()) {
-                FloatingActionButton(onClick = { showAddSheet = true }) {
-                    Icon(Symbols.AddFilled, stringResource(R.string.outbound_api_add_destination))
-                }
-            }
+            val empty = config.destinations.isEmpty()
+            val label = stringResource(R.string.outbound_api_add_destination)
+            ExtendedFloatingActionButton(
+                expanded = empty,
+                onClick = { showAddSheet = true },
+                icon = { Icon(Symbols.AddFilled, if (empty) null else label) },
+                text = { Text(label) }
+            )
         },
         topBar = {
             AppTopBar(
@@ -247,12 +250,8 @@ fun OutboundApiSettingsScreen(navController: NavController) {
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 100.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            item("outbound_destinations") {
-                SettingsSubsectionTitle(stringResource(if (config.destinations.isEmpty())
-                    R.string.outbound_api_preset_sheet_title else R.string.outbound_api_destinations))
-                if (config.destinations.isEmpty()) {
-                    Box(Modifier.padding(top = 8.dp)) { DestinationPresetList(null, ::addDestination) }
-                }
+            if (config.destinations.isNotEmpty()) item("outbound_destinations") {
+                SettingsSubsectionTitle(stringResource(R.string.outbound_api_destinations))
             }
             items(config.destinations, key = { it.id }) { destination ->
                 DestinationCard(
@@ -280,7 +279,7 @@ fun OutboundApiSettingsScreen(navController: NavController) {
             item("api_source_entry") {
                 SettingsItem(
                     title = stringResource(R.string.api_source_settings_title),
-                    modifier = Modifier.padding(top = 16.dp),
+                    modifier = Modifier.padding(top = if (config.destinations.isEmpty()) 0.dp else 16.dp),
                     subtitle = stringResource(R.string.api_source_desc),
                     icon = Symbols.CloudDownloadFilled,
                     iconTint = MaterialTheme.colorScheme.tertiary,
@@ -1175,7 +1174,11 @@ private fun DestinationPresetList(selectedPreset: String?, onPreset: (String) ->
                 verticalAlignment = Alignment.CenterVertically,
                 leadingContent = { Icon(spec.icon, null) },
                 supportingContent = { Text(stringResource(spec.descriptionRes)) },
-                trailingContent = if (current) { { Icon(Symbols.CheckFilled, null, tint = MaterialTheme.colorScheme.primary) } } else null
+                trailingContent = when {
+                    selectedPreset == null -> { { Icon(Symbols.AddFilled, null) } }
+                    current -> { { Icon(Symbols.CheckFilled, null, tint = MaterialTheme.colorScheme.primary) } }
+                    else -> null
+                }
             ) {
                 Text(stringResource(spec.titleRes), style = MaterialTheme.typography.titleMediumEmphasized)
             }
