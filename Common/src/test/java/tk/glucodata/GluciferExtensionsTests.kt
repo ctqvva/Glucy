@@ -7,6 +7,25 @@ import org.junit.Test
 class GluciferExtensionsTests {
     private val now = 1788650000000L
 
+    @Test fun backfillUsesExchangeFiltersWithoutThinningOrFillingMissingRaw() {
+        for (mmol in listOf(false, true)) {
+            val scale = if (mmol) 18.0182f else 1f
+            val points = (0..20).map { i ->
+                GlucosePoint(now + i * 60000L, (if (i == 12) 160f else 100f) / scale,
+                    if (i == 8) 0f else (90f + i) / scale)
+            }
+            for (causal in listOf(false, true)) {
+                val filtered = if (causal) DataSmoothing.smoothNativePointsCausal(points, 5, false, scale)
+                    else DataSmoothing.smoothNativePoints(points, 5, false)
+                val actual = GluciferHistory.calibrated(points, "sensor", 0, mmol, 5, causal)
+                assertEquals(points.map { it.timestamp }, actual.map { it.timestamp })
+                filtered.zip(actual).forEach { (expected, sent) -> assertEquals(expected.value * scale, sent.value, .001f) }
+                assertFalse(GluciferHistory.calibrated(points, "sensor", 1, mmol, 5, causal)
+                    .any { it.timestamp == points[8].timestamp })
+            }
+        }
+    }
+
     @Test fun `QR accepts only a bounded HTTPS webhook URL without embedded credentials`() {
         assertEquals("https://ha.example/api/webhook/abc-def", GluciferSetup.parseQr(" https://ha.example/api/webhook/abc-def\n"))
         assertEquals("https://ha.example:8123", GluciferSetup.hostLabel("https://ha.example:8123/api/webhook/secret"))

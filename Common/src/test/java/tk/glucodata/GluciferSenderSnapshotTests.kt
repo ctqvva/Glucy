@@ -43,6 +43,26 @@ class GluciferSenderSnapshotTests {
         NativeSensor.warmupSensor = null
     }
 
+    @Test fun removingOrRepurposingADestinationPurgesOnlyItsPrivateState() {
+        val prefs = context.getSharedPreferences("glucifer_sender", 0)
+        val keep = OutboundApiSettings.createDestination(OutboundApiSettings.PRESET_GLUCIFER)
+            .copy(id = "keep", enabled = false, url = "https://ha.example/api/webhook/keep")
+        val changed = keep.copy(id = "changed", url = "https://ha.example/api/webhook/new")
+        val custom = OutboundApiSettings.createDestination(OutboundApiSettings.PRESET_CUSTOM_JSON).copy(id = "custom")
+        val editor = prefs.edit().clear()
+        for (id in listOf("keep", "remove", "custom", "changed")) {
+            for (prefix in listOf("", "history:", "journal:")) {
+                val key = if (prefix.isEmpty()) "receiver" else "url"
+                editor.putString(prefix + id, """{"$key":"https://ha.example/api/webhook/$id","pending":"private"}""")
+            }
+        }
+        editor.commit()
+        GluciferSender.prune(context, listOf(keep, custom, changed))
+        assertEquals(setOf("keep", "history:keep", "journal:keep"), prefs.all.keys)
+        GluciferSender.prune(context, emptyList())
+        assertTrue(prefs.all.isEmpty())
+    }
+
     @Test fun cachedRawGlucoseKeepsItsCaptureUnitsAcrossUnitChanges() {
         val originalUnit = Applic.unit
         try {

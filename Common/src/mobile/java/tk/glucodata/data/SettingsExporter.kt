@@ -379,6 +379,7 @@ object SettingsExporter {
             require(editor.commit()) { "Could not import preferences: $name" }
         }
 
+        tk.glucodata.OutboundApiSettings.onSettingsImported(context)
         return importedNames.size to importedValueCount
     }
 

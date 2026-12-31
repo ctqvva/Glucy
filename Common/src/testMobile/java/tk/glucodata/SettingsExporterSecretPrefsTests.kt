@@ -38,8 +38,9 @@ class SettingsExporterSecretPrefsTests {
         val url = "https://ha.example/api/webhook/private-test-credential"
         context.getSharedPreferences("glucifer_sender", 0).edit()
             .putString("history:phone", JSONObject().put("receiver", url).toString()).commit()
-        context.getSharedPreferences("outbound_api", 0).edit().putString("destinations_json",
-            """[{"preset":"glucifer","url":"$url","enabled":true},{"preset":"custom","url":"https://keep.example"}]""").commit()
+        val ha = OutboundApiSettings.createDestination(OutboundApiSettings.PRESET_GLUCIFER).copy(id = "phone", url = url)
+        val custom = OutboundApiSettings.createDestination(OutboundApiSettings.PRESET_CUSTOM_JSON).copy(url = "https://keep.example")
+        OutboundApiSettings.save(context, OutboundApiSettings.Config(true, listOf(ha, custom)))
         val prefsDir = java.io.File(context.applicationInfo.dataDir, "shared_prefs").apply { mkdirs() }
         // Robolectric preferences are in-memory; supply the matching disk files too.
         java.io.File(prefsDir, "glucifer_sender.xml").writeText("<map><string name=\"receiver\">$url</string></map>")
@@ -54,7 +55,16 @@ class SettingsExporterSecretPrefsTests {
         assertEquals("", safe.getJSONObject(0).getString("url"))
         assertFalse(safe.getJSONObject(0).getBoolean("enabled"))
         assertEquals("https://keep.example", safe.getJSONObject(1).getString("url"))
-        assertTrue(context.getSharedPreferences("outbound_api", 0).getString("destinations_json", "")!!.contains(url))
+        assertTrue(context.getSharedPreferences("outbound_api", 0).getString("destinations_json", "")!!.contains("private-test-credential"))
+
+        assertTrue(OutboundApiSettings.load(context).findDestination("phone")!!.enabled)
+        SettingsExporter.importSharedPreferences(context, exported)
+        val restored = OutboundApiSettings.load(context).findDestination("phone")!!
+        assertFalse(restored.enabled)
+        assertEquals("", restored.url)
+        val reconnected = restored.copy(enabled = true, url = url)
+        assertTrue(reconnected.isReady())
+        assertEquals("phone", reconnected.id)
     }
 
     @Test

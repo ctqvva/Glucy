@@ -16,6 +16,17 @@ class GluciferPayloadTests {
         values: Map<String, Any?> = mapOf("trend" to "Flat", "delta_mgdl" to 0, "sensor_id" to "private-serial")
     ) = GluciferPayload.build("phone-test", seq, now, 1_788_695_990_000L, 123, selected, values, alerts)
 
+    @Test fun restorePreservesSourceAndDoesNotAcknowledgeAStaleSequence() {
+        val now = 1_788_695_990_000L
+        assertEquals(now, GluciferPayload.nextSequence(0, now))
+        assertEquals(now + 1, GluciferPayload.nextSequence(now, now - 1000))
+        val ack = """{"schema_version":1,"source_id":"phone-test","sequence":1,"status":"superseded"}"""
+        assertTrue(GluciferPayload.sequenceRejected(200 to ack, payload()))
+        assertFalse(GluciferPayload.sequenceRejected(200 to ack, payload(seq = 2)))
+        assertTrue(GluciferPayload.sequenceRejected(422 to """{"error":"sequence_conflict"}""", payload()))
+        assertFalse(GluciferPayload.sequenceRejected(503 to "", payload()))
+    }
+
     @Test fun `glucose remains present with every optional field disabled`() {
         val result = payload(selected = emptySet())
         assertEquals(123, result.getJSONObject("glucose").getInt("mgdl"))
@@ -88,7 +99,7 @@ class GluciferPayloadTests {
         for (status in listOf("accepted", "duplicate", "superseded")) {
             val ack = JSONObject().put("schema_version", 1).put("source_id", "phone-test")
                 .put("sequence", 1).put("status", status)
-            assertTrue(GluciferPayload.acknowledged(ack.toString(), "phone-test", 1))
+            assertEquals(status != "superseded", GluciferPayload.acknowledged(ack.toString(), "phone-test", 1))
             assertFalse(GluciferPayload.acknowledged(ack.toString(), "other", 1))
             assertFalse(GluciferPayload.acknowledged(ack.toString(), "phone-test", 2))
             ack.put("sequence", 1.5)

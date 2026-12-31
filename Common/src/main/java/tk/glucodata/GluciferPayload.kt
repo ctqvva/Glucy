@@ -58,12 +58,31 @@ object GluciferPayload {
             .apply { if ("predictions" in selected) put("predictions", values["predictions"] ?: org.json.JSONArray()) }
     }
 
+    // HA binds both counters to source_id. Restoring settings preserves that ID but
+    // deliberately excludes receipts. Start above legacy counters even on a new phone.
+    internal fun nextSequence(previous: Long, now: Long) = maxOf(previous + 1, now)
+
+    /** Only an explicit rejection permits renumbering an otherwise identical retry. */
+    internal fun sequenceRejected(result: Pair<Int, String>, payload: JSONObject): Boolean = runCatching {
+        val response = JSONObject(result.second)
+        val journal = payload.optString("type") == "journal"
+        if (result.first == 422) {
+            response.optString("error") == if (journal) "journal_sequence_conflict" else "sequence_conflict"
+        } else {
+            result.first in 200..299 && response.optString("status") == "superseded" &&
+                response.opt("source_id") == payload.getString("source_id") &&
+                response.opt("schema_version") == payload.getInt("schema_version") &&
+                response.optString("type") == payload.optString("type") &&
+                (response.opt("sequence") as? Number)?.toDouble() == payload.getLong("sequence").toDouble()
+        }
+    }.getOrDefault(false)
+
     fun acknowledged(body: String, sourceId: String, sequence: Long, schemaVersion: Int = 1): Boolean = runCatching {
         val json = JSONObject(body)
         json.opt("schema_version") == schemaVersion && json.optString("source_id") == sourceId &&
             json.opt("sequence") is Number && json.getLong("sequence") == sequence &&
             (json.get("sequence") as Number).toDouble() == sequence.toDouble() &&
-            json.optString("status") in setOf("accepted", "duplicate", "superseded")
+            json.optString("status") in setOf("accepted", "duplicate")
     }.getOrDefault(false)
 
     /** Compare exported data, excluding delivery sequence and send time. */

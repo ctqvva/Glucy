@@ -11,6 +11,37 @@ class GluciferJournalTests {
     private fun next(state: JSONObject, entries: List<JSONObject>, enabled: Boolean = true,
         days: Int = 7, notes: Boolean = false) = GluciferJournal.next(state, "phone", entries, enabled, days, notes, now)!!
 
+    @Test fun lostReceiptCannotLeaveWithdrawnNotesOrRepeatThePrivateBody() {
+        val state = JSONObject()
+        val standalone = JSONObject().put("id", "n").put("kind", "note").put("note", "secret")
+        GluciferJournal.accept(state, next(state, listOf(entry("j1")), notes = true))
+        next(state, listOf(standalone, entry("j1").put("note", "secret")), notes = true)
+        val restored = JSONObject(state.toString())
+        val correction = next(restored, listOf(entry("j1")), notes = false)
+        assertFalse(restored.toString().contains("secret"))
+        assertEquals("n", correction.getJSONArray("deleted_ids").getString(0))
+        assertEquals("j1", correction.getJSONArray("entries").getJSONObject(0).getString("id"))
+        assertEquals(correction.toString(), next(restored, listOf(entry("j1"))).toString())
+        GluciferJournal.accept(restored, correction)
+        assertNull(GluciferJournal.next(restored, "phone", listOf(entry("j1")), true, 7, false, now))
+    }
+
+    @Test fun deletedNotesAreRetractedEvenWhenTheSelectionIsUnchanged() {
+        val state = JSONObject()
+        val original = next(state, listOf(entry("j1").put("note", "secret")), notes = true)
+        val correction = next(state, emptyList(), notes = true)
+        assertEquals("j1", correction.getJSONArray("deleted_ids").getString(0))
+        assertTrue(correction.getLong("sequence") > original.getLong("sequence"))
+        assertFalse(state.toString().contains("secret"))
+    }
+
+    @Test fun restoredJournalCanPassAPreviousReceiverCounter() {
+        val payload = next(JSONObject(), listOf(entry("j1")))
+        assertEquals(now, payload.getLong("sequence"))
+        assertTrue(GluciferPayload.sequenceRejected(422 to """{"error":"journal_sequence_conflict"}""", payload))
+        assertFalse(GluciferPayload.sequenceRejected(422 to """{"error":"source_mismatch"}""", payload))
+    }
+
     @Test fun `journal is disabled by default and old receivers do not get journal payloads`() {
         val destination = OutboundApiSettings.createDestination(OutboundApiSettings.PRESET_GLUCIFER)
         assertFalse(destination.gluciferJournal)

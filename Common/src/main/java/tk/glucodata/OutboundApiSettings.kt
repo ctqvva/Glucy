@@ -273,6 +273,13 @@ object OutboundApiSettings {
     @JvmStatic
     fun save(context: Context = Applic.app, config: Config) = save(context, config, wakeGlucifer = true)
 
+    @Synchronized
+    internal fun onSettingsImported(context: Context) {
+        cachedConfig = null
+        GluciferSender.ensureRunning(context)
+    }
+
+    @Synchronized
     private fun save(context: Context, config: Config, wakeGlucifer: Boolean) {
         val normalized = config.copy(enabled = true)
         cachedConfig = normalized
@@ -462,6 +469,7 @@ object OutboundApiSettings {
         }
     }
 
+    @Synchronized
     fun updateDestination(
         context: Context,
         destinationId: String,

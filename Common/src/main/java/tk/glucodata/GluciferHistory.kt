@@ -10,21 +10,34 @@ internal object GluciferHistory {
     const val BATCH_SIZE = 256
 
     /** Calibrate the selected measurement lane at each sample time, in the app's display unit. */
-    fun measured(sensor: String, since: Long): List<GlucosePoint> {
+    fun measured(sensor: String, since: Long, forExchange: Boolean): List<GlucosePoint> {
         if (sensor.isBlank()) return emptyList()
         val mode = CurrentDisplaySource.resolveViewModeForSensor(sensor)
         val mmol = Applic.unit == 1
-        return calibrated(NotificationHistorySource.getDisplayHistory(since, mmol, sensor), sensor, mode, mmol)
+        val minutes = if (forExchange) DataSmoothing.exchangeSmoothingMinutes(Applic.app) else 0
+        val causal = minutes > 0 && DataSmoothing.useCausalFilter(Applic.app)
+        val lookback = if (causal) CausalGlucoseFilter.WINDOW_MS else minutes * 30_000L
+        val points = NotificationHistorySource.getDisplayHistory(since - lookback, mmol, sensor)
+        return calibrated(points, sensor, mode, mmol, minutes, causal).filter { it.timestamp >= since }
     }
 
-    internal fun calibrated(points: List<GlucosePoint>, sensor: String, mode: Int, mmol: Boolean) =
-        points.mapNotNull { point ->
-            if (point.sensorSerial != null && !SensorIdentity.matches(point.sensorSerial, sensor)) return@mapNotNull null
-            val base = if (mode == 1 || mode == 3) point.rawValue else point.value
-            if (!base.isFinite() || base <= 0f) return@mapNotNull null
+    internal fun calibrated(points: List<GlucosePoint>, sensor: String, mode: Int, mmol: Boolean,
+        minutes: Int = 0, causal: Boolean = false): List<GlucosePoint> {
+        val scoped = points.filter { it.sensorSerial == null || SensorIdentity.matches(it.sensorSerial, sensor) }
+        // Keep the exchange filter's context across batch boundaries, without display thinning.
+        val processed = CurrentDisplaySource.prepareRecentPointsForCurrent(
+            scoped, current = null, historyStart = 0L, viewMode = mode, smoothAllData = minutes > 0,
+            smoothingMinutes = minutes, collapseChunks = false, causal = causal,
+            mgdlPerUnit = if (mmol) 18.0182f else 1f
+        ).processed
+        return processed.mapIndexedNotNull { index, point ->
+            val original = scoped[index]
+            val base = if (mode == 1 || mode == 3) original.rawValue else original.value
+            if (!base.isFinite() || base <= 0f) return@mapIndexedNotNull null
             val value = CurrentDisplaySource.resolveDisplayValuesForPoint(point, mode, mmol, sensor).primaryValue
             GlucosePoint(point.timestamp, if (mmol) value * 18.0182f else value).takeIf { it.value.isFinite() && it.value > 0f }
         }
+    }
 
     fun build(sourceId: String, points: List<GlucosePoint>, afterMs: Long, throughMs: Long, nowMs: Long): JSONObject? {
         val readings = points.asSequence()

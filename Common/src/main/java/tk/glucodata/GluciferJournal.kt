@@ -31,16 +31,33 @@ internal object GluciferJournal {
         require(days in 1..MAX_DAYS)
         val selection = "$enabled:$days:$notes"
         val pending = state.optJSONObject("pending")
-        if (pending != null && state.optString("selection") == selection) return pending
-        state.remove("pending")
         val known = state.optJSONObject("acknowledged") ?: JSONObject()
         if (!enabled && !state.has("settings") && known.length() == 0 && pending == null) return null
         val desired = if (enabled) current.take(MAX_ENTRIES).associateBy { it.getString("id") } else emptyMap()
+        if (pending != null) {
+            val entries = pending.getJSONArray("entries")
+            val sent = (0 until entries.length()).map { entries.getJSONObject(it) }
+            val removed = pending.getJSONArray("deleted_ids")
+            val withdrawn = sent.any { old ->
+                val latest = desired[old.getString("id")]
+                latest == null || old.opt("note") != latest.opt("note")
+            } || (0 until removed.length()).any { removed.getString(it) in desired }
+            if (!withdrawn && state.optString("selection") == selection) return pending
+
+            // The receiver may have committed the batch before the response was lost.
+            // Retain only uncertain IDs. Force a replacement or delete for each one,
+            // even if the user's current entry matches its last acknowledged version.
+            if (!pending.getBoolean("enabled")) known.keys().asSequence().toList().forEach { known.put(it, "") }
+            sent.forEach { known.put(it.getString("id"), "") }
+            for (i in 0 until removed.length()) known.put(removed.getString(i), "")
+            state.put("acknowledged", known).remove("settings")
+            state.remove("pending")
+        }
         val deleted = if (enabled) known.keys().asSequence().filter { it !in desired }.sorted().take(MAX_BATCH).toList() else emptyList()
         val changed = desired.values.asSequence().filter { known.optString(it.getString("id")) != fingerprint(it) }
             .take(MAX_BATCH - deleted.size).toMutableList()
         if (deleted.isEmpty() && changed.isEmpty() && state.optString("settings") == selection) return null
-        val sequence = state.optLong("sequence", 0L) + 1
+        val sequence = GluciferPayload.nextSequence(state.optLong("sequence", 0L), now)
         fun payload() = JSONObject().put("schema_version", 2).put("type", "journal")
             .put("source_id", sourceId).put("sequence", sequence).put("sent_at_ms", now)
             .put("enabled", enabled).put("history_days", days)

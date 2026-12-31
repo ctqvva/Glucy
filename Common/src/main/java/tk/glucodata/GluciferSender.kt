@@ -48,9 +48,37 @@ object GluciferSender {
 
     @JvmStatic
     fun ensureRunning(context: Context) {
-        started.set(OutboundApiSettings.load(context).destinations.any { it.isGlucifer() && it.isReady() })
-        executor.execute { scheduleFallback() }
+        val destinations = OutboundApiSettings.load(context).destinations.filter { it.isGlucifer() }
+        started.set(destinations.any { it.isReady() })
+        // Serialize cleanup after in-flight writes, including when the last receiver is removed.
+        executor.execute {
+            prune(context, OutboundApiSettings.load(context).destinations)
+            scheduleFallback()
+        }
         requestUpdate()
+    }
+
+    internal fun prune(context: Context, destinations: List<OutboundApiSettings.Destination>) {
+        val retained = destinations.filter { it.isGlucifer() && it.url.isNotBlank() }.associateBy { it.id }
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val editor = prefs.edit()
+        val obsolete = mutableSetOf<String>()
+        for ((key, raw) in prefs.all) {
+            val id = key.substringAfter(':')
+            val destination = retained[id]
+            val record = (raw as? String)?.let { runCatching { JSONObject(it) }.getOrNull() }
+            val receiver = record?.optString(if (key == id) "receiver" else "url")
+            if (destination == null || receiver?.trim() != destination.resolvedUrl()) {
+                editor.remove(key)
+                obsolete.add(id)
+            }
+        }
+        editor.apply()
+        for (tasks in listOf(historyTasks, journalTasks)) {
+            tasks.keys.filter { it !in retained || it in obsolete }.forEach { tasks.remove(it)?.cancel(false) }
+        }
+        tests.retainAll(retained.keys)
+        if (retained.isEmpty()) exchanged = null
     }
 
     @JvmStatic
@@ -155,7 +183,7 @@ object GluciferSender {
         // A brief source transition must not replace the receiver's newer glucose.
         if (oldGlucose != null && time < oldGlucose.optLong("time_ms")) return
         val now = System.currentTimeMillis()
-        val sequence = (stored?.optJSONObject("payload")?.optLong("sequence") ?: 0L) + 1
+        val sequence = GluciferPayload.nextSequence(stored?.optJSONObject("payload")?.optLong("sequence") ?: 0L, now)
         val availableAlerts = AlertType.entries.map { "alert:" + it.name.lowercase(Locale.ROOT) }.toSet()
         val selected = destination.gluciferFields.intersect(GluciferPayload.supported)
             .filter { !it.startsWith("alert:") || it in availableAlerts }.toSet()
@@ -204,6 +232,10 @@ object GluciferSender {
             }
             scheduleHistory(context, destination, payload)
         } else {
+            if (GluciferPayload.sequenceRejected(result, payload)) {
+                payload.put("sequence", GluciferPayload.nextSequence(payload.getLong("sequence"), System.currentTimeMillis()))
+                prefs.edit().putString(key, record.toString()).commit()
+            }
             OutboundApiSettings.recordAttempt(context, destination.id, result.first,
                 context.getString(R.string.glucifer_not_acknowledged))
         }
@@ -272,7 +304,7 @@ object GluciferSender {
             .let { forReceiver(it, destination) }
 
     private fun delta(reading: OutboundApi.Reading): Float? = runCatching {
-        val points = GluciferHistory.measured(reading.sensorId, reading.timeMillis - 21 * 60_000L)
+        val points = GluciferHistory.measured(reading.sensorId, reading.timeMillis - 21 * 60_000L, forExchange = false)
         val anchor = points.lastOrNull { it.timestamp == reading.timeMillis } ?: return null
         val previous = points.lastOrNull { anchor.timestamp - it.timestamp >= GlucoseDelta.minGapMillis(5) }
             ?: return null
@@ -311,7 +343,7 @@ object GluciferSender {
         val pending = if (!destination.gluciferHistory) null else saved.optJSONObject("pending") ?: run {
             if (cursor >= through) null else {
                 val sensor = NotificationHistorySource.resolveSensorSerial()
-                val points = sensor?.let { GluciferHistory.measured(it, cursor) }.orEmpty()
+                val points = sensor?.let { GluciferHistory.measured(it, cursor, forExchange = true) }.orEmpty()
                 GluciferHistory.build(destination.id, GluciferHistoryLedger.unseen(saved, points), cursor, through, now)
             }
         }
@@ -447,6 +479,12 @@ object GluciferSender {
             if (live) fallbackClock.reset(destination.id, SystemClock.elapsedRealtime())
             scheduleJournal(context, latest, live)
         } else {
+            if (GluciferPayload.sequenceRejected(result, payload)) {
+                val next = GluciferPayload.nextSequence(payload.getLong("sequence"), System.currentTimeMillis())
+                payload.put("sequence", next)
+                saved.put("sequence", next).put("pending", payload)
+                prefs.edit().putString(key, saved.toString()).commit()
+            }
             OutboundApiSettings.recordAttempt(context, destination.id, result.first, context.getString(R.string.glucifer_journal_failed))
         }
     }
