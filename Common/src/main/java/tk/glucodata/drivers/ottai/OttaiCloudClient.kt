@@ -1418,7 +1418,8 @@ object OttaiCloudClient {
                 if (closed || Thread.currentThread().isInterrupted ||
                     (error is OttaiOtaCloudException && (error.diagnostic == "cancelled" ||
                         error.diagnostic.startsWith("ota_exchange") ||
-                        error.businessCode.equals(BIZ_TOKEN_INVALID, true)))) throw error
+                        (error.businessCode.equals(BIZ_TOKEN_INVALID, true) ||
+                            error.businessCode.equals(BIZ_OTA_UPGRADE_REQUIRED, true))))) throw error
                 error
             }
             // Do not repeat a state-changing request: the server may have committed the bind
@@ -1428,7 +1429,8 @@ object OttaiCloudClient {
                     ?.let { return it }
             } catch (error: Exception) {
                 if (error is OttaiOtaCloudException && (error.diagnostic == "cancelled" ||
-                        error.businessCode.equals(BIZ_TOKEN_INVALID, true))) throw error
+                        error.businessCode.equals(BIZ_TOKEN_INVALID, true) ||
+                        error.businessCode.equals(BIZ_OTA_UPGRADE_REQUIRED, true))) throw error
             }
             throw failure
         }

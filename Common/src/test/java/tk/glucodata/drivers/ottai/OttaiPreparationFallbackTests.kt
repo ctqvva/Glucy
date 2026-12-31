@@ -20,6 +20,14 @@ class OttaiPreparationFallbackTests {
         }
     }
 
+    @Test fun mandatoryUpgradeCannotBeBypassedWithCachedCredentials() {
+        val mandatory = OttaiOtaCloudException("ota_request_http=200_biz=OTA_UPGRADE_REQUIRED",
+            OttaiCloudClient.BIZ_OTA_UPGRADE_REQUIRED)
+        assertSame(mandatory, assertThrows(OttaiOtaCloudException::class.java) {
+            OttaiFirmwareSession.preparationMaterials(cached.deviceVersion, cached) { throw mandatory }
+        })
+    }
+
     @Test fun recoveryCannotInventMissingCalibrationOrContinueAfterCancellation() {
         val v18 = cached.copy(deviceVersion = "V1.8", calibrationValueK = 1.0, calibrationValueB = -2.0)
         assertSame(v18, OttaiFirmwareSession.preparationMaterials("V1.8", v18) { error("offline") })

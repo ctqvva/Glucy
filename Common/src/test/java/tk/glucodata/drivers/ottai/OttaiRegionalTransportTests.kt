@@ -533,17 +533,33 @@ class OttaiRegionalTransportTests {
         for ((mac, version) in listOf("AABBCCDDEEFF" to "V1.7", "001122334455" to "V1.8")) {
             val server = Server()
             server.businessForPath = { path ->
-                if (path.endsWith("/bindV3")) JSONObject().put("code", "OTA_UPGRADE_REQUIRED")
+                if (path.endsWith("/bindV3")) JSONObject().put("code", "BIND_FAILED")
                 else JSONObject("""{"code":"OK","data":{"mac":"$mac","keyA":"encrypted-key","deviceVersion":"$version"}}""")
             }
             val client = OttaiCloudClient.OtaClient(OttaiConstants.API_BASE_GLOBAL, headers, server::connection, userId = "synthetic-user")
             try {
-                assertEquals("OTA_UPGRADE_REQUIRED", assertThrows(OttaiOtaCloudException::class.java) {
+                assertEquals("BIND_FAILED", assertThrows(OttaiOtaCloudException::class.java) {
                     client.bindMaterials("001122334455", "V1.7")
                 }.businessCode)
                 assertEquals(3, server.calls.size)
             } finally { client.close() }
         }
+    }
+
+    @Test fun mandatoryOtaRefusalNeverReadsEvenMatchingCachedBinding() {
+        val server = Server()
+        server.businessForPath = { path ->
+            if (path.endsWith("/bindV3")) JSONObject().put("code", "OTA_UPGRADE_REQUIRED")
+            else JSONObject("""{"code":"OK","data":{"mac":"001122334455","keyA":"encrypted-key","deviceVersion":"V1.7"}}""")
+        }
+        val client = OttaiCloudClient.OtaClient(OttaiConstants.API_BASE_GLOBAL, headers, server::connection, userId = "synthetic-user")
+        try {
+            assertEquals("OTA_UPGRADE_REQUIRED", assertThrows(OttaiOtaCloudException::class.java) {
+                client.bindMaterials("001122334455", "V1.7")
+            }.businessCode)
+            assertEquals(2, server.calls.size)
+            assertTrue(server.calls.none { it.url.endsWith("/deviceBind/getBindDevice") })
+        } finally { client.close() }
     }
 
     @Test fun expiredAccountDoesNotTriggerBindFallbackRequests() {
