@@ -513,6 +513,7 @@ fun NightscoutSettingsScreen(navController: NavController) {
                 }
                 if (upload) {
                     add(SettingsSearchAnchors.forRow(R.string.nightscout_upload_sensor_start))
+                    add(SettingsSearchAnchors.forRow(R.string.warmup_notice))
                     add(SettingsSearchAnchors.NIGHTSCOUT_V3)
                 } else {
                     add(SettingsSearchAnchors.forRow(R.string.nightscout_follow_interval_title))
@@ -948,6 +949,7 @@ fun NightscoutSettingsScreen(navController: NavController) {
                             enabled = isActive,
                             position = if (journalEnabled) CardPosition.MIDDLE else CardPosition.TOP
                         )
+                        tk.glucodata.ui.warmup.NightscoutWarmupSwitch(enabled = isActive)
                         SettingsSwitchItem(
                             title = stringResource(R.string.nightscout_use_v3_api),
                             subtitle = stringResource(R.string.nightscout_use_v3_api_desc),

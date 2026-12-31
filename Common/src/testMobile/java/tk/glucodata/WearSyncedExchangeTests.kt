@@ -1,5 +1,6 @@
 package tk.glucodata
 
+import tk.glucodata.warmup.WarmupOutput
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
@@ -48,6 +49,10 @@ class WearSyncedExchangeTests {
             var primary: String? = null
             var sensors = emptyArray<String>()
             var nativeHeadSec = 0L // Simulate an unchanged phone cache even after a watch import.
+            var activation: Long = 0L
+            @JvmStatic @Implementation fun getSensorUiSnapshot(serial: String): LongArray? =
+                if (activation > 0 && serial == primary) longArrayOf(0x10, 0, activation, 0, 0, 0, 0) else null
+            @JvmStatic @Implementation fun getSensorWarmupMinutesByName(serial: String) = 60
             var nativeHistory: LongArray? = null
             @JvmStatic @Implementation fun getGlucoseHistoryForSensor(serial: String, fromSec: Long): LongArray? =
                 nativeHistory?.toList()?.chunked(3)?.filter { it.first() > fromSec }?.flatten()?.toLongArray()
@@ -113,6 +118,7 @@ class WearSyncedExchangeTests {
         flush()
         WearProtocol.resetForTest()
         bridgeField.set(null, oldBridge)
+        NativeInputs.activation = 0L
         NativeInputs.primary = null; NativeInputs.sensors = emptyArray(); NativeInputs.nativeHeadSec = 0L
         ManagedCurrentSensor.invalidate(); SensorIdentity.invalidateCaches()
         Notify.pureglucoseformat = oldFormat; Applic.unit = oldUnit; Applic.app = oldApp
@@ -279,6 +285,103 @@ class WearSyncedExchangeTests {
             if (original == null) receipts.remove(key) else receipts[key] = original
             SensorIdentity.invalidateCaches()
         }
+    }
+
+    @Test fun firstRoomWriteDiscoversActivationBeforeAnyLiveCallbackOrScreen() {
+        val serial = "WARMFIRST"
+        NativeInputs.primary = serial
+        NativeInputs.sensors = arrayOf(serial)
+        NativeInputs.activation = (now - 300) * 1000
+        SensorIdentity.invalidateCaches()
+        SensorWarmup.initialize(app)
+        runBlocking(Dispatchers.IO) {
+            val repo = HistoryRepository()
+            repo.storeReading(now * 1000, 117f, 90f, 0f, serial)
+            assertEquals(117f, repo.getHistoryForSensor(serial, 0).single().value)
+            assertTrue(repo.getHistoryForDisplaySensor(serial, 0).isEmpty())
+            assertTrue(repo.getDisplayHistoryForStats(serial, 0).isEmpty())
+        }
+        assertNull(SensorWarmup.exchangeWindows(serial, NativeInputs.activation))
+    }
+
+    @Test fun warmupPreservesRoomButExcludesHeldRowsFromHistoryStatsAndDelayedExchange() {
+        val a = "WARMDELAY"
+        NativeInputs.primary = a
+        NativeInputs.sensors = arrayOf(a)
+        SensorIdentity.invalidateCaches()
+        SensorWarmup.initialize(app)
+        val session = tk.glucodata.warmup.WarmupSession(a, (now - 360) * 1000, 3_600_000L, setOf(a, roomId(a)))
+        SensorWarmup.register(session)
+        receive(a, now - 120 to 1790)
+        receive(a, now - 60 to 1130)
+        flush()
+        assertTrue(events().isEmpty())
+        assertTrue(numdata.isEmpty())
+        assertEquals(listOf(179f, 113f), stored(a).map { it.value })
+        val repo = HistoryRepository()
+        fun stats() = runBlocking { repo.getDisplayHistoryForStats(a, 0).map { it.timestamp } }
+        fun chart() = runBlocking { repo.getDisplayHistory(a, 0).map { it.timestamp } }
+        assertTrue(chart().isEmpty())
+        assertTrue(stats().isEmpty())
+        val window = SensorWarmup.window(session)!!
+        val released = window.finish(now * 1000)
+        SensorWarmup.receiveWindow(a, SensorWarmup.encode(released).toByteArray(), localOwner = false)
+        SensorWarmup.initialize(app)
+        receive(a, now to 1170)
+        flush()
+        assertEquals(listOf(Triple(a, now - 60, 113), Triple(a, now, 117)), events())
+        assertEquals(listOf((now - 60) * 1000, now * 1000), chart())
+        assertEquals(chart(), stats())
+        assertEquals(3, stored(a).size)
+    }
+
+    @Test fun exchangeOnlyHistoryPartitionsOutputsBeforeSmoothing() {
+        val id = "WARMGROUP"
+        NativeInputs.primary = id
+        NativeInputs.sensors = arrayOf(id)
+        SensorIdentity.invalidateCaches()
+        val preferences = tk.glucodata.warmup.WarmupPreferences(app)
+        preferences.delayLocal(false)
+        preferences.share(WarmupOutput.WEB_SERVER, true)
+        preferences.share(WarmupOutput.JUGGLUCO, true)
+        SensorWarmup.initialize(app)
+        val session = tk.glucodata.warmup.WarmupSession(id, (now - 360) * 1000, 3_600_000L, setOf(id, roomId(id)))
+        SensorWarmup.register(session)
+        receive(id, now - 120 to 2200)
+        receive(id, now - 60 to 1130)
+        flush()
+        val released = SensorWarmup.window(session)!!.finish(now * 1000)
+        SensorWarmup.receiveWindow(id, SensorWarmup.encode(released).toByteArray(), localOwner = false)
+        fun history(output: WarmupOutput) =
+            NotificationHistorySource.getExchangeHistory(0, false, id, output.bit).map { it.value }
+        assertEquals(listOf(220f, 113f), NotificationHistorySource.getDisplayHistory(0, false, id).map { it.value })
+        assertEquals(listOf(220f, 113f), history(WarmupOutput.JUGGLUCO))
+        assertEquals(history(WarmupOutput.JUGGLUCO), history(WarmupOutput.WEB_SERVER))
+        assertEquals(listOf(113f), history(WarmupOutput.WEAR_INT))
+        val groups = SensorWarmup.outputGroups(id, WarmupOutput.ALL, now * 1000)
+        assertEquals(2, groups.size)
+        assertFalse(WarmupOutput.WEAR_INT.inMask(groups.single { WarmupOutput.JUGGLUCO.inMask(it) }))
+    }
+
+    @Test fun immediateExchangeLeavesLocalWarmupInEffect() {
+        val a = "WARMNOW"
+        NativeInputs.primary = a
+        NativeInputs.sensors = arrayOf(a)
+        SensorIdentity.invalidateCaches()
+        tk.glucodata.warmup.WarmupPreferences(app).share(WarmupOutput.JUGGLUCO, true)
+        SensorWarmup.initialize(app)
+        val session = tk.glucodata.warmup.WarmupSession(a, (now - 360) * 1000, 3_600_000L)
+        SensorWarmup.register(session)
+        receive(a, now - 60 to 1230)
+        assertEquals(listOf(Triple(a, now - 60, 123)), events())
+        assertTrue(NotificationHistorySource.getDisplayHistory(0, false, a).isEmpty())
+        assertTrue(numdata.isEmpty())
+        assertNull(SensorWarmup.exchangeWindows(a, session.startMs))
+        assertEquals(1, NotificationHistorySource.getRawHistory(0, a).size)
+        val released = SensorWarmup.window(session)!!.finish(now * 1000)
+        repeat(2) { SensorWarmup.receiveWindow(a, SensorWarmup.encode(released).toByteArray(), localOwner = false) }
+        assertEquals(listOf(a to now - 60), numdata)
+        assertEquals(listOf(Triple(a, now - 60, 123)), events())
     }
 
     @Test fun secondaryWatchTailStoresBothLanesButOnlySelectedPrimaryReachesExchange() {

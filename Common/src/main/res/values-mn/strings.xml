@@ -3927,4 +3927,18 @@ OK дарснаар энэ утсан дээр холболт үүсч, өөр A
     <string name="wear_alarms_all_enabled">Бүх дохиололд асаалттай</string>
     <string name="wear_alarms_some_enabled">%2$d дохиоллоос %1$d</string>
     <string name="wear_alarms_phone_settings_desc">Босго, цагийн хуваарь ба идэвхжүүлсэн дохиоллууд</string>
+    <string name="warmup_title">Мэдрэгч халаах</string>
+    <string name="warmup_notice">Халаалтыг идэвхжүүлэх</string>
+    <string name="warmup_description">Заалт болон дохиоллыг хойшлуулах</string>
+    <string name="warmup_range">%1$d–%2$d мин</string>
+    <string name="warmup_light">Богино</string>
+    <string name="warmup_balanced">Тэнцвэртэй</string>
+    <string name="warmup_full">Бүрэн</string>
+    <string name="warmup_vendor">Үйлдвэрлэгчийн тохиргоо</string>
+    <string name="warmup_light_detail">Эхний огцом өөрчлөлтийг алгасана</string>
+    <string name="warmup_balanced_detail">Тогтвортой заалт</string>
+    <string name="warmup_full_detail">Маш бага шуугиан</string>
+    <string name="warmup_vendor_detail">Мэдрэгчийн таймер</string>
+    <string name="warmup_waiting_watch">Цагны хариуг хүлээж байна</string>
+    <string name="warmup_skip">Халаалтыг алгасах</string>
 </resources>

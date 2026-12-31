@@ -1,6 +1,7 @@
 package tk.glucodata
 
 import kotlin.math.roundToInt
+import tk.glucodata.warmup.WarmupOutput
 import tk.glucodata.drivers.ManagedSensorIdentityRegistry
 import tk.glucodata.drivers.ManagedSensorUiFamily
 import tk.glucodata.ui.DisplayValueResolver
@@ -110,10 +111,14 @@ object CurrentDisplaySource {
 
     @JvmStatic
     @JvmOverloads
-    fun resolveExchangeReading(preferredSensorId: String?, accepted: CurrentGlucoseSource.Snapshot? = null): ResolvedReading? =
+    fun resolveExchangeReading(
+        preferredSensorId: String?,
+        accepted: CurrentGlucoseSource.Snapshot? = null,
+        outputs: Int = WarmupOutput.ALL,
+    ): ResolvedReading? =
         resolveCurrentInternal(
             Notify.glucosetimeout, preferredSensorId, DEFAULT_HISTORY_WINDOW_MS,
-            exchangeSmoothingMode(), preferIncomingSample = true, accepted = accepted,
+            exchangeSmoothingMode(), preferIncomingSample = true, accepted = accepted, outputs = outputs,
         )
 
     /** No smoothing of any kind: what the sensor reported, for anchoring a calibration. */
@@ -156,12 +161,17 @@ object CurrentDisplaySource {
         dashboardStoredPoint: tk.glucodata.ui.GlucosePoint? = null,
         preferWearMirroredHistory: Boolean = false,
         accepted: CurrentGlucoseSource.Snapshot? = null,
+        outputs: Int = WarmupOutput.ALL,
     ): ResolvedReading? {
         val resolvedSensorId = preferredSensorId ?: SensorIdentity.resolveMainSensor()
         // History below would otherwise hand the removed sensor's last reading to every surface
         // as current. A watch can show the phone's readings without a native sensor.
         if (resolvedSensorId == null && !Applic.isWearable) return null
-        val current = accepted ?: CurrentGlucoseSource.getFresh(maxAgeMillis, resolvedSensorId)
+        val current = (accepted ?: CurrentGlucoseSource.getFresh(maxAgeMillis, resolvedSensorId))?.takeUnless {
+            val id = it.sensorId ?: resolvedSensorId
+            if (preferIncomingSample) SensorWarmup.delayedMask(id, it.timeMillis) and outputs != 0
+            else SensorWarmup.hidden(id, it.timeMillis)
+        }
         val isMmol = Applic.unit == 1
         val now = System.currentTimeMillis()
         val liveHistoryWindowMs = liveHistoryWindowMs(
@@ -176,7 +186,11 @@ object CurrentDisplaySource {
             else -> now - liveHistoryWindowMs
         }
         val recentPoints = try {
-            NotificationHistorySource.getDisplayHistory(historyStart, isMmol, resolvedSensorId)
+            if (preferIncomingSample) {
+                NotificationHistorySource.getExchangeHistory(historyStart, isMmol, resolvedSensorId, outputs)
+            } else {
+                NotificationHistorySource.getDisplayHistory(historyStart, isMmol, resolvedSensorId)
+            }
         } catch (_: Throwable) {
             emptyList()
         }

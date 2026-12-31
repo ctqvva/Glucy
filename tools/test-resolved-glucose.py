@@ -445,6 +445,7 @@ static int kalmanPollWindow(std::span<const ScanData>, int, bool, Getvalue) { ab
     code += extract("net/watchserver/uploader.cpp", "static float uploadChange(")
     code += "\nstatic int uploadIntervalSeconds=0;\n"
     code += extract("net/watchserver/uploader.cpp", "static bool isThinnedOutUpload(")
+    code += extract("net/watchserver/uploader.cpp", "static void limitUploadHistory(")
     code += "\ntemplate <class T, size_t N>\n" + extract("net/watchserver/common.hpp", "inline static constexpr void addar(")
     for signature in ["inline double getdelta(", "inline std::string_view fixedsensorview(",
                       "inline void addjsonuint(", "inline void addjsonint(",
@@ -1297,6 +1298,16 @@ int main() {
     assert(sent == 3);
     // An empty slot does not count as a reading sent in its interval.
     const auto firstKept = noisy.polls[2];
+    // Exclusion is half-open and precedes thinning. A hidden point cannot
+    // consume the first allowed reading's interval after Skip or release.
+    const array<jlong,2> warmup{start, noisy.polls[3].t};
+    assert(isThinnedOutUpload(noisyData, 0, warmup));
+    assert(isThinnedOutUpload(noisyData, 2, warmup));
+    assert(!isThinnedOutUpload(noisyData, 3, warmup));
+    auto visible = noisyData;
+    int pos = 3;
+    limitUploadHistory(visible, pos, warmup);
+    assert(pos == 0 && &visible[pos] == &noisyData[3]);
     assert(noisy.polls[2].t / 300 == noisy.polls[3].t / 300 && isThinnedOutUpload(noisyData, 3));
     noisy.polls[2].g = 0;
     assert(!isThinnedOutUpload(noisyData, 3));

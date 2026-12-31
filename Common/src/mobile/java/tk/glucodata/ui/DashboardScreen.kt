@@ -2,6 +2,9 @@
 
 package tk.glucodata.ui
 
+import tk.glucodata.ui.warmup.WarmupRow
+import tk.glucodata.ui.warmup.rememberWarmupNotice
+
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
@@ -1341,6 +1344,11 @@ fun DashboardScreen(
                     nowMillis = freshnessTick
                 )
             }
+            val warmupSession by viewModel.warmupSessionState.collectAsStateWithLifecycle()
+            val warmup = rememberWarmupNotice(
+                warmupSession?.takeIf { SensorIdentity.matches(sensorName, it.serial) },
+            )
+            val warmupSensorName = sensorName.takeIf { selectedSensorIds.size > 1 }
             val lastReadingsBySensor = selectedSensorIds.associateWith { id ->
                 key(id) {
                     val isPrimary = SensorIdentity.matches(id, reachSensor)
@@ -1898,7 +1906,7 @@ fun DashboardScreen(
                                 daysRemaining = daysRemaining,
                                 activeSensors = activeSensorList,
                                 selectedSensorIds = selectedSensorIds,
-                                sensorStatus = sensorStatus,
+                                sensorStatus = if (warmup?.local != true) sensorStatus else stringResource(R.string.sensor_warming_up),
                                 sensorProgress = sensorProgress,
                                 sensorHoursRemaining = sensorHoursRemaining,
                                 currentDay = currentDay,
@@ -1906,7 +1914,7 @@ fun DashboardScreen(
                                 calibratedValue = calibratedValue,
                                 currentReading = dashboardReading,
                                 allowFallbackResolve = false,
-                                dataState = dashboardDataState,
+                                dataState = if (warmup?.local != true) dashboardDataState else DisplayDataState.resolve(true, 0L, 0L),
                                 peerReadings = peerCurrentReadings,
                                 lastReadingsBySensor = lastReadingsBySensor,
                                 onPeerReadingClick = { viewModel.promoteSensorToPrimary(it) },
@@ -1954,6 +1962,12 @@ fun DashboardScreen(
                                 onClick = onNavigateToSensors,
                                 modifier = Modifier.fillMaxWidth().animateItem(),
                             )
+                        }
+                    }
+
+                    if (warmup != null) {
+                        item(key = "sensor-warmup") {
+                            WarmupRow(warmup, restrictedMode.locked, sensorName = warmupSensorName)
                         }
                     }
 
@@ -2257,7 +2271,7 @@ fun DashboardScreen(
                                 daysRemaining = daysRemaining,
                                 activeSensors = activeSensorList,
                                 selectedSensorIds = selectedSensorIds,
-                                sensorStatus = sensorStatus,
+                                sensorStatus = if (warmup?.local != true) sensorStatus else stringResource(R.string.sensor_warming_up),
                                 sensorProgress = sensorProgress,
                                 sensorHoursRemaining = sensorHoursRemaining,
                                 currentDay = currentDay,
@@ -2265,7 +2279,7 @@ fun DashboardScreen(
                                 calibratedValue = calibratedValue,
                                 currentReading = dashboardReading,
                                 allowFallbackResolve = false,
-                                dataState = dashboardDataState,
+                                dataState = if (warmup?.local != true) dashboardDataState else DisplayDataState.resolve(true, 0L, 0L),
                                 peerReadings = peerCurrentReadings,
                                 lastReadingsBySensor = lastReadingsBySensor,
                                 onPeerReadingClick = { viewModel.promoteSensorToPrimary(it) },
@@ -2321,6 +2335,16 @@ fun DashboardScreen(
                                     end = contentHorizontalPadding
                                 )
                                 .fillMaxWidth(),
+                        )
+                    }
+                }
+
+                if (warmup != null) {
+                    item(key = "sensor-warmup", contentType = "dashboard_banner") {
+                        WarmupRow(
+                            warmup, restrictedMode.locked,
+                            modifier = Modifier.padding(horizontal = contentHorizontalPadding),
+                            sensorName = warmupSensorName,
                         )
                     }
                 }

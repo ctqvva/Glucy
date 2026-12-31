@@ -3346,6 +3346,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="watch_gms_unavailable_device">Google Play Services unavailable on this device</string>
     <string name="watch_wearos_config_desc">Wear OS device and routing settings</string>
     <string name="watch_wearos_config_disabled">Enable Wear OS to configure routing</string>
+    <string name="garmin_connect_iq" translatable="false">Garmin Connect IQ</string>
     <string name="watch_kerfstok_bridge">Kerfstok transport bridge</string>
     <string name="watch_garmin_status_desc">Connection status and pairing</string>
     <string name="watch_garmin_enable_hint">Enable Kerfstok to view status</string>
@@ -4155,4 +4156,18 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="wear_alarms_all_enabled">On for all alarms</string>
     <string name="wear_alarms_some_enabled">%1$d of %2$d alarms</string>
     <string name="wear_alarms_phone_settings_desc">Thresholds, schedules, and enabled alerts</string>
+    <string name="warmup_title">Sensor warm-up</string>
+    <string name="warmup_notice">Use warm-up</string>
+    <string name="warmup_description">Delay readings and alerts</string>
+    <string name="warmup_range">%1$d–%2$d min</string>
+    <string name="warmup_light">Light</string>
+    <string name="warmup_balanced">Balanced</string>
+    <string name="warmup_full">Full</string>
+    <string name="warmup_vendor">Vendor default</string>
+    <string name="warmup_light_detail">Skips the initial jump</string>
+    <string name="warmup_balanced_detail">Steady readings</string>
+    <string name="warmup_full_detail">Very low noise</string>
+    <string name="warmup_vendor_detail">Sensor timer</string>
+    <string name="warmup_waiting_watch">Waiting for watch</string>
+    <string name="warmup_skip">Skip warm-up</string>
 </resources>

@@ -678,7 +678,7 @@ public class Natives {
 
         public static native void summarygraph(boolean val);
 
-        public static native void analysedays(int days);
+        public static native boolean analysedays(int days);
 
         public static native void endstats();
 

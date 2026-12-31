@@ -222,6 +222,15 @@ object SettingsRegistry {
         KEY_PREDICTION_ADAPTIVE, SettingType.BOOL, DEFAULT_PREDICTION_ADAPTIVE,
         SettingScope.PHONE, SettingBackup.INCLUDED,
     )
+    val WARMUP_IMMEDIATE_OUTPUTS = SettingDefinition(
+        "sensor_warmup_immediate_outputs", SettingType.INT, 0, SettingScope.MIRRORED, SettingBackup.INCLUDED,
+    )
+    val WARMUP_ENABLED = SettingDefinition(
+        "sensor_warmup_enabled", SettingType.BOOL, true, SettingScope.MIRRORED, SettingBackup.INCLUDED,
+    )
+    val WARMUP_MODE = SettingDefinition(
+        "sensor_warmup_mode", SettingType.STRING, "BALANCED", SettingScope.MIRRORED, SettingBackup.INCLUDED,
+    )
     val SENSOR_SELECTION = SettingDefinition(
         KEY_SENSOR_SELECTION, SettingType.STRING, "",
         SettingScope.MIRRORED, SettingBackup.INCLUDED, effectiveString = ::effectiveSensorSelection,
@@ -258,6 +267,9 @@ object SettingsRegistry {
         PREDICTION_HORIZON,
         PREDICTION_ANALYSIS,
         PREDICTION_ADAPTIVE,
+        WARMUP_IMMEDIATE_OUTPUTS,
+        WARMUP_ENABLED,
+        WARMUP_MODE,
         SENSOR_SELECTION,
         SENSOR_COLORS,
         SENSOR_DISPLAY_NAMES,

@@ -1,6 +1,7 @@
 #pragma once
 #include "sensoren.hpp"
 #include "common.hpp"
+#include "exchangeWarmup.hpp"
 extern Sensoren *sensors;
 
 
@@ -29,7 +30,7 @@ inline const SensorGlucoseData *getSelectedStreamSensor(int &sensorid) {
 	return getStreamSensor(sensorid);
 }
 template <class Funtype>
-uint32_t getitems(char *&outiter,const int  datnr,uint32_t newer,uint32_t older,bool alldata, int interval,Funtype writeitem)  {
+uint32_t getitems(char *&outiter,const int  datnr,uint32_t newer,uint32_t older,bool alldata, int interval,Funtype writeitem, WarmupTarget target = WarmupTarget::WebServer)  {
 	LOGGER("getitems %d\n",datnr);
 	int sensorid=alldata?sensors->last():sensors->infoblockptr()->current;
 	uint32_t timenext=older;
@@ -60,6 +61,11 @@ uint32_t getitems(char *&outiter,const int  datnr,uint32_t newer,uint32_t older,
 				}
 			}
 		}
+        const ExchangeWarmup warmup(sens, target);
+        if (!warmup.ready) {
+            if (alldata) continue;
+            return lasttime;
+        }
 		auto *sensorname= sens->shortsensorname();
 		LOGGER("getStreamSensor(%d) %s pollcount=%d\n",sensorid+1,sensorname->data(),sens->pollcount());
 		const ScanData *first=&gdata.begin()[0];
@@ -80,7 +86,7 @@ uint32_t getitems(char *&outiter,const int  datnr,uint32_t newer,uint32_t older,
 					if(iter->t<newer) {
 						return lasttime;
 						}
-					if(iter->t<timenext)
+					if(iter->t<timenext && !warmup.excludes(iter->t))
 						break;
 				}
 				else

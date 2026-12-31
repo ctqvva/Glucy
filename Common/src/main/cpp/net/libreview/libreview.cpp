@@ -20,6 +20,7 @@
 
 #ifndef WEAROS
 #include "libreview.hpp"
+#include "../watchserver/exchangeWarmup.hpp"
 #include "SensorGlucoseData.hpp"
 #include "destruct.hpp"
 #include "sensoren.hpp"
@@ -226,6 +227,8 @@ static LibreHist librehistory(SensorGlucoseData *sensdata, uint32_t starttime,
   // Past the official end the readings stay unsent, and the cursor stays where it was so
   // switching the option off sends them. The bucket straddling the end is dropped with them,
   // as for any period that is not whole yet.
+  const ExchangeWarmup warmup(sensdata, WarmupTarget::LibreView);
+  if (!warmup.ready) return {.notsend = static_cast<uint32_t>(notsend)};
   const uint32_t cutoff = libreviewCutoff(sensdata);
   while (laststream->t > cutoff) {
     do {
@@ -325,15 +328,17 @@ static LibreHist librehistory(SensorGlucoseData *sensdata, uint32_t starttime,
       break;
     for (; iter->id <= nextid;) {
       //        LOGGER("id %d\n",iter->id);
-      timesum += iter->t;
-      glusum += iter->getmgdL();
-      hasFinal |= iter->hasResolvedGlucose();
-      if (const int raw = sensdata->getRawForPoll(iter); raw > 0) {
-        rawsum += raw;
-        ++rawnum;
+      if (!warmup.excludes(iter->gettime())) {
+        timesum += iter->t;
+        glusum += iter->getmgdL();
+        hasFinal |= iter->hasResolvedGlucose();
+        if (const int raw = sensdata->getRawForPoll(iter); raw > 0) {
+          rawsum += raw;
+          ++rawnum;
+        }
+        ++num;
       }
       useddata = iter;
-      ++num;
       do {
         if (++iter > laststream)
           goto ENDINLOOP;
@@ -352,7 +357,7 @@ static LibreHist librehistory(SensorGlucoseData *sensdata, uint32_t starttime,
         // retain the existing average-then-calibrate behavior.
         double resolvedSum = 0.0;
         for (const auto *sample = bucketStart; sample <= useddata; ++sample) {
-          if (sample->valid())
+          if (sample->valid() && !warmup.excludes(sample->gettime()))
             resolvedSum += libreviewExportedMgdl(sensdata, sample->gettime(), sample->getmgdL(),
                 sensdata->getRawForPoll(sample), sample->hasResolvedGlucose());
         }
@@ -515,10 +520,11 @@ static void addoldcurrents(char *&uitptr, const SensorGlucoseData *sens,
   const auto &viewed = sens->viewed;
   const ScanData *startstream = sens->beginpolls();
   const uint32_t cutoff = libreviewCutoff(sens);
+  const ExchangeWarmup warmup(sens, WarmupTarget::LibreView);
   for (int i : viewed) {
     if (i >= start && i < current) {
       const ScanData *el = startstream + i;
-      if (el->gettime() > cutoff)
+      if (el->gettime() > cutoff || warmup.excludes(el->gettime()))
         continue;
       uitptr = onecurrent(sens, *el, i, uitptr, true);
       *uitptr++ = ',';
@@ -543,6 +549,8 @@ static int addcurrents(char *&uitptr, time_t nu,
     LOGAR("addcurrents: start>ends");
     return ends;
   }
+  const ExchangeWarmup warmup(sens, WarmupTarget::LibreView);
+  if (!warmup.ready) return -1;
   const time_t old = nu - 5 * 60;
   const uint32_t cutoff = libreviewCutoff(sens);
   const ScanData *startstream = sens->beginpolls();
@@ -550,7 +558,7 @@ static int addcurrents(char *&uitptr, time_t nu,
     const ScanData *el = startstream + i;
     if (el->current(i)) {
       auto wastime = el->gettime();
-      if (wastime > cutoff)
+      if (wastime > cutoff || warmup.excludes(wastime))
         continue;
       if (wastime < old)
         return 0;
@@ -920,13 +928,14 @@ bool sendlibreviewdata(const int newcurrent, const uint32_t nu) {
         // Scans past the official end stay unsent and the cursor stays on the first of
         // them, like the history, so switching the option off sends them.
         const uint32_t cutoff = libreviewCutoff(sensdata);
+        const ExchangeWarmup warmup(sensdata, WarmupTarget::LibreView);
         for (const ScanData *iter = &scans[scanoff + startid]; iter < endscans;
              ++iter) {
           const bool valid = iter->valid();
-          if (valid && iter->gettime() > cutoff)
+          if (!warmup.ready || (valid && iter->gettime() > cutoff))
             break;
           ++id;
-          if (valid && iter->gettime() > starttimeiter) {
+          if (valid && iter->gettime() > starttimeiter && !warmup.excludes(iter->gettime())) {
             uitptr = libreScanel(sensdata, *iter, id, uitptr);
             *uitptr++ = ',';
             ++scansiter;

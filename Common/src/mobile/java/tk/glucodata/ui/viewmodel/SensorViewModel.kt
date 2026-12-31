@@ -1,5 +1,7 @@
 package tk.glucodata.ui.viewmodel
 
+import tk.glucodata.warmup.WarmupSession
+import tk.glucodata.warmup.warmupSession
 import android.os.SystemClock
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
@@ -137,6 +139,7 @@ data class SensorInfo(
     val sensorErrorCode: Int = 0,
     val recoveryHint: String = "",
     val keepSubtitleWhenQuiet: Boolean = false,
+    val warmup: WarmupSession? = null,
 ) {
     /** Get the assigned color for this sensor */
     val color: Color get() = Color(assignedColorArgb)
@@ -543,6 +546,7 @@ class SensorViewModel : ViewModel() {
             vendor = SensorVendor.fromManagedFamily(snapshot.uiFamily),
             sensorType = SensorTypeName.fromManagedFamily(snapshot.uiFamily, snapshot.vendorModel),
             startMs = snapshot.startTimeMs,
+            warmup = warmupSession(snapshot.serial, snapshot),
             officialEndMs = snapshot.officialEndMs,
             expectedEndMs = snapshot.expectedEndMs,
             customCalEnabled = snapshot.customAlgorithmEnabled,
@@ -828,6 +832,7 @@ class SensorViewModel : ViewModel() {
                             isSibionics2 = isSi2,
                             isAidex = false,
                             vendor = sensorVendor,
+                            warmup = warmupSession(sensorSerial, null, startMs, sensorVendor),
                             sensorType = sensorType,
                             // Asked of the native record, which a Clone receiver or an
                             // NFC-only Libre has even where the type above is unknown.

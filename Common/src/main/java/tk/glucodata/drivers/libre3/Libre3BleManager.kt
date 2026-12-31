@@ -359,6 +359,7 @@ class Libre3BleManager(sensorId: String) :
             } else "",
             subtitleStatus = subtitle,
             keepSubtitleWhenQuiet = streaming && note.dataQualityError,
+            vendorWarmupMs = rec.warmupMinutes * 60_000L,
             startTimeMs = start,
             officialEndMs = end,
             expectedEndMs = end,

@@ -1,5 +1,7 @@
 package tk.glucodata
 
+import tk.glucodata.warmup.WarmupOutput
+
 /**
  * Decides which exchange destinations receive a resolved reading.
  *
@@ -21,20 +23,11 @@ class ExchangeOutputPolicy {
         val sendGadgetbridge: Boolean,
         val sendLoopFeed: Boolean,
         val sendDexcomShare: Boolean,
-        val sendXdripFollower: Boolean
+        val sendXdripFollower: Boolean,
+        val sendPatchedLibre: Boolean
     )
 
-    private enum class Destination {
-        JUGGLUCO,
-        OUTBOUND_API,
-        WEAR_INT,
-        GADGETBRIDGE,
-        LOOP_FEED,
-        DEXCOM_SHARE,
-        XDRIP_FOLLOWER
-    }
-
-    private val gates = Destination.values().associateWith { ExchangeUpdateGate() }
+    private val gates = WarmupOutput.entries.associateWith { ExchangeUpdateGate() }
 
     fun decide(
         sensorId: String?,
@@ -47,39 +40,44 @@ class ExchangeOutputPolicy {
         gadgetbridgeEnabled: Boolean,
         loopFeedEnabled: Boolean,
         dexcomShareEnabled: Boolean = false,
-        xdripFollowerEnabled: Boolean = false
+        xdripFollowerEnabled: Boolean = false,
+        patchedLibreEnabled: Boolean = false
     ): Decision = Decision(
         sendJuggluco = shouldEmit(
-            Destination.JUGGLUCO, jugglucoEnabled, true, sensorId, payloadTimeMs, intervalMinutes
+            WarmupOutput.JUGGLUCO, jugglucoEnabled, true, sensorId, payloadTimeMs, intervalMinutes
         ),
         sendOutboundApi = shouldEmit(
-            Destination.OUTBOUND_API, outboundApiEnabled, true, sensorId, payloadTimeMs, intervalMinutes
+            WarmupOutput.OUTBOUND_API, outboundApiEnabled, true, sensorId, payloadTimeMs, intervalMinutes
         ),
         sendWearInt = shouldEmit(
-            Destination.WEAR_INT, wearIntEnabled, shouldBroadcastMinuteUpdate,
+            WarmupOutput.WEAR_INT, wearIntEnabled, shouldBroadcastMinuteUpdate,
             sensorId, payloadTimeMs, intervalMinutes
         ),
         sendGadgetbridge = shouldEmit(
-            Destination.GADGETBRIDGE, gadgetbridgeEnabled, shouldBroadcastMinuteUpdate,
+            WarmupOutput.GADGETBRIDGE, gadgetbridgeEnabled, shouldBroadcastMinuteUpdate,
             sensorId, payloadTimeMs, intervalMinutes
         ),
         sendLoopFeed = shouldEmit(
-            Destination.LOOP_FEED, loopFeedEnabled, shouldBroadcastMinuteUpdate,
+            WarmupOutput.XDRIP, loopFeedEnabled, shouldBroadcastMinuteUpdate,
+            sensorId, payloadTimeMs, intervalMinutes
+        ),
+        sendPatchedLibre = shouldEmit(
+            WarmupOutput.PATCHED_LIBRE, patchedLibreEnabled, shouldBroadcastMinuteUpdate,
             sensorId, payloadTimeMs, intervalMinutes
         ),
         // Like OUTBOUND_API, Share is eligible on every reading: it is a five-minute stream with
         // its own 4.5-minute queue spacing, so the minute gate has nothing to thin.
         sendDexcomShare = shouldEmit(
-            Destination.DEXCOM_SHARE, dexcomShareEnabled, true, sensorId, payloadTimeMs, intervalMinutes
+            WarmupOutput.DEXCOM_SHARE, dexcomShareEnabled, true, sensorId, payloadTimeMs, intervalMinutes
         ),
         sendXdripFollower = shouldEmit(
-            Destination.XDRIP_FOLLOWER, xdripFollowerEnabled, shouldBroadcastMinuteUpdate,
+            WarmupOutput.XDRIP_FOLLOWER, xdripFollowerEnabled, shouldBroadcastMinuteUpdate,
             sensorId, payloadTimeMs, intervalMinutes
         )
     )
 
     private fun shouldEmit(
-        destination: Destination,
+        destination: WarmupOutput,
         enabled: Boolean,
         eligible: Boolean,
         sensorId: String?,

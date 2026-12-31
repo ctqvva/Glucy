@@ -21,6 +21,7 @@
 
 package tk.glucodata
 
+import tk.glucodata.warmup.WarmupOutput
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -86,6 +87,8 @@ class HealthConnection(private val client: HealthConnectClient) {
         return try {
             if (WRITE_GLUCOSE !in client.permissionController.getGrantedPermissions()) return false
             val startSeconds = Natives.getSensorStartmsecFromSensorptr(sensorptr) / 1000L
+            // Leave the cursor parked while Skip may still promote the newest poll.
+            if (SensorWarmup.exchangeWindows(sensorName, startSeconds * 1000L, WarmupOutput.HEALTH_CONNECT) == null) return false
             val stablePrefix = HealthConnectRecordMetadata.prefixForSensor(sensorptr, sensorName, startSeconds)
             val meta = androidx.health.connect.client.records.metadata.Metadata.unknownRecordingMethod(
                 device = Device(TYPE_UNKNOWN, "Libre", sensorName),
@@ -108,7 +111,8 @@ class HealthConnection(private val client: HealthConnectClient) {
                         true
                     } else {
                         val batch = GlucoseList(meta, sensorptr, start, count, stablePrefix, startSeconds, HealthConnectRecordMetadata.exportVersion(stablePrefix))
-                        client.insertRecords(batch).recordIdsList.isNotEmpty()
+                        val visible = batch.filterNot { SensorWarmup.hidden(sensorName, it.time.toEpochMilli(), WarmupOutput.HEALTH_CONNECT) }
+                        visible.isEmpty() || client.insertRecords(visible).recordIdsList.isNotEmpty()
                     }
                 },
                 acknowledge = { Natives.healthConnectWritten(sensorptr, it) },

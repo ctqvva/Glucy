@@ -1,5 +1,6 @@
 #include "LibreHist.hpp"
 #include "libreview.hpp"
+#include "../watchserver/exchangeWarmup.hpp"
 #include "settings/settings.hpp"
 //Lives here rather than in libreview.cpp because that file is stubbed out on Wear OS while
 //this one is built everywhere.
@@ -78,6 +79,8 @@ void switchrealhistory(SensorGlucoseData *sensdata,bool torealhistory) {
 LibreHist  libreRealHistory(SensorGlucoseData *sens,uint32_t starttime,uint32_t nu) { //test on start time;
 	const uint32_t notsend=sens->getinfo()->libreviewnotsendHistory;
 	const uint32_t endpos=sens->getAllendhistory();
+	const ExchangeWarmup warmup(sens, WarmupTarget::LibreView);
+	if(!warmup.ready) return {.notsendHistory=notsend};
 	const uint32_t cutoff=libreviewCutoff(sens);
 #ifndef NOLOG
 	time_t tim=starttime;
@@ -109,7 +112,7 @@ LibreHist  libreRealHistory(SensorGlucoseData *sens,uint32_t starttime,uint32_t 
 	uint32_t nextpos=endpos;
 	for(;iter<endpos;iter++) {
 		const Glucose *gl=sens->getglucose(iter);
-		if(gl->valid()&&!info->isLibreSend(iter)) {
+		if(gl->valid()&&!info->isLibreSend(iter)&&!warmup.excludes(gl->gettime())) {
 			if(gl->gettime()>cutoff) {
 				nextpos=iter;
 				break;

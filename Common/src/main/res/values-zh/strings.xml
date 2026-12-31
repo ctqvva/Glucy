@@ -3988,4 +3988,18 @@
     <string name="wear_alarms_all_enabled">已为所有警报开启</string>
     <string name="wear_alarms_some_enabled">%1$d / %2$d 项警报</string>
     <string name="wear_alarms_phone_settings_desc">阈值、时段和已启用的警报</string>
+    <string name="warmup_title">传感器预热</string>
+    <string name="warmup_notice">启用预热</string>
+    <string name="warmup_description">延后显示读数和发送警报</string>
+    <string name="warmup_range">%1$d–%2$d 分钟</string>
+    <string name="warmup_light">轻度</string>
+    <string name="warmup_balanced">均衡</string>
+    <string name="warmup_full">充分</string>
+    <string name="warmup_vendor">厂商默认</string>
+    <string name="warmup_light_detail">跳过初始波动</string>
+    <string name="warmup_balanced_detail">读数稳定</string>
+    <string name="warmup_full_detail">噪声极低</string>
+    <string name="warmup_vendor_detail">按传感器计时</string>
+    <string name="warmup_waiting_watch">等待手表响应</string>
+    <string name="warmup_skip">跳过预热</string>
 </resources>

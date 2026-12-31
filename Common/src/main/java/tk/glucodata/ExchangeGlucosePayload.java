@@ -114,10 +114,10 @@ final class ExchangeGlucosePayload {
             long fallbackTimeMillis,
             int fallbackSensorGen,
             String fallbackPrimaryText,
-            CurrentGlucoseSource.Snapshot acceptedPeerReading) {
+            CurrentGlucoseSource.Snapshot acceptedPeerReading, int outputs) {
         CurrentDisplaySource.ResolvedReading reading = null;
         try {
-            reading = CurrentDisplaySource.resolveExchangeReading(preferredSensorId, acceptedPeerReading);
+            reading = CurrentDisplaySource.resolveExchangeReading(preferredSensorId, acceptedPeerReading, outputs);
         } catch (Throwable th) {
             if (Log.doLog) {
                 Log.i("ExchangeGlucosePayload", "resolveExchangeReading failed " + th);

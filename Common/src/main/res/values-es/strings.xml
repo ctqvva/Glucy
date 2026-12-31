@@ -4094,4 +4094,18 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
     <string name="wear_alarms_all_enabled">Activado para todas las alarmas</string>
     <string name="wear_alarms_some_enabled">%1$d de %2$d alarmas</string>
     <string name="wear_alarms_phone_settings_desc">Umbrales, horarios y alertas activadas</string>
+    <string name="warmup_title">Calentamiento del sensor</string>
+    <string name="warmup_notice">Usar calentamiento</string>
+    <string name="warmup_description">Retrasar lecturas y alertas</string>
+    <string name="warmup_range">%1$d–%2$d min</string>
+    <string name="warmup_light">Ligero</string>
+    <string name="warmup_balanced">Equilibrado</string>
+    <string name="warmup_full">Completo</string>
+    <string name="warmup_vendor">Según el fabricante</string>
+    <string name="warmup_light_detail">Omite el salto inicial</string>
+    <string name="warmup_balanced_detail">Lecturas estables</string>
+    <string name="warmup_full_detail">Ruido mínimo</string>
+    <string name="warmup_vendor_detail">Temporizador del sensor</string>
+    <string name="warmup_waiting_watch">Esperando al reloj</string>
+    <string name="warmup_skip">Omitir calentamiento</string>
 </resources>

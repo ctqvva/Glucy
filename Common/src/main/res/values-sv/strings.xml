@@ -3826,4 +3826,18 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="wear_alarms_all_enabled">På för alla larm</string>
     <string name="wear_alarms_some_enabled">%1$d av %2$d larm</string>
     <string name="wear_alarms_phone_settings_desc">Gränsvärden, scheman och aktiverade larm</string>
+    <string name="warmup_title">Sensoruppvärmning</string>
+    <string name="warmup_notice">Använd uppvärmning</string>
+    <string name="warmup_description">Vänta med värden och larm</string>
+    <string name="warmup_range">%1$d–%2$d min</string>
+    <string name="warmup_light">Kort</string>
+    <string name="warmup_balanced">Balanserad</string>
+    <string name="warmup_full">Fullständig</string>
+    <string name="warmup_vendor">Tillverkarens standard</string>
+    <string name="warmup_light_detail">Hoppa över första svängningen</string>
+    <string name="warmup_balanced_detail">Stabila värden</string>
+    <string name="warmup_full_detail">Minimalt brus</string>
+    <string name="warmup_vendor_detail">Sensorns timer</string>
+    <string name="warmup_waiting_watch">Väntar på klockan</string>
+    <string name="warmup_skip">Hoppa över uppvärmning</string>
 </resources>

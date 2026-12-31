@@ -22,8 +22,20 @@ object NotificationHistorySource {
     }
 
     @JvmStatic
+    @JvmOverloads
     fun getDisplayHistory(startTimeMs: Long, isMmol: Boolean, sensorSerial: String? = null): List<GlucosePoint> {
-        return loadHistory(startTimeMs, isMmol, sensorSerial)
+        val serial = sensorSerial ?: resolveSensorSerial(null)
+        return loadHistory(startTimeMs, isMmol, sensorSerial).filterNot {
+            SensorWarmup.hidden(it.sensorSerial ?: serial, it.timestamp)
+        }
+    }
+
+    @JvmStatic
+    fun getExchangeHistory(startTimeMs: Long, isMmol: Boolean, sensorSerial: String?, outputs: Int): List<GlucosePoint> {
+        val serial = sensorSerial ?: resolveSensorSerial(null)
+        return loadHistory(startTimeMs, isMmol, sensorSerial).filterNot {
+            SensorWarmup.delayedMask(it.sensorSerial ?: serial, it.timestamp) and outputs != 0
+        }
     }
 
     @JvmStatic

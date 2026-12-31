@@ -3817,4 +3817,18 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="wear_alarms_all_enabled">Attivo per tutti gli allarmi</string>
     <string name="wear_alarms_some_enabled">%1$d di %2$d allarmi</string>
     <string name="wear_alarms_phone_settings_desc">Soglie, orari e avvisi attivati</string>
+    <string name="warmup_title">Riscaldamento del sensore</string>
+    <string name="warmup_notice">Attiva riscaldamento</string>
+    <string name="warmup_description">Ritarda letture e avvisi</string>
+    <string name="warmup_range">%1$d–%2$d min</string>
+    <string name="warmup_light">Leggero</string>
+    <string name="warmup_balanced">Bilanciato</string>
+    <string name="warmup_full">Completo</string>
+    <string name="warmup_vendor">Secondo il produttore</string>
+    <string name="warmup_light_detail">Salta lo sbalzo iniziale</string>
+    <string name="warmup_balanced_detail">Letture stabili</string>
+    <string name="warmup_full_detail">Rumore minimo</string>
+    <string name="warmup_vendor_detail">Timer del sensore</string>
+    <string name="warmup_waiting_watch">In attesa dello smartwatch</string>
+    <string name="warmup_skip">Salta riscaldamento</string>
 </resources>

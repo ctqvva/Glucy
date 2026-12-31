@@ -3939,4 +3939,18 @@ Durch Drücken von „OK“ wird eine Verbindung auf diesem Telefon hergestellt 
     <string name="wear_alarms_all_enabled">Für alle Alarme ein</string>
     <string name="wear_alarms_some_enabled">%1$d von %2$d Alarmen</string>
     <string name="wear_alarms_phone_settings_desc">Schwellenwerte, Zeitpläne und aktive Alarme</string>
+    <string name="warmup_title">Sensoraufwärmphase</string>
+    <string name="warmup_notice">Aufwärmphase nutzen</string>
+    <string name="warmup_description">Messwerte und Alarme verzögern</string>
+    <string name="warmup_range">%1$d–%2$d Min</string>
+    <string name="warmup_light">Kurz</string>
+    <string name="warmup_balanced">Ausgewogen</string>
+    <string name="warmup_full">Vollständig</string>
+    <string name="warmup_vendor">Herstellervorgabe</string>
+    <string name="warmup_light_detail">Ersten Ausschlag überspringen</string>
+    <string name="warmup_balanced_detail">Stabile Messwerte</string>
+    <string name="warmup_full_detail">Sehr geringes Rauschen</string>
+    <string name="warmup_vendor_detail">Sensortimer</string>
+    <string name="warmup_waiting_watch">Warten auf die Uhr</string>
+    <string name="warmup_skip">Aufwärmen überspringen</string>
 </resources>

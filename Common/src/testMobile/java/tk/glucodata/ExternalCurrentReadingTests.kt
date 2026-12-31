@@ -32,7 +32,8 @@ class ExternalCurrentReadingTests {
             @JvmStatic
             @Implementation
             fun dowithglucose(serial: String, mgdl: Int, glucose: Float, rate: Float, alarm: Int,
-                time: Long, start: Long, timeout: Long, generation: Int, reading: LiveReadingLanes) {
+                time: Long, start: Long, timeout: Long, generation: Int, reading: LiveReadingLanes, outputs: Int) {
+                assertEquals(tk.glucodata.warmup.WarmupOutput.ALL, outputs)
                 value = glucose
                 timestamp = time
                 sensorStart = start

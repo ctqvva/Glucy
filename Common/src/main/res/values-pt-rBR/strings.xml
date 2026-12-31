@@ -3881,4 +3881,18 @@
     <string name="wear_alarms_all_enabled">Ativado para todos os alarmes</string>
     <string name="wear_alarms_some_enabled">%1$d de %2$d alarmes</string>
     <string name="wear_alarms_phone_settings_desc">Limites, horários e alertas ativados</string>
+    <string name="warmup_title">Aquecimento do sensor</string>
+    <string name="warmup_notice">Usar aquecimento</string>
+    <string name="warmup_description">Adiar leituras e alertas</string>
+    <string name="warmup_range">%1$d–%2$d min</string>
+    <string name="warmup_light">Leve</string>
+    <string name="warmup_balanced">Equilibrado</string>
+    <string name="warmup_full">Completo</string>
+    <string name="warmup_vendor">Padrão do fabricante</string>
+    <string name="warmup_light_detail">Ignora o pico inicial</string>
+    <string name="warmup_balanced_detail">Leituras estáveis</string>
+    <string name="warmup_full_detail">Ruído mínimo</string>
+    <string name="warmup_vendor_detail">Temporizador do sensor</string>
+    <string name="warmup_waiting_watch">Aguardando o relógio</string>
+    <string name="warmup_skip">Pular aquecimento</string>
 </resources>

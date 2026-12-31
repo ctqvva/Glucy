@@ -114,6 +114,8 @@ data class ManagedSensorUiSnapshot(
     val recoveryHint: String = "",
     /** The subtitle explains why a linked sensor has no recent reading. */
     val keepSubtitleWhenQuiet: Boolean = false,
+    /** Model or activation timing for app warm-up. Does not change protocol validity. */
+    val vendorWarmupMs: Long = 0L,
 )
 
 /**

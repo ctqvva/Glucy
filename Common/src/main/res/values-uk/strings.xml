@@ -3923,4 +3923,18 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="wear_alarms_all_enabled">Увімкнено для всіх тривог</string>
     <string name="wear_alarms_some_enabled">%1$d з %2$d тривог</string>
     <string name="wear_alarms_phone_settings_desc">Пороги, розклади та ввімкнені тривоги</string>
+    <string name="warmup_title">Прогрів сенсора</string>
+    <string name="warmup_notice">Увімкнути прогрів</string>
+    <string name="warmup_description">Відкласти показники й сигнали</string>
+    <string name="warmup_range">%1$d–%2$d хв</string>
+    <string name="warmup_light">Легкий</string>
+    <string name="warmup_balanced">Збалансований</string>
+    <string name="warmup_full">Повний</string>
+    <string name="warmup_vendor">За рекомендацією виробника</string>
+    <string name="warmup_light_detail">Пропуск першого стрибка</string>
+    <string name="warmup_balanced_detail">Стабільні показники</string>
+    <string name="warmup_full_detail">Мінімальний шум</string>
+    <string name="warmup_vendor_detail">За таймером сенсора</string>
+    <string name="warmup_waiting_watch">Очікування відповіді від годинника</string>
+    <string name="warmup_skip">Пропустити прогрів</string>
 </resources>

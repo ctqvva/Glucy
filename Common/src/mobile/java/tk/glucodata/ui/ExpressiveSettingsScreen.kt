@@ -79,6 +79,9 @@ import tk.glucodata.BuildConfig
 import tk.glucodata.GlucoseMeterManager
 import tk.glucodata.Natives
 import tk.glucodata.R
+import tk.glucodata.ui.warmup.observe
+import tk.glucodata.ui.warmup.rememberWarmupPreferences
+import tk.glucodata.ui.warmup.title
 import tk.glucodata.SensorBluetooth
 import tk.glucodata.SensorSourceResolver
 import tk.glucodata.share.DexcomShareSettings
@@ -1021,6 +1024,18 @@ fun ExpressiveSettingsScreen(
                 position = CardPosition.MIDDLE,
                 modifier = rowGapModifier,
                 onClick = { navController.navigate("settings/sensor-connection") }
+            )
+        }
+        item(key = "advanced_warmup", contentType = "settings_row") {
+            val warmup = rememberWarmupPreferences().observe()
+            SettingsItem(
+                title = stringResource(R.string.warmup_title),
+                subtitle = stringResource(if (warmup.enabled) warmup.mode.title else R.string.off),
+                icon = Symbols.HourglassEmptyFilled,
+                iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
+                position = CardPosition.MIDDLE,
+                modifier = rowGapModifier,
+                onClick = { navController.navigate("settings/warmup") },
             )
         }
         // A reading's displayed value is a record, not a derivation —

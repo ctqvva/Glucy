@@ -32,6 +32,19 @@ def main():
             "tk/glucodata/Applic.java": "package tk.glucodata; public class Applic { public static int unit; public static Object app; }",
             "tk/glucodata/Natives.java": 'package tk.glucodata; public class Natives { public static String lastsensorname() { throw new AssertionError("unexpected current sensor lookup"); } }',
             "tk/glucodata/SensorIdentity.java": "package tk.glucodata; public class SensorIdentity { public static String resolveAppSensorId(String id) { return id; } }",
+            "tk/glucodata/warmup/WarmupOutput.java": "package tk.glucodata.warmup; public enum WarmupOutput { NIGHTSCOUT, WEB_SERVER, LIBREVIEW, WEAR_INT }",
+            "tk/glucodata/SensorWarmup.java": """package tk.glucodata;
+public class SensorWarmup {
+    public static long[] exchangeWindows(String id, long startMs, tk.glucodata.warmup.WarmupOutput output) {
+        if (output == null) return new long[]{100L, 200L};
+        if (output == tk.glucodata.warmup.WarmupOutput.WEAR_INT) return new long[]{20L, 40L};
+        if (output == tk.glucodata.warmup.WarmupOutput.WEB_SERVER) return new long[0];
+        if (output == tk.glucodata.warmup.WarmupOutput.LIBREVIEW) return null;
+        if (!id.equals(CalibrationAccess.expectedId) || startMs != 1759999000000L)
+            throw new AssertionError("incorrect warmup identity or clock");
+        return id.startsWith("LEGACY:") ? null : new long[]{1759999000L, 1759999900L};
+    }
+}""",
             "tk/glucodata/CurrentDisplaySource.java": """package tk.glucodata;
 public class CurrentDisplaySource {
     public static int selectedMode = -1;
@@ -93,6 +106,8 @@ public class CausalGlucoseFilter {
 #include <cassert>
 #include <charconv>
 #include <climits>
+#include <memory>
+#include <thread>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -101,6 +116,7 @@ public class CausalGlucoseFilter {
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 #include <system_error>
 using namespace std;
 #define LOGGER(...) ((void)0)
@@ -121,11 +137,18 @@ struct SensorGlucoseData {
     Info *getinfo() { return &info; }
     bool error() const { return false; }
     string_view sensid() const { return id; }
+    uint32_t getstarttime() const { return 1759999000; }
     int getRawForPoll(const ScanData *p) const {
         assert(p >= polls && p < polls+3); return raw[p-polls];
     }
 };
-struct Settings { bool DoCalibrate = false; Settings *data() { return this; } } setting;
+struct Settings {
+    bool DoCalibrate = false;
+    bool CalibratePast = false;
+    Settings *data() { return this; }
+    int targetlow() const { return 700; }
+    int targethigh() const { return 1800; }
+} setting;
 Settings *settings = &setting;
 double calibrateONE(const SensorGlucoseData *, uint32_t, double) { return NAN; }
 double calibrateONEtest(const SensorGlucoseData *, const ScanData &) { return NAN; }
@@ -169,6 +192,32 @@ SensorIndex *sensors = &sensorIndex;
         for signature in ["static int smoothedUploadMgdl(", "static int smoothedUploadRaw(",
                           "static int uploadValueMgdl(", "static float uploadChange("]:
             code += extract("net/watchserver/uploader.cpp", signature)
+        code += f'\n#include "{ROOT}/Common/src/main/cpp/net/watchserver/exchangeWarmup.hpp"\n'
+        for name in ("firstvalid", "lastvalid"):
+            code += extract("curve/percentile.cpp", f"template <class GlucoseEl> static const GlucoseEl *{name}(") + "\n"
+        code += 'struct NVGcontext;\n#define logprint(...) ((void)0)\n'
+        code += f'#include "{ROOT}/Common/src/main/cpp/curve/stats.hpp"\n#undef logprint\n'
+        code += r'''
+std::unique_ptr<stats> statptr;
+bool showsummarygraph = false, showpers = false;
+std::vector<pair<const ScanData*,const ScanData*>> polldata, reportFixture;
+static uint32_t statisticsendtime = 1760000180;
+static std::vector<std::unique_ptr<ScanData []>> globalcalibrates;
+static pair<uint32_t,uint32_t> percStartEnd(uint32_t, int days) {
+    return days == 0 ? pair<uint32_t,uint32_t>{0,0} : pair<uint32_t,uint32_t>{1760000000,1760000180};
+}
+auto getsensorranges(uint32_t, uint32_t, bool, bool, bool,
+        std::vector<std::unique_ptr<ScanData []>> &, WarmupTarget target) {
+    assert(target == WarmupTarget::Local);
+    return reportFixture;
+}
+void makesummarygraph(std::vector<pair<const ScanData*,const ScanData*>> *,uint32_t,uint32_t) {}
+int daystoanalyse = 20;
+'''
+        code += extract("curve/percentile.cpp", "bool mkpercentiles(")
+        code += extract("curve/javacurve.cpp", 'extern "C" JNIEXPORT jboolean JNICALL fromjava(analysedays)')
+        code += extract("net/watchserver/common.cpp", "bool loadWarmupWindows(")
+        code += extract("net/watchserver/uploader.cpp", "static void limitUploadHistory(")
         code += "template <class T>\n" + extract("net/watchserver/uploader.cpp", "int mkuploaditem(")
         code += extract("net/watchserver/uploader.cpp", "static const char *writeNightscoutV3UploadEntry(")
         code += r'''
@@ -209,6 +258,44 @@ int main(int argc, char **argv) {
         auto jid = javaEnv->NewStringUTF(id);
         javaEnv->SetStaticObjectField(calibration, idField, jid);
         javaEnv->DeleteLocalRef(jid);
+        const ExchangeWarmup watch(&sensor, WarmupTarget::Watchdrip);
+        const ExchangeWarmup web(&sensor, WarmupTarget::WebServer);
+        const ExchangeWarmup local(&sensor, WarmupTarget::Local);
+        assert(watch.excludes(20) && !watch.excludes(40) && !web.excludes(20));
+        assert(local.excludes(100) && !web.excludes(100));
+        struct Sample { uint32_t t; uint32_t gettime() const { return t; } };
+        const Sample rows[]{{10},{20},{30},{40}};
+        vector<pair<const Sample*, const Sample*>> visible;
+        watch.appendVisible(rows, rows+4, visible);
+        assert(visible.size()==2 && visible[0].second==rows+1 && visible[1].first==rows+3);
+        const ScanData polls[]{{1760000000,1,100}, {1760000060,2,110}, {1760000120,3,300}, {1760000180,4,120}};
+        auto report = web;
+        report.windows = {1760000120, 1760000180};
+        vector<pair<const ScanData*, const ScanData*>> ranges;
+        report.appendVisible(polls, polls+4, ranges);
+        const stats split(ranges);
+        assert(split.valid() && split.count == 3 && split.mean == 110 && !split.hasActivity);
+        // Days action: a previously rendered report must disappear when the selected
+        // range contains one eligible sample, none, or is empty by date.
+        auto validRanges = ranges;
+        ranges.erase(ranges.begin());
+        assert(!stats(ranges).valid());
+        for (int days : {1, 2, 0}) {
+            statptr = std::make_unique<stats>(validRanges);
+            showpers = showsummarygraph = true;
+            reportFixture = days == 1 ? ranges : decltype(ranges){};
+            assert(!analysedays(nullptr, nullptr, days));
+            assert(daystoanalyse == days && !showpers && !showsummarygraph && !statptr);
+        }
+        reportFixture = validRanges;
+        assert(analysedays(nullptr, nullptr, 3));
+        assert(showpers && statptr && statptr->count == 3);
+        vector<jlong> windows;
+        assert(!loadWarmupWindows(&sensor, windows, WarmupTarget::LibreView));
+        assert(loadWarmupWindows(&sensor, windows, WarmupTarget::WebServer) && windows.empty());
+        const bool ready = loadWarmupWindows(&sensor, windows, WarmupTarget::Nightscout);
+        if (sensor.id.starts_with("LEGACY:")) assert(!ready && windows.empty());
+        else assert(ready && windows == vector<jlong>({1759999000L, 1759999900L}));
         // A stale mirror must lose to every selected mode, including a switch
         // from Auto to Raw; absent managed state must preserve every native mode.
         for (int selected : {0, 1, 2, 3, -1}) for (int nativeMode : {0, 1, 2, 3}) for (bool missingRaw : {false, true}) {

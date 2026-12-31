@@ -80,6 +80,7 @@ interface MQDriver : ManagedBluetoothSensorDriver, ManagedSensorMaintenanceDrive
             detailedStatus = detailedStatus,
             subtitleStatus = detailedStatus.ifBlank { passiveStatus },
             showConnectionStatusInDetails = true,
+            vendorWarmupMs = MQProfileResolver.resolve().warmupMinutes * 60_000L,
             startTimeMs = runCatching { getStartTimeMs() }.getOrDefault(0L),
             officialEndMs = runCatching { getOfficialEndMs() }.getOrDefault(0L),
             expectedEndMs = runCatching { getExpectedEndMs() }.getOrDefault(0L),

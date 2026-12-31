@@ -1,5 +1,7 @@
 package tk.glucodata.ui.viewmodel
 
+import tk.glucodata.warmup.WarmupSession
+import tk.glucodata.warmup.warmupSession
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import android.os.SystemClock
@@ -268,6 +270,8 @@ class DashboardViewModel(
 
     private val _sensorName = MutableStateFlow("")
     val sensorName = _sensorName.asStateFlow()
+    private val _warmupSession = MutableStateFlow<WarmupSession?>(null)
+    internal val warmupSessionState = _warmupSession.asStateFlow()
 
     private val _activeSensorList = MutableStateFlow<List<String>>(emptyList())
     val activeSensorList = _activeSensorList.asStateFlow()
@@ -1324,6 +1328,10 @@ class DashboardViewModel(
             } else {
                 null
             }
+            _warmupSession.value = warmupSession(
+                sName, managedSnapshot, snapshot?.getOrNull(2) ?: 0L,
+                tk.glucodata.SensorVendor.fromNativeKind(snapshot?.firstOrNull()?.toInt() ?: -1),
+            )
             val fallbackDurationDays =
                 if (managedSnapshot?.uiFamily == ManagedSensorUiFamily.AIDEX ||
                     sName.startsWith("X-", ignoreCase = true)
@@ -1386,6 +1394,7 @@ class DashboardViewModel(
             glucoseRepository.refreshSensorSerial()
             historySelectionRevision.value = selectionRevision
             _sensorName.value = ""
+            _warmupSession.value = null
             _sensorStatus.value = ""
             _viewMode.value = 0
             _sensorProgress.value = 0f

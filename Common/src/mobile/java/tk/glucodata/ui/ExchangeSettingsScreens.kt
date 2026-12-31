@@ -186,6 +186,7 @@ fun WatchSettingsScreen(navController: NavController) {
             listState,
             setOf(
                 SettingsSearchAnchors.forRow(R.string.wear_os_title),
+                SettingsSearchAnchors.forRow(R.string.garmin_connect_iq),
                 SettingsSearchAnchors.forRow(R.string.watch_forwarding_title),
                 SettingsSearchAnchors.forRow(R.string.watch_forwarding_interval_title),
             )
@@ -357,8 +358,8 @@ internal fun WatchTransportOverview(
                 )
             }
             SettingsNavSwitchItem(
-                // ui-guardrails: allow text_property_literal - product name
-                title = "Garmin Connect IQ",
+                title = stringResource(R.string.garmin_connect_iq),
+                searchAnchor = SettingsSearchAnchors.forRow(R.string.garmin_connect_iq),
                 subtitle = stringResource(if (garminName != null) R.string.status_connected else R.string.watch_kerfstok_bridge),
                 icon = Symbols.CheckCircleFilled,
                 iconTint = MaterialTheme.colorScheme.secondary,

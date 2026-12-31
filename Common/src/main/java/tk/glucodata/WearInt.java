@@ -242,7 +242,8 @@ private static boolean populateGraphFromDisplayHistory(
         CurrentDisplaySource.Snapshot current,
         String sensorId,
         boolean rawPrimary) {
-    final var points = NotificationHistorySource.getDisplayHistory(start, Applic.unit == 1, sensorId);
+    final var points = NotificationHistorySource.getExchangeHistory(start, Applic.unit == 1, sensorId,
+            tk.glucodata.warmup.WarmupOutput.WEAR_INT.getBit());
     boolean added = false;
     for (final var point : points) {
         if (point == null || point.timestamp < start || point.timestamp > end) {
@@ -268,7 +269,9 @@ private static boolean populateGraphFromDisplayHistory(
 
 private static CurrentDisplaySource.Snapshot resolveCurrentForGraph() {
     try {
-        return CurrentDisplaySource.resolveCurrent(glucosetimeout);
+        final var reading = CurrentDisplaySource.resolveExchangeReading(null, null,
+                tk.glucodata.warmup.WarmupOutput.WEAR_INT.getBit());
+        return reading == null ? null : reading.getSnapshot();
     } catch (Throwable th) {
         Log.stack(LOG_ID, "resolveCurrent for graph", th);
         return null;

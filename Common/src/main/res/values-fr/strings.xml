@@ -3833,4 +3833,18 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="wear_alarms_all_enabled">Activé pour toutes les alarmes</string>
     <string name="wear_alarms_some_enabled">%1$d sur %2$d alarmes</string>
     <string name="wear_alarms_phone_settings_desc">Seuils, horaires et alertes activées</string>
+    <string name="warmup_title">Préchauffage du capteur</string>
+    <string name="warmup_notice">Activer le préchauffage</string>
+    <string name="warmup_description">Différer les mesures et les alertes</string>
+    <string name="warmup_range">%1$d–%2$d min</string>
+    <string name="warmup_light">Léger</string>
+    <string name="warmup_balanced">Équilibré</string>
+    <string name="warmup_full">Complet</string>
+    <string name="warmup_vendor">Réglage du fabricant</string>
+    <string name="warmup_light_detail">Ignorer le pic initial</string>
+    <string name="warmup_balanced_detail">Mesures stables</string>
+    <string name="warmup_full_detail">Très peu de bruit</string>
+    <string name="warmup_vendor_detail">Minuterie du capteur</string>
+    <string name="warmup_waiting_watch">En attente de la montre</string>
+    <string name="warmup_skip">Passer le préchauffage</string>
 </resources>

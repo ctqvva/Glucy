@@ -38,6 +38,7 @@
 #include "share/serial.hpp"
 #include "destruct.hpp"
 #include "libreview.hpp"
+#include "../watchserver/exchangeWarmup.hpp"
 #ifdef LIBRENUMBERS
 #include "librenumbers.hpp"
 #endif
@@ -284,6 +285,8 @@ static int sendallcurrent(uint32_t nu,SensorGlucoseData *sens,char *buf,int *las
 	LOGGER("%s pollstart=%d libreviewScan=%d ends=%d\n",sens->showsensorname().data(),pollstart,start,ends);
 //	if(ends==0) {
 //		}
+	const ExchangeWarmup warmup(sens, WarmupTarget::LibreView);
+	if(!warmup.ready) return 0;
 	*lastsend=ends;	
 	if(start<pollstart)
 		start=pollstart;
@@ -293,7 +296,7 @@ static int sendallcurrent(uint32_t nu,SensorGlucoseData *sens,char *buf,int *las
 	const ScanData *startstream=sens->beginpolls();
 	for(int i=ends;i>=start;i--) {
 		const ScanData *el=startstream+i;
-		if(el->current(i)) {
+		if(el->current(i)&&!warmup.excludes(el->gettime())) {
 			int64_t histor=libreviewSensorNameID(sens);
 			int wrote=addcurrent(sens,buf,histor,el,viewed);
 			return wrote;
@@ -326,10 +329,12 @@ static int managedhistory(SensorGlucoseData *sens,const int end,char *buf,uint32
 		return 0;
 	const int64_t histor=libreviewSensorNameID(sens);
 	int pos=0;
+	const ExchangeWarmup warmup(sens, WarmupTarget::LibreView);
+	if(!warmup.ready) return 0;
 	const int next=managed_libre3_history::collect(notsend,end,activation,newest,
 		[sens](int lifeCount) { return sens->managedLibre3Minute(lifeCount); },
 		[&](int lifeCount,const ScanData *el) {
-			if(el->gettime()<=*lasttime)
+			if(el->gettime()<=*lasttime||warmup.excludes(el->gettime()))
 				return;
 			pos+=histpoll3_2str(sens,el,lifeCount,histor,buf+pos);
 			*lasttime=el->gettime();
@@ -351,6 +356,8 @@ int allhistory(SensorGlucoseData *sens,char *buf,uint32_t *lasttime,int *nextnum
 		return 0;
 	int pos=0;
 	int64_t histor=libreviewSensorNameID(sens);
+	const ExchangeWarmup warmup(sens, WarmupTarget::LibreView);
+	if(!warmup.ready) return 0;
 	int iter=notsend;
 	for(;iter<=endpos;iter++) {
 		const Glucose *gl=sens->getglucose(iter);
@@ -360,7 +367,7 @@ int allhistory(SensorGlucoseData *sens,char *buf,uint32_t *lasttime,int *nextnum
 		}
 	for(;iter<=endpos;iter++) {
 		const Glucose *gl=sens->getglucose(iter);
-		if(gl->valid()) {
+		if(gl->valid()&&!warmup.excludes(gl->gettime())) {
 			pos+=histel3_2str(sens,gl,histor,buf+pos);
 			*lasttime=gl->gettime();
 			buf[pos++]=',';

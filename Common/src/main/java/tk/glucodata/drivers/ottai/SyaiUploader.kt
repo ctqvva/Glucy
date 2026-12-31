@@ -1,5 +1,6 @@
 package tk.glucodata.drivers.ottai
 
+import tk.glucodata.warmup.WarmupOutput
 import android.content.Context
 import android.util.AtomicFile
 import java.io.File
@@ -21,6 +22,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import tk.glucodata.Applic
 import tk.glucodata.CalibrationAccess
+import tk.glucodata.SensorWarmup
 
 internal enum class SyaiUploadStatus { WAITING, SENT, ERROR, UNBOUND }
 
@@ -156,7 +158,10 @@ internal object SyaiUploader {
         // Upload failures must never interrupt the local delivery path.
         try {
             val target = OttaiRegistry.uploadTarget(ctx, id ?: return) ?: return
-            worker(ctx, target).offer(SyaiUploadQueue.entry(r, mmol, sampleMs, receivedAtMs))
+            SensorWarmup.prepare(id, sampleMs)
+            SensorWarmup.whenShareable(id, sampleMs, WarmupOutput.SYAI) {
+                if (target.enabled(ctx)) worker(ctx, target).offer(SyaiUploadQueue.entry(r, mmol, sampleMs, receivedAtMs))
+            }
         } catch (_: Exception) {
             tk.glucodata.Log.w("SyaiUploader", "Could not queue reading")
         }
