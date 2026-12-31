@@ -4,6 +4,9 @@ package tk.glucodata.ui
 
 import tk.glucodata.ui.components.ExpressiveFieldDefaults
 import androidx.compose.material3.TextField
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.foundation.clickable
 import tk.glucodata.ui.components.ExpressiveTextField
 import tk.glucodata.ui.components.GlucoseFieldLabel
 import tk.glucodata.ui.components.PasswordVisibilityButton
@@ -1158,22 +1161,18 @@ private fun PresetPickerSheet(
 
 @Composable
 private fun DestinationPresetList(selectedPreset: String?, onPreset: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        destinationPresets.forEachIndexed { index, spec ->
+    Column {
+        destinationPresets.forEach { spec ->
             val current = selectedPreset == spec.id
-            SettingsItem(
-                title = stringResource(spec.titleRes),
-                subtitle = stringResource(spec.descriptionRes),
-                icon = spec.icon,
-                iconTint = MaterialTheme.colorScheme.primary,
-                position = when (index) {
-                    0 -> CardPosition.TOP
-                    destinationPresets.lastIndex -> CardPosition.BOTTOM
-                    else -> CardPosition.MIDDLE
-                },
-                modifier = Modifier.semantics { if (selectedPreset != null) selected = current },
-                trailingContent = if (current) { { Icon(Symbols.CheckFilled, null, tint = MaterialTheme.colorScheme.primary) } } else null,
-                onClick = { onPreset(spec.id) }
+            ListItem(
+                modifier = Modifier.fillMaxWidth()
+                    .clickable { onPreset(spec.id) }
+                    .semantics { if (selectedPreset != null) selected = current },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                leadingContent = { Icon(spec.icon, null, tint = MaterialTheme.colorScheme.primary) },
+                headlineContent = { Text(stringResource(spec.titleRes)) },
+                supportingContent = { Text(stringResource(spec.descriptionRes)) },
+                trailingContent = if (current) { { Icon(Symbols.CheckFilled, null, tint = MaterialTheme.colorScheme.primary) } } else null
             )
         }
     }
