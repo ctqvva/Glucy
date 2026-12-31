@@ -1424,11 +1424,9 @@ Stlačením OK se v tomto telefonu vytvoří připojení a zobrazí se QR kód, 
     <string name="medium">Střední</string>
     <string name="IOB">IOB</string>
     <string name="active_positions_randomized">Aktivní pozíce (náhodné)</string>
-    <string name="active_time_range">Aktivní časové rozmezí</string>
     <string name="add_custom_sound">Přidat vlastní zvuk</string>
     <string name="adjust_sensor_readings">Upravit hodnoty senzoru</string>
     <string name="aidex_probe_scanning">Skenují se zařízení Aidex…</string>
-    <string name="alert_name_example">např. úsvitový fenomén</string>
     <string name="all_calibrations_cleared">Všechny kalibrace byly vymazané</string>
     <string name="anchor">Kotva</string>
     <string name="api_secret_label">Tajný klíč API</string>
@@ -1537,14 +1535,12 @@ Stlačením OK se v tomto telefonu vytvoří připojení a zobrazí se QR kód, 
     <string name="dp_value">%1$d dp</string>
     <string name="dynamic_island_desc">Ukotvit k výrezu fotoaparátu</string>
     <string name="dynamic_island_mode">Režim Dynamic Island</string>
-    <string name="edit_alert">Upravit upozornění</string>
     <string name="edit_calibration_title">Upravit kalibraci</string>
     <string name="edit_connection">Upravit připojení</string>
     <string name="enable_bluetooth_first">Nejprve zapněte Bluetooth</string>
     <string name="enable_calibration">Povolit kalibraci</string>
     <string name="enable_overlay">Povolit překrytí</string>
     <string name="enable_overlay_desc">Zobrazovat plovoucí překrytí s glukózou nad ostatnými aplikacemi</string>
-    <string name="end_time_with_value">Konec: %1$s</string>
     <string name="experimental">Experimentální</string>
     <string name="export_complete_csv">Exportovat úplné CSV</string>
     <string name="export_failed">Export selhal</string>
@@ -1609,7 +1605,6 @@ Stlačením OK se v tomto telefonu vytvoří připojení a zobrazí se QR kód, 
     <string name="model">Model</string>
     <string name="anytime_sensor_telemetry">Iw / Ib / T</string>
     <string name="new_calibration_with_mode">Nová kalibrace (%1$s)</string>
-    <string name="new_custom_alert">Nové vlastní upozornění</string>
     <string name="nightscout_enable_upload">Povolit odesílání do Nightscout</string>
     <string name="nightscout_upload_title">Odesílání do Nightscout</string>
     <string name="nightscout_upload_active">Odesílá se na pozadí</string>
@@ -1721,7 +1716,6 @@ Stlačením OK se v tomto telefonu vytvoří připojení a zobrazí se QR kód, 
     <string name="notification_large_arrow_title">Dlouhá šipka trendu</string>
     <string name="notification_large_arrow_desc">Používat delší šipku v oznámeních, widgetech a AOD</string>
     <string name="slope">Sklon</string>
-    <string name="start_time_with_value">Začátek: %1$s</string>
     <string name="stop">Zastavit</string>
     <string name="syncing">Synchronizuje se…</string>
     <string name="test_alert">Otestovat upozornění</string>

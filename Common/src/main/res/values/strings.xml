@@ -1565,14 +1565,12 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="Nightscouthelp">Nightscout Help</string>
     <string name="about">About</string>
     <string name="active_positions_randomized">Active positions (randomized)</string>
-    <string name="active_time_range">Active time range</string>
     <string name="add_custom_sound">Add custom sound</string>
     <string name="addconnection">Addconnection</string>
     <string name="adjust_sensor_readings">Adjust sensor readings</string>
     <string name="advancedAlarmshelp">Advanced Alarms Help</string>
     <string name="aidex_probe_scanning">Scanning for AiDex devices…</string>
     <string name="alarmhelp">Alarm Help</string>
-    <string name="alert_name_example">e.g. Dawn Phenomenon</string>
     <string name="all_calibrations_cleared">All calibrations cleared</string>
     <string name="anchor">Anchor</string>
     <string name="api_secret_label">API secret</string>
@@ -1690,14 +1688,12 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="dp_value">%1$d dp</string>
     <string name="dynamic_island_desc">Dock to camera cutout</string>
     <string name="dynamic_island_mode">Dynamic Island mode</string>
-    <string name="edit_alert">Edit alert</string>
     <string name="edit_calibration_title">Edit calibration</string>
     <string name="edit_connection">Edit connection</string>
     <string name="enable_bluetooth_first">Enable Bluetooth first</string>
     <string name="enable_calibration">Enable calibration</string>
     <string name="enable_overlay">Enable overlay</string>
     <string name="enable_overlay_desc">Show floating glucose overlay on top of other apps</string>
-    <string name="end_time_with_value">End: %1$s</string>
     <string name="exchangehelp">Exchange Help</string>
     <string name="experimental">Experimental</string>
     <string name="export_complete_csv">Export complete CSV</string>
@@ -1779,7 +1775,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="anytime_sensor_telemetry">Iw / Ib / T</string>
     <string name="nearbypermission">Nearby Permission</string>
     <string name="new_calibration_with_mode">New calibration (%1$s)</string>
-    <string name="new_custom_alert">New custom alert</string>
     <string name="newamount">Newamount</string>
     <string name="newlabelhelp">Newlabel Help</string>
     <string name="nightnumhelp">Nightnum Help</string>
@@ -1905,7 +1900,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="notification_large_arrow_title">Long trend arrow</string>
     <string name="notification_large_arrow_desc">Use a longer arrow in notifications, widgets, and AOD</string>
     <string name="slope">Slope</string>
-    <string name="start_time_with_value">Start: %1$s</string>
     <string name="stathelp">Stat Help</string>
     <string name="staticnum">Staticnum</string>
     <string name="stop">Stop</string>

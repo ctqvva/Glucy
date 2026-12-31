@@ -1434,14 +1434,12 @@ Stlačením OK sa v tomto telefóne vytvorí pripojenie a zobrazí sa QR kód, k
     <string name="Nightscouthelp">Pomocník k Nightscout</string>
     <string name="about">O aplikácii</string>
     <string name="active_positions_randomized">Aktívne pozície (náhodné)</string>
-    <string name="active_time_range">Aktívne časové rozmedzie</string>
     <string name="add_custom_sound">Pridať vlastný zvuk</string>
     <string name="addconnection">Pridať pripojenie</string>
     <string name="adjust_sensor_readings">Upraviť hodnoty senzora</string>
     <string name="advancedAlarmshelp">Pomocník k rozšíreným alarmom</string>
     <string name="aidex_probe_scanning">Skenujú sa zariadenia AiDex…</string>
     <string name="alarmhelp">Pomocník k alarmu</string>
-    <string name="alert_name_example">napr. úsvitový fenomén</string>
     <string name="all_calibrations_cleared">Všetky kalibrácie boli vymazané</string>
     <string name="anchor">Kotva</string>
     <string name="api_secret_label">Tajný kľúč API</string>
@@ -1559,14 +1557,12 @@ Stlačením OK sa v tomto telefóne vytvorí pripojenie a zobrazí sa QR kód, k
     <string name="dp_value">%1$d dp</string>
     <string name="dynamic_island_desc">Ukotviť k výrezu fotoaparátu</string>
     <string name="dynamic_island_mode">Režim Dynamic Island</string>
-    <string name="edit_alert">Upraviť upozornenie</string>
     <string name="edit_calibration_title">Upraviť kalibráciu</string>
     <string name="edit_connection">Upraviť pripojenie</string>
     <string name="enable_bluetooth_first">Najprv zapnite Bluetooth</string>
     <string name="enable_calibration">Povoliť kalibráciu</string>
     <string name="enable_overlay">Povoliť prekrytie</string>
     <string name="enable_overlay_desc">Zobrazovať plávajúce prekrytie s glukózou nad ostatnými aplikáciami</string>
-    <string name="end_time_with_value">Koniec: %1$s</string>
     <string name="exchangehelp">Pomoc k výmene údajov</string>
     <string name="experimental">Experimentálne</string>
     <string name="export_complete_csv">Exportovať úplné CSV</string>
@@ -1648,7 +1644,6 @@ Stlačením OK sa v tomto telefóne vytvorí pripojenie a zobrazí sa QR kód, k
     <string name="anytime_sensor_telemetry">Iw / Ib / T</string>
     <string name="nearbypermission">Povolenie zariadení v okolí</string>
     <string name="new_calibration_with_mode">Nová kalibrácia (%1$s)</string>
-    <string name="new_custom_alert">Nové vlastné upozornenie</string>
     <string name="newamount">Nové množstvo</string>
     <string name="newlabelhelp">Pomoc k novému štítku</string>
     <string name="nightnumhelp">Pomoc k nočnému číslu</string>
@@ -1774,7 +1769,6 @@ Stlačením OK sa v tomto telefóne vytvorí pripojenie a zobrazí sa QR kód, k
     <string name="notification_large_arrow_title">Dlhá šípka trendu</string>
     <string name="notification_large_arrow_desc">Používať dlhšiu šípku v oznámeniach, widgetoch a AOD</string>
     <string name="slope">Sklon</string>
-    <string name="start_time_with_value">Začiatok: %1$s</string>
     <string name="stathelp">Pomoc k štatistikám</string>
     <string name="staticnum">Statické číslo</string>
     <string name="stop">Zastaviť</string>

@@ -1183,14 +1183,12 @@ OK дарснаар энэ утсан дээр холболт үүсч, өөр A
     <string name="Nightscouthelp">Nightscout тусламж</string>
     <string name="about">Тухай</string>
     <string name="active_positions_randomized">Идэвхтэй байрлалууд (санамсаргүй)</string>
-    <string name="active_time_range">Идэвхтэй цагийн хүрээ</string>
     <string name="add_custom_sound">Өөрийн дууг нэмэх</string>
     <string name="addconnection">Холболт нэмэх</string>
     <string name="adjust_sensor_readings">Мэдрэгчийн уншилтыг тохируулах</string>
     <string name="advancedAlarmshelp">Нарийвчилсан дохионы тусламж</string>
     <string name="aidex_probe_scanning">Scanning for AiDex devices…</string>
     <string name="alarmhelp">Дохионы тусламж</string>
-    <string name="alert_name_example">жишээ нь: Dawn Phenomenon</string>
     <string name="all_calibrations_cleared">Бүх каллибрациудыг цэвэрлэлээ</string>
     <string name="anchor">Зангуу</string>
     <string name="api_secret_label">API нууц түлхүүр</string>
@@ -1244,14 +1242,12 @@ OK дарснаар энэ утсан дээр холболт үүсч, өөр A
     <string name="dp_value">%1$d dp</string>
     <string name="dynamic_island_mode">Dynamic Island горим</string>
     <string name="dynamic_island_desc">Камерын зүсэлтэд бэхлэх</string>
-    <string name="edit_alert">Дохиог засах</string>
     <string name="edit_calibration_title">Каллибрацийг засах</string>
     <string name="edit_connection">Холболтыг засах</string>
     <string name="enable_bluetooth_first">Эхлээд Bluetooth-ийг идэвхжүүлнэ үү</string>
     <string name="enable_calibration">Каллибрацийг идэвхжүүлэх</string>
     <string name="enable_overlay">Overlay-ийг идэвхжүүлэх</string>
     <string name="enable_overlay_desc">Бусад апп-уудын дээр хөвөгч глюкозыг харуулах</string>
-    <string name="end_time_with_value">Төгсгөл: %1$s</string>
     <string name="exchangehelp">Exchange тусламж</string>
     <string name="experimental">Туршилтын</string>
     <string name="export_complete_csv">Бүрэн CSV экспортлох</string>
@@ -1302,7 +1298,6 @@ OK дарснаар энэ утсан дээр холболт үүсч, өөр A
     <string name="model">Модель</string>
     <string name="nearbypermission">Ойролцоох төхөөрөмжийн зөвшөөрөл</string>
     <string name="new_calibration_with_mode">Шинэ каллибраци (%1$s)</string>
-    <string name="new_custom_alert">Шинэ өөрийн дохио</string>
     <string name="newamount">Шинэ хэмжээ</string>
     <string name="newlabelhelp">Шинэ шошгоны тусламж</string>
     <string name="nightnumhelp">Nightnum тусламж</string>
@@ -1407,7 +1402,6 @@ OK дарснаар энэ утсан дээр холболт үүсч, өөр A
     <string name="shortcuthelp">Shortcut Help</string>
     <string name="show_trend_arrow">Show trend arrow</string>
     <string name="slope">Slope</string>
-    <string name="start_time_with_value">Start: %1$s</string>
     <string name="stathelp">Stat Help</string>
     <string name="staticnum">Staticnum</string>
     <string name="stop">Stop</string>

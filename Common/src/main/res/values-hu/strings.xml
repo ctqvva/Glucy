@@ -1377,14 +1377,12 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="Nightscouthelp">Nightscout-súgó</string>
     <string name="about">Névjegy</string>
     <string name="active_positions_randomized">Aktív pozíciók (véletlenszerűsítve)</string>
-    <string name="active_time_range">Aktív időszak</string>
     <string name="add_custom_sound">Egyéni hang hozzáadása</string>
     <string name="addconnection">Kapcsolat hozzáadása</string>
     <string name="adjust_sensor_readings">Szenzorértékek korrigálása</string>
     <string name="advancedAlarmshelp">Speciális riasztások súgója</string>
     <string name="aidex_probe_scanning">AiDex-eszközök szkennelése...</string>
     <string name="alarmhelp">Riasztási súgó</string>
-    <string name="alert_name_example">pl. Hajnali jelenség</string>
     <string name="all_calibrations_cleared">Minden kalibráció törölve</string>
     <string name="anchor">Rögzítési pont</string>
     <string name="api_secret_label">API-titok</string>
@@ -1502,14 +1500,12 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="dp_value">%1$d dp</string>
     <string name="dynamic_island_desc">Rögzítés a kamerakivágáshoz</string>
     <string name="dynamic_island_mode">Dynamic Island mód</string>
-    <string name="edit_alert">Riasztás szerkesztése</string>
     <string name="edit_calibration_title">Kalibráció szerkesztése</string>
     <string name="edit_connection">Kapcsolat szerkesztése</string>
     <string name="enable_bluetooth_first">Először a Bluetooth bekapcsolása szükséges</string>
     <string name="enable_calibration">Kalibráció engedélyezése</string>
     <string name="enable_overlay">Lebegő kijelzés engedélyezése</string>
     <string name="enable_overlay_desc">Lebegő glükózkijelzés megjelenítése más alkalmazások felett</string>
-    <string name="end_time_with_value">Vége: %1$s</string>
     <string name="exchangehelp">Adatcsere súgója</string>
     <string name="experimental">Kísérleti</string>
     <string name="export_complete_csv">Teljes CSV exportálása</string>
@@ -1563,7 +1559,6 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="anytime_sensor_telemetry">Iw / Ib / T</string>
     <string name="nearbypermission">Közeli eszközök engedélye</string>
     <string name="new_calibration_with_mode">Új kalibráció (%1$s)</string>
-    <string name="new_custom_alert">Új egyéni riasztás</string>
     <string name="newamount">Új mennyiség</string>
     <string name="newlabelhelp">Új címke súgója</string>
     <string name="nightnumhelp">Nightscout-értékek súgója</string>
@@ -1687,7 +1682,6 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="notification_large_arrow_title">Hosszú trendnyíl</string>
     <string name="notification_large_arrow_desc">Hosszabb nyíl használata az értesítésekben, a widgeteken és az AOD-n</string>
     <string name="slope">Meredekség</string>
-    <string name="start_time_with_value">Kezdet: %1$s</string>
     <string name="stathelp">Statisztikai súgó</string>
     <string name="staticnum">Statikus érték</string>
     <string name="stop">Leállítás</string>

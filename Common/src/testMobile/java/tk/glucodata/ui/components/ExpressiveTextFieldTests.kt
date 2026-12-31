@@ -16,6 +16,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.Density
@@ -31,9 +33,9 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import tk.glucodata.R
-import tk.glucodata.Applic
 import tk.glucodata.alerts.CustomAlertConfig
-import tk.glucodata.ui.alerts.CustomAlertDialog
+import tk.glucodata.ui.alerts.CustomAlertCard
+import tk.glucodata.ui.alerts.CardPosition as AlertCardPosition
 import tk.glucodata.util
 import tk.glucodata.ui.calibration.CalibrationHeroSection
 import tk.glucodata.ui.calibration.CustomTimeField
@@ -167,28 +169,32 @@ class ExpressiveTextFieldTests {
         }
     }
 
-    @Test fun legacyCustomAlertThresholdStillIdentifiesMgDlInMmolApp() {
-        val priorUnit = Applic.unit
-        try {
-            Applic.unit = 1
-            var saved: CustomAlertConfig? = null
-            compose.setContent {
-                MaterialTheme {
-                    CustomAlertDialog(
-                        initialConfig = CustomAlertConfig(name = "High", threshold = 180f),
-                        onDismiss = {}, onSave = { saved = it },
-                    )
-                }
+    @Test fun activeCustomAlertEditsThresholdInMmol() =
+        checkActiveCustomAlertThreshold(true, 10.5f, 11f, 4f..28f, 0.1f)
+
+    @Test fun activeCustomAlertEditsThresholdInMgDl() =
+        checkActiveCustomAlertThreshold(false, 180f, 190f, 70f..500f, 1f)
+
+    private fun checkActiveCustomAlertThreshold(
+        isMmol: Boolean, initial: Float, next: Float, range: ClosedFloatingPointRange<Float>, step: Float
+    ) {
+        var alert by mutableStateOf(CustomAlertConfig(name = "High", threshold = initial))
+        compose.setContent {
+            MaterialTheme(typography = AppTypography) {
+                CustomAlertCard(
+                    alert = alert,
+                    isMmol = isMmol,
+                    isExpanded = true,
+                    position = AlertCardPosition.SINGLE,
+                    onToggle = {}, onExpand = {}, onUpdate = { alert = it },
+                    onDelete = {}, onPickSound = {},
+                )
             }
-            val context = RuntimeEnvironment.getApplication()
-            val label = "${context.getString(R.string.threshold_label)} (${context.getString(R.string.unit_mg)})"
-            compose.onNodeWithText(label, useUnmergedTree = true).assertIsDisplayed()
-            compose.onNode(hasSetTextAction() and hasText("180.0")).performTextReplacement("190")
-            compose.onNodeWithText(context.getString(R.string.save)).performClick()
-            compose.runOnIdle { assertEquals(190f, requireNotNull(saved).threshold, 0f) }
-        } finally {
-            Applic.unit = priorUnit
         }
+        val steps = ((range.endInclusive - range.start) / step).toInt() - 1
+        compose.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo(initial, range, steps)))
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(next) }
+        compose.runOnIdle { assertEquals(next, alert.threshold, 0.001f) }
     }
 
     @Test fun foodEditorKeepsNumbersAndStepActionsOnANarrowScreen() {

@@ -1083,7 +1083,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="disabled_calibrations_count">Étalonnages désactivés : %1$d</string>
     <string name="disabled_count">Désactivé : %1$d</string>
     <string name="dp_value">%1$d dp</string>
-    <string name="end_time_with_value">Fin : %1$s</string>
     <string name="export_failed_with_error">Échec de l\'exportation : %1$s</string>
     <string name="gap_width_label">Largeur de l\'espace</string>
     <string name="glucose_with_unit">Glucose (%1$s)</string>
@@ -1093,7 +1092,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="mirror_error_with_code">Erreur de miroir (%1$d)</string>
     <string name="new_calibration_with_mode">Nouvel étalonnage (%1$s)</string>
     <string name="selected_count">Sélectionné (%1$d)</string>
-    <string name="start_time_with_value">Début : %1$s</string>
     <string name="vertical_offset_dp">Décalage vertical : %1$d dp</string>
 
     <!-- Auto-added statistics explainer strings -->
@@ -1189,14 +1187,12 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="Nightscouthelp">Aide Nightscout</string>
     <string name="about">A propos</string>
     <string name="active_positions_randomized">Positions actives (randomisées)</string>
-    <string name="active_time_range">Plage de temps active</string>
     <string name="add_custom_sound">Ajouter un son personnalisé</string>
     <string name="addconnection">Ajouter une connexion</string>
     <string name="adjust_sensor_readings">Ajuster les lectures du capteur</string>
     <string name="advancedAlarmshelp">Aide sur les alarmes avancées</string>
     <string name="aidex_probe_scanning">Recherche d\'appareils AiDex…</string>
     <string name="alarmhelp">Aide sur les alarmes</string>
-    <string name="alert_name_example">par ex. Phénomène de l\'aube</string>
     <string name="all_calibrations_cleared">Tous les étalonnages effacés</string>
     <string name="anchor">Ancre</string>
     <string name="api_secret_label">Secret API</string>
@@ -1248,7 +1244,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="disturbhelp">Aide sur les perturbations</string>
     <string name="dynamic_island_desc">Découpe du Dock vers la caméra</string>
     <string name="dynamic_island_mode">Mode îlot dynamique</string>
-    <string name="edit_alert">Modifier l\'alerte</string>
     <string name="edit_calibration_title">Modifier l\'étalonnage</string>
     <string name="edit_connection">Modifier la connexion</string>
     <string name="enable_bluetooth_first">Activez d\'abord le Bluetooth</string>
@@ -1302,7 +1297,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="retry_summary_constant_forever">En continu • sans fin</string>
     <string name="retry_summary_forever">Toutes les %1$d min • sans fin</string>
     <string name="nearbypermission">Autorisation à proximité</string>
-    <string name="new_custom_alert">Nouvelle alerte personnalisée</string>
     <string name="newamount">Nouveau montant</string>
     <string name="newlabelhelp">Aide Newlabel</string>
     <string name="nightnumhelp">Aide Nightnum</string>

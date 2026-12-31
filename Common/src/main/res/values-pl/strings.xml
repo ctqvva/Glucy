@@ -1111,7 +1111,6 @@
     <string name="disabled_calibrations_count">Wyłączone kalibracje: %1$d</string>
     <string name="disabled_count">Niepełnosprawni: %1$d</string>
     <string name="dp_value">%1$d dp</string>
-    <string name="end_time_with_value">Koniec: %1$s</string>
     <string name="export_failed_with_error">Eksport nie powiódł się: %1$s</string>
     <string name="gap_width_label">Szerokość szczeliny</string>
     <string name="glucose_with_unit">Glukoza (%1$s)</string>
@@ -1121,7 +1120,6 @@
     <string name="mirror_error_with_code">Błąd lustrzany (%1$d)</string>
     <string name="new_calibration_with_mode">Nowa kalibracja (%1$s)</string>
     <string name="selected_count">Wybrano (%1$d)</string>
-    <string name="start_time_with_value">Początek: %1$s</string>
     <string name="vertical_offset_dp">Przesunięcie pionowe: %1$d dp</string>
 
     <!-- Auto-added statistics explainer strings -->
@@ -1217,14 +1215,12 @@
     <string name="Nightscouthelp">Pomoc nocnego skauta</string>
     <string name="about">Informacje</string>
     <string name="active_positions_randomized">Aktywne pozycje (randomizowane)</string>
-    <string name="active_time_range">Aktywny zakres czasu</string>
     <string name="add_custom_sound">Dodaj niestandardowy dźwięk</string>
     <string name="addconnection">Dodaj połączenie</string>
     <string name="adjust_sensor_readings">Dostosuj odczyty czujnika</string>
     <string name="advancedAlarmshelp">Zaawansowana pomoc dotycząca alarmów</string>
     <string name="aidex_probe_scanning">Skanowanie w poszukiwaniu urządzeń AiDex…</string>
     <string name="alarmhelp">Pomoc dotycząca alarmów</string>
-    <string name="alert_name_example">np. Zjawisko świtu</string>
     <string name="all_calibrations_cleared">Wszystkie kalibracje wyczyszczone</string>
     <string name="anchor">Kotwica</string>
     <string name="api_secret_label">Sekret API</string>
@@ -1276,7 +1272,6 @@
     <string name="disturbhelp">Zakłócać pomoc</string>
     <string name="dynamic_island_desc">Zadokuj w wycięciu aparatu</string>
     <string name="dynamic_island_mode">Tryb dynamicznej wyspy</string>
-    <string name="edit_alert">Edytuj alert</string>
     <string name="edit_calibration_title">Edytuj kalibrację</string>
     <string name="edit_connection">Edytuj połączenie</string>
     <string name="enable_bluetooth_first">Najpierw włącz Bluetooth</string>
@@ -1330,7 +1325,6 @@
     <string name="model">Modelka</string>
     <string name="anytime_sensor_telemetry">Iw / Ib / T</string>
     <string name="nearbypermission">Pozwolenie w pobliżu</string>
-    <string name="new_custom_alert">Nowy alert niestandardowy</string>
     <string name="newamount">Newmount</string>
     <string name="newlabelhelp">Pomoc Newlabel</string>
     <string name="nightnumhelp">Pomoc Nightnum</string>

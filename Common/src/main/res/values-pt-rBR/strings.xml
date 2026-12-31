@@ -1075,7 +1075,6 @@
     <string name="disabled_calibrations_count">Calibrações desativadas: %1$d</string>
     <string name="disabled_count">Desativadas: %1$d</string>
     <string name="dp_value">%1$d dp</string>
-    <string name="end_time_with_value">Fim: %1$s</string>
     <string name="export_failed_with_error">Falha na exportação: %1$s</string>
     <string name="gap_width_label">Largura da lacuna</string>
     <string name="glucose_with_unit">Glicose (%1$s)</string>
@@ -1085,7 +1084,6 @@
     <string name="mirror_error_with_code">Erro de espelho (%1$d)</string>
     <string name="new_calibration_with_mode">Nova calibração (%1$s)</string>
     <string name="selected_count">Selecionado (%1$d)</string>
-    <string name="start_time_with_value">Início: %1$s</string>
     <string name="vertical_offset_dp">Deslocamento vertical: %1$d dp</string>
 
     <!-- Auto-added statistics explainer strings -->
@@ -1175,13 +1173,11 @@
     <string name="IOB">IOB</string>
     <string name="about">Sobre</string>
     <string name="active_positions_randomized">Posições ativas (randomizadas)</string>
-    <string name="active_time_range">Período ativo</string>
     <string name="add_custom_sound">Adicionar som personalizado</string>
     <string name="addconnection">Adicionar conexão</string>
     <string name="adjust_sensor_readings">Ajustar as leituras do sensor</string>
     <string name="aidex_probe_scanning">Procurando dispositivos AiDex…</string>
     <string name="alarmhelp">Ajuda do alarme</string>
-    <string name="alert_name_example">ex.: Fenômeno do alvorecer</string>
     <string name="all_calibrations_cleared">Todas as calibrações foram apagadas</string>
     <string name="anchor">Âncora</string>
     <string name="api_secret_label">Segredo da API</string>
@@ -1228,7 +1224,6 @@
     <string name="disturbhelp">Ajuda de Perturbar</string>
     <string name="dynamic_island_desc">Encaixar no recorte da câmera</string>
     <string name="dynamic_island_mode">Modo Ilha Dinâmica</string>
-    <string name="edit_alert">Editar alerta</string>
     <string name="edit_calibration_title">Editar calibração</string>
     <string name="edit_connection">Editar conexão</string>
     <string name="enable_bluetooth_first">Ative o Bluetooth primeiro</string>
@@ -1276,7 +1271,6 @@
     <string name="retry_summary_constant_forever">Constantemente • para sempre</string>
     <string name="retry_summary_forever">A cada %1$d min • para sempre</string>
     <string name="nearbypermission">Permissão de dispositivos próximos</string>
-    <string name="new_custom_alert">Novo alerta personalizado</string>
     <string name="newlabelhelp">Ajuda do novo rótulo</string>
     <string name="nightscout_enable_upload">Ativar upload do Nightscout</string>
     <string name="nightscout_send_amounts_desc">Sincronizar o diário, incluindo alterações e exclusões</string>

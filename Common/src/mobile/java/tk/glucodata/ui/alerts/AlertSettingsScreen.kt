@@ -127,10 +127,6 @@ fun AlertSettingsScreen(
         AlertRepository.saveConfig(updated)
     }
 
-    // Dialog States
-    // var showAddDialogType by remember { mutableStateOf<CustomAlertType?>(null) } // Removed, using instant add
-    var alertToEdit by remember { mutableStateOf<CustomAlertConfig?>(null) }
-    
     fun createDefaultCustomAlert(type: CustomAlertType) {
         val existingCount = customAlerts.count { it.type == type }
         val baseName = if (type == CustomAlertType.HIGH) context.getString(R.string.custom_high) else context.getString(R.string.custom_low)
@@ -607,16 +603,6 @@ fun AlertSettingsScreen(
                 onSave = { minutes ->
                     persistSameDirectionSuppressionMinutes(minutes)
                     showSameDirectionSuppression = false
-                }
-            )
-        }
-
-        if (alertToEdit != null) {
-            CustomAlertDialog(
-                initialConfig = alertToEdit,
-                onDismiss = { alertToEdit = null },
-                onSave = { updatedAlert ->
-                    upsertCustomAlert(updatedAlert)
                 }
             )
         }

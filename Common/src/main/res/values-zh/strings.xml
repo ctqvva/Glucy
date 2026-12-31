@@ -1092,7 +1092,6 @@
     <string name="disabled_calibrations_count">禁用校准：%1$d</string>
     <string name="disabled_count">已禁用：%1$d</string>
     <string name="dp_value">%1$d dp</string>
-    <string name="end_time_with_value">结束： %1$s</string>
     <string name="export_failed_with_error">导出失败：%1$s</string>
     <string name="gap_width_label">间隙宽度</string>
     <string name="glucose_with_unit">血糖（%1$s）</string>
@@ -1102,7 +1101,6 @@
     <string name="mirror_error_with_code">镜像错误 (%1$d)</string>
     <string name="new_calibration_with_mode">新校准 (%1$s)</string>
     <string name="selected_count">已选择 (%1$d)</string>
-    <string name="start_time_with_value">开始： %1$s</string>
     <string name="vertical_offset_dp">垂直偏移：%1$d dp</string>
 
     <!-- Auto-added statistics explainer strings -->
@@ -1198,14 +1196,12 @@
     <string name="Nightscouthelp">夜巡帮助</string>
     <string name="about">关于</string>
     <string name="active_positions_randomized">活跃职位（随机）</string>
-    <string name="active_time_range">活跃时间范围</string>
     <string name="add_custom_sound">添加自定义声音</string>
     <string name="addconnection">添加连接</string>
     <string name="adjust_sensor_readings">调整传感器读数</string>
     <string name="advancedAlarmshelp">高级警报帮助</string>
     <string name="aidex_probe_scanning">正在扫描 AiDex 设备…</string>
     <string name="alarmhelp">报警帮助</string>
-    <string name="alert_name_example">例如黎明现象</string>
     <string name="all_calibrations_cleared">所有校准均已清除</string>
     <string name="anchor">锚</string>
     <string name="api_secret_label">API秘密</string>
@@ -1257,7 +1253,6 @@
     <string name="disturbhelp">打扰帮助</string>
     <string name="dynamic_island_desc">停靠到相机切口</string>
     <string name="dynamic_island_mode">动态孤岛模式</string>
-    <string name="edit_alert">编辑提醒</string>
     <string name="edit_calibration_title">编辑校准</string>
     <string name="edit_connection">编辑连接</string>
     <string name="enable_bluetooth_first">首先启用蓝牙</string>
@@ -1311,7 +1306,6 @@
     <string name="model">型号</string>
     <string name="anytime_sensor_telemetry">Iw / Ib / T</string>
     <string name="nearbypermission">附近的许可</string>
-    <string name="new_custom_alert">新的自定义警报</string>
     <string name="newamount">新量</string>
     <string name="newlabelhelp">新标签帮助</string>
     <string name="nightnumhelp">Nightnum 帮助</string>

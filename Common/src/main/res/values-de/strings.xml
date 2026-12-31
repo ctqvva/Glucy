@@ -1187,7 +1187,6 @@ Durch Drücken von „OK“ wird eine Verbindung auf diesem Telefon hergestellt 
     <string name="disabled_calibrations_count">Deaktivierte Kalibrierungen: %1$d</string>
     <string name="disabled_count">Deaktiviert: %1$d</string>
     <string name="dp_value">%1$d dp</string>
-    <string name="end_time_with_value">Ende: %1$s</string>
     <string name="export_failed_with_error">Export fehlgeschlagen: %1$s</string>
     <string name="gap_width_label">Spaltbreite</string>
     <string name="glucose_with_unit">Glukose (%1$s)</string>
@@ -1197,7 +1196,6 @@ Durch Drücken von „OK“ wird eine Verbindung auf diesem Telefon hergestellt 
     <string name="mirror_error_with_code">Spiegelfehler (%1$d)</string>
     <string name="new_calibration_with_mode">Neue Kalibrierung (%1$s)</string>
     <string name="selected_count">Ausgewählt (%1$d)</string>
-    <string name="start_time_with_value">Beginn: %1$s</string>
     <string name="vertical_offset_dp">Vertikaler Versatz: %1$d dp</string>
 
     <!-- Auto-added statistics explainer strings -->
@@ -1293,14 +1291,12 @@ Durch Drücken von „OK“ wird eine Verbindung auf diesem Telefon hergestellt 
     <string name="Nightscouthelp">Nightscout-Hilfe</string>
     <string name="about">Über</string>
     <string name="active_positions_randomized">Aktive Positionen (randomisiert)</string>
-    <string name="active_time_range">Aktiver Zeitbereich</string>
     <string name="add_custom_sound">Eigenen Ton hinzufügen</string>
     <string name="addconnection">Verbindung hinzufügen</string>
     <string name="adjust_sensor_readings">Sensorwerte anpassen</string>
     <string name="advancedAlarmshelp">Hilfe zu erweiterten Alarmen</string>
     <string name="aidex_probe_scanning">Nach AiDex-Geräten suchen…</string>
     <string name="alarmhelp">Alarmhilfe</string>
-    <string name="alert_name_example">z.B. Dawn-Phänomen</string>
     <string name="all_calibrations_cleared">Alle Kalibrierungen gelöscht</string>
     <string name="anchor">Anker</string>
     <string name="api_secret_label">API-Geheimnis</string>
@@ -1352,7 +1348,6 @@ Durch Drücken von „OK“ wird eine Verbindung auf diesem Telefon hergestellt 
     <string name="disturbhelp">Stören-Hilfe</string>
     <string name="dynamic_island_desc">Am Kameraausschnitt andocken</string>
     <string name="dynamic_island_mode">Dynamic-Island-Modus</string>
-    <string name="edit_alert">Benachrichtigung bearbeiten</string>
     <string name="edit_calibration_title">Kalibrierung bearbeiten</string>
     <string name="edit_connection">Verbindung bearbeiten</string>
     <string name="enable_bluetooth_first">Zuerst Bluetooth aktivieren</string>
@@ -1406,7 +1401,6 @@ Durch Drücken von „OK“ wird eine Verbindung auf diesem Telefon hergestellt 
     <string name="model">Modell</string>
     <string name="anytime_sensor_telemetry">Iw / Ib / T</string>
     <string name="nearbypermission">Berechtigung für Geräte in der Nähe</string>
-    <string name="new_custom_alert">Neue benutzerdefinierte Benachrichtigung</string>
     <string name="newamount">Neue Menge</string>
     <string name="newlabelhelp">Hilfe zu neuen Bezeichnungen</string>
     <string name="nightnumhelp">Hilfe zu Nightscout-Behandlungen</string>

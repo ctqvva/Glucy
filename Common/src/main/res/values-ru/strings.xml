@@ -1120,7 +1120,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="disabled_calibrations_count">Отключенные калибровки: %1$d</string>
     <string name="disabled_count">Отключено: %1$d</string>
     <string name="dp_value">%1$d дп</string>
-    <string name="end_time_with_value">Конец: %1$s</string>
     <string name="export_failed_with_error">Не удалось экспортировать: %1$s</string>
     <string name="gap_width_label">Ширина зазора</string>
     <string name="glucose_with_unit">Глюкоза (%1$s)</string>
@@ -1132,7 +1131,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="mirror_error_with_code">Ошибка зеркала (%1$d)</string>
     <string name="new_calibration_with_mode">Новая калибровка (%1$s)</string>
     <string name="selected_count">Выбрано (%1$d)</string>
-    <string name="start_time_with_value">Начало: %1$s</string>
     <string name="vertical_offset_dp">Вертикальное смещение: %1$d dp</string>
 
     <!-- Auto-added statistics explainer strings -->
@@ -1223,14 +1221,12 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="Nightscouthelp">Помощь Nightscout</string>
     <string name="about">О</string>
     <string name="active_positions_randomized">Активные позиции (рандомизированные)</string>
-    <string name="active_time_range">Активный диапазон времени</string>
     <string name="add_custom_sound">Добавить собственный звук</string>
     <string name="addconnection">Добавить соединение</string>
     <string name="adjust_sensor_readings">Отрегулируйте показания датчика</string>
     <string name="advancedAlarmshelp">Расширенная справка по сигналам тревоги</string>
     <string name="aidex_probe_scanning">Сканирование устройств AiDex…</string>
     <string name="alarmhelp">Помощь по тревоге</string>
-    <string name="alert_name_example">например Феномен рассвета</string>
     <string name="all_calibrations_cleared">Все калибровки удалены</string>
     <string name="anchor">Якорь</string>
     <string name="api_secret_label">Секрет API</string>
@@ -1282,7 +1278,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="disturbhelp">Справка по беспокойству</string>
     <string name="dynamic_island_desc">Док-станция с вырезом для камеры</string>
     <string name="dynamic_island_mode">Режим динамического острова</string>
-    <string name="edit_alert">Изменить оповещение</string>
     <string name="edit_calibration_title">Редактировать калибровку</string>
     <string name="edit_connection">Изменить соединение</string>
     <string name="enable_bluetooth_first">Сначала включите Bluetooth</string>
@@ -1336,7 +1331,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="model">Модель</string>
     <string name="anytime_sensor_telemetry">Iw / Ib / T</string>
     <string name="nearbypermission">Разрешение поблизости</string>
-    <string name="new_custom_alert">Новое персонализированное оповещение</string>
     <string name="newamount">Новая сумма</string>
     <string name="newlabelhelp">Справка по Newlabel</string>
     <string name="nightnumhelp">Помощь Найтнума</string>

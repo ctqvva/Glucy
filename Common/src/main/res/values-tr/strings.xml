@@ -1104,7 +1104,6 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="disabled_calibrations_count">Devre dışı bırakılan kalibrasyonlar: %1$d</string>
     <string name="disabled_count">Devre dışı: %1$d</string>
     <string name="dp_value">%1$d dp</string>
-    <string name="end_time_with_value">Bitiş: %1$s</string>
     <string name="export_failed_with_error">Dışa aktarma başarısız oldu: %1$s</string>
     <string name="gap_width_label">Boşluk genişliği</string>
     <string name="glucose_with_unit">Glikoz (%1$s)</string>
@@ -1114,7 +1113,6 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="mirror_error_with_code">Ayna hatası (%1$d)</string>
     <string name="new_calibration_with_mode">Yeni kalibrasyon (%1$s)</string>
     <string name="selected_count">Seçildi (%1$d)</string>
-    <string name="start_time_with_value">Başlangıç: %1$s</string>
     <string name="vertical_offset_dp">Dikey ofset: %1$d dp</string>
 
     <!-- Auto-added statistics explainer strings -->
@@ -1210,14 +1208,12 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="Nightscouthelp">Nightscout Yardımı</string>
     <string name="about">Hakkında</string>
     <string name="active_positions_randomized">Aktif pozisyonlar (rastgele)</string>
-    <string name="active_time_range">Etkin zaman aralığı</string>
     <string name="add_custom_sound">Özel ses ekle</string>
     <string name="addconnection">Bağlantı ekle</string>
     <string name="adjust_sensor_readings">Sensör okumalarını ayarlayın</string>
     <string name="advancedAlarmshelp">Gelişmiş Alarmlar Yardımı</string>
     <string name="aidex_probe_scanning">AiDex cihazları taranıyor…</string>
     <string name="alarmhelp">Alarm Yardımı</string>
-    <string name="alert_name_example">örneğin Şafak Fenomeni</string>
     <string name="all_calibrations_cleared">Tüm kalibrasyonlar temizlendi</string>
     <string name="anchor">Çapa</string>
     <string name="api_secret_label">API sırrı</string>
@@ -1269,7 +1265,6 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="disturbhelp">Rahatsız Etme Yardımı</string>
     <string name="dynamic_island_desc">Kamera kesme noktasına yerleştirme</string>
     <string name="dynamic_island_mode">Dinamik Ada modu</string>
-    <string name="edit_alert">Uyarıyı düzenle</string>
     <string name="edit_calibration_title">Kalibrasyonu Düzenle</string>
     <string name="edit_connection">Bağlantıyı düzenle</string>
     <string name="enable_bluetooth_first">Önce Bluetooth\'u etkinleştirin</string>
@@ -1323,7 +1318,6 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="model">Modeli</string>
     <string name="anytime_sensor_telemetry">Iw / Ib / T</string>
     <string name="nearbypermission">Yakındaki İzin</string>
-    <string name="new_custom_alert">Yeni özel uyarı</string>
     <string name="newamount">Yeni miktar</string>
     <string name="newlabelhelp">Yeni Etiket Yardımı</string>
     <string name="nightnumhelp">Nightnum Yardımı</string>
