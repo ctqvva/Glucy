@@ -212,7 +212,15 @@ class GluciferSettingsLayoutTests {
         ha.performScrollTo().performClick()
         compose.onNodeWithText(label(R.string.outbound_api_provider)).assertIsDisplayed()
         save("destination", compose.onRoot().captureToImage().asAndroidBitmap())
-        compose.onNodeWithContentDescription(label(R.string.show_less)).performClick()
+        val header = compose.onNode(hasText(label(R.string.glucifer_title)) and hasText(label(R.string.calibration_model_row_incomplete)))
+        val toggle = compose.onNode(hasContentDescription(label(R.string.glucifer_title)) and isToggleable())
+        val delete = compose.onNodeWithContentDescription(label(R.string.delete))
+        val switchBounds = toggle.fetchSemanticsNode().touchBoundsInRoot
+        val deleteBounds = delete.fetchSemanticsNode().touchBoundsInRoot
+        assertTrue(switchBounds.height >= 48f && deleteBounds.width >= 48f && deleteBounds.height >= 48f)
+        assertTrue(switchBounds.left - header.fetchSemanticsNode().touchBoundsInRoot.right >= 8f)
+        assertTrue(deleteBounds.left - switchBounds.right >= 8f)
+        header.performClick()
         compose.onAllNodesWithText(label(R.string.glucifer_title), useUnmergedTree = true).assertCountEquals(1)
         compose.onNodeWithContentDescription(label(R.string.outbound_api_add_destination)).assertIsDisplayed()
         compose.onNodeWithText(label(R.string.outbound_api_add_destination)).assertDoesNotExist()

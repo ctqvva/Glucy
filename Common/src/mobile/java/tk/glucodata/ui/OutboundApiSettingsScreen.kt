@@ -10,6 +10,7 @@ import tk.glucodata.ui.components.ExpressiveTextField
 import tk.glucodata.ui.components.GlucoseFieldLabel
 import tk.glucodata.ui.components.PasswordVisibilityButton
 import tk.glucodata.ui.components.ExpandableEditorCard
+import tk.glucodata.ui.components.IconTile
 import tk.glucodata.ui.components.AdaptiveTrailingRow
 import tk.glucodata.ui.components.IconButtonTooltip
 import androidx.compose.material3.IconButtonDefaults
@@ -343,9 +344,12 @@ private fun DestinationCard(
         },
         expanded = expanded, onToggleExpanded = onToggleExpanded, onDelete = onDelete,
         titleMaxLines = 2,
-        leadingContent = { Icon(spec.icon, null, tint = MaterialTheme.colorScheme.primary) },
+        leadingContent = { IconTile(spec.icon, MaterialTheme.colorScheme.primary) },
         containerColor = container,
-        headerControls = { StyledSwitch(checked = destination.enabled, onCheckedChange = onEnabledChange) },
+        headerControls = {
+            StyledSwitch(checked = destination.enabled, onCheckedChange = onEnabledChange,
+                modifier = Modifier.semantics { contentDescription = title })
+        },
     ) {
         DestinationEditor(
             destination = destination,

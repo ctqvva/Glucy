@@ -39,35 +39,38 @@ fun ExpandableEditorCard(
 ) {
     Surface(modifier = modifier.fillMaxWidth(), shape = cardShape(CardPosition.SINGLE), color = containerColor) {
         Column {
-            Row(
-                modifier = Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onToggleExpanded)
-                    .heightIn(min = 76.dp).padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                leadingContent()
-                Column(Modifier.weight(1f)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = titleMaxLines, overflow = TextOverflow.Ellipsis)
-                    subtitle?.takeIf { it.isNotBlank() }?.let {
-                        Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val expandLabel = stringResource(if (expanded) R.string.show_less else R.string.show_more)
+            AdaptiveTrailingRow(
+                modifier = Modifier.fillMaxWidth().padding(end = 8.dp),
+                spacing = 8.dp,
+                trailingContent = {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        headerControls()
+                        IconButtonTooltip(deleteLabel) {
+                            IconButton(onClick = onDelete, enabled = enabled, shapes = IconButtonDefaults.shapes(),
+                                modifier = Modifier.semantics { contentDescription = deleteLabel }) {
+                                if (deleting) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                                else Icon(Symbols.DeleteFilled, null)
+                            }
+                        }
                     }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    headerControls()
-                    IconButtonTooltip(deleteLabel) {
-                        IconButton(onClick = onDelete, enabled = enabled, shapes = IconButtonDefaults.shapes(),
-                            modifier = Modifier.semantics { contentDescription = deleteLabel }) {
-                            if (deleting) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                            else Icon(Symbols.DeleteFilled, null)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable(enabled = enabled, onClickLabel = expandLabel, onClick = onToggleExpanded)
+                        .heightIn(min = 72.dp).padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    leadingContent()
+                    Column(Modifier.weight(1f)) {
+                        Text(title, style = MaterialTheme.typography.titleMedium, maxLines = titleMaxLines, overflow = TextOverflow.Ellipsis)
+                        subtitle?.takeIf { it.isNotBlank() }?.let {
+                            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                    val expandLabel = stringResource(if (expanded) R.string.show_less else R.string.show_more)
-                    IconButtonTooltip(expandLabel) {
-                        IconButton(onClick = onToggleExpanded, enabled = enabled, shapes = IconButtonDefaults.shapes()) {
-                            Icon(if (expanded) Symbols.ExpandLessFilled else Symbols.ExpandMoreFilled, expandLabel)
-                        }
-                    }
+                    Icon(if (expanded) Symbols.ExpandLessFilled else Symbols.ExpandMoreFilled, null)
                 }
             }
             AnimatedVisibility(visible = expanded) {
