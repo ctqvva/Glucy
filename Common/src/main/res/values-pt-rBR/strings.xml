@@ -774,6 +774,7 @@
     <string name="libreview_active_desc">Ativar upload do LibreView</string>
     <string name="libreview_config">LibreView</string>
     <string name="libreview_current">Mostrar glicose atual</string>
+    <string name="libreview_current_desc">Novas leituras podem iniciar o envio. O histórico é enviado nos dois casos. Para ver as duas linhas no Libre 1/2, selecione %1$s no modo de dados do sensor.</string>
     <string name="libreview_desc">Sincronizar com Abbott LibreView</string>
     <string name="libreview_email">E-mail</string>
     <string name="libreview_get_account_id">Obter ID da conta</string>
@@ -2243,6 +2244,8 @@
     <string name="sound_delay_desc">Vibrar primeiro; adicionar o alarme sonoro só depois de um atraso</string>
     <string name="sound_delay_hypo_warning">Cuidado: isso atrasa o alarme sonoro de um alerta de glicose baixa.</string>
     <string name="sound_delay_label">Atraso do som</string>
+    <string name="media_button_silence">Silenciar com reproduzir/pausar</string>
+    <string name="media_button_silence_desc">O botão da caixa de som ou dos fones silencia o toque atual. O alerta continua ativo.</string>
     <string name="sound_delay_title">Atrasar o som do alarme</string>
     <plurals name="sensor_expires_in_days">
         <item quantity="one">O sensor expira em %d dia</item>
