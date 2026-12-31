@@ -407,4 +407,16 @@ class SibionicsAdaptiveV3Test {
         assertFalse(context(SibionicsAlgorithmSelection.ADAPTIVE_V2).restore(v3Snapshot))
         assertTrue(context(SibionicsAlgorithmSelection.ADAPTIVE_V3).restore(v3Snapshot))
     }
+
+    @Test
+    fun integratesUserCalibrationFollowsRunningSelectionWhileDeferredSwitchWaitsForRebuild() {
+        // Running calibrated V3 while requesting uncalibrated STOCK keeps V3 active until rebuild,
+        // so integratesUserCalibration must keep reporting true until the rebuilt STOCK context takes over.
+        val running = SibionicsAlgorithmSelection.ADAPTIVE_V3_CALIBRATED
+        val requested = SibionicsAlgorithmSelection.STOCK
+        assertTrue(SibionicsBleManager.shouldDeferLiveSelectionSwitch(running, requested, lastIndex = 200))
+        assertTrue(SibionicsBleManager.integratesUserCalibrationFor(isRawMode = false, appliedSelection = running))
+        assertFalse(SibionicsBleManager.integratesUserCalibrationFor(isRawMode = true, appliedSelection = running))
+        assertFalse(SibionicsBleManager.integratesUserCalibrationFor(isRawMode = false, appliedSelection = requested))
+    }
 }

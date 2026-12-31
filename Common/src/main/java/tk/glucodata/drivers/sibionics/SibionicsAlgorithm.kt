@@ -181,7 +181,7 @@ class SibionicsAlgorithmContext(
     private var latestShadowV1Mmol = Float.NaN
     private var liveDeltaMmol = Float.NaN
     private var replayDeltaMmol = Float.NaN
-    private var selection = SibionicsAlgorithmSelection.STOCK
+    @Volatile private var selection = SibionicsAlgorithmSelection.STOCK
 
     fun configure(
         @Suppress("unused") shortCode: String,
@@ -214,6 +214,12 @@ class SibionicsAlgorithmContext(
 
     fun currentSelection(): SibionicsAlgorithmSelection = selection
 
+    /**
+     * Switches the active selection on this context. Callers switching away
+     * from a vendor-free model mid-session must keep the running context active
+     * until a journal rebuild produces a replacement context with an advanced
+     * vendor core; see [SibionicsBleManager.shouldDeferLiveSelectionSwitch].
+     */
     fun setSelection(selection: SibionicsAlgorithmSelection) {
         if (this.selection == selection) return
         this.selection = selection

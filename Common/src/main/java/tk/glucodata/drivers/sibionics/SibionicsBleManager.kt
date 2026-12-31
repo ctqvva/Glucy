@@ -152,6 +152,11 @@ class SibionicsBleManager(
         ): Boolean = previousApplied.model.isVendorFree &&
             !requested.model.isVendorFree &&
             lastIndex > 1
+
+        internal fun integratesUserCalibrationFor(
+            isRawMode: Boolean,
+            appliedSelection: SibionicsAlgorithmSelection,
+        ): Boolean = !isRawMode && appliedSelection.calibrationEnabled
         // Android allows one GATT operation in flight; the V120 handshake answers
         // each sensor prompt within milliseconds of the last write, so the second
         // write is refused as busy. A refused write is retried until the pending
@@ -566,7 +571,7 @@ class SibionicsBleManager(
     override fun supportsManualCalibration(): Boolean = false
 
     override fun integratesUserCalibration(isRawMode: Boolean): Boolean =
-        !isRawMode && algorithmSelection.calibrationEnabled
+        integratesUserCalibrationFor(isRawMode, algorithm.currentSelection())
 
     /**
      * The shared scanner writes "Searching for sensors" into every idle callback's
@@ -2344,11 +2349,15 @@ class SibionicsBleManager(
             return
         }
 
+        var calibrationPolicyChanged = false
         val committed = synchronized(algorithmLock) {
             if (!inputsStillCurrent()) {
                 false
             } else {
+                val previousApplied = algorithm.currentSelection()
                 algorithm = result.context
+                calibrationPolicyChanged =
+                    previousApplied.calibrationEnabled != result.context.currentSelection().calibrationEnabled
                 val last = result.readings.last()
                 val previous = result.readings.getOrNull(result.readings.lastIndex - 1)
                 lastIndex = result.processedNextIndex
@@ -2379,6 +2388,10 @@ class SibionicsBleManager(
         if (!committed) {
             if (generation == rebuildGeneration) scheduleAlgorithmRebuild("source/settings changed during rebuild")
             return
+        }
+        if (calibrationPolicyChanged) {
+            ManagedSensorRuntime.clearCaches()
+            tk.glucodata.CalibrationAccess.notifyExternalCalibrationPipelineChanged()
         }
 
         Applic.app?.let { context ->
@@ -3097,10 +3110,13 @@ class SibionicsBleManager(
         if (!deferLiveSwitch && !selection.model.providesUncertainty) {
             tk.glucodata.GlucoseUncertaintyAccess.clearForSensor(SerialNumber)
         }
-        // The selection flips integratesUserCalibration(); drop the memoized value so manual
-        // calibration isn't double-applied (or silently skipped) until the next record write.
-        ManagedSensorRuntime.clearCaches()
-        tk.glucodata.CalibrationAccess.notifyExternalCalibrationPipelineChanged()
+        // The selection may flip integratesUserCalibration(); drop the memoized value
+        // only when the running context actually switched. When V3 stays live until a
+        // rebuild commits, the rebuild refreshes caches atomically at takeover.
+        if (!deferLiveSwitch) {
+            ManagedSensorRuntime.clearCaches()
+            tk.glucodata.CalibrationAccess.notifyExternalCalibrationPipelineChanged()
+        }
         scheduleAlgorithmRebuild("algorithm selection ${selection.name}", delayMs = 0L)
         if (!Applic.isWearable && !SensorOwnershipRuntime.readsLocally(SerialNumber)) {
             tk.glucodata.WearSync2.onAlgorithmSelectionChanged(SerialNumber)
