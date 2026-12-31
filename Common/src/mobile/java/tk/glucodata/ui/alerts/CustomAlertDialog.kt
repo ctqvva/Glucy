@@ -1,7 +1,6 @@
 package tk.glucodata.ui.alerts
 
 import tk.glucodata.ui.components.ExpressiveTextField
-import tk.glucodata.ui.components.GlucoseFieldLabel
 import android.app.TimePickerDialog
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
@@ -65,7 +64,11 @@ fun CustomAlertDialog(
                 ExpressiveTextField(
                     value = thresholdStr,
                     onValueChange = { thresholdStr = it },
-                    label = { GlucoseFieldLabel(stringResource(R.string.threshold_label)) },
+                    // This legacy editor stores the threshold directly in mg/dL,
+                    // regardless of the app display unit.
+                    label = {
+                        Text("${stringResource(R.string.threshold_label)} (${stringResource(R.string.unit_mg)})")
+                    },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()

@@ -31,6 +31,9 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import tk.glucodata.R
+import tk.glucodata.Applic
+import tk.glucodata.alerts.CustomAlertConfig
+import tk.glucodata.ui.alerts.CustomAlertDialog
 import tk.glucodata.util
 import tk.glucodata.ui.calibration.CalibrationHeroSection
 import tk.glucodata.ui.calibration.CustomTimeField
@@ -161,6 +164,30 @@ class ExpressiveTextFieldTests {
         compose.runOnIdle {
             assertEquals("108", draft.text)
             assertEquals(108f, parsed, 0f)
+        }
+    }
+
+    @Test fun legacyCustomAlertThresholdStillIdentifiesMgDlInMmolApp() {
+        val priorUnit = Applic.unit
+        try {
+            Applic.unit = 1
+            var saved: CustomAlertConfig? = null
+            compose.setContent {
+                MaterialTheme {
+                    CustomAlertDialog(
+                        initialConfig = CustomAlertConfig(name = "High", threshold = 180f),
+                        onDismiss = {}, onSave = { saved = it },
+                    )
+                }
+            }
+            val context = RuntimeEnvironment.getApplication()
+            val label = "${context.getString(R.string.threshold_label)} (${context.getString(R.string.unit_mg)})"
+            compose.onNodeWithText(label, useUnmergedTree = true).assertIsDisplayed()
+            compose.onNode(hasSetTextAction() and hasText("180.0")).performTextReplacement("190")
+            compose.onNodeWithText(context.getString(R.string.save)).performClick()
+            compose.runOnIdle { assertEquals(190f, requireNotNull(saved).threshold, 0f) }
+        } finally {
+            Applic.unit = priorUnit
         }
     }
 
