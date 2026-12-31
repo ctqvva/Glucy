@@ -515,7 +515,6 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="sensor_reading_age_minutes">%1$dp</string>
     <string name="select_unit">Mértékegység kiválasztása</string>
     <string name="select_theme">Téma kiválasztása</string>
-    <string name="select_language">Nyelv kiválasztása</string>
     <string name="system_default">Rendszer alapértelmezése</string>
     <string name="scanner_label">Szkenner</string>
     <string name="debug_logs_title">Hibakeresési naplók</string>
@@ -1365,8 +1364,6 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="size_label">Méret</string>
     <string name="sp_value">%1$d sp</string>
     <string name="font_weight_label">Betűvastagság</string>
-    <string name="regular">Normál</string>
-    <string name="medium">Közepes</string>
     <string name="DeviceList">Eszközlista</string>
     <string name="GlucoseMeter">Vércukormérő</string>
     <string name="GlucoseMeterList">Vércukormérők listája</string>
@@ -2825,6 +2822,7 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     </plurals>
     <string name="status_watch_reading">Az óra olvassa ezt a szenzort</string>
     <string name="return_sensor_to_phone">Szenzor visszaadása a telefonnak</string>
+    <string name="sibionics_v3_return_to_phone">Az Adaptive V3 módosítása előtt add vissza a szenzort a telefonnak, és kapcsold ki az automatikus váltást.</string>
     <string name="clone_take_over_sensor">Szenzor átvétele</string>
     <string name="clone_return_sensor_to_sender">Szenzor visszaadása a küldőnek</string>
     <string name="wear_prediction_title">Előrejelzés</string>
@@ -3503,7 +3501,6 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="food_reorder">Ételek átrendezése</string>
     <string name="food_move_up">Mozgatás fel</string>
     <string name="food_move_down">Mozgatás le</string>
-    <string name="spanish">Spanyol</string>
     <string name="portuguese_portugal">Portugál (Portugália)</string>
     <string name="portuguese_brazil">Portugál (Brazília)</string>
     <string name="floating_layout_reading">Mérés</string>

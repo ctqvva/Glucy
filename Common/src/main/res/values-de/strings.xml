@@ -465,7 +465,6 @@ Durch Drücken von „OK“ wird eine Verbindung auf diesem Telefon hergestellt 
     <string name="sensor_reading_age_minutes">%1$dm</string>
     <string name="select_unit">Einheit wählen</string>
     <string name="select_theme">Design wählen</string>
-    <string name="select_language">Sprache wählen</string>
     <string name="system_default">Systemstandard</string>
     <string name="scanner_label">Scanner</string>
 
@@ -1279,8 +1278,6 @@ Durch Drücken von „OK“ wird eine Verbindung auf diesem Telefon hergestellt 
     <string name="size_label">Größe</string>
     <string name="sp_value">%1$d sp</string>
     <string name="font_weight_label">Schriftstärke</string>
-    <string name="regular">Normal</string>
-    <string name="medium">Mittel</string>
     <string name="DeviceList">Geräteliste</string>
     <string name="GlucoseMeter">Glukosemessgerät</string>
     <string name="GlucoseMeterList">Liste der Glukosemessgeräte</string>
@@ -2871,6 +2868,7 @@ Durch Drücken von „OK“ wird eine Verbindung auf diesem Telefon hergestellt 
     </plurals>
     <string name="status_watch_reading">Die Uhr liest diesen Sensor</string>
     <string name="return_sensor_to_phone">Sensor an Smartphone zurückgeben</string>
+    <string name="sibionics_v3_return_to_phone">Verbinde den Sensor wieder mit dem Smartphone und deaktiviere den automatischen Wechsel, bevor du Adaptive V3 änderst.</string>
     <string name="clone_take_over_sensor">Sensor übernehmen</string>
     <string name="clone_return_sensor_to_sender">Sensor an Sender zurückgeben</string>
     <string name="wear_prediction_title">Prognose</string>
@@ -3567,7 +3565,6 @@ Durch Drücken von „OK“ wird eine Verbindung auf diesem Telefon hergestellt 
     <string name="food_reorder">Lebensmittel umordnen</string>
     <string name="food_move_up">Nach oben</string>
     <string name="food_move_down">Nach unten</string>
-    <string name="spanish">Spanisch</string>
     <string name="portuguese_portugal">Portugiesisch (Portugal)</string>
     <string name="portuguese_brazil">Portugiesisch (Brasilien)</string>
     <string name="floating_layout_reading">Messwert</string>

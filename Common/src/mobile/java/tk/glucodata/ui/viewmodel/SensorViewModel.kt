@@ -44,6 +44,7 @@ import tk.glucodata.drivers.ManagedSensorUiFamily
 import tk.glucodata.drivers.ManagedSensorUiSignals
 import tk.glucodata.drivers.ManagedSensorUiSnapshot
 import tk.glucodata.drivers.ManagedSensorViewModeStore
+import tk.glucodata.drivers.SensorStatusDisplay
 import tk.glucodata.drivers.anytime.AnytimeDriver
 import tk.glucodata.drivers.mq.MQBootstrapClient
 import tk.glucodata.drivers.mq.MQDriver
@@ -500,7 +501,7 @@ class SensorViewModel : ViewModel() {
         val isSibionics = snapshot.uiFamily == ManagedSensorUiFamily.SIBIONICS
         val isSibionics2 = isSibionics && snapshot.vendorModel.equals("Sibionics 2", ignoreCase = true)
         val detailsConnectionStatus = if (snapshot.showConnectionStatusInDetails) {
-            snapshot.connectionStatus
+            SensorStatusDisplay.localize(Applic.app, snapshot.connectionStatus)
         } else {
             ""
         }
@@ -556,9 +557,12 @@ class SensorViewModel : ViewModel() {
             supportsClearCalibration = snapshot.supportsClearCalibration,
             sensorDetailTelemetry = snapshot.sensorDetailTelemetry,
             factoryCalibrationInstalled = snapshot.factoryCalibrationInstalled,
-            detailedStatus = handoffStatus ?: snapshot.subtitleStatus.ifBlank {
-                snapshot.detailedStatus.ifBlank { snapshot.connectionStatus }
-            },
+            detailedStatus = handoffStatus ?: SensorStatusDisplay.localize(
+                Applic.app,
+                snapshot.subtitleStatus.ifBlank {
+                    snapshot.detailedStatus.ifBlank { snapshot.connectionStatus }
+                },
+            ),
             isActive = snapshot.isActive,
             keepSubtitleWhenQuiet = handoffStatus == null && snapshot.keepSubtitleWhenQuiet,
             recoveryHint = if (handoffStatus == null) snapshot.recoveryHint else "",
@@ -729,17 +733,8 @@ class SensorViewModel : ViewModel() {
                         // only shown in the timestamped "Last BLE error" detail row.
                         val bleStatusOutdated = SensorBluetooth.connectionStatusOutdated(gatt)
 
-                        fun mapBleStatus(status: String): String = when {
-                            status == "Status=133" -> tk.glucodata.Applic.app.getString(tk.glucodata.R.string.status_connection_failed)
-                            status.startsWith("Status=") ->
-                                tk.glucodata.Applic.app.getString(tk.glucodata.R.string.status_disconnected) +
-                                    " (" + status.removePrefix("Status=") + ")"
-                            // Literals written by the GATT callbacks, localized at
-                            // display time (they double as state markers in code).
-                            status == "Loss of signal" -> tk.glucodata.Applic.app.getString(tk.glucodata.R.string.lossofsignal)
-                            status == "resetdataptr" -> tk.glucodata.Applic.app.getString(tk.glucodata.R.string.status_disconnected)
-                            else -> status
-                        }
+                        fun mapBleStatus(status: String): String =
+                            SensorStatusDisplay.localize(tk.glucodata.Applic.app, status)
 
                         fun mapNativeStatus(status: String): String =
                             when (classifyLegacySensorStatus(status)) {
@@ -944,14 +939,26 @@ class SensorViewModel : ViewModel() {
         }
     }
 
-    fun setSibionicsAlgorithmMode(serial: String, mode: Int) {
-        val gatt = findGatt(serial) ?: return
-        if (gatt is ManagedSensorMaintenanceDriver && gatt.supportsCustomAlgorithm()) {
-            viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                val success = runCatching { gatt.setCustomAlgorithmMode(mode) }.getOrDefault(false)
-                android.util.Log.i("SensorVM", "Managed Sibionics algorithm mode=$mode result=$success serial=$serial")
-                refreshSensors()
+    fun setSibionicsAlgorithmMode(serial: String, mode: Int, onFinished: (Boolean) -> Unit) {
+        val gatt = findGatt(serial)
+        if (gatt !is ManagedSensorMaintenanceDriver || !gatt.supportsCustomAlgorithm()) {
+            onFinished(false)
+            return
+        }
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val success = runCatching { gatt.setCustomAlgorithmMode(mode) }.getOrDefault(false)
+            val blocked = !success && gatt is tk.glucodata.drivers.sibionics.SibionicsBleManager &&
+                runCatching { gatt.isWatchAlgorithmSwitchBlocked(mode) }.getOrDefault(false)
+            android.util.Log.i("SensorVM", "Managed Sibionics algorithm mode=$mode result=$success serial=$serial")
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                onFinished(success)
+                if (blocked) {
+                    android.widget.Toast.makeText(
+                        Applic.app, tk.glucodata.R.string.sibionics_v3_return_to_phone, android.widget.Toast.LENGTH_LONG,
+                    ).show()
+                }
             }
+            refreshSensors()
         }
     }
 
