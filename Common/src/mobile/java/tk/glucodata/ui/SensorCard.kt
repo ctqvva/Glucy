@@ -164,7 +164,9 @@ internal fun SensorDataModeChoices(
                 maxLines = if (isLibreStreamHistory) Int.MAX_VALUE else 1,
                 softWrap = isLibreStreamHistory,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                // Center in the available segment, rather than a rounded intrinsic text width.
+                modifier = if (isLibreStreamHistory) Modifier.fillMaxWidth() else Modifier
             )
         },
         modifier = Modifier.fillMaxWidth(),
