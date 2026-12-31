@@ -46,8 +46,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -223,6 +222,13 @@ fun OutboundApiSettingsScreen(navController: NavController) {
 
     AppScaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
+        floatingActionButton = {
+            if (config.destinations.isNotEmpty()) {
+                FloatingActionButton(onClick = { showAddSheet = true }) {
+                    Icon(Symbols.AddFilled, stringResource(R.string.outbound_api_add_destination))
+                }
+            }
+        },
         topBar = {
             AppTopBar(
                 title = stringResource(R.string.outbound_api_settings_title),
@@ -239,8 +245,13 @@ fun OutboundApiSettingsScreen(navController: NavController) {
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 100.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            item("outbound_destinations") { DestinationsHeading { showAddSheet = true } }
-            if (config.destinations.isEmpty()) item { EmptyDestinationsCard() }
+            item("outbound_destinations") {
+                SettingsSubsectionTitle(stringResource(if (config.destinations.isEmpty())
+                    R.string.outbound_api_preset_sheet_title else R.string.outbound_api_destinations))
+                if (config.destinations.isEmpty()) {
+                    Box(Modifier.padding(top = 8.dp)) { DestinationPresetList(null, ::addDestination) }
+                }
+            }
             items(config.destinations, key = { it.id }) { destination ->
                 DestinationCard(
                     destination = destination,
@@ -266,8 +277,8 @@ fun OutboundApiSettingsScreen(navController: NavController) {
 
             item("api_source_entry") {
                 SettingsItem(
-                    modifier = Modifier.padding(top = 16.dp),
                     title = stringResource(R.string.api_source_settings_title),
+                    modifier = Modifier.padding(top = 16.dp),
                     subtitle = stringResource(R.string.api_source_desc),
                     icon = Symbols.CloudDownloadFilled,
                     iconTint = MaterialTheme.colorScheme.tertiary,
@@ -276,41 +287,6 @@ fun OutboundApiSettingsScreen(navController: NavController) {
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun DestinationsHeading(onAdd: () -> Unit) {
-    val addLabel = stringResource(R.string.outbound_api_add_destination)
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(stringResource(R.string.outbound_api_destinations), Modifier.weight(1f),
-            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-        FilledTonalButton(
-            onClick = onAdd,
-            modifier = Modifier.semantics { contentDescription = addLabel },
-            shapes = ButtonDefaults.shapes(),
-            contentPadding = ButtonDefaults.ButtonWithIconContentPadding
-        ) {
-            Icon(Symbols.AddFilled, null, Modifier.size(18.dp))
-            Text(stringResource(R.string.stats_pinned_add), Modifier.padding(start = 8.dp))
-        }
-    }
-}
-
-@Composable
-private fun EmptyDestinationsCard() {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        shape = cardShape(CardPosition.SINGLE),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Text(
-            text = stringResource(R.string.outbound_api_no_destinations),
-            modifier = Modifier.padding(16.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }
 
@@ -340,7 +316,7 @@ private fun DestinationCard(
             destination.enabled && !destination.isReady() -> stringResource(R.string.calibration_model_row_incomplete)
             else -> stringResource(spec.titleRes).takeUnless { it.equals(title, ignoreCase = true) }
         },
-        expanded = expanded, onToggleExpanded = onToggleExpanded, onDelete = null,
+        expanded = expanded, onToggleExpanded = onToggleExpanded, onDelete = onDelete,
         leadingContent = { DestinationIcon(spec.icon, destination.enabled) },
         containerColor = container,
         headerControls = { StyledSwitch(checked = destination.enabled, onCheckedChange = onEnabledChange) },
@@ -385,25 +361,17 @@ private fun DestinationCard(
                 }
             )
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            // A test SMS is charged and must be confirmed.
-            Button(
-                onClick = { if (destination.isSms()) confirmTestSms = true else onSendTest() },
-                enabled = destination.isReady(),
-                modifier = Modifier.weight(1f),
-                shapes = ButtonDefaults.shapes(),
-                contentPadding = ButtonDefaults.ButtonWithIconContentPadding
-            ) {
-                Icon(if (destination.isSms()) Symbols.SmsFilled else Symbols.SendFilled, null)
-                Text(stringResource(if (destination.isSms()) R.string.sms_send_test else R.string.outbound_api_send_test),
-                    Modifier.padding(start = 8.dp))
-            }
-            val delete = stringResource(R.string.delete)
-            IconButtonTooltip(delete) {
-                IconButton(onClick = onDelete, shapes = IconButtonDefaults.shapes()) {
-                    Icon(Symbols.DeleteFilled, delete, tint = MaterialTheme.colorScheme.error)
-                }
-            }
+        // A test SMS is charged and must be confirmed.
+        Button(
+            onClick = { if (destination.isSms()) confirmTestSms = true else onSendTest() },
+            enabled = destination.isReady(),
+            modifier = Modifier.fillMaxWidth(),
+            shapes = ButtonDefaults.shapes(),
+            contentPadding = ButtonDefaults.ButtonWithIconContentPadding
+        ) {
+            Icon(if (destination.isSms()) Symbols.SmsFilled else Symbols.SendFilled, null)
+            Text(stringResource(if (destination.isSms()) R.string.sms_send_test else R.string.outbound_api_send_test),
+                Modifier.padding(start = 8.dp))
         }
     }
 }
@@ -613,8 +581,8 @@ private fun DeliverySection(
             color = MaterialTheme.colorScheme.surface
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                modifier = Modifier.padding(bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 TriggerPicker(destination = destination, onChange = onChange)
                 ExpressiveTextField(
@@ -622,7 +590,7 @@ private fun DeliverySection(
                     onValueChange = { raw ->
                         onChange(destination.copy(minIntervalMinutes = raw.filter { it.isDigit() }.toIntOrNull() ?: 0))
                     },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     singleLine = true,
                     label = { Text(stringResource(R.string.outbound_api_min_interval)) },
                     supportingText = { Text(stringResource(R.string.outbound_api_min_interval_desc)) },
@@ -818,82 +786,72 @@ private fun BubbleRefreshControls(
     destination: OutboundApiSettings.Destination,
     onChange: (OutboundApiSettings.Destination) -> Unit
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = cardShape(CardPosition.SINGLE, radius = 16.dp),
-        color = MaterialTheme.colorScheme.surface
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 4.dp)
-        ) {
-            ToggleRow(
-                title = stringResource(R.string.outbound_api_bubble_refresh_title),
-                subtitle = stringResource(R.string.outbound_api_bubble_refresh_desc),
-                checked = destination.refreshInPlaceEnabled,
-                onCheckedChange = { checked ->
-                    onChange(destination.copy(refreshInPlaceEnabled = checked))
-                }
+    ApiDestinationControlPanel {
+        ToggleRow(
+            title = stringResource(R.string.outbound_api_bubble_refresh_title),
+            subtitle = stringResource(R.string.outbound_api_bubble_refresh_desc),
+            checked = destination.refreshInPlaceEnabled,
+            onCheckedChange = { checked ->
+                onChange(destination.copy(refreshInPlaceEnabled = checked))
+            }
+        )
+        if (destination.refreshInPlaceEnabled) {
+            ControlDivider()
+            NumberStepper(
+                label = stringResource(R.string.outbound_api_bubble_refresh_window),
+                value = destination.refreshWindowMinutes,
+                range = 1..60,
+                onChange = { onChange(destination.copy(refreshWindowMinutes = it)) }
             )
-            if (destination.refreshInPlaceEnabled) {
-                ControlDivider()
-                NumberStepper(
-                    label = stringResource(R.string.outbound_api_bubble_refresh_window),
-                    value = destination.refreshWindowMinutes,
-                    range = 1..60,
-                    onChange = { onChange(destination.copy(refreshWindowMinutes = it)) }
+        }
+        ControlDivider()
+        ToggleRow(
+            title = stringResource(R.string.outbound_api_bubble_suppress_title),
+            subtitle = stringResource(R.string.outbound_api_bubble_suppress_desc),
+            checked = destination.suppressDeltaBelowMgdl > 0,
+            onCheckedChange = { checked ->
+                onChange(
+                    destination.copy(
+                        suppressDeltaBelowMgdl = if (checked) {
+                            OutboundApiSettings.DEFAULT_SUPPRESS_DELTA_BELOW_MGDL
+                        } else 0
+                    )
                 )
             }
+        )
+        ControlDivider()
+        ToggleRow(
+            title = stringResource(R.string.outbound_api_bubble_stale_title),
+            subtitle = stringResource(R.string.outbound_api_bubble_stale_desc),
+            checked = destination.staleEnabled,
+            onCheckedChange = { checked ->
+                onChange(destination.copy(staleEnabled = checked))
+            }
+        )
+        if (destination.staleEnabled) {
             ControlDivider()
-            ToggleRow(
-                title = stringResource(R.string.outbound_api_bubble_suppress_title),
-                subtitle = stringResource(R.string.outbound_api_bubble_suppress_desc),
-                checked = destination.suppressDeltaBelowMgdl > 0,
-                onCheckedChange = { checked ->
+            NumberStepper(
+                label = stringResource(R.string.outbound_api_bubble_stale_threshold),
+                value = destination.staleThresholdMinutes,
+                range = 1..120,
+                onChange = { stale ->
+                    val missed = if (destination.missedThresholdMinutes <= stale) stale + 1
+                    else destination.missedThresholdMinutes
                     onChange(
                         destination.copy(
-                            suppressDeltaBelowMgdl = if (checked) {
-                                OutboundApiSettings.DEFAULT_SUPPRESS_DELTA_BELOW_MGDL
-                            } else 0
+                            staleThresholdMinutes = stale,
+                            missedThresholdMinutes = missed
                         )
                     )
                 }
             )
             ControlDivider()
-            ToggleRow(
-                title = stringResource(R.string.outbound_api_bubble_stale_title),
-                subtitle = stringResource(R.string.outbound_api_bubble_stale_desc),
-                checked = destination.staleEnabled,
-                onCheckedChange = { checked ->
-                    onChange(destination.copy(staleEnabled = checked))
-                }
+            NumberStepper(
+                label = stringResource(R.string.outbound_api_bubble_missed_threshold),
+                value = destination.missedThresholdMinutes,
+                range = (destination.staleThresholdMinutes + 1)..240,
+                onChange = { onChange(destination.copy(missedThresholdMinutes = it)) }
             )
-            if (destination.staleEnabled) {
-                ControlDivider()
-                NumberStepper(
-                    label = stringResource(R.string.outbound_api_bubble_stale_threshold),
-                    value = destination.staleThresholdMinutes,
-                    range = 1..120,
-                    onChange = { stale ->
-                        val missed = if (destination.missedThresholdMinutes <= stale) stale + 1
-                        else destination.missedThresholdMinutes
-                        onChange(
-                            destination.copy(
-                                staleThresholdMinutes = stale,
-                                missedThresholdMinutes = missed
-                            )
-                        )
-                    }
-                )
-                ControlDivider()
-                NumberStepper(
-                    label = stringResource(R.string.outbound_api_bubble_missed_threshold),
-                    value = destination.missedThresholdMinutes,
-                    range = (destination.staleThresholdMinutes + 1)..240,
-                    onChange = { onChange(destination.copy(missedThresholdMinutes = it)) }
-                )
-            }
         }
     }
 }
@@ -917,7 +875,7 @@ internal fun ToggleRow(
     AdaptiveTrailingRow(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = if (subtitle.isNullOrBlank()) 64.dp else 88.dp)
+            .heightIn(min = if (subtitle.isNullOrBlank()) 64.dp else 72.dp)
             .toggleable(
                 value = checked,
                 enabled = enabled,
@@ -925,13 +883,13 @@ internal fun ToggleRow(
                 onValueChange = onCheckedChange
             )
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        spacing = 16.dp,
+        spacing = 12.dp,
         trailingContent = { StyledSwitch(checked = checked, enabled = enabled, onCheckedChange = null) }
     ) {
-        Column() {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
             if (!subtitle.isNullOrBlank()) {
@@ -955,7 +913,7 @@ internal fun NumberStepper(
     AdaptiveTrailingRow(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 72.dp)
+            .heightIn(min = 64.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         trailingContent = {
             Surface(
@@ -1005,7 +963,7 @@ internal fun NumberStepper(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface
         )
     }

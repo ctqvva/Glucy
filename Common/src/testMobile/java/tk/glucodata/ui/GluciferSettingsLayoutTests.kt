@@ -192,30 +192,29 @@ class GluciferSettingsLayoutTests {
 
     @Test
     @Config(qualifiers = "en-w412dp-h900dp-mdpi")
-    fun addingFromTheHeaderOpensTheEditorWithoutASecondPresetSubtitle() {
+    fun emptyListShowsPresetsAndConfiguredListHasFabAndHeaderDelete() {
         compose.setContent {
             context = LocalContext.current
             MaterialTheme(colorScheme = colors, typography = AppTypography) {
                 OutboundApiSettingsScreen(androidx.navigation.compose.rememberNavController())
             }
         }
-        compose.onNodeWithContentDescription(label(R.string.outbound_api_add_destination)).performClick()
+        compose.onNodeWithContentDescription(label(R.string.outbound_api_add_destination)).assertDoesNotExist()
         val custom = compose.onNodeWithText(label(R.string.outbound_api_preset_custom_json)).fetchSemanticsNode()
         val ha = compose.onNodeWithText(label(R.string.glucifer_title))
         assertTrue(custom.boundsInRoot.top < ha.fetchSemanticsNode().boundsInRoot.top)
-        capture("presets", dialog = true)
+        save("presets", compose.onRoot().captureToImage().asAndroidBitmap())
         ha.performScrollTo().performClick()
         compose.onNodeWithText(label(R.string.outbound_api_provider)).assertIsDisplayed()
         save("destination", compose.onRoot().captureToImage().asAndroidBitmap())
         compose.onNodeWithContentDescription(label(R.string.show_less)).performClick()
         compose.onAllNodesWithText(label(R.string.glucifer_title), useUnmergedTree = true).assertCountEquals(1)
-        compose.onNodeWithContentDescription(label(R.string.delete)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(label(R.string.outbound_api_add_destination)).assertIsDisplayed()
         save("destinations", compose.onRoot().captureToImage().asAndroidBitmap())
-        compose.onNodeWithText(label(R.string.glucifer_title)).performClick()
         compose.onNodeWithContentDescription(label(R.string.delete)).performScrollTo().performClick()
         compose.onNodeWithText(label(R.string.deletequestion)).assertIsDisplayed()
         compose.onNodeWithText(label(R.string.delete)).performClick()
-        compose.onNodeWithText(label(R.string.outbound_api_no_destinations)).assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.outbound_api_preset_custom_json)).assertIsDisplayed()
     }
 
     @Test
@@ -335,6 +334,7 @@ class GluciferSettingsLayoutTests {
     @Test fun expandedControlsMatchTelegramPanelColorAndTheSurroundingSwitchGrid() {
         destination = destination.copy(gluciferHistory = true, gluciferJournal = true, gluciferJournalNotes = true)
         render(telegramReference = true)
+        capture("telegram")
         val telegram = appearance(R.string.outbound_api_bubble_refresh_title)
         assertEquals(colors.surface.toArgb(), telegram.background)
         tap(R.string.glucifer_data_title)

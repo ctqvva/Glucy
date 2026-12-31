@@ -25,7 +25,7 @@ fun ExpandableEditorCard(
     subtitle: String?,
     expanded: Boolean,
     onToggleExpanded: () -> Unit,
-    onDelete: (() -> Unit)?,
+    onDelete: () -> Unit,
     leadingContent: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -53,7 +53,7 @@ fun ExpandableEditorCard(
                     }
                 }
                 headerControls()
-                if (onDelete != null) IconButtonTooltip(deleteLabel) {
+                IconButtonTooltip(deleteLabel) {
                     IconButton(onClick = onDelete, enabled = enabled, shapes = IconButtonDefaults.shapes(),
                         modifier = Modifier.semantics { contentDescription = deleteLabel }) {
                         if (deleting) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
