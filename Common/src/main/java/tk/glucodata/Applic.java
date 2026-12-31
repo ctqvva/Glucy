@@ -1336,6 +1336,7 @@ public class Applic extends Application implements androidx.work.Configuration.P
 
     @Keep
     static boolean updateDevices() { // Rename to reset
+        SensorIdentity.invalidateCaches();
         final boolean useBluetooth = Natives.getusebluetooth();
         boolean ok = false;
 

@@ -254,6 +254,7 @@ class Libre3BleManager(sensorId: String) :
     /** Discoveries in a row that did not list every Libre 3 characteristic. */
     @Volatile private var incompleteDiscoveries = 0
     private var interruptedCertificateTransfers = 0
+    private var credentialReadFailures = 0
 
     // ---- UI-facing snapshot (any thread) ----
 
@@ -769,6 +770,12 @@ class Libre3BleManager(sensorId: String) :
         linkIsLingo = rec.isLingo
         val auth = Libre3Persistence.authorizationSnapshot(ctx, sensorId)
         credentialRevision = auth.revision
+        if (auth.storageUnavailable) {
+            credentialReadFailures++
+            Log.w(TAG, "Credential storage unavailable, retrying authorization")
+            return failSetup(text(tk.glucodata.R.string.connecting), stopUntilUser = false)
+        }
+        credentialReadFailures = 0
         val identities = auth.identities
         val cached = auth.cached?.takeIf { entry -> !linkIsLingo || identities.any { it.label == entry.second } }
         val hs = if (cached != null) {
@@ -835,13 +842,24 @@ class Libre3BleManager(sensorId: String) :
         glucoseAssembler = Libre3Framing.GlucoseAssembler(frameSize)
         identityRejections = 0
         identityRejected = false
-        val ctx = Applic.app
         val label = handshakeIdentity?.label
-        if (ctx != null && label != null && !done.viaCache) {
-            if (!Libre3Persistence.saveCachedAuth(ctx, sensorId, done.kAuth, label, credentialRevision)) {
-                missingIdentity = true
-                dropLink("credentials removed during authorization")
-                return
+        if (label != null && !done.viaCache) {
+            // Only an already authenticated link can tolerate a cache write failure.
+            val result = try {
+                Libre3Persistence.saveCachedAuth(context, sensorId, done.kAuth, label, credentialRevision)
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not cache authorization: ${e.javaClass.simpleName}")
+                Libre3Persistence.AuthCacheResult.STORAGE_FAILURE
+            }
+            when (result) {
+                Libre3Persistence.AuthCacheResult.REVOKED -> {
+                    missingIdentity = true
+                    dropLink("credentials removed during authorization")
+                    return
+                }
+                Libre3Persistence.AuthCacheResult.STORAGE_FAILURE ->
+                    Log.w(TAG, "Authorization cache write failed, keeping authenticated link")
+                Libre3Persistence.AuthCacheResult.SAVED -> Unit
             }
         }
         // The first glucose notification can precede the final subscription acknowledgement.
@@ -1438,7 +1456,7 @@ class Libre3BleManager(sensorId: String) :
     }
 
     private fun reconnectDelayMs(): Long {
-        val slowed = maxOf(incompleteDiscoveries, interruptedCertificateTransfers) - SETUP_FAILURES_BEFORE_BACKOFF
+        val slowed = maxOf(incompleteDiscoveries, interruptedCertificateTransfers, credentialReadFailures) - SETUP_FAILURES_BEFORE_BACKOFF
         if (slowed <= 0) return RECONNECT_DELAY_MS
         return minOf(RECONNECT_DELAY_MS shl minOf(slowed, 8), SETUP_RETRY_MAX_MS)
     }
@@ -1531,6 +1549,7 @@ class Libre3BleManager(sensorId: String) :
             deviceRejected = false
             incompleteDiscoveries = 0
             interruptedCertificateTransfers = 0
+            credentialReadFailures = 0
             handler.removeCallbacks(reconnectRunnable)
             closeGattTransport()
             endLink()
