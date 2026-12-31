@@ -300,6 +300,7 @@ object Libre3Persistence {
                 buildIdentitySource?.let { installBundledIdentities(context, it, credentialRevision(context)) }
             } catch (e: Exception) {
                 Log.w("Libre3Persistence", "Could not install packaged identity: ${e.javaClass.simpleName}")
+                return emptyList()
             }
         }
         return loadIdentities(context)
@@ -524,16 +525,11 @@ object Libre3Persistence {
         context: Context, sensorId: String, kAuth: ByteArray, identityLabel: String, expectedRevision: Long,
     ): AuthCacheResult {
         if (expectedRevision != credentialRevision(context) || !hasIdentities(context)) return AuthCacheResult.REVOKED
-        return try {
-            val saved = prefs(context).edit()
-                .putString("$sensorId.kauth", Libre3SecretBox.seal(kAuth))
-                .putString("$sensorId.identity", identityLabel)
-                .commit()
-            if (saved) AuthCacheResult.SAVED else AuthCacheResult.STORAGE_FAILURE
-        } catch (e: Exception) {
-            Log.w("Libre3Persistence", "Could not cache authorization: ${e.javaClass.simpleName}")
-            AuthCacheResult.STORAGE_FAILURE
-        }
+        val saved = prefs(context).edit()
+            .putString("$sensorId.kauth", Libre3SecretBox.seal(kAuth))
+            .putString("$sensorId.identity", identityLabel)
+            .commit()
+        return if (saved) AuthCacheResult.SAVED else AuthCacheResult.STORAGE_FAILURE
     }
 
     fun clearCachedAuth(context: Context, sensorId: String) {

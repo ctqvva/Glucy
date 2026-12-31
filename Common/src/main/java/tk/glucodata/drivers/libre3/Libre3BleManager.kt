@@ -841,11 +841,16 @@ class Libre3BleManager(sensorId: String) :
         glucoseAssembler = Libre3Framing.GlucoseAssembler(frameSize)
         identityRejections = 0
         identityRejected = false
-        val ctx = Applic.app
         val label = handshakeIdentity?.label
-        if (ctx != null && label != null && !done.viaCache) {
-            // The session is already authenticated. Only revocation invalidates it.
-            when (Libre3Persistence.saveCachedAuth(ctx, sensorId, done.kAuth, label, credentialRevision)) {
+        if (label != null && !done.viaCache) {
+            // Only an already authenticated link can tolerate a cache write failure.
+            val result = try {
+                Libre3Persistence.saveCachedAuth(context, sensorId, done.kAuth, label, credentialRevision)
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not cache authorization: ${e.javaClass.simpleName}")
+                Libre3Persistence.AuthCacheResult.STORAGE_FAILURE
+            }
+            when (result) {
                 Libre3Persistence.AuthCacheResult.REVOKED -> {
                     missingIdentity = true
                     dropLink("credentials removed during authorization")

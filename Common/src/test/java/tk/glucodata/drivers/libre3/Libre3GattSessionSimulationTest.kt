@@ -782,6 +782,13 @@ class Libre3GattSessionSimulationTest {
         assertEquals("apk", Libre3Persistence.identityVersions(context).single().origin)
         assertEquals(record, Libre3Persistence.loadSensor(context, sensorId))
         assertEquals(first.identities.map { it.label }, Libre3Persistence.loadIdentities(context).map { it.label })
+
+        // A replaced key gives a bad authentication tag, not a transient service outage.
+        FakeAndroidKeyStore.keys.clear()
+        val restored = Libre3Persistence.authorizationSnapshot(context, sensorId)
+        assertFalse(restored.storageUnavailable)
+        assertEquals(first.identities.map { it.label }, restored.identities.map { it.label })
+        assertTrue(Libre3Persistence.loadIdentities(context).isNotEmpty())
         Libre3Persistence.clearIdentities(context)
         assertTrue(Libre3Persistence.authorizationSnapshot(context, sensorId).identities.isEmpty())
         assertFalse(Libre3Persistence.ensureIdentities(context))
