@@ -686,6 +686,72 @@ class Libre3GattSessionSimulationTest {
         assertTrue(Libre3Persistence.autoProvisionBlocked(context))
     }
 
+    /** Publish edits to memory before reporting a failed selection commit, as Android does. */
+    private class SelectionFailureContext(base: Context) : ContextWrapper(base) {
+        var failSelection = true
+        var attempts = 0
+
+        override fun getSharedPreferences(name: String, mode: Int): SharedPreferences {
+            val original = super.getSharedPreferences(name, mode)
+            if (name != Libre3Persistence.PREFS_NAME) return original
+            return object : SharedPreferences by original {
+                override fun edit(): SharedPreferences.Editor {
+                    val editor = original.edit()
+                    return object : SharedPreferences.Editor by editor {
+                        private var selects = false
+                        override fun putString(key: String, value: String?) = apply {
+                            if (key == "identity_selected") selects = true
+                            editor.putString(key, value)
+                        }
+                        override fun putBoolean(key: String, value: Boolean) = apply { editor.putBoolean(key, value) }
+                        override fun commit(): Boolean {
+                            val committed = editor.commit()
+                            if (!selects) return committed
+                            attempts++
+                            return committed && !failSelection
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun failedReplacementKeepsThePreviousSelection() {
+        val storage = SelectionFailureContext(context)
+        val bytes = Libre3AppIdentity.toJson(Libre3Persistence.loadIdentities(context)).toByteArray()
+        val failure = runCatching { Libre3Persistence.importIdentities(storage, bytes) }.exceptionOrNull()
+        assertEquals("could not persist identity selection", failure?.message)
+        assertEquals("sim/app", Libre3Persistence.loadIdentitiesForSettings(storage).single().label)
+        assertEquals(listOf("sim"), Libre3Persistence.identityVersions(storage).map { it.id })
+
+        Libre3Persistence.clearIdentities(context)
+        assertTrue(runCatching { Libre3Persistence.importIdentities(storage, bytes) }.isFailure)
+        assertTrue(Libre3Persistence.autoProvisionBlocked(storage))
+        assertTrue(Libre3Persistence.loadIdentitiesForSettings(storage).isEmpty())
+        assertEquals(2, storage.attempts)
+    }
+
+    @Test fun reopeningSettingsRetriesFailedSelectionBeforeShowingSavedCredentials() {
+        val storage = SelectionFailureContext(context)
+        context.getSharedPreferences(Libre3Persistence.PREFS_NAME, Context.MODE_PRIVATE).edit().clear().commit()
+        if (!tk.glucodata.BuildConfig.LIBRE3_BUNDLED ||
+            Libre3Persistence.buildIdentitySource != Libre3IdentityProvisioning.defaultSource
+        ) {
+            assertTrue(Libre3Persistence.loadIdentitiesForSettings(storage).isEmpty())
+            assertEquals(0, storage.attempts)
+            return
+        }
+        repeat(2) {
+            assertTrue(Libre3Persistence.loadIdentitiesForSettings(storage).isEmpty())
+            assertEquals(it + 1, storage.attempts)
+        }
+        storage.failSelection = false
+        assertTrue(Libre3Persistence.loadIdentitiesForSettings(storage).isNotEmpty())
+        assertEquals(3, storage.attempts)
+        assertTrue(Libre3Persistence.loadIdentitiesForSettings(storage).isNotEmpty())
+        assertEquals(3, storage.attempts)
+    }
+
     @Test fun keystoreOutageRetriesWithBackoffAndPreservesTheImportedSet() {
         val gatt = connect()
         manager.onConnectionStateChange(gatt, 19, BluetoothProfile.STATE_DISCONNECTED)

@@ -362,10 +362,22 @@ object Libre3Persistence {
         updated.forEach {
             array.put(org.json.JSONObject().put("id", it.id).put("sha256", it.sha256).put("installedAt", it.installedAtMs).put("origin", it.origin))
         }
-        // Payload before metadata: a failed write leaves the previous selection usable.
-        check(prefs(context).edit().putString(payloadKey(version), sealed).commit()) { "could not persist identity payload" }
-        check(prefs(context).edit().putString(KEY_VERSIONS, array.toString()).putString(KEY_SELECTED, version).putBoolean(KEY_PROVISION_BLOCKED, false).commit()) {
-            "could not persist identity selection"
+        val p = prefs(context)
+        check(p.edit().putString(payloadKey(version), sealed).commit()) { "could not persist identity payload" }
+        // commit() publishes to memory before writing to disk. Restore just the selection
+        // metadata on failure so a fresh install retries and an existing set stays selected.
+        val previous = p.edit()
+            .putString(KEY_VERSIONS, p.getString(KEY_VERSIONS, null))
+            .putString(KEY_SELECTED, p.getString(KEY_SELECTED, null))
+        if (p.contains(KEY_PROVISION_BLOCKED)) previous.putBoolean(KEY_PROVISION_BLOCKED, autoProvisionBlocked(context))
+        else previous.remove(KEY_PROVISION_BLOCKED)
+        try {
+            val saved = p.edit().putString(KEY_VERSIONS, array.toString())
+                .putString(KEY_SELECTED, version).putBoolean(KEY_PROVISION_BLOCKED, false).commit()
+            check(saved) { "could not persist identity selection" }
+        } catch (e: Exception) {
+            previous.apply()
+            throw e
         }
         val installed = relabel(version, parsed)
         // A driver stopped for missing credentials waits for these; Settings, a file import or a
