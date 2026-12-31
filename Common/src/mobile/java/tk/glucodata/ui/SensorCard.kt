@@ -830,6 +830,10 @@ fun SensorCard(
 
     // Sibionics Calibration Bottom Sheet
     var showSibionicsCalSheet by remember { mutableStateOf(false) }
+    var algorithmFeatures by remember(sensor.serial, sensor.customCalIndex) {
+        mutableIntStateOf(sensor.customCalIndex.coerceIn(0, 15))
+    }
+    var algorithmChangePending by remember(sensor.serial) { mutableStateOf(false) }
     var showAiDexAlgorithmSheet by remember { mutableStateOf(false) }
     var showColorSheet by remember { mutableStateOf(false) }
 
@@ -1615,20 +1619,21 @@ fun SensorCard(
 
                 // Bit 0 is calibration; bits 1-3 are the model. The model mask
                 // widened from 6 to 14 when Adaptive V2 was added at base 8.
-                var algorithmFeatures by remember(sensor.customCalIndex) {
-                    mutableIntStateOf(sensor.customCalIndex.coerceIn(0, 15))
+                fun submitAlgorithmChange(updated: Int) {
+                    if (algorithmChangePending || algorithmFeatures == updated) return
+                    algorithmChangePending = true
+                    viewModel.setSibionicsAlgorithmMode(sensor.serial, updated) { success ->
+                        if (success) algorithmFeatures = updated
+                        algorithmChangePending = false
+                    }
                 }
 
                 fun setCalibration(enabled: Boolean) {
-                    val updated = if (enabled) algorithmFeatures or 1 else algorithmFeatures and 1.inv()
-                    if (algorithmFeatures == updated) return
-                    viewModel.setSibionicsAlgorithmMode(sensor.serial, updated) { algorithmFeatures = updated }
+                    submitAlgorithmChange(if (enabled) algorithmFeatures or 1 else algorithmFeatures and 1.inv())
                 }
 
                 fun setAlgorithm(modelBase: Int) {
-                    val updated = modelBase or (algorithmFeatures and 1)
-                    if (algorithmFeatures == updated) return
-                    viewModel.setSibionicsAlgorithmMode(sensor.serial, updated) { algorithmFeatures = updated }
+                    submitAlgorithmChange(modelBase or (algorithmFeatures and 1))
                 }
 
 
@@ -1663,6 +1668,7 @@ fun SensorCard(
                                     .selectable(
                                         selected = selected,
                                         onClick = { setAlgorithm(modelBase) },
+                                        enabled = !algorithmChangePending,
                                         role = Role.RadioButton,
                                     )
                                     .padding(horizontal = 16.dp, vertical = 16.dp),
@@ -1680,7 +1686,7 @@ fun SensorCard(
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(16.dp))
-                                RadioButton(selected = selected, onClick = null)
+                                RadioButton(selected = selected, onClick = null, enabled = !algorithmChangePending)
                             }
                         }
                     }
@@ -1766,6 +1772,7 @@ fun SensorCard(
                     subtitleStyle = MaterialTheme.typography.bodySmall,
                     checked = algorithmFeatures and 1 != 0,
                     onCheckedChange = ::setCalibration,
+                    enabled = !algorithmChangePending,
                     icon = Symbols.ScienceFilled,
                     iconTint = MaterialTheme.colorScheme.primary,
                     position = if (showsUncertainty) CardPosition.TOP else CardPosition.SINGLE,
