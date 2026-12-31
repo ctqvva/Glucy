@@ -333,7 +333,7 @@ private fun DestinationCard(
         MaterialTheme.colorScheme.surfaceContainer
     }
     val spec = presetSpec(destination.normalizedPreset())
-    val presetLabel = stringResource(spec.titleRes)
+    val presetLabel = stringResource(if (destination.isGlucifer()) R.string.glucifer_title else spec.titleRes)
     val title = destination.resolvedName().takeUnless { it == OutboundApiSettings.defaultName(spec.id) } ?: presetLabel
     ExpandableEditorCard(
         title = title,
@@ -455,6 +455,7 @@ internal fun DestinationEditor(
 
     if (showPresetSheet) {
         PresetPickerSheet(
+            title = stringResource(R.string.outbound_api_provider),
             selectedPreset = preset,
             onDismiss = { showPresetSheet = false },
             onPreset = {
@@ -1170,7 +1171,7 @@ internal fun SettingsSubsectionTitle(text: String) {
 
 @Composable
 internal fun PresetPickerSheet(
-    title: String = stringResource(R.string.outbound_api_preset_sheet_title),
+    title: String = stringResource(R.string.outbound_api_add_destination),
     presets: List<ApiPresetSpec> = destinationPresets,
     selectedPreset: String? = null,
     onDismiss: () -> Unit,
@@ -1215,7 +1216,6 @@ private fun ApiPresetList(presets: List<ApiPresetSpec>, selectedPreset: String?,
                 colors = colors,
                 verticalAlignment = Alignment.CenterVertically,
                 leadingContent = { Icon(spec.icon, null) },
-                supportingContent = { Text(stringResource(spec.descriptionRes)) },
                 trailingContent = when {
                     selectedPreset == null -> { { Icon(Symbols.AddFilled, null) } }
                     current -> { { Icon(Symbols.CheckFilled, null, tint = MaterialTheme.colorScheme.primary) } }
@@ -1231,7 +1231,6 @@ private fun ApiPresetList(presets: List<ApiPresetSpec>, selectedPreset: String?,
 internal data class ApiPresetSpec(
     val id: String,
     val titleRes: Int,
-    val descriptionRes: Int,
     val icon: ImageVector
 )
 
@@ -1240,37 +1239,31 @@ private val destinationPresets by lazy {
         ApiPresetSpec(
             id = OutboundApiSettings.PRESET_CUSTOM_JSON,
             titleRes = R.string.outbound_api_preset_custom_json,
-            descriptionRes = R.string.outbound_api_preset_custom_json_desc,
             icon = Symbols.WebhookFilled
         ),
         ApiPresetSpec(
             id = OutboundApiSettings.PRESET_TELEGRAM_BOT,
             titleRes = R.string.outbound_api_preset_telegram,
-            descriptionRes = R.string.outbound_api_preset_telegram_desc,
             icon = Symbols.SendFilled
         ),
         ApiPresetSpec(
             id = OutboundApiSettings.PRESET_GLUCO_WATCH_VK,
             titleRes = R.string.outbound_api_preset_gluco_watch_vk,
-            descriptionRes = R.string.outbound_api_preset_gluco_watch_vk_desc,
             icon = Symbols.WatchFilled
         ),
         ApiPresetSpec(
             id = OutboundApiSettings.PRESET_VK_MESSAGES,
             titleRes = R.string.outbound_api_preset_vk,
-            descriptionRes = R.string.outbound_api_preset_vk_desc,
             icon = Symbols.MessageFilled
         ),
         ApiPresetSpec(
             id = OutboundApiSettings.PRESET_SMS,
             titleRes = R.string.outbound_api_preset_sms,
-            descriptionRes = R.string.outbound_api_preset_sms_desc,
             icon = Symbols.SmsFilled
         ),
         ApiPresetSpec(
             id = OutboundApiSettings.PRESET_GLUCIFER,
-            titleRes = R.string.glucifer_title,
-            descriptionRes = R.string.glucifer_description,
+            titleRes = R.string.glucifer_preset,
             icon = Symbols.HubFilled
         )
     )

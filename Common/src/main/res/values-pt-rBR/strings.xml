@@ -1991,7 +1991,7 @@
     <string name="outbound_api_destination_name">Nome do destino</string>
     <string name="outbound_api_preset_custom_json">Webhook personalizado</string>
     <string name="outbound_api_preset_telegram">Bot Telegram</string>
-    <string name="outbound_api_preset_gluco_watch_vk">Mensagem direta VK</string>
+    <string name="outbound_api_preset_gluco_watch_vk">VK · GV compacto</string>
     <string name="outbound_api_preset_vk">Mensagem de texto VK</string>
     <string name="outbound_api_provider">Tipo de destino</string>
     <string name="outbound_api_provider_webhook">Webhook JSON</string>
@@ -2057,17 +2057,11 @@
     <string name="api_source_status_config_needed">Insira o URL da fonte</string>
     <string name="api_source_status_no_readings">Ainda sem leituras API</string>
     <string name="api_source_status_sync_failed">Falha ao sincronizar fonte API</string>
-    <string name="outbound_api_preset_sheet_title">Escolher predefinição de destino</string>
-    <string name="outbound_api_preset_custom_json_desc">Envia JSON de glicose normalizado por POST para qualquer endpoint</string>
-    <string name="outbound_api_preset_telegram_desc">Envia texto pela Telegram Bot API. O URL pode apontar para um relay</string>
-    <string name="outbound_api_preset_gluco_watch_vk_desc">Envia texto GV compacto por mensagens de comunidade VK</string>
-    <string name="outbound_api_preset_vk_desc">Envia texto legível de glicose por mensagens de comunidade VK</string>
     <string name="outbound_api_telegram_recipient_help">Use um ID de chat numérico ou o @nome do canal. A pessoa precisa iniciar o bot primeiro</string>
     <string name="outbound_api_vk_recipient_help">Use IDs numéricos de usuário ou peer do VK. Cada destinatário precisa enviar uma mensagem à comunidade primeiro</string>
     <string name="outbound_api_url_template_help">Suporta {token}; use um URL de relay se api.telegram.org estiver inacessível</string>
     <string name="api_source_import_readings">Importar leituras</string>
     <string name="api_source_preset">Predefinição</string>
-    <string name="api_source_preset_sheet_title">Escolher predefinição da fonte</string>
     <string name="api_source_preset_custom_json">Endpoint JSON personalizado</string>
     <string name="api_source_preset_custom_json_desc">Consulta um URL que retorna o esquema JSON de glicose normalizado</string>
     <string name="api_source_preset_telegram">Atualizações do bot Telegram</string>
@@ -2507,7 +2501,6 @@
     </plurals>
     <!-- Emergency SMS destination -->
     <string name="outbound_api_preset_sms">SMS de emergência</string>
-    <string name="outbound_api_preset_sms_desc">Enviar mensagem a pessoas quando um alarme fica sem resposta, um valor fica crítico ou a conexão de dados cai</string>
     <string name="sms_section_who">De quem se trata</string>
     <string name="sms_subject_name">Nome</string>
     <string name="sms_subject_name_help">Vai no início de cada mensagem, por exemplo “Mia: alarme de BAIXA sem resposta”.</string>

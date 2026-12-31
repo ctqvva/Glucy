@@ -2560,7 +2560,7 @@ Stlačením OK se v tomto telefonu vytvoří připojení a zobrazí se QR kód, 
     <string name="outbound_api_destination_name">Název cíle</string>
     <string name="outbound_api_preset_custom_json">Vlastní webhook</string>
     <string name="outbound_api_preset_telegram">Telegram bot</string>
-    <string name="outbound_api_preset_gluco_watch_vk">Přímá zpráva VK</string>
+    <string name="outbound_api_preset_gluco_watch_vk">VK · Kompaktní GV</string>
     <string name="outbound_api_preset_vk">Textová zpráva VK</string>
     <string name="outbound_api_provider">Typ cíle</string>
     <string name="outbound_api_provider_webhook">Webhook JSON</string>
@@ -2649,17 +2649,11 @@ Stlačením OK se v tomto telefonu vytvoří připojení a zobrazí se QR kód, 
     <string name="api_source_status_config_needed">Zadejte URL zdroje</string>
     <string name="api_source_status_no_readings">Zatím žádné API hodnoty</string>
     <string name="api_source_status_sync_failed">Synchronizace API zdroje selhala</string>
-    <string name="outbound_api_preset_sheet_title">Vyberte předvolbu cíle</string>
-    <string name="outbound_api_preset_custom_json_desc">Odeslat normalizovaný JSON glukózy metódou POST na libovolný koncový bod</string>
-    <string name="outbound_api_preset_telegram_desc">Odeslat text přes Telegram Bot API. URL může směřovat na relay</string>
-    <string name="outbound_api_preset_gluco_watch_vk_desc">Odeslat kompaktní text GV přes zprávy komunity VK</string>
-    <string name="outbound_api_preset_vk_desc">Odeslat čitelný text o glukóze přes zprávy komunity VK</string>
     <string name="outbound_api_telegram_recipient_help">Použijte číselné ID chatu nebo uživatelské jméno @channel. Osoba musí nejprve spustit bota</string>
     <string name="outbound_api_vk_recipient_help">Použijte číselné ID uživatelů nebo partnerů VK. Každý príjemca musí nejprve napísat komunete</string>
     <string name="outbound_api_url_template_help">Podporuje {token}; použijte relay URL, pokud api.telegram.org není dostupné</string>
     <string name="api_source_import_readings">Importovat hodnoty</string>
     <string name="api_source_preset">Předvolba</string>
-    <string name="api_source_preset_sheet_title">Vyberte předvolbu zdroje</string>
     <string name="api_source_preset_custom_json">Vlastní koncový bod JSON</string>
     <string name="api_source_preset_custom_json_desc">Dotazovat URL, která vrací normalizovanou schému JSON glukózy</string>
     <string name="api_source_preset_telegram">Aktualizace Telegram bota</string>
@@ -2706,7 +2700,6 @@ Stlačením OK se v tomto telefonu vytvoří připojení a zobrazí se QR kód, 
     <string name="sensor_handover_multiple_text">Senzoru vypršela platnost, ale je aktivních několik nástupníckych senzorů. Automatické předání bylo přeskočené; přepnete prosím manuálně.</string>
     <string name="sensor_handover_successor_ready">Nástupnícky senzor je připravený; automatické předání převezme při vypršaní platnosti</string>
     <string name="outbound_api_preset_sms">Núdzová SMS</string>
-    <string name="outbound_api_preset_sms_desc">Poslat SMS lidem, když alarm zůstane bez odozvy, hodnota se stane kritickou nebo vypadne datové připojení</string>
     <string name="sms_section_who">Koho se to týká</string>
     <string name="sms_subject_name">Jméno</string>
     <string name="sms_subject_name_help">Uvede se na začátku každé zprávy, například “Mia: alarm LOW bez odozvy”.</string>

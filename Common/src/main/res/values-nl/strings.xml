@@ -2080,7 +2080,7 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="outbound_api_destination_name">Bestemmingsnaam</string>
     <string name="outbound_api_preset_custom_json">Aangepaste webhook</string>
     <string name="outbound_api_preset_telegram">Telegram-bot</string>
-    <string name="outbound_api_preset_gluco_watch_vk">VK-direct bericht</string>
+    <string name="outbound_api_preset_gluco_watch_vk">VK · Compacte GV</string>
     <string name="outbound_api_preset_vk">VK-tekstbericht</string>
     <string name="outbound_api_provider">Bestemmingstype</string>
     <string name="outbound_api_provider_webhook">Webhook JSON</string>
@@ -2146,17 +2146,11 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="api_source_status_config_needed">Voer bron-URL in</string>
     <string name="api_source_status_no_readings">Nog geen API-metingen</string>
     <string name="api_source_status_sync_failed">Synchronisatie van API-bron mislukt</string>
-    <string name="outbound_api_preset_sheet_title">Kies bestemmingspreset</string>
-    <string name="outbound_api_preset_custom_json_desc">POST genormaliseerde glucose-JSON naar een willekeurig endpoint</string>
-    <string name="outbound_api_preset_telegram_desc">Stuurt tekst via Telegram Bot API. De URL kan naar een relay wijzen</string>
-    <string name="outbound_api_preset_gluco_watch_vk_desc">Stuurt compacte GV-tekst via VK-communityberichten</string>
-    <string name="outbound_api_preset_vk_desc">Stuurt leesbare glucosetekst via VK-communityberichten</string>
     <string name="outbound_api_telegram_recipient_help">Gebruik een numerieke chat-ID of @kanaalnaam. Een persoon moet eerst de bot starten</string>
     <string name="outbound_api_vk_recipient_help">Gebruik numerieke VK-gebruiker- of peer-ID’s. Elke ontvanger moet eerst de community berichten</string>
     <string name="outbound_api_url_template_help">Ondersteunt {token}; gebruik een relay-URL als api.telegram.org onbereikbaar is</string>
     <string name="api_source_import_readings">Metingen importeren</string>
     <string name="api_source_preset">Voorinstelling</string>
-    <string name="api_source_preset_sheet_title">Kies bronpreset</string>
     <string name="api_source_preset_custom_json">Aangepast JSON-endpoint</string>
     <string name="api_source_preset_custom_json_desc">Pollt een URL die het genormaliseerde glucose-JSON-schema teruggeeft</string>
     <string name="api_source_preset_telegram">Telegram-botupdates</string>
@@ -2611,7 +2605,6 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     </plurals>
     <!-- Emergency SMS destination -->
     <string name="outbound_api_preset_sms">Nood-sms</string>
-    <string name="outbound_api_preset_sms_desc">Stuur mensen een bericht als een alarm onbeantwoord blijft, een waarde kritiek wordt of de dataverbinding wegvalt</string>
     <string name="sms_section_who">Over wie dit gaat</string>
     <string name="sms_subject_name">Naam</string>
     <string name="sms_subject_name_help">Komt aan het begin van elk bericht, bijvoorbeeld “Mia: alarm LAAG onbeantwoord”.</string>

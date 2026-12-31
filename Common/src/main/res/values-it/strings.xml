@@ -2028,7 +2028,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="outbound_api_destination_name">Nome destinazione</string>
     <string name="outbound_api_preset_custom_json">Webhook personalizzato</string>
     <string name="outbound_api_preset_telegram">Bot Telegram</string>
-    <string name="outbound_api_preset_gluco_watch_vk">Messaggio diretto VK</string>
+    <string name="outbound_api_preset_gluco_watch_vk">VK · GV compatto</string>
     <string name="outbound_api_preset_vk">Messaggio testo VK</string>
     <string name="outbound_api_provider">Tipo destinazione</string>
     <string name="outbound_api_provider_webhook">Webhook JSON</string>
@@ -2094,17 +2094,11 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="api_source_status_config_needed">Inserisci URL sorgente</string>
     <string name="api_source_status_no_readings">Ancora nessuna lettura API</string>
     <string name="api_source_status_sync_failed">Sincronizzazione sorgente API non riuscita</string>
-    <string name="outbound_api_preset_sheet_title">Scegli preset destinazione</string>
-    <string name="outbound_api_preset_custom_json_desc">Invia JSON glicemia normalizzato con POST a qualsiasi endpoint</string>
-    <string name="outbound_api_preset_telegram_desc">Invia testo con Telegram Bot API. L’URL può puntare a un relay</string>
-    <string name="outbound_api_preset_gluco_watch_vk_desc">Invia testo GV compatto tramite messaggi community VK</string>
-    <string name="outbound_api_preset_vk_desc">Invia testo glicemia leggibile tramite messaggi community VK</string>
     <string name="outbound_api_telegram_recipient_help">Usa un chat ID numerico o @nome_canale. La persona deve avviare prima il bot</string>
     <string name="outbound_api_vk_recipient_help">Usa ID utente o peer VK numerici. Ogni destinatario deve prima scrivere alla community</string>
     <string name="outbound_api_url_template_help">Supporta {token}; usa un URL relay se api.telegram.org non è raggiungibile</string>
     <string name="api_source_import_readings">Importa letture</string>
     <string name="api_source_preset">Preimpostazione</string>
-    <string name="api_source_preset_sheet_title">Scegli preset sorgente</string>
     <string name="api_source_preset_custom_json">Endpoint JSON personalizzato</string>
     <string name="api_source_preset_custom_json_desc">Interroga un URL che restituisce lo schema JSON glicemia normalizzato</string>
     <string name="api_source_preset_telegram">Aggiornamenti bot Telegram</string>
@@ -2559,7 +2553,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     </plurals>
     <!-- Emergency SMS destination -->
     <string name="outbound_api_preset_sms">SMS di emergenza</string>
-    <string name="outbound_api_preset_sms_desc">Invia un messaggio quando un allarme resta senza risposta, un valore diventa critico o cade la connessione dati</string>
     <string name="sms_section_who">Di chi si tratta</string>
     <string name="sms_subject_name">Nome</string>
     <string name="sms_subject_name_help">Va all\'inizio di ogni messaggio, ad esempio «Mia: allarme BASSO senza risposta».</string>

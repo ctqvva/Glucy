@@ -2067,7 +2067,7 @@ OK дарснаар энэ утсан дээр холболт үүсч, өөр A
     <string name="outbound_api_destination_name">Destination name</string>
     <string name="outbound_api_preset_custom_json">Custom webhook</string>
     <string name="outbound_api_preset_telegram">Telegram bot</string>
-    <string name="outbound_api_preset_gluco_watch_vk">VK direct message</string>
+    <string name="outbound_api_preset_gluco_watch_vk">VK · Хураангуй GV</string>
     <string name="outbound_api_preset_vk">VK text message</string>
     <string name="outbound_api_provider">Destination type</string>
     <string name="outbound_api_provider_webhook">Webhook JSON</string>
@@ -2133,17 +2133,11 @@ OK дарснаар энэ утсан дээр холболт үүсч, өөр A
     <string name="api_source_status_config_needed">Эх үүсвэрийн URL оруулна уу</string>
     <string name="api_source_status_no_readings">API уншилт хараахан алга</string>``
     <string name="api_source_status_sync_failed">API эх үүсвэрийн синк амжилтгүй</string>
-    <string name="outbound_api_preset_sheet_title">Очих газрын бэлэн тохиргоо сонгох</string>
-    <string name="outbound_api_preset_custom_json_desc">POST normalized glucose JSON to any endpoint</string>
-    <string name="outbound_api_preset_telegram_desc">Send text with the Telegram Bot API. The URL can point to a relay</string>
-    <string name="outbound_api_preset_gluco_watch_vk_desc">Send compact GV text through VK community messages</string>
-    <string name="outbound_api_preset_vk_desc">Send readable glucose text through VK community messages</string>
     <string name="outbound_api_telegram_recipient_help">Чатын тоон ID эсвэл @сувгийн нэрийг ашиглана уу. Хүлээн авагчид эхлээд ботыг ажиллуулах шаардлагатай</string>
     <string name="outbound_api_vk_recipient_help">Хэрэглэгчийн эсвэл харилцан ярианы тоон ID-г оруулна уу. Хүлээн авагч бүр эхлээд нийгэмлэгт мессеж илгээх шаардлагатай</string>
     <string name="outbound_api_url_template_help">Ботын токены оронд {token} ашиглана уу. Дамжуулах серверийн URL ашиглаж болно</string>
     <string name="api_source_import_readings">Уншилт импортлох</string>
     <string name="api_source_preset">Урьдчилсан тохиргоо</string>
-    <string name="api_source_preset_sheet_title">Эх үүсвэрийн бэлэн тохиргоо сонгох</string>
     <string name="api_source_preset_custom_json">Өөрийн JSON endpoint</string>
     <string name="api_source_preset_custom_json_desc">Глюкозын нэгдсэн JSON схемийг буцаах URL-аас тогтмол мэдээлэл авна</string>
     <string name="api_source_preset_telegram">Telegram ботын шинэчлэлтүүд</string>
@@ -2677,7 +2671,6 @@ OK дарснаар энэ утсан дээр холболт үүсч, өөр A
     </plurals>
     <!-- Emergency SMS destination -->
     <string name="outbound_api_preset_sms">Яаралтай SMS</string>
-    <string name="outbound_api_preset_sms_desc">Дохиололд хариу өгөөгүй, утга эгзэгтэй болсон эсвэл дата холболт тасарсан үед хүмүүст мессеж илгээнэ</string>
     <string name="sms_section_who">Хэний тухай</string>
     <string name="sms_subject_name">Нэр</string>
     <string name="sms_subject_name_help">Мессеж бүрийн эхэнд тавигдана, жишээ нь «Миа: БАГА дохиололд хариу алга».</string>

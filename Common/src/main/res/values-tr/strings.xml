@@ -2065,7 +2065,7 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="outbound_api_destination_name">Hedef adı</string>
     <string name="outbound_api_preset_custom_json">Özel webhook</string>
     <string name="outbound_api_preset_telegram">Telegram botu</string>
-    <string name="outbound_api_preset_gluco_watch_vk">VK doğrudan mesaj</string>
+    <string name="outbound_api_preset_gluco_watch_vk">VK · Kısa GV</string>
     <string name="outbound_api_preset_vk">VK metin mesajı</string>
     <string name="outbound_api_provider">Hedef türü</string>
     <string name="outbound_api_provider_webhook">Webhook JSON</string>
@@ -2131,17 +2131,11 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="api_source_status_config_needed">Kaynak URL girin</string>
     <string name="api_source_status_no_readings">Henüz API ölçümü yok</string>
     <string name="api_source_status_sync_failed">API kaynağı senkronizasyonu başarısız</string>
-    <string name="outbound_api_preset_sheet_title">Hedef ön ayarını seç</string>
-    <string name="outbound_api_preset_custom_json_desc">Normalleştirilmiş glikoz JSON’unu herhangi bir endpoint’e POST eder</string>
-    <string name="outbound_api_preset_telegram_desc">Telegram Bot API ile metin gönderir. URL bir relay’e yönlenebilir</string>
-    <string name="outbound_api_preset_gluco_watch_vk_desc">VK topluluk mesajlarıyla kompakt GV metni gönderir</string>
-    <string name="outbound_api_preset_vk_desc">VK topluluk mesajlarıyla okunabilir glikoz metni gönderir</string>
     <string name="outbound_api_telegram_recipient_help">Sayısal chat ID veya @kanal_adı kullanın. Kişi önce botu başlatmalıdır</string>
     <string name="outbound_api_vk_recipient_help">Sayısal VK kullanıcı veya peer ID kullanın. Her alıcı önce topluluğa mesaj yazmalıdır</string>
     <string name="outbound_api_url_template_help">{token} desteklenir; api.telegram.org erişilemiyorsa relay URL kullanın</string>
     <string name="api_source_import_readings">Ölçümleri içe aktar</string>
     <string name="api_source_preset">Ön ayar</string>
-    <string name="api_source_preset_sheet_title">Kaynak ön ayarını seç</string>
     <string name="api_source_preset_custom_json">Özel JSON endpoint</string>
     <string name="api_source_preset_custom_json_desc">Normalleştirilmiş glikoz JSON şemasını döndüren bir URL’yi yoklar</string>
     <string name="api_source_preset_telegram">Telegram bot güncellemeleri</string>
@@ -2596,7 +2590,6 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     </plurals>
     <!-- Emergency SMS destination -->
     <string name="outbound_api_preset_sms">Acil SMS</string>
-    <string name="outbound_api_preset_sms_desc">Bir alarm yanıtsız kaldığında, bir değer kritikleştiğinde veya veri bağlantısı kesildiğinde kişilere mesaj gönder</string>
     <string name="sms_section_who">Kimin hakkında</string>
     <string name="sms_subject_name">Ad</string>
     <string name="sms_subject_name_help">Her mesajın başına eklenir, örneğin “Mia: DÜŞÜK alarmı yanıtsız”.</string>

@@ -2120,7 +2120,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="outbound_api_destination_name">Назва призначення</string>
     <string name="outbound_api_preset_custom_json">Власний webhook</string>
     <string name="outbound_api_preset_telegram">Бот Telegram</string>
-    <string name="outbound_api_preset_gluco_watch_vk">Пряме повідомлення VK</string>
+    <string name="outbound_api_preset_gluco_watch_vk">VK · Компактний GV</string>
     <string name="outbound_api_preset_vk">Текстове повідомлення VK</string>
     <string name="outbound_api_provider">Тип призначення</string>
     <string name="outbound_api_provider_webhook">Webhook JSON</string>
@@ -2186,17 +2186,11 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="api_source_status_config_needed">Введіть URL джерела</string>
     <string name="api_source_status_no_readings">Показань API ще немає</string>
     <string name="api_source_status_sync_failed">Помилка синхронізації джерела API</string>
-    <string name="outbound_api_preset_sheet_title">Виберіть пресет призначення</string>
-    <string name="outbound_api_preset_custom_json_desc">POST нормалізованого JSON глюкози до будь-якого endpoint</string>
-    <string name="outbound_api_preset_telegram_desc">Надсилання тексту через Telegram Bot API. URL можна спрямувати на relay</string>
-    <string name="outbound_api_preset_gluco_watch_vk_desc">Надсилання компактного тексту GV через повідомлення спільноти VK</string>
-    <string name="outbound_api_preset_vk_desc">Надсилання читабельного тексту глюкози через повідомлення спільноти VK</string>
     <string name="outbound_api_telegram_recipient_help">Використовуйте числовий chat ID або @назву_каналу. Людина має спочатку написати боту</string>
     <string name="outbound_api_vk_recipient_help">Використовуйте числові ID користувачів або peer ID VK. Кожен отримувач має спочатку написати спільноті</string>
     <string name="outbound_api_url_template_help">Підтримує {token}; використовуйте relay URL, якщо api.telegram.org недоступний</string>
     <string name="api_source_import_readings">Імпорт показників</string>
     <string name="api_source_preset">Пресет</string>
-    <string name="api_source_preset_sheet_title">Виберіть пресет джерела</string>
     <string name="api_source_preset_custom_json">Власний JSON endpoint</string>
     <string name="api_source_preset_custom_json_desc">Опитування URL, який повертає нормалізовану JSON-схему глюкози</string>
     <string name="api_source_preset_telegram">Оновлення Telegram-бота</string>
@@ -2643,7 +2637,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     </plurals>
     <!-- Emergency SMS destination -->
     <string name="outbound_api_preset_sms">Екстрені SMS</string>
-    <string name="outbound_api_preset_sms_desc">Надсилати повідомлення людям, коли тривога лишилася без відповіді, значення стало критичним або зникла передача даних</string>
     <string name="sms_section_who">Про кого йдеться</string>
     <string name="sms_subject_name">Ім\'я</string>
     <string name="sms_subject_name_help">Додається на початок кожного повідомлення, наприклад «Мія: тривога НИЗЬКИЙ без відповіді».</string>

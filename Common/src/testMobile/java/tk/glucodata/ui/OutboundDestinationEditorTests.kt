@@ -46,7 +46,7 @@ class OutboundDestinationEditorTests {
         val preset = compose.onNodeWithText("Preset").assertHasClickAction().assert(!hasSetTextAction())
         capture("api-source")
         preset.performClick()
-        compose.onNodeWithText("Choose source preset").assertIsDisplayed()
+        compose.onNode(hasText("API source") and hasAnyAncestor(isDialog())).assertIsDisplayed()
         compose.onNode(isSelected() and hasText("Custom JSON endpoint")).assertIsDisplayed()
         capture("source-presets", dialog = true)
     }

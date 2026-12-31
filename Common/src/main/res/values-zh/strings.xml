@@ -2053,7 +2053,7 @@
     <string name="outbound_api_destination_name">目标名称</string>
     <string name="outbound_api_preset_custom_json">自定义 Webhook</string>
     <string name="outbound_api_preset_telegram">Telegram 机器人</string>
-    <string name="outbound_api_preset_gluco_watch_vk">VK 私信</string>
+    <string name="outbound_api_preset_gluco_watch_vk">VK · 精简 GV</string>
     <string name="outbound_api_preset_vk">VK 文本消息</string>
     <string name="outbound_api_provider">目标类型</string>
     <string name="outbound_api_provider_webhook">Webhook JSON</string>
@@ -2119,17 +2119,11 @@
     <string name="api_source_status_config_needed">输入源 URL</string>
     <string name="api_source_status_no_readings">还没有 API 读数</string>
     <string name="api_source_status_sync_failed">API 源同步失败</string>
-    <string name="outbound_api_preset_sheet_title">选择目标预设</string>
-    <string name="outbound_api_preset_custom_json_desc">将标准化血糖 JSON 通过 POST 发送到任意端点</string>
-    <string name="outbound_api_preset_telegram_desc">通过 Telegram Bot API 发送文本。URL 可指向中继服务</string>
-    <string name="outbound_api_preset_gluco_watch_vk_desc">通过 VK 社区消息发送紧凑 GV 文本</string>
-    <string name="outbound_api_preset_vk_desc">通过 VK 社区消息发送可读血糖文本</string>
     <string name="outbound_api_telegram_recipient_help">使用数字 chat ID 或 @频道名。用户必须先启动机器人</string>
     <string name="outbound_api_vk_recipient_help">使用数字 VK 用户 ID 或 peer ID。每个接收者必须先给社区发消息</string>
     <string name="outbound_api_url_template_help">支持 {token}；如果无法访问 api.telegram.org，请使用中继 URL</string>
     <string name="api_source_import_readings">导入读数</string>
     <string name="api_source_preset">预设</string>
-    <string name="api_source_preset_sheet_title">选择来源预设</string>
     <string name="api_source_preset_custom_json">自定义 JSON 端点</string>
     <string name="api_source_preset_custom_json_desc">轮询返回标准化血糖 JSON 架构的 URL</string>
     <string name="api_source_preset_telegram">Telegram 机器人更新</string>
@@ -2583,7 +2577,6 @@
     </plurals>
     <!-- Emergency SMS destination -->
     <string name="outbound_api_preset_sms">紧急短信</string>
-    <string name="outbound_api_preset_sms_desc">当警报无人处理、数值进入危险区间或数据连接中断时，向他人发送短信</string>
     <string name="sms_section_who">关于谁</string>
     <string name="sms_subject_name">姓名</string>
     <string name="sms_subject_name_help">放在每条消息开头，例如“Mia：低血糖警报无人处理”。</string>

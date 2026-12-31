@@ -206,7 +206,7 @@ class GluciferSettingsLayoutTests {
         save("empty", compose.onRoot().captureToImage().asAndroidBitmap())
         add.assertIsDisplayed().performClick()
         val custom = compose.onNodeWithText(label(R.string.outbound_api_preset_custom_json)).fetchSemanticsNode()
-        val ha = compose.onNodeWithText(label(R.string.glucifer_title))
+        val ha = compose.onNodeWithText(label(R.string.glucifer_preset))
         assertTrue(custom.boundsInRoot.top < ha.fetchSemanticsNode().boundsInRoot.top)
         capture("presets", dialog = true)
         ha.performScrollTo().performClick()
@@ -239,7 +239,7 @@ class GluciferSettingsLayoutTests {
             }
             save("long-names", compose.onRoot().captureToImage().asAndroidBitmap())
             compose.onNodeWithContentDescription(label(R.string.outbound_api_add_destination)).performClick()
-            compose.onNodeWithText(label(R.string.glucifer_title)).performScrollTo().performClick()
+            compose.onNodeWithText(label(R.string.glucifer_preset)).performScrollTo().performClick()
             compose.onNodeWithText(label(R.string.scan_qr_button)).assertIsDisplayed()
         } finally {
             OutboundApiSettings.save(app, OutboundApiSettings.Config(true, emptyList()))

@@ -2757,6 +2757,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="glucifer_journal_help">Sends insulin and carbohydrate entries when created, edited, or deleted. Turning this off clears the journal in Home Assistant after the next successful connection.</string>
     <string name="glucifer_journal_notes">Include notes and note entries</string>
     <string name="glucifer_journal_failed">Journal delivery was not acknowledged</string>
+    <string name="glucifer_preset" translatable="false">Home Assistant (Glucifer)</string>
     <string name="glucifer_title" translatable="false">Glucifer HA</string>
     <string name="glucifer_description">Send selected data to Home Assistant</string>
     <string name="glucifer_glucose_required">Glucose and its measurement time are always sent. Choose each additional field and alert below.</string>
@@ -2784,7 +2785,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="outbound_api_destination_name">Destination name</string>
     <string name="outbound_api_preset_custom_json">Custom webhook</string>
     <string name="outbound_api_preset_telegram">Telegram bot</string>
-    <string name="outbound_api_preset_gluco_watch_vk">VK direct message</string>
+    <string name="outbound_api_preset_gluco_watch_vk">VK · Compact GV</string>
     <string name="outbound_api_preset_vk">VK text message</string>
     <string name="outbound_api_provider">Destination type</string>
     <string name="outbound_api_provider_webhook">Webhook JSON</string>
@@ -2873,17 +2874,11 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="api_source_status_config_needed">Enter source URL</string>
     <string name="api_source_status_no_readings">No API readings yet</string>
     <string name="api_source_status_sync_failed">API source sync failed</string>
-    <string name="outbound_api_preset_sheet_title">Choose destination preset</string>
-    <string name="outbound_api_preset_custom_json_desc">POST normalized glucose JSON to any endpoint</string>
-    <string name="outbound_api_preset_telegram_desc">Send text with the Telegram Bot API. The URL can point to a relay</string>
-    <string name="outbound_api_preset_gluco_watch_vk_desc">Send compact GV text through VK community messages</string>
-    <string name="outbound_api_preset_vk_desc">Send readable glucose text through VK community messages</string>
     <string name="outbound_api_telegram_recipient_help">Use a numeric chat ID or @channel username. Recipients must start the bot first</string>
     <string name="outbound_api_vk_recipient_help">Enter numeric user or peer IDs. Each recipient must message the community first</string>
     <string name="outbound_api_url_template_help">Use {token} for the bot token. A relay URL also works</string>
     <string name="api_source_import_readings">Import readings</string>
     <string name="api_source_preset">Preset</string>
-    <string name="api_source_preset_sheet_title">Choose source preset</string>
     <string name="api_source_preset_custom_json">Custom JSON endpoint</string>
     <string name="api_source_preset_custom_json_desc">Poll a URL that returns the normalized glucose JSON schema</string>
     <string name="api_source_preset_telegram">Telegram bot updates</string>
@@ -2931,7 +2926,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="sensor_handover_successor_ready">Successor sensor is ready; automatic handover takes over at expiry</string>
     <!-- Emergency SMS destination -->
     <string name="outbound_api_preset_sms">Emergency SMS</string>
-    <string name="outbound_api_preset_sms_desc">Text people when an alarm goes unanswered, a value turns critical, or the data connection drops</string>
     <string name="sms_section_who">Who this is about</string>
     <string name="sms_subject_name">Name</string>
     <string name="sms_subject_name_help">Put at the start of every message, for example “Mia: LOW alarm unanswered”.</string>

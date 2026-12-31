@@ -2628,7 +2628,7 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="outbound_api_destination_name">Nombre del destino</string>
      <string name="outbound_api_preset_custom_json">Webhook personalizado</string>
      <string name="outbound_api_preset_telegram">Bot de Telegram</string>
-     <string name="outbound_api_preset_gluco_watch_vk">Mensaje directo VK</string>
+     <string name="outbound_api_preset_gluco_watch_vk">VK · GV compacto</string>
      <string name="outbound_api_preset_vk">Mensaje de texto VK</string>
      <string name="outbound_api_provider">Tipo de destino</string>
      <string name="outbound_api_provider_webhook">Webhook JSON</string>
@@ -2717,17 +2717,11 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="api_source_status_config_needed">Introduce la URL de la fuente</string>
      <string name="api_source_status_no_readings">Aún sin lecturas de la API</string>
      <string name="api_source_status_sync_failed">Sincronización de fuente de API fallida</string>
-     <string name="outbound_api_preset_sheet_title">Elegir preajuste de destino</string>
-     <string name="outbound_api_preset_custom_json_desc">Enviar glucosa JSON normalizada a cualquier endpoint</string>
-     <string name="outbound_api_preset_telegram_desc">Enviar texto con la API del bot de Telegram. La URL puede apuntar a un relé</string>
-     <string name="outbound_api_preset_gluco_watch_vk_desc">Enviar texto GV compacto mediante mensajes de comunidad VK</string>
-     <string name="outbound_api_preset_vk_desc">Enviar texto de glucosa legible mediante mensajes de comunidad VK</string>
      <string name="outbound_api_telegram_recipient_help">Usa un ID de chat numérico o un @nombre de canal. Una persona debe iniciar el bot primero</string>
      <string name="outbound_api_vk_recipient_help">Usa IDs numéricos de usuario o peer de VK. Cada destinatario debe enviar un mensaje a la comunidad primero</string>
      <string name="outbound_api_url_template_help">Admite {token}; usa una URL de relé si api.telegram.org no es accesible</string>
      <string name="api_source_import_readings">Importar lecturas</string>
      <string name="api_source_preset">Preajuste</string>
-     <string name="api_source_preset_sheet_title">Elegir preajuste de fuente</string>
      <string name="api_source_preset_custom_json">Endpoint JSON personalizado</string>
      <string name="api_source_preset_custom_json_desc">Consultar periódicamente una URL que devuelva el esquema JSON normalizado de glucosa</string>
      <string name="api_source_preset_telegram">Actualizaciones de bot de Telegram</string>
@@ -2775,7 +2769,6 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="sensor_handover_successor_ready">El sensor sucesor está listo; la entrega automática toma el control al caducar</string>
      <!-- Emergency SMS destination -->
      <string name="outbound_api_preset_sms">SMS de emergencia</string>
-     <string name="outbound_api_preset_sms_desc">Enviar texto a personas cuando una alarma no se responde, un valor se vuelve crítico o se cae la conexión de datos</string>
      <string name="sms_section_who">De quién se trata</string>
      <string name="sms_subject_name">Nombre</string>
      <string name="sms_subject_name_help">Poner al principio de cada mensaje, por ejemplo “Mia: alarma BAJA sin respuesta”.</string>

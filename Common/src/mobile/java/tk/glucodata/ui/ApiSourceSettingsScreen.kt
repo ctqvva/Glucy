@@ -156,7 +156,7 @@ fun ApiSourceSettingsScreen(navController: NavController) {
 
     if (showPresetSheet) {
         PresetPickerSheet(
-            title = stringResource(R.string.api_source_preset_sheet_title),
+            title = stringResource(R.string.api_source_settings_title),
             presets = sourcePresetSpecs(),
             selectedPreset = ApiGlucoseSourceRegistry.normalizePreset(preset),
             onDismiss = { showPresetSheet = false },
@@ -409,19 +409,16 @@ private fun sourcePresetSpecs(): List<ApiPresetSpec> =
         ApiPresetSpec(
             id = ApiGlucoseSourceRegistry.PRESET_CUSTOM_JSON,
             titleRes = R.string.api_source_preset_custom_json,
-            descriptionRes = R.string.api_source_preset_custom_json_desc,
             icon = Symbols.CloudDownloadFilled
         ),
         ApiPresetSpec(
             id = ApiGlucoseSourceRegistry.PRESET_TELEGRAM_BOT,
             titleRes = R.string.api_source_preset_telegram,
-            descriptionRes = R.string.api_source_preset_telegram_desc,
             icon = Symbols.SendFilled
         ),
         ApiPresetSpec(
             id = ApiGlucoseSourceRegistry.PRESET_VK_DIRECT,
             titleRes = R.string.api_source_preset_vk_direct,
-            descriptionRes = R.string.api_source_preset_vk_direct_desc,
             icon = Symbols.MessageFilled
         )
     )
