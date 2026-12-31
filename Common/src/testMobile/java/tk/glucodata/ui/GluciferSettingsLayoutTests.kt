@@ -207,7 +207,10 @@ class GluciferSettingsLayoutTests {
         add.assertIsDisplayed().performClick()
         val custom = compose.onNodeWithText(label(R.string.outbound_api_preset_custom_json)).fetchSemanticsNode()
         val ha = compose.onNodeWithText(label(R.string.glucifer_preset))
-        assertTrue(custom.boundsInRoot.top < ha.fetchSemanticsNode().boundsInRoot.top)
+        val sms = compose.onNodeWithText(label(R.string.outbound_api_preset_sms)).fetchSemanticsNode()
+        val telegram = compose.onNodeWithText(label(R.string.outbound_api_preset_telegram)).fetchSemanticsNode()
+        assertTrue(custom.boundsInRoot.top < sms.boundsInRoot.top && sms.boundsInRoot.top < telegram.boundsInRoot.top)
+        assertTrue(telegram.boundsInRoot.top < ha.fetchSemanticsNode().boundsInRoot.top)
         capture("presets", dialog = true)
         ha.performScrollTo().performClick()
         compose.onNodeWithText(label(R.string.outbound_api_provider)).assertIsDisplayed()
@@ -220,7 +223,10 @@ class GluciferSettingsLayoutTests {
         assertTrue(switchBounds.height >= 48f && deleteBounds.width >= 48f && deleteBounds.height >= 48f)
         assertTrue(switchBounds.left - header.fetchSemanticsNode().touchBoundsInRoot.right >= 8f)
         assertTrue(deleteBounds.left - switchBounds.right >= 8f)
-        header.performClick()
+        header.performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(250)
+        save("header-pressed", compose.onRoot().captureToImage().asAndroidBitmap())
+        header.performTouchInput { up() }
         compose.onAllNodesWithText(label(R.string.glucifer_title), useUnmergedTree = true).assertCountEquals(1)
         compose.onNodeWithContentDescription(label(R.string.outbound_api_add_destination)).assertIsDisplayed()
         compose.onNodeWithText(label(R.string.outbound_api_add_destination)).assertDoesNotExist()

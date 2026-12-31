@@ -1220,11 +1220,9 @@ private fun ApiPresetList(presets: List<ApiPresetSpec>, selectedPreset: String?,
                 colors = colors,
                 verticalAlignment = Alignment.CenterVertically,
                 leadingContent = { Icon(spec.icon, null) },
-                trailingContent = when {
-                    selectedPreset == null -> { { Icon(Symbols.AddFilled, null) } }
-                    current -> { { Icon(Symbols.CheckFilled, null, tint = MaterialTheme.colorScheme.primary) } }
-                    else -> null
-                }
+                trailingContent = if (current) {
+                    { Icon(Symbols.CheckFilled, null, tint = MaterialTheme.colorScheme.primary) }
+                } else null
             ) {
                 Text(stringResource(spec.titleRes))
             }
@@ -1246,6 +1244,11 @@ private val destinationPresets by lazy {
             icon = Symbols.WebhookFilled
         ),
         ApiPresetSpec(
+            id = OutboundApiSettings.PRESET_SMS,
+            titleRes = R.string.outbound_api_preset_sms,
+            icon = Symbols.SmsFilled
+        ),
+        ApiPresetSpec(
             id = OutboundApiSettings.PRESET_TELEGRAM_BOT,
             titleRes = R.string.outbound_api_preset_telegram,
             icon = Symbols.SendFilled
@@ -1259,11 +1262,6 @@ private val destinationPresets by lazy {
             id = OutboundApiSettings.PRESET_VK_MESSAGES,
             titleRes = R.string.outbound_api_preset_vk,
             icon = Symbols.MessageFilled
-        ),
-        ApiPresetSpec(
-            id = OutboundApiSettings.PRESET_SMS,
-            titleRes = R.string.outbound_api_preset_sms,
-            icon = Symbols.SmsFilled
         ),
         ApiPresetSpec(
             id = OutboundApiSettings.PRESET_GLUCIFER,

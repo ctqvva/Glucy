@@ -2,6 +2,9 @@ package tk.glucodata.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -40,8 +43,10 @@ fun ExpandableEditorCard(
     Surface(modifier = modifier.fillMaxWidth(), shape = cardShape(CardPosition.SINGLE), color = containerColor) {
         Column {
             val expandLabel = stringResource(if (expanded) R.string.show_less else R.string.show_more)
+            // Draw the disclosure ripple across the header while keeping the actions independent.
+            val disclosure = remember { MutableInteractionSource() }
             AdaptiveTrailingRow(
-                modifier = Modifier.fillMaxWidth().padding(end = 8.dp),
+                modifier = Modifier.fillMaxWidth().indication(disclosure, ripple()).padding(end = 8.dp),
                 spacing = 8.dp,
                 trailingContent = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -57,7 +62,10 @@ fun ExpandableEditorCard(
                 }
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().clickable(enabled = enabled, onClickLabel = expandLabel, onClick = onToggleExpanded)
+                    modifier = Modifier.fillMaxWidth().clickable(
+                        interactionSource = disclosure, indication = null, enabled = enabled,
+                        onClickLabel = expandLabel, onClick = onToggleExpanded
+                    )
                         .heightIn(min = 72.dp).padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
