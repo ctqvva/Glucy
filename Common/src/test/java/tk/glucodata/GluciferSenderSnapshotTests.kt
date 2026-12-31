@@ -92,4 +92,45 @@ class GluciferSenderSnapshotTests {
         assertEquals(true, warming(29))
         assertEquals(false, warming(30))
     }
+
+    @Test fun treatmentSnapshotPreservesRemoteValuesKnownZeroAndMissingFields() {
+        val bridgeField = JournalSnapshotAccess::class.java.getDeclaredField("bridge").apply { isAccessible = true }
+        val previousBridge = bridgeField.get(JournalSnapshotAccess)
+        var snapshot: FloatArray? = floatArrayOf(3.4f, Float.NaN, 0f, 1f, 1f)
+        try {
+            JournalSnapshotAccess.register(object : JournalSnapshotBridge {
+                override fun snapshotJson(timeMillis: Long): String = error("Do not use the local-only template journal")
+                override fun importFromJsonForSource(raw: String, sourcePrefix: String) = 0
+                override fun broadcastIobSnapshot(timeMillis: Long): FloatArray? {
+                    assertEquals(now, timeMillis)
+                    return snapshot
+                }
+                override fun invalidateBroadcastIobCache() {}
+                override fun nightscoutUploadIobSnapshot(timeMillis: Long): FloatArray? = null
+                override fun cloneIobSnapshotJson(timeMillis: Long) = ""
+                override fun importCloneIobSnapshot(raw: String) = false
+                override fun cloneJournalSnapshotJson(timeMillis: Long) = ""
+                override fun importCloneJournalSnapshot(raw: String, transportCode: Int) = false
+            })
+            val selected = setOf("iob_u", "eiob_u", "cob_g")
+            fun fields() = GluciferPayload.build("follower", 1, now, now, 108, selected,
+                GluciferSender.optionalValues(context, null, selected, now), emptyMap()).getJSONObject("fields")
+            val partial = fields()
+            assertEquals(3.4, partial.getDouble("iob_u"), 0.0001)
+            assertTrue(partial.isNull("eiob_u"))
+            assertEquals(0.0, partial.getDouble("cob_g"), 0.0)
+            snapshot = floatArrayOf(0f, 1.7f, 12.5f)
+            val complete = fields()
+            assertEquals(0.0, complete.getDouble("iob_u"), 0.0)
+            assertEquals(1.7, complete.getDouble("eiob_u"), 0.0001)
+            assertEquals(12.5, complete.getDouble("cob_g"), 0.0)
+            snapshot = null
+            val missing = fields()
+            selected.forEach { key -> assertTrue(missing.has(key) && missing.isNull(key)) }
+            val onlyCob = GluciferSender.optionalValues(context, null, setOf("cob_g"), now)
+            assertEquals(setOf("cob_g"), onlyCob.keys)
+        } finally {
+            bridgeField.set(JournalSnapshotAccess, previousBridge)
+        }
+    }
 }

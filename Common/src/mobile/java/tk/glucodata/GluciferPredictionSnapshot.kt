@@ -10,6 +10,7 @@ import tk.glucodata.data.journal.JournalRepository
 import tk.glucodata.data.prediction.PredictionModelProfileStore
 import tk.glucodata.data.prediction.PredictiveSimulationSettings
 import tk.glucodata.settings.SettingsRegistry
+import tk.glucodata.ui.GlucosePoint
 import tk.glucodata.ui.buildPredictionSeriesForChart
 import tk.glucodata.ui.buildSmoothedConsumerHistory
 import tk.glucodata.ui.util.GlucoseFormatter
@@ -20,6 +21,9 @@ import kotlin.math.round
 
 /** Export the dashboard's curves as display data, never as measured glucose. */
 object GluciferPredictionSnapshot {
+    // The Glucifer receiver rejects an entire snapshot if a prediction starts outside this window.
+    private const val BASELINE_MAX_AGE_MS = 120_000L
+
     @JvmStatic
     fun snapshotJson(context: Context, sensorId: String?, glucoseTime: Long): String = runBlocking(Dispatchers.IO) {
         val prefs = context.getSharedPreferences("tk.glucodata_preferences", Context.MODE_PRIVATE)
@@ -30,10 +34,9 @@ object GluciferPredictionSnapshot {
         val isMmol = Applic.unit == 1
         val unit = if (isMmol) "mmol/L" else "mg/dL"
         val minutes = DataSmoothing.localSmoothingMinutes(context)
-        val points = prepareHistory(history, isMmol, minutes, DataSmoothing.localCollapseMinutes(context),
-            causal = DataSmoothing.useCausalFilter(context))
+        val points = prepareExportHistory(history, isMmol, minutes, DataSmoothing.localCollapseMinutes(context),
+            causal = DataSmoothing.useCausalFilter(context), glucoseTime = glucoseTime)
         val baseline = points.lastOrNull()?.timestamp ?: return@runBlocking "[]"
-        if (glucoseTime - baseline > 120_000L) return@runBlocking "[]"
         val horizon = prefs.getInt("dashboard_prediction_horizon_minutes", 120).coerceIn(30, 360)
         val journalEnabled = prefs.getBoolean("dashboard_journal_enabled", true)
         val repository = JournalRepository()
@@ -50,7 +53,7 @@ object GluciferPredictionSnapshot {
             points, CurrentDisplaySource.resolveViewModeForSensor(sensorId), entries, presets, unit, low, high,
             simulationSettings(context, journalEnabled, horizon)
         )
-        serialize(series, isMmol)
+        serialize(series, isMmol, glucoseTime)
     }
 
     internal fun simulationSettings(context: Context, journalEnabled: Boolean, horizon: Int): PredictiveSimulationSettings {
@@ -65,14 +68,30 @@ object GluciferPredictionSnapshot {
         )
     }
 
-    internal fun prepareHistory(history: List<tk.glucodata.ui.GlucosePoint>, isMmol: Boolean, minutes: Int,
+    internal fun prepareHistory(history: List<GlucosePoint>, isMmol: Boolean, minutes: Int,
         collapseMinutes: Int, causal: Boolean = false) =
         buildSmoothedConsumerHistory(history.inDisplayUnit(isMmol), minutes,
             evaluationCollapseMinutes = collapseMinutes, causal = causal, isMmol = isMmol)
 
-    internal fun serialize(series: List<GlucosePredictionSeries>, isMmol: Boolean): String =
+    internal fun prepareExportHistory(history: List<GlucosePoint>, isMmol: Boolean, minutes: Int,
+        collapseMinutes: Int, causal: Boolean, glucoseTime: Long): List<GlucosePoint> {
+        fun isFresh(point: GlucosePoint?) = point != null && glucoseTime - point.timestamp in 0..BASELINE_MAX_AGE_MS
+        // Missing real readings must not be mistaken for the delay from closing a thinning bucket.
+        if (!isFresh(history.lastOrNull())) return emptyList()
+        val prepared = prepareHistory(history, isMmol, minutes, collapseMinutes, causal)
+        if (isFresh(prepared.lastOrNull())) return prepared
+        if (collapseMinutes <= 0) return emptyList()
+        // Keep the configured smoothing and actual timestamps, but use unthinned history when
+        // the most recent completed bucket would make the receiver reject the live snapshot.
+        return prepareHistory(history, isMmol, minutes, 0, causal).takeIf { isFresh(it.lastOrNull()) }.orEmpty()
+    }
+
+    internal fun serialize(series: List<GlucosePredictionSeries>, isMmol: Boolean, glucoseTime: Long): String =
         JSONArray().apply {
-            series.forEach { curve ->
+            // A secondary lane can lack recent samples even when the primary lane is fresh.
+            series.filter { curve -> curve.points.firstOrNull()?.let {
+                glucoseTime - it.timestamp in 0..BASELINE_MAX_AGE_MS
+            } == true }.forEach { curve ->
                 put(JSONObject().put("kind", curve.kind.name.lowercase(Locale.ROOT))
                     .put("points", JSONArray().apply {
                         curve.points.forEach { point ->

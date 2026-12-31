@@ -53,7 +53,7 @@ class GluciferPredictionSnapshotTests {
             assertEquals(if (mmol) 10.545f else 190f, prepared.sealedDisplayValue!!, 0.00001f)
             val curves = listOf(GlucosePredictionSeries(GlucosePredictionSeriesKind.CALIBRATED,
                 listOf(GlucosePredictionPoint(prepared.timestamp, prepared.sealedDisplayValue!!, 1f))))
-            val exported = JSONArray(GluciferPredictionSnapshot.serialize(curves, mmol)).getJSONObject(0)
+            val exported = JSONArray(GluciferPredictionSnapshot.serialize(curves, mmol, 1000L)).getJSONObject(0)
             assertEquals("calibrated", exported.getString("kind"))
             val point = exported.getJSONArray("points").getJSONObject(0)
             assertEquals(190.0, point.getDouble("mgdl"), 0.0)
@@ -72,5 +72,38 @@ class GluciferPredictionSnapshotTests {
         assertEquals(listOf(history[4].timestamp, history[9].timestamp), prepared.map { it.timestamp })
         assertEquals(listOf(104f, 109f), prepared.map { it.value })
         assertEquals(listOf(114f, 119f), prepared.map { it.sealedDisplayValue })
+    }
+
+    @Test fun `open thinning bucket uses fresh unthinned history, but truly stale history cannot export`() {
+        val openBucket = System.currentTimeMillis() / 300_000L * 300_000L
+        // The latest completed bucket ends three minutes before a newly arrived reading.
+        val history = ((-8..-3).map { openBucket + it * 60_000L } + openBucket).map { stamp ->
+            GlucosePoint(value = 100f, rawValue = 93f, timestamp = stamp, time = "")
+        }
+        for (causal in listOf(false, true)) {
+            val thinned = GluciferPredictionSnapshot.prepareHistory(history, false, 5, 5, causal)
+            assertEquals(openBucket - 180_000L, thinned.last().timestamp)
+            val prepared = GluciferPredictionSnapshot.prepareExportHistory(history, false, 5, 5, causal, openBucket)
+            assertEquals(GluciferPredictionSnapshot.prepareHistory(history, false, 5, 0, causal), prepared)
+            val stale = history.dropLast(1)
+            assertTrue(GluciferPredictionSnapshot.prepareExportHistory(stale, false, 5, 5, causal, openBucket).isEmpty())
+            // No fallback when the selected completed bucket is still within the receiver's age bound.
+            val stillFreshTime = openBucket - 60_000L
+            assertEquals(GluciferPredictionSnapshot.prepareHistory(stale, false, 5, 5, causal),
+                GluciferPredictionSnapshot.prepareExportHistory(stale, false, 5, 5, causal, stillFreshTime))
+        }
+    }
+
+    @Test fun `an older secondary prediction cannot invalidate an otherwise fresh live snapshot`() {
+        val measured = 1_700_000_100_000L
+        fun curve(kind: GlucosePredictionSeriesKind, baseline: Long) = GlucosePredictionSeries(kind,
+            listOf(GlucosePredictionPoint(baseline, 120f, 1f), GlucosePredictionPoint(baseline + 180_000L, 123f, 1f)))
+        val curves = listOf(curve(GlucosePredictionSeriesKind.AUTO, measured - 120_000L),
+            curve(GlucosePredictionSeriesKind.RAW, measured - 120_001L),
+            curve(GlucosePredictionSeriesKind.CALIBRATED, measured + 1L))
+        val exported = JSONArray(GluciferPredictionSnapshot.serialize(curves, false, measured))
+        assertEquals(1, exported.length())
+        assertEquals("auto", exported.getJSONObject(0).getString("kind"))
+        assertEquals(measured - 120_000L, exported.getJSONObject(0).getJSONArray("points").getJSONObject(0).getLong("time_ms"))
     }
 }

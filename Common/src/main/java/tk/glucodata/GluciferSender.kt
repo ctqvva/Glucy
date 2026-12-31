@@ -273,10 +273,10 @@ object GluciferSender {
             }
         }
         if ("iob_u" in selected || "eiob_u" in selected || "cob_g" in selected) {
-            val journal = OutboundApi.loadJournalSnapshot(now)
-            if ("iob_u" in selected) values["iob_u"] = journal.iob
-            if ("eiob_u" in selected) values["eiob_u"] = journal.eiob
-            if ("cob_g" in selected) values["cob_g"] = journal.cob
+            val journal = JournalSnapshotAccess.broadcastIobSnapshot(now)
+            if ("iob_u" in selected) values["iob_u"] = journal?.getOrNull(0)?.takeIf { it.isFinite() }
+            if ("eiob_u" in selected) values["eiob_u"] = journal?.getOrNull(1)?.takeIf { it.isFinite() }
+            if ("cob_g" in selected) values["cob_g"] = journal?.getOrNull(2)?.takeIf { it.isFinite() }
         }
         if ("predictions" in selected && reading != null) {
             values["predictions"] = runCatching {
