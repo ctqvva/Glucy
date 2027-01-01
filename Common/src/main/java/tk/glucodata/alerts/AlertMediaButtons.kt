@@ -5,6 +5,7 @@ import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.KeyEvent
 import java.util.function.BooleanSupplier
 import tk.glucodata.Applic
@@ -17,6 +18,8 @@ class AlertMediaButtons internal constructor(
     private val allowed: () -> Boolean,
     private val silence: Runnable
 ) : MediaSession.Callback(), AutoCloseable {
+    // This session is created for a playing tone, not for queued or previous playback.
+    private val startedUptimeMs = SystemClock.uptimeMillis()
     private var session: MediaSession? = null
     @Volatile private var closed = false
 
@@ -76,6 +79,8 @@ class AlertMediaButtons internal constructor(
         if (closed || mediaButtonIntent.action != Intent.ACTION_MEDIA_BUTTON) return false
         val event = mediaButtonIntent.getParcelableExtra<KeyEvent>(Intent.EXTRA_KEY_EVENT) ?: return false
         if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount != 0 || event.isCanceled) return false
+        // Both KeyEvent times use uptime, including presses queued for a prior media session.
+        if (event.downTime < startedUptimeMs || event.eventTime < startedUptimeMs) return false
         when (event.keyCode) {
             KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE,
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK -> Unit
