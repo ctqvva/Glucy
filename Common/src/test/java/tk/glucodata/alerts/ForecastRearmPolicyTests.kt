@@ -24,7 +24,7 @@ class ForecastRearmPolicyTests {
         rearmMargin = rearmMargin ?: 20f
     )
 
-    private class Harness(private val config: AlertConfig) {
+    private class Harness(private val config: AlertConfig, private val isMmol: Boolean = false) {
         private val episodes = AlertEpisodeState<AlertType>()
         var fires = 0
             private set
@@ -36,7 +36,7 @@ class ForecastRearmPolicyTests {
                 rate = rate,
                 configs = mapOf(config.type to config),
                 alertTypes = listOf(config.type),
-                isMmol = false,
+                isMmol = isMmol,
                 isConfigActive = { true },
                 wasConditionActive = episodes::isActive
             )
@@ -45,6 +45,30 @@ class ForecastRearmPolicyTests {
                 fires++
             }
             return transition
+        }
+    }
+
+    @Test
+    fun steepForecastKeepsItsEpisodeOutsideTheMarginUntilTheCrossingDisappears() {
+        for (isMmol in listOf(false, true)) {
+            for (type in listOf(AlertType.PRE_LOW, AlertType.PRE_HIGH)) {
+                val config = AlertDefaults.defaultConfig(type, isMmol).copy(enabled = true)
+                val h = Harness(config, isMmol)
+                val rate = if (type == AlertType.PRE_LOW) -2f else 2f
+                val glucose = if (type == AlertType.PRE_LOW) {
+                    if (isMmol) 5.3f else 95f
+                } else {
+                    if (isMmol) 6.7f else 120f
+                }
+                assertTrue(h.tick(glucose, rate).shouldTryFire(type))
+                repeat(3) {
+                    val tick = h.tick(glucose, rate)
+                    assertFalse(type in tick.cleared)
+                    assertFalse(tick.shouldTryFire(type))
+                }
+                assertTrue(type in h.tick(glucose, 0f).cleared)
+                assertEquals(1, h.fires)
+            }
         }
     }
 
