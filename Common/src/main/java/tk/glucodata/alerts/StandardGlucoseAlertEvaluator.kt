@@ -133,7 +133,9 @@ internal object ForecastThresholdPolicy {
      * the threshold the prediction is neither confirmed nor refuted, and
      * repeating it carries no new information.
      *
-     * Survival therefore hangs on the MEASURED value. A forecast alert fires
+     * A continuing projected crossing must survive even when it starts outside
+     * the margin. Once that crossing disappears, keep the episode within the
+     * measured margin unless the prediction was refuted. A forecast alert fires
      * by construction while the measured value is still on the safe side of
      * the threshold, so the old `currentValue > threshold - 4` survival term
      * was false in practice and the episode hung entirely on the projection -
@@ -157,18 +159,19 @@ internal object ForecastThresholdPolicy {
         if (margin <= 0f) {
             return legacyIsActive(type, currentValue, projectedValue, threshold, wasActive, isMmol)
         }
-        // Entry conditions are deliberately untouched.
+        // A steep trend can predict a crossing from beyond the rearm margin.
+        // The next monitor tick on the same reading must not cancel its retries.
         return when (type) {
             AlertType.PRE_LOW -> if (wasActive) {
                 !isFalsified(type, projectedValue, threshold, rate, margin, isMmol, forecastMinutes) &&
-                    currentValue < threshold + margin
+                    (currentValue < threshold + margin || projectedValue < threshold)
             } else {
                 currentValue >= threshold && projectedValue < threshold
             }
 
             AlertType.PRE_HIGH -> if (wasActive) {
                 !isFalsified(type, projectedValue, threshold, rate, margin, isMmol, forecastMinutes) &&
-                    currentValue > threshold - margin
+                    (currentValue > threshold - margin || projectedValue > threshold)
             } else {
                 currentValue <= threshold && projectedValue > threshold
             }
