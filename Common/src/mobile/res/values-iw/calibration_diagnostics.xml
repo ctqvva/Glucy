@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calibration_diag_waiting_next_reading">בהמתנה לקריאה המכוילת הבאה</string>
+    <string name="calibration_diag_disabled">הכיול מושבת</string>
+    <string name="calibration_diag_add_points">יש להוסיף נקודות כיול להצגת האבחון</string>
+    <string name="calibration_diag_single_point">כיול היסט לפי נקודה אחת</string>
+    <string name="calibration_diag_recency_anchor">ריבועים פחותים בשקלול לפי עדכניות ובהצמדה לעוגן מקומי</string>
+    <string name="calibration_diag_recency_ols">ריבועים פחותים בשקלול לפי עדכניות</string>
+    <string name="calibration_diag_median_fallback">מעבר משיפוע חציוני להיסט משוקלל</string>
+    <string name="calibration_diag_theil_sen">שיפוע חציוני בשיטת תייל־סן</string>
+    <string name="calibration_diag_median_invalid">השיפוע החציוני אינו תקין, נעשה שימוש בהיסט משוקלל</string>
+    <string name="calibration_diag_robust_unavailable">המודל החסין אינו זמין, נעשה שימוש בהיסט משוקלל</string>
+    <string name="calibration_diag_huber">רגרסיה חסינה בשיטת הובר</string>
+    <string name="calibration_diag_robust_fallback">מעבר מרגרסיה חסינה להיסט משוקלל</string>
+    <string name="calibration_diag_elastic">אינטרפולציה מקומית גמישה בשילוב מגמה כללית חסינה</string>
+    <string name="calibration_diag_adaptive">שילוב מסתגל של שיטות הכיול המוגבלת, xDrip, החסינה והגמישה</string>
+</resources>

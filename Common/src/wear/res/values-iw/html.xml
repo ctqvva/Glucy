@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="healthpermission" />
+    <string name="loghelp" />
+    <string name="displayhelp" />
+    <string name="ringtone" />
+    <string name="reminders" />
+    <string name="connectionoverview" />
+    <string name="addconnection" />
+    <string name="downloadinfo" />
+    <string name="introhelp" />
+    <string name="searchhelp" />
+    <string name="shortcuthelp" />
+    <string name="labelhelp" />
+    <string name="settinghelp" />
+    <string name="sensorhelp" />
+    <string name="watchhelp" />
+    <string name="getlib" />
+    <string name="newlabelhelp" />
+    <string name="battery" />
+    <string name="nutrients" />
+    <string name="mealhelp" />
+    <string name="colorhelp" />
+    <string name="stathelp" />
+    <string name="alarmhelp" />
+    <string name="flashpermission" />
+    <string name="camerapermission" />
+    <string name="watchinfo" />
+    <string name="wearosinfo" />
+    <string name="about" />
+    <string name="disturbhelp" />
+    <string name="floatingconfig" />
+    <string name="NightPost" />
+    <string name="newamount" />
+    <string name="exchangehelp" />
+    <string name="advancedAlarmshelp" />
+    <string name="schedulehelp" />
+    <string name="calibrationhelp" />
+    <string name="calibrationslist" />
+    <string name="IOBhelp" formatted="false"><![CDATA[תחילה יש לציין בטלפון את תווית האינסולין מהיר הפעולה בתפריט השמאלי › הגדרות › תצוגה › IOB. ההגדרה תישלח לשעון עם הכמויות.]]></string>
+    <string name="staticnum" formatted="false"><![CDATA[<h1>ההזנה חסומה</h1>
+<p>האפשרות ״שיקוף כמויות״ בתפריט האמצעי משמאל › שיקוף מונעת הזנת כמויות באפליקציה זו, כי הכמויות שיתקבלו בחיבור השיקוף יחליפו את הכמויות שיוזנו כאן.</p>
+<p>אם האפליקציה אינה מקבלת כמויות דרך שיקוף, יש לבטל את האפשרות.</p>
+<p>ניתן לשנות הגדרה זו בשעון ובטלפון גם דרך התפריט השמאלי › שעון › הגדרות Wear OS › הזנת כמויות בשעון.</p>]]></string>
+    <string name="locationpermission" formatted="false"><![CDATA[<h1>הרשאת מיקום</h1>
+<p>במכשירים עם Android בגרסאות 6 עד 11 נדרשת הרשאת מיקום לאיתור מכשירי Bluetooth. הסריקה נדרשת עבור Sibionics ו־Dexcom ומשמשת את Juggluco גם בגרסאות Android‏ 6, 7 ו־7.1.</p>]]></string>
+    <string name="nearbypermission" formatted="false"><![CDATA[<h1>הרשאת מכשירים בקרבת מקום</h1>
+<p>ל־Juggluco נדרשת הרשאת מכשירים בקרבת מקום לקבלת ערכי גלוקוז ב־Bluetooth מחיישני FreeStyle Libre 2 ו־3. אין צורך בהרשאה זו אם הערכים מתקבלים מ־Juggluco בטלפון או בשעון אחר.</p>
+<p>החיבור לשעונים נעשה דרך האפליקציה הנלווית לשעון ולכן Juggluco עצמה אינה זקוקה להרשאה זו כדי להתחבר לשעונים.</p>]]></string>
+    <string name="notificationpermission" formatted="false"><![CDATA[<h1>הודעות</h1>
+<p>למעט בשימוש בחיישני FreeStyle Libre 0, על Juggluco להישאר פעילה ברקע כדי לקבל קריאת גלוקוז מדי דקה ישירות מהחיישן דרך Bluetooth או דרך הרשת. כדי שמערכת Android לא תסגור את האפליקציה, היא מחייבת אותה להציג הודעה שתיידע על הפעילות ברקע. הטקסט ״לחיבור לחיישן״ או ״לחילופי נתונים״ מסביר מדוע Juggluco צריכה להישאר פעילה ברקע.</p>
+<p>Juggluco מציגה בהודעה גם את ערך הגלוקוז הנוכחי וחץ המציין את כיוון השינוי.</p>]]></string>
+</resources>

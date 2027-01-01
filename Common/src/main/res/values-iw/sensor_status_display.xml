@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="aidex_status_connected_broadcast_fallback">מחובר (גיבוי באמצעות שידור)</string>
+    <string name="aidex_status_scanning_broadcasts">סריקה לאיתור שידורים…</string>
+    <string name="aidex_status_broadcast_mode_receiving">מצב שידור — בקבלה</string>
+    <string name="aidex_status_broadcast_mode">מצב שידור</string>
+    <string name="aidex_status_broadcast_only">שידור בלבד</string>
+    <string name="aidex_status_unpaired_reconnect">ההתאמה בוטלה — לחיבור מחדש יש להקיש על התאמה</string>
+    <string name="aidex_status_bonding">יצירת קשר מאובטח…</string>
+    <string name="aidex_status_pairing">מתבצעת התאמה…</string>
+    <string name="aidex_status_configuring_notifications">הגדרת הודעות…</string>
+    <string name="aidex_status_key_exchange">החלפת מפתחות…</string>
+    <string name="aidex_status_fetching_history">הורדת היסטוריה…</string>
+    <string name="aidex_status_fetching_history_progress">הורדת היסטוריה… %1$d/%2$d</string>
+    <string name="aidex_status_storing_history">שמירת היסטוריה…</string>
+    <string name="aidex_status_storing_history_progress">שמירת היסטוריה… %1$d/%2$d</string>
+    <string name="aidex_status_waiting_first_reading">בהמתנה לקריאה תקינה ראשונה</string>
+    <string name="aidex_status_warmup">%1$s — חימום %2$d דק׳</string>
+    <string name="aidex_status_warmup_extended">%1$s — חימום מוארך %2$d דק׳</string>
+    <string name="aidex_status_no_valid_data">%1$s — עדיין אין נתונים תקינים</string>
+    <string name="aidex_status_receiving">מתקבלים נתונים</string>
+    <string name="aidex_status_pairing_cancelled_retry">ההתאמה בוטלה — יש להקיש כדי לנסות שוב</string>
+    <string name="aidex_status_pair_rejected_broadcast">ההתאמה נדחתה — שידור בלבד</string>
+    <string name="aidex_status_broadcast_fallback">גיבוי באמצעות שידור</string>
+    <string name="aidex_status_unpair_not_confirmed">ביטול ההתאמה לא אושר — המפתח נשמר</string>
+    <string name="aidex_status_pairing_key_unavailable_broadcast">מפתח ההתאמה אינו זמין — שידור בלבד</string>
+    <string name="aidex_status_unpaired_broadcast_only">ללא התאמה — שידור בלבד</string>
+    <string name="aidex_status_unpair_failed_key_retained">ביטול ההתאמה נכשל — המפתח נשמר</string>
+    <string name="aidex_status_connect_before_unpair">יש להתחבר לפני ביטול ההתאמה — המפתח נשמר</string>
+    <string name="aidex_status_unpairing">ביטול התאמה…</string>
+    <string name="aidex_status_repairing">התאמה מחדש…</string>
+</resources>

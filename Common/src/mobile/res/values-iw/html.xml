@@ -1,0 +1,868 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ringtone" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/ringtone.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/ringtone.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/ringtone.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/it/ringtone.html">it</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/ringtone.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/ringtone.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pt/ringtone.html">pt</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/ringtone.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/ringtone.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/ringtone.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/ringtone.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ringtone.html?lang=en">en</a></p>
+<h2 dir="rtl">צלצול</h2>
+<p dir="rtl">בחירת הצלצול להתראה או להודעה ומשך ההשמעה בשניות.</p>
+<p dir="rtl">דקות השבתה: אם רמת הגלוקוז נשארת נמוכה או גבוהה, ההתראה לא תופעל מיד שוב. ניתן להגדיר כעבור כמה דקות תופעל שוב אם המצב נמשך.</p>
+<p dir="rtl">צליל: להפיק צליל.</p>
+<p dir="rtl">ברירת מחדל: השתמש בטון ברירת מחדל.</p>
+<p dir="rtl">בחר: בחר צליל אזעקה. במכשירי סמסונג מסוימים, אפליקציית הבחירה המובנית לצלילי אזעקה קורסת, ולכן יש להתקין אפליקציית אזעקה אחרת שניתן להשתמש בה עם אפליקציות אחרות, לדוגמה: <a href="https://play.google.com/store/apps/details?id=com.centralparkapps.ringo.ringtones">https://play.google.com/store/apps/details?id=com.centralparkapps.ringo.ringtones</a>, <a href="https://apkcombo.com/ringtone-picker/de.kumpewo.ringtones">https://apkcombo.com/ringtone-picker/de.kumpewo.ringtones</a> או <a href="https://www.apkmonk.com/app/com.hlidskialf.android.tonepicker">https://www.apkmonk.com/app/com.hlidskialf.android.tonepicker</a>.</p>
+<p dir="rtl">רטט: רטט</p>
+<p dir="rtl">הפרעה: אם מצב ״אל תפריע״, כבו אותו לפני הפעלת אזעקה. אם ל-Juggluco אין ההרשאה הדרושה לכך, תועברו למסך הגדרות Android כדי להעניק ל-Juggluco הרשאה זו. על ידי הפעלת ״אל תפריע״ והקשה ״הפעל״, ניתן לבדוק אם האזעקות יעבדו בזמן ״אל תפריע״. בגרסאות קודמות של Juggluco, מצב ״אל תפריע״ הופעל מחדש לאחר האזעקה. בגרסה הנוכחית, זה לא קורה, מכיוון שהפעולה הזו גרמה לכך שהאזעקה לא בוטלה באופן אוטומטי כאשר היא הופעלה במהלך תקופה של ״אל תפריע״. אם אינכם רוצים לשמוע את האזעקות בזמן ״אל תפריע״, ייתכן שתצטרכו גם לבטל את ״האזעקה פעילה״ בעמוד הקודם.</p>
+<p dir="rtl">פלאש: טלפונים חכמים עם פנס מובנה מאפשרים להאיר למשך אותו פרק זמן. שימושי במקרים בהם איסור על צלילים, ואין מדיניות ברורה בנוגע לשימוש בפנס.</p>
+    ]]></string>
+    <string name="reminders" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/reminders.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/reminders.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/reminders.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/it/reminders.html">it</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/reminders.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/reminders.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pt/reminders.html">pt</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/reminders.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/reminders.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/reminders.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/reminders.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/reminders.html?lang=en">en</a></p>
+<h2 dir="rtl">תזכורות</h2>
+<p dir="rtl">תזכורות יזכרו בכם אם לא הזנת כמות מסוימת בתוך תקופה מסוימת.</p>
+<p dir="rtl">על ידי לחיצה על ״NEW״, ניתן להוסיף תזכורת חדשה.</p>
+<p dir="rtl">ציינו את השעה ההתחלתית והסופית של התקופה, בה תזינו את הסכום המצוין תחת התווית המצוינת.</p>
+<p dir="rtl">אם הזמן הסופי הגיע, התוכנה בודקת אם הוכנס סכום של לפחות זה, עם התווית שצוינה לאחר תחילת התהליך. אם לא הוכנס סכום, מופיעה הודעה ומתנגן צליל אזעקה.</p>
+<p dir="rtl">לדוגמה, אם מציינים:</p>
+<p dir="rtl">Levemir 6.0</p>
+<p dir="rtl">21:30 - 23:55</p>
+<p dir="rtl">תזכורת תשלח לאחר 23:55 אם לא ציינת לפחות 6 יחידות של Levemir לאחר 21:30 באותו יום.</p>
+<p dir="rtl">התזכורות שכבר הוגדרו מוצגות ברשימה. לחץ כדי לערוך.</p>
+<p dir="rtl">אם הכל יתנהל כשורה, אז גם התראות יעבדו לאחר אתחול של הAndroid, ללא צורך בעדכון של אפליקציית Juggluco.</p>
+<p dir="rtl">במכשירי Huawei מסוימים, יש צורך לציין שניתן לאפשר לתוכנה להתחיל בזמן האתחול. זה נעשה תחת הגדרות Android -&gt; סוללה -&gt; אתחול אפליקציות. כאן בוחרים ״מנוהל באופן ידני״ עבור Juggluco, כדי להבטיח ש״אתחול אוטומטי״ ו״הרצה ברקע״ יהיו מופעלים. זה גם נחוץ כדי שהתראות על אובדן קליטה יעבדו לאחר אתחול, ללא צורך במשתמש להפעיל את Juggluco.</p>
+    ]]></string>
+    <string name="connectionoverview" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/connectionoverview.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/connectionoverview.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/connectionoverview.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/it/connectionoverview.html">it</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/connectionoverview.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/connectionoverview.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pt/connectionoverview.html">pt</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/connectionoverview.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/sv/connectionoverview.html">sv</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/connectionoverview.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/connectionoverview.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/connectionoverview.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/connectionoverview.html?lang=en">en</a></p>
+<h2 dir="rtl">שיקוף</h2>
+<p dir="rtl">שלח נתונים או קבל נתונים ממכשיר אחר. ניתן להתחבר למכשיר Android המריץ את Juggluco כדי להציג נתונים באופן דומה לכאן. לאחר קבלת נתוני הסריקה, המכשיר המשקף יכול גם ליצור קשר עם החיישן באמצעות Bluetooth. כדי לוודא שרק מכשיר אחד יוצר קשר עם החיישן, ה״תפריט השמאלי״ -&gt; ״חיישן״ -&gt; ״שימוש ב-Bluetooth״ מופעל באופן אוטומטי כאשר ערכי הזרם מגיעים דרך IP/TCP.</p>
+<p dir="rtl">במסך זה, לאחר wlan, מוצג ה-IP המקומי של מכשב זה, ועליך לציין זאת במכשב אחר ברשת הבית שלך (או במודם שלך, אם אתה מתחבר מרחוק).</p>
+<p dir="rtl">לאחר הפורט, ניתן לשנות את יציאת ה-TCP שבאמצעותה האפליקציה מקשיבה לחיבורים.</p>
+<p dir="rtl">על ידי לחיצה על ״הוסף חיבור״, ניתן לציין אילו שרתים להתחבר אליהם וכיצד להתחבר.<br><a href="https://www.juggluco.nl/Jugglucohelp/addconnection.html">https://www.juggluco.nl/Jugglucohelp/addconnection.html</a></p>
+<p dir="rtl">חיבור רשת יציב במכשירי Android עלול להיות מופרע על ידי סוגים שונים של אופטימיזציית סוללה והגבלות ברקע. מעבר למצב Doze יכול לעזור לשנות זאת.<br><a href="https://www.juggluco.nl/Jugglucohelp/battery.html">https://www.juggluco.nl/Jugglucohelp/battery.html</a></p>
+<p dir="rtl">אם שג׳גלוק פועל כמו אפליקציית השתקפות (קולט ערכי גלוקו מכל מכשיר אחר המריץ את שג׳גלוק), ניתן ללחוץ על התראות כדי להגיע לתיבת דו-שיח שבה ניתן להגדיר התראות לגלוקו נמוך ועליון, וגם התראות קשורות.</p>
+<p dir="rtl">האפליקציה שולחת נתונים: אם האפליקציה מקבלת נתונים על סוגי תרופות, מזון ופעילות ספורטיבית מאפליקציה אחרת שרצה על מכשיר אחר, אין להוסיף או לשנות מידע זה כאן. בדיקה זו גורמת לכך שזה לא אפשרי.</p>
+<p dir="rtl">ה-סינכרון שולח נתונים חדשים למכשיר מחובר, אם קיימים, או מבקש נתונים חדשים.</p>
+<p dir="rtl">Re- initiate: סוגר חיבורים קיימים ויוצר חיבור חדש.</p>
+<p dir="rtl">Auto QR: יוצר חיבור כדי לשלוח את כל הנתונים מהטלפון הזה ל-Juggluco במכשיר אחר. הטלפון השני צריך לסרוק את קוד ה-QR דרך התפריט השמאלי → תמונה.<br><a href="https://www.juggluco.nl/Jugglucohelp/QRmirror.html">https://www.juggluco.nl/Jugglucohelp/QRmirror.html</a></p>
+<p dir="rtl">ויפי (רק במערכות WearOS): כאשר לא מוגדר, הויפי כבה באופן אוטומטי לאחר זמן מסוים על ידי מערכת WearOS, כדי לחסוך בסוללה. מערכת Juggluco עוברת לשימוש ב-Bluetooth ליצירת חיבור בין הטלפון למשעור. כאשר הויפי מופעל, מערכת WearOS מבקשת לשמור על הויפי, אך עדיין עלול לקרות שהיא תכבה. בדרך כלל, הגדרת אפשרות זו אינה נחוצה, והמפתחים של WearOS סבורים שהפעלת הויפי תוביל לעלייה משמעותית בצריכת הסוללה.</p>
+<p dir="rtl">החיבורים הקיימים מוצגים ברשימה, כולל התווית, מספר יציאת ה-IP וכן החודש, היום והשעה של הסנכרון האחרון שהצליח.</p>
+<p dir="rtl">השימוש בהתקשרות מסומן באופן הבא:</p>
+<p dir="rtl">סכומי (מספרים)</p>
+<p dir="rtl">סריקות</p>
+<p dir="rtl">b: זרם (Bluetooth)</p>
+<p dir="rtl">r: קבלה</p>
+<p dir="rtl">למידע נוסף על חיבורי מראה, יש לקרוא את הסיוע תחת ״הוסף חיבור״ ולראות <a href="https://www.juggluco.nl/Juggluco/index.html#mirror">https://www.juggluco.nl/Juggluco/index.html#mirror</a><br><a href="https://www.juggluco.nl/Jugglucohelp/addconnection.html">https://www.juggluco.nl/Jugglucohelp/addconnection.html</a></p>
+<h2 dir="rtl">מחשב שולחני</h2>
+<p dir="rtl">ניתן להריץ את אפליקציית Android Juggluco על מחשב Windows, Macintosh או Linux באמצעות הדמיית Android (לדוגמה, Genymotion). בתוך ההדמיה, האפליקציה מקבלת את הנתונים באמצעות חיבור ״מראה״ ממכשיר Android המחובר לחיישן. ניתן לדמות תנועות ״לחיצה״ (הזזה של שני אצבעות זו לזו) על ידי לחיצה על מקש (Control ב-Genymotion) תוך כדי הזזת הסמן.<br><a href="https://www.genymotion.com/">https://www.genymotion.com/</a></p>
+    ]]></string>
+    <string name="addconnection" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/addconnection.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/addconnection.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/addconnection.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/it/addconnection.html">it</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/addconnection.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/addconnection.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pt/addconnection.html">pt</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/addconnection.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/sv/addconnection.html">sv</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/addconnection.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/addconnection.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/addconnection.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/addconnection.html?lang=en">en</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/QRmirror.html">https://www.juggluco.nl/Jugglucohelp/QRmirror.html</a></p>
+<h2 dir="rtl">הוספת חיבור</h2>
+<p dir="rtl">הגדירו חיבור עם מופע אחר של Juggluco. מופע אחד של Juggluco במכשיר אחד שולח נתונים דרך IP/TCP למופע אחר של Juggluco במכשיר אחר. כדי ליצור חיבור, אחד מהמופעים צריך לצפות בפורט, והמופע השני צריך ליצור קשר לפורט הזה. הפורט שעליו המופע הזה צופה, מצוין במסך הקודם (תפריט אמצע שמאל). כאן, אתם מציינים את הפורט אליו המופע הזה יתחבר, אם הוא יוצר קשר באופן פעיל. אם המופע הזה לא יכול לצפות בפורט, בחרו ״פעיל בלבד״. אם הצד השני לא יכול לצפות בפורט, בחרו ״פסיבי בלבד״, אחרת השאירו ״שני״ מסומן. המופע של Juggluco בצד השני צריך לבחור ״פסיבי בלבד״ אם בחרתם ״פעיל בלבד״, ו״פעיל בלבד״ אם בחרתם ״פסיבי בלבד״, ו״שני״ אם בחרתם ״שני״.<br><a href="https://www.juggluco.nl/Jugglucohelp/connectionoverview.html">https://www.juggluco.nl/Jugglucohelp/connectionoverview.html</a></p>
+<p dir="rtl">אם המקרה הזה של Juggluco יפעל באופן ישיר, יש לציין את ה-IP(ים) אליהם הוא צריך להתחבר. אם ה-host הזה משתמש במספר IP, יש לציין את כולם; לדוגמה, כאשר שני מכשירים לעיתים קרובות מחוברים דרך רשת ביתית ולעיתים ישירות כנקודת חיבור ניידת.</p>
+<p dir="rtl">זהירות: לעולם אל תציינו כתובות IP של מכשירים מרובים, במקרה כזה כל אחד מהם יקבל רק חלק מהנתונים.</p>
+<p dir="rtl">שם המארח: ציינו שם מארח אחד במקום כתובות IP. זה יעשה את החיבור תלוי בשרת שמות, ולכן יהיה איטי יותר ומושפע משיבושים בחיבור לשרת השמות. יש להפעיל זאת רק במקרה שאי אפשר להגדיר כתובת IP סטטית, כאשר שם המארח מוקצה אוטומטית לכתובת IP דינמית.</p>
+<p dir="rtl">בכל המקרים, מלבד ״פעיל רק״, ניתן לבחור ׳זיהוי׳; במקרה זה, Juggluco שומר את ה-IP הראשון שמחובר ל-Juggluco כ-IP של הצד השני. ניתן לאמת שהמכשיר הנכון מבצע חיבור בשתי דרכים: בחירת ׳בדיקת IP׳ לבדיקת ה-IP. אם בוחרים ׳תוכן׳, יווצר חיבור רק אם שני הצדדים ציינו את אותו תוכן.</p>
+<p dir="rtl">בחר/י לקבל/י את הנתונים אם תרצה/י שהאפליקציה תפעל כמו אפליקציית מראה.</p>
+<p dir="rtl">אם תרצו שהמכשיר הזה יהיה אחראי לשליחת הנתונים, עליכם לציין אילו נתונים לשלוח.</p>
+<p dir="rtl">נתונים: מידע על מינון, תזונה ופעילות ספורטיבית שציינת.</p>
+<p dir="rtl">סריקות: נתונים שהתקבלו באמצעות סריקת החיישן (סריקות והיסטוריה תחת Libre2, תחת Libre3 רק הנתונים הדרושים לגישה לחיישן דרך Bluetooth).</p>
+<p dir="rtl">זרם: הנתונים המתקבלים דרך Bluetooth. תחת Libre3, זה כולל גם נתוני היסטוריה.</p>
+<p dir="rtl">לפעמים, חלק מהנתונים כבר נמצאים במכשיר המקבל. ניתן לציין עד איזה נקודה הנתונים הללו יהיו זמינים.</p>
+<p dir="rtl">אין נתונים זמינים.</p>
+<p dir="rtl">כעת: כל הנתונים זמינים</p>
+<p dir="rtl">או תאריך ספציפי, המוגדר על סמך מיקום המסך ההתחלתי.</p>
+<p dir="rtl">כאשר מקור נתונים נוסף מתווסף לחיבור קיים, תאריך ההתחלה מוגדר רק עבור מקור הנתונים החדש. לדוגמה, אם כבר נשלחו סריקות וזרמי נתונים לשרת, והכמויות נוספות, אז תאריך ההתחלה מוגדר רק עבור הכמויות שיש לשלוח.</p>
+<p dir="rtl">במקרה ששני מכשירים מחוברים באמצעות חיבור לא מאובטח, ניתן לחתום ולצופן את הנתונים על ידי ציון אותו (הכי גדול) סיסמה של 16 תווים בשני קצוות החיבור. לחלוק כדי לשמור על מה שציינת. ״מחק״ ימחק את הגדרת החיבור הזו.</p>
+<p dir="rtl">צרו את הצד השני של החיבור על ידי סריקת קוד QR.</p>
+<p dir="rtl">במצב הפשוט ביותר, כל החיבורים משויכים לרשת הבית שלך, ולכן תוכל להשתמש בכתובות IP מקומיות. כמו כן, ניתן להתחבר דרך האינטרנט באמצעות Wi-Fi, ובמקרה זה יש להתייעץ עם מדריך המודם לגבי איך להעביר פורט חיצוני לכתובת IP ופורט ברשת הבית שלך.</p>
+<p dir="rtl">שני טלפונים חכמים המחוברים דרך חיבור נתונים סלולרי דרך האינטרנט, יכולים להתחבר ישירות זה לזה, אם אחד מהם יכול ״לשמוע״ על פורט רשת. אם לשנייהם אין פורט (למשל, אם לשניהם אין כתובת IP ייחודית), ניתן עדיין לתקשר ביניהם באמצעות מכשיר שלישי. אפשרות אחת היא להריץ את Juggluco במכשיר Android (Android 4.4 מינימלי) בבית, המחובר לאינטרנט דרך מודם. אפשרות נוספת היא להריץ תוכנת שורת פקודה של Juggluco במחשב (למשל, המחשב שלך או Amazon AWS): <a href="https://www.juggluco.nl/Juggluco/cmdline/index.html">https://www.juggluco.nl/Juggluco/cmdline/index.html</a></p>
+<p dir="rtl">מדריכים לניתוב (או: לשינוי) פורטים</p>
+<p dir="rtl"><a href="https://portforward.com/how-to-port-forward/">https://portforward.com/how-to-port-forward/</a></p>
+<p dir="rtl"><a href="https://stevessmarthomeguide.com/understanding-port-forwarding/">https://stevessmarthomeguide.com/understanding-port-forwarding/</a></p>
+<p dir="rtl">ניתן לקבל ערכי גלוקוז באמצעות Bluetooth במכשיר ללא NFC (ראה <a href="https://www.juggluco.nl/Juggluco/mirror">https://www.juggluco.nl/Juggluco/mirror</a>): יש לאתחול החיישן באמצעות NFC במכשיר ה-NFC, ולאחר מכן לשלוח את נתוני הסריקה והזרם למכשיר ללא NFC. לאחר מכן, יש להפוך את החיבור לנתוני הזרם ולכבות את חיבור ה-Bluetooth במכשיר ה-NFC ולפעיל אותו במכשיר ללא NFC. בנוסף, יש לכבות את ״חיישן באמצעות Bluetooth״ במכשיר ה-NFC ולפעיל אותו במכשיר ללא NFC. כך ניתן לסרוק באמצעות מכשיר אחד ולקבל ערכי גלוקוז באמצעות Bluetooth במכשיר אחר. עם זאת, בכל המכשירים, כל נתוני החיישן צריכים להיות זמינים. כאשר המכשירים מחליפים נתונים, עליהם לקבל תמיד את נתוני הסריקה ואת נתוני הזרם. אחרת, הנתונים עלולים להיות לא מסונכרנים, מה שיוביל לשימוש בנתוני אימות ישנים או לכתיבת נתונים חדשים על נתונים ישנים.</p>
+<p dir="rtl">נתוני הכמויות הם לחלוטין עצמאיים.</p>
+<h2 dir="rtl">בעיות רשת</h2>
+<p dir="rtl">נדרשת ספציקציה הדוקה ומקיפה בשני קצוות החיבור. טעות פשוטה אחת עלולה לגרום לחוסר אפשרות להעברת נתונים.</p>
+<p dir="rtl">ייתכן שהחיבור משותק ויש צורך לאפס אותו על ידי הפעלה או כיבוי של ה-Wi-Fi, או על ידי לחיצה על ״סנכרון״. כמו כן, מעבר מחיבור ״פעיל-בלעדי״ ל״בלעדי-פעיל״, או להפך, יכול לגרום לשינוי.</p>
+<p dir="rtl">יש לשקול החלפת כתובות IP יחד עם שינוי חיבור. לדוגמה, יש להשתמש בכתובות IP שונות ברשת הבית, בהשוואה לחיבור באמצעות נקודת גישה ניידת.</p>
+    ]]></string>
+    <string name="locationpermission" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/locationpermission.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/locationpermission.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/locationpermission.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/it/locationpermission.html">it</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/locationpermission.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/locationpermission.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pt/locationpermission.html">pt</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/locationpermission.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/locationpermission.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/locationpermission.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/locationpermission.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/locationpermission.html?lang=en">en</a></p>
+<h2 dir="rtl">הרשאת מיקום</h2>
+<p dir="rtl">במכשירים עם Android בגרסאות 6 עד 11 נדרשת הרשאת מיקום כדי למצוא מכשירי Bluetooth. הסריקה נדרשת עבור Sibionics ו־Dexcom ומשמשת את Juggluco גם בגרסאות Android‏ 6, 7 ו־7.1.</p>
+    ]]></string>
+    <string name="introhelp" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/introhelp.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/introhelp.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/introhelp.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/it/introhelp.html">it</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/introhelp.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/introhelp.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pt/introhelp.html">pt</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/introhelp.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/introhelp.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/introhelp.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/introhelp.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/introhelp.html?lang=en">en</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/mealhelp.html">https://www.juggluco.nl/Jugglucohelp/mealhelp.html</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/talkhelp.html">https://www.juggluco.nl/Jugglucohelp/talkhelp.html</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/watchinfo.html">https://www.juggluco.nl/Jugglucohelp/watchinfo.html</a></p>
+<p dir="rtl">Juggluco הוא אפליקציה לשליטה ברמות הסוכר בדם עבור אנשים הסובלים ממתנות. היא יכולה לסרוק חיישקי Freestyle Libre (0 ו-2) (באמצעות NFC) ולקבל ערכי סוכר מחיישקי Freestyle Libre 2, 2+, 3, 3+, Sibionics GS1Sb, Dexcom G7/ONE+/Flex ו-Accu-Chek SmartGuide.<br><a href="https://www.juggluco.nl/">https://www.juggluco.nl/</a></p>
+<p dir="rtl">כאשר התוכנה מורצת בפעם הראשונה, ניתן לסרוק חיישן Freestyle Libre 2 על ידי החזקתו מול החיישן ה-NFC בסמארטפון שלכם. לאחר מכן, Juggluco תנסה ליצור חיבור Bluetooth עם חיישני Freestyle Libre 2 ולקבל ערכי גלוקו בכל דקה ללא צורך בסריקה. כדי לקבל שליטה על חיישן FreeStyle Libre 3 או 3+, אשר הופעל באמצעות אפליקציית Abbott’s Libre 3, יש לציין את פרטי חשבון Libreview ששימשו להפעלת החיישן בהגדרות -&gt; החלפת נתונים -&gt; Libreview, ולחץ על ״קבל מזהה חשבון״ ולהמתין להופעת מזהה החשבון לפני הסריקה. לא ניתן לקבל שליטה על חיישן Libre 3 שהופעל באמצעות קורא FreeStyle Libre 3 או האפליקציה של USA Libre, עבור חיישני Libre 2 ו- Libre 3. כל החיישנים המזוינים יכולים להיות בשימוש עם Juggluco כאשר הם לא פעילים באמצעות אפליקציה אחרת.<br><a href="https://www.juggluco.nl/Jugglucohelp/libreview.html">https://www.juggluco.nl/Jugglucohelp/libreview.html</a><br><a href="https://www.juggluco.nl/Jugglucohelp/getaccountidhelp.html">https://www.juggluco.nl/Jugglucohelp/getaccountidhelp.html</a></p>
+<p dir="rtl">כדי להתחבר לחיישני Sibionics GS1Sb, Dexcom G7/ONE+/Flex ו-Accu-Chek SmartGuide, יש לסרוק את קודי הנתונים שלהם דרך התפריט השמאלי -&gt; תמונה. חיישני Dexcom G7/ONE+/Flex מחוברים באמצעות Bluetooth, וזה דורש אישור ברוב הטלפונים. יש להסיר את האישור במהירות, אחרת תצטרכו לחכות עוד 5 דקות. לכן, ודאו שהמסך לא יכבה. במכשירי Samsung Galaxy Watch 4 ו-7, אין צורך להסיר את האישור כדי לחבר. חיישני Dexcom G7/ONE+/Flex ממשיכים להיות פעילים באמצעות Bluetooth למשך זמן רב לאחר שהפסיקו לתעד ערכי גלוקוז. כדי למנוע מה-Juggluco לנסות לחבר לחיישן הלא נכון, שמרו את החיישנים הישנים מחוץ לטווח ה-Bluetooth (למשל, במרחק של 15 מטרים במייקרוגל), במיוחד כאשר לחיישן יש את אותו קוד גישה כמו לחיישן החדש. כבו (הפסיקו או הסר) את האפליקציות והמכשירים שכבר התחברו לחיישן. בעת חיבור חיישני Accu-Chek SmartGuide, יש להזין קוד גישה.</p>
+<p dir="rtl">עבור מידע נוסף על חיבור למסרים, ראה <a href="https://www.juggluco.nl/Juggluco/sensors">https://www.juggluco.nl/Juggluco/sensors</a>.</p>
+<p dir="rtl">התוכנה מכילה ארבעה תפריטים. על ידי לחיצה על חלק ריק במסך, ניתן לפתוח תפריט. לחיצה על הרבע השלישי של המסך תפתח את התפריט השמאלי, החלק השמאלי של החלק האמצעי יפתח את התפריט השני, והחלק השלישי של החלק האמצעי יפתח את התפריט השלישי, והרבע השלישי של המסך יפתח את התפריט הרביעי.</p>
+<p dir="rtl">תפריט 4: תנועה (ימינה)</p>
+<p dir="rtl">15:10 ↗ 93</p>
+<p dir="rtl">חיפוש<br><a href="https://www.juggluco.nl/Jugglucohelp/searchhelp.html">https://www.juggluco.nl/Jugglucohelp/searchhelp.html</a></p>
+<p dir="rtl">תאריך</p>
+<p dir="rtl">יום אחורה</p>
+<p dir="rtl">יום קדימה</p>
+<p dir="rtl">שבוע אחורה</p>
+<p dir="rtl">שבוע לאחר</p>
+<p dir="rtl">על ידי הזזה שמאלה וימינה על גבי המסך, ניתן להזיז את העקומה שמאלה וימינה. ניתן גם להזיז באמצעות תפריט התנועה בצד ימין. השתמש ב״תאריך״ כדי לבחור תאריך, ב״חיפוש״ כדי לחפש ערכי גלוקוז ומספרים שנכתבו. הפריט הראשון בתפריט הימני הוא השעה הנוכחית, ובבחירה זו, אתם עוברים ישירות לצד הגרף (העת הנוכחי).</p>
+<p dir="rtl">אם ״סולם ידני״ מוגדר בהגדרות, הזזה למעלה ולמטה בחלק העליון של המסך משנה את המקסימום של הגרף, ובחלק התחתון של המסך זה משנה את המינימום. אם ״סולם ידני״ זמן מוגדר בהגדרות, ניתן להגדיל או להקטין את משך הזמן המוצג על המסך על ידי שינוי המרחק בין שני אצבעות.</p>
+<p dir="rtl">תפריט 3: הצגה</p>
+<p dir="rtl">סריקה אחרונה</p>
+<p dir="rtl">סריקות [x]</p>
+<p dir="rtl">זרם [x]</p>
+<p dir="rtl">היסטוריה [x]</p>
+<p dir="rtl">כמויות [x]</p>
+<p dir="rtl">[ ]</p>
+<p dir="rtl">מצב כהה [x]</p>
+<p dir="rtl">בצד ימין של התפריט האמצעי נמצאות אפשרויות התצוגה. להצגת הסריקה האחרונה יש להקיש על הפריט הראשון. סימן צלב אחרי ״סריקות״ מציין שהן מוצגות בגרף. סריקה מציגה את ערך הגלוקוז הנוכחי מחיישן Libre 0 או 2 ומעבירה לטלפון מדידות במרווחים של 15 דקות מ־8 השעות האחרונות. הקשה על ״היסטוריה״ שולטת בתצוגתן. חיישני Libre 3 שולחים היסטוריה ב־Bluetooth במרווחים של 5 דקות. ״זרם נתונים״ מציין ערכים שנשלחים מדי דקה ב־Bluetooth מחיישני FreeStyle Libre 2 ו־3 לאפליקציה.</p>
+<p dir="rtl">ניתן להזין סוגים שונים של מספרים (עם התוויות הרצויות), לצורך תיעוד של האינסולין, פחמימות ואת הפעילויות שלך. המספרים מוצגים בגובה קבוע בגרף הסוכר, בתאריך ושעה ספציפיים. לחיצה על נקודות בגרף או על מספר שהוזן מספק מידע על האלמנט המתאים. ניתן לערוך מספר שהוזן באמצעות לחיצה ארוכה. ניתן לערוך את המספרים גם דרך רשימת המספרים בתפריט הצידי, באמצע, ולחיצה על האלמנט הנתון. הכמויות קובעים את הצגת המספרים שהוזנו. בהגדרות, ניתן לציין אילו תוויות את/ה מעוניין/ת להשתמש עבור המספרים הללו. מעל אחד מהמספרים מוצגת התווית המתאימה.<br><a href="https://www.juggluco.nl/Jugglucohelp/labelhelp.html">https://www.juggluco.nl/Jugglucohelp/labelhelp.html</a></p>
+<p dir="rtl">תפריט 2: משמאל למרכז</p>
+<p dir="rtl">ייצוא<br><a href="https://www.juggluco.nl/Jugglucohelp/helpexport.html">https://www.juggluco.nl/Jugglucohelp/helpexport.html</a></p>
+<p dir="rtl">שיקוף<br><a href="https://www.juggluco.nl/Jugglucohelp/connectionoverview.html">https://www.juggluco.nl/Jugglucohelp/connectionoverview.html</a></p>
+<p dir="rtl">כמות חדשה<br><a href="https://www.juggluco.nl/Jugglucohelp/newamount.html">https://www.juggluco.nl/Jugglucohelp/newamount.html</a></p>
+<p dir="rtl">רשימה</p>
+<p dir="rtl">סטטיסטיקה<br><a href="https://www.juggluco.nl/Jugglucohelp/stathelp.html">https://www.juggluco.nl/Jugglucohelp/stathelp.html</a></p>
+<p dir="rtl">צף [ ]</p>
+<p dir="rtl">להזנת המספרים יש להקיש על ״כמות חדשה״ בצד שמאל של התפריט האמצעי. ״ייצוא״ שומר נתונים בקובץ ‎.tsv‎ שבו הערכים מופרדים בטאבים. ״שיקוף״ שולח את הנתונים דרך IP/TCP לאותה אפליקציה במכשיר אחר. ״רשימה״ מציגה את המספרים שהוזנו. לאחר קבלת מספיק ערכי גלוקוז ב־Bluetooth, הקשה על ״סטטיסטיקה״ מציגה את אחוז המדידות בטווחי גלוקוז שונים, מדד ניהול הגלוקוז (אומדן HbA1c), שונות הגלוקוז וגרף סיכום המציג לכל שעה את הערכים שמתחתיהם נמצאים ‎100%, 95%, 75%, 50%, 25%‎ ו־0% מהמדידות. ב״הקראה״ ניתן להגדיר הקראת ערכים שמתקבלים, פריטים שנגעת בהם בגרף או הודעות. ״חלון צף״ מציג את הגלוקוז מעל אפליקציות אחרות. ניתן לשנות את צבעו וגודלו בהגדרות.<br><a href="https://www.juggluco.nl/Jugglucohelp/floatingconfig.html">https://www.juggluco.nl/Jugglucohelp/floatingconfig.html</a></p>
+<p dir="rtl">תפריט 1: שמאל</p>
+<p dir="rtl">ממשק משתמש [ ]</p>
+<p dir="rtl">רשימות תפריטים</p>
+<p dir="rtl">חיישן<br><a href="https://www.juggluco.nl/Jugglucohelp/sensorhelp.html">https://www.juggluco.nl/Jugglucohelp/sensorhelp.html</a></p>
+<p dir="rtl">הגדרות<br><a href="https://www.juggluco.nl/Jugglucohelp/settinghelp.html">https://www.juggluco.nl/Jugglucohelp/settinghelp.html</a></p>
+<p dir="rtl">תמונה</p>
+<p dir="rtl">סגירה</p>
+<p dir="rtl">בצד השמאלי, תוכלו למצוא את הגדרות, כדי להגדיר את יחידת הסוכר ל-mmol/L או mg/dL, כדי לציין תגיות, להגדיר אזעקות סוכר ותזכורות לתרופות, ולהציג טווחי ערכים. ממשק המערכת קובע אם להציג את בקרות ה-Android ומסך המצב. ב-Watch, ניתן לציין את Juggluco כדי לשלוח נתונים לכל סוגי השעונים החכמים. בסנסור, ניתן לראות כיצד מתבצע החיבור עם החיישן. ניתן להשתמש בתפריטים מותאמים כדי להציג את כל התפריטים המפורטים בו זמנית, באופן שניתן לקרוא באמצעות קריאת מסך. ״סגור״ משמש לעזוב את Juggluco.<br><a href="https://www.juggluco.nl/Jugglucohelp/labelhelp.html">https://www.juggluco.nl/Jugglucohelp/labelhelp.html</a><br><a href="https://www.juggluco.nl/Jugglucohelp/alarmhelp.html">https://www.juggluco.nl/Jugglucohelp/alarmhelp.html</a><br><a href="https://www.juggluco.nl/Jugglucohelp/reminders.html">https://www.juggluco.nl/Jugglucohelp/reminders.html</a></p>
+    ]]></string>
+    <string name="searchhelp" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/searchhelp.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/searchhelp.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/searchhelp.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/it/searchhelp.html">it</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/searchhelp.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/searchhelp.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pt/searchhelp.html">pt</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/searchhelp.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/searchhelp.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/searchhelp.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/searchhelp.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/searchhelp.html?lang=en">en</a></p>
+<h2 dir="rtl">חיפוש</h2>
+<p dir="rtl">ניתן להשתמש בחיפוש כדי למצוא ערכי גלוקוז ומספרים שהוכנסו.</p>
+<p dir="rtl">אתה מחפש ערכים בתוך הטווח הנתון. לדוגמה: 10 – 999 כדי לחפש ערכים בין 10 ל-999.</p>
+<p dir="rtl">ערכי גלוקוז מופרטים בסריקה, בתיעוד, ובזרם.</p>
+<p dir="rtl">סריקה: הערך המוצג מיד לאחר הסריקה.</p>
+<p dir="rtl">היסטוריה: מדידות תקופתיות נשמרות בחיישן והועברות לאפליקציה זו. חיישני Freestyle Libre 2 שומרים ערך כל 15 דקות ושומרים אותם באמצעות NFC לאפליקציה זו. חיישני Freestyle Libre 3 שומרים ערך כל 5 דקות ושומרים אותם באמצעות Bluetooth.</p>
+<p dir="rtl">זרם נתונים: מדידות מחיישן FreeStyle Libre 2 שנשלחות לאפליקציה זו דרך Bluetooth במרווחים של דקה אחת.</p>
+<p dir="rtl">אם הזנת נתונים בנוגע לצריכת אינסולין, פעילות או נתונים אחרים, תוכל לחפש אותם על ידי בחירת התווית המתאימה בסל הקריאה, ובכך לציין את טווח המספרים שמעוניינים בו – לדוגמה, מעבר בין 50 ל-100.</p>
+<p dir="rtl">ניתן גם לציין את השעה שמעניינת אתכם. אם אתם מעוניינים בהשוואות בין השעות 22:00 בלילה ל-07:00 בבוקר, יש ללחוץ על התצוגה הראשונה (המוצגת 00:00 בתחילה) ולשנות אותה ל-22:00 ולשנות את התצוגה השנייה ל-07:00 (יש גם לבחור את ״זרם״ ו/או ״היסטוריה״ ולציין טווח ערכים מ-0 עד 3.9 מ״ג/מ״ל (70 מ״ג/מ״ל).</p>
+<p dir="rtl">לחיצה על חץ מתחילה לחפש בכיוון הנתון.</p>
+<p dir="rtl">איפוס מחזיר את כל ערכי החיפוש למה שהיו בתחילת השימוש.</p>
+<p dir="rtl">בגדרים, תחת תגיות מספריות, ניתן לבחור את התג (למשל, ״Carbohydra״) אשר קשור לארוחות. אם תבחר את התג הזה ב״כמות חדשה״, יופיע כפתור ״ארוחה״. לאחר לחיצה, תוכל להזין ארוחה מתוך מרכיביה. אם תבחר את התג הזה כאן בסל, יופיע תיבה בחלק העליון של המסך, בה תוכל לציין מרכיב לחיפוש וגם, אופציונלית, את הכמות המינימלית של אותו מרכיב.</p>
+    ]]></string>
+    <string name="shortcuthelp" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/shortcuthelp.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/shortcuthelp.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/shortcuthelp.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/it/shortcuthelp.html">it</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/shortcuthelp.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/shortcuthelp.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pt/shortcuthelp.html">pt</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/shortcuthelp.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/shortcuthelp.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/shortcuthelp.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/shortcuthelp.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/shortcuthelp.html?lang=en">en</a></p>
+<p dir="rtl">ניתן להשתמש בקצורים ב-Kerfstok.</p>
+<p dir="rtl">במסך הקלדת המספרים על השעון, ניתן להגיע למסך הקיצורים (ב- Vivoactive 3 שלי, על ידי גריפה שמאלה). כאן תוכלו לראות רשימה של תגיות; לחיצה על אחת מהן מוסיפה את הערך המתאים במסך הקלדת המספרים. הערכים יכולים להיות מספרים או פעולות חשבון בשילוב עם מספרים, לדוגמה: *0.5 כדי להכפיל ב-0.5.</p>
+<p dir="rtl">כאן, בתפריט ההגדרות, ניתן ליצור, להסיר ולערוך קיצורי מקלדת אלו.</p>
+<p dir="rtl">רשימת הקיצורים הקיימים מוצגת משמאל. לאחר לחיצה על אחד מהם, מופיעה תצוגה שבה ניתן למחוק את הקיצור, או לשנות את התווית או את הערך.</p>
+<p dir="rtl">נוצר קיצור דרך חדש באמצעות ״New״.</p>
+<p dir="rtl">השינויים נשמרים רק לאחר לחיצה על כפתור ״שמור״.</p>
+    ]]></string>
+    <string name="labelhelp" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/labelhelp.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/labelhelp.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/labelhelp.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/it/labelhelp.html">it</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/labelhelp.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/labelhelp.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pt/labelhelp.html">pt</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/labelhelp.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/labelhelp.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/labelhelp.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/labelhelp.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/labelhelp.html?lang=en">en</a></p>
+<h2 dir="rtl">תגיות לכמויות</h2>
+<p dir="rtl">כאן ניתן ליצור, למחוק ולערוך תגיות עבור כמויות המופיעות על הגרף, כדי לציין אינסולין, פחמימות או פעילות גופנית. אם כבר שמרת כמויות מסוימות, הן יקבלו את התווית המתאימה למיקום שלהן. לכן, אם תיתן שם נוסף למיקום השני, כמויות שמורות קודם לכן עם שם קודם במיקום השני, יקבלו את השם החדש.<br><a href="https://www.juggluco.nl/Jugglucohelp/newlabelhelp.html">https://www.juggluco.nl/Jugglucohelp/newlabelhelp.html</a></p>
+<p dir="rtl">כדי לשנות תוית, לחצו עליה.</p>
+<p dir="rtl">לאחר הארוחה, ניתן לבחור איזה תווית מייצגת את תכולת פחמימות הארוחה. עבור התווית ב״כמות חדשה״ בתפריט הצידי, באמצע, הוסף כפתור ״ארוחה״, באמצעותה ניתן לציין ארוחה על בסיס מרכיביה. סכום הפחמימות נשמר תחת התווית הזו, וניתן לראות את הארוחה מאוחר יותר על ידי בחירת ״ארוחה״ מתוך ערכים שמורים.</p>
+    ]]></string>
+    <string name="settinghelp" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/settinghelp.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/settinghelp.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/settinghelp.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/it/settinghelp.html">it</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/settinghelp.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/settinghelp.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pt/settinghelp.html">pt</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/settinghelp.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/settinghelp.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/settinghelp.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/settinghelp.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/settinghelp.html?lang=en">en</a></p>
+<h2 dir="rtl">הגדרות</h2>
+<h2 dir="rtl">יחידה</h2>
+<p dir="rtl">בחר אם ערכי גלוקוז צריכים להיות מוצגים ב-mmol/L או ב-mg/dL.</p>
+<h2 dir="rtl">צליל NFC</h2>
+<p dir="rtl">הוסף צליל בנוסף לרטט במהלך הסריקה.</p>
+<h2 dir="rtl">סריקה מפעילה את האפליקציה</h2>
+<p dir="rtl">אם תערוך הגדרה זו, האפליקציה תתחיל כאשר תסרוק חיישן באמצעות NFC, גם אם האפליקציה לא מוצגת. אם למספר אפליקציות יש הגדרה זו, Android יציג בחירה ממנה תוכל לבחור לאיזו אפליקציה תרצה להשתמש. באופן כללי, בחירת אפליקציה אחת לא עובדת, וגם לא ניתן לבחור אותה כדי שתופעל בפעם הבאה. לכן, במקרה זה, לא ניתן לסרוק ללא אפליקציה פעילה ברקע. כיבוי ההגדרה באפליקציה זו יאפשר לפחות לאפליקציה אחת לפעול בצורה זו.</p>
+<p dir="rtl">אם יש לכם גישת שורש, ניתן גם לבטל את הפעולה של אפליקציית Abbott׳s Librelink (לא עובד עם Libre3).</p>
+<p dir="rtl">יש לעבור למשתמש root ב־adb shell או ב־Termux ולהקליד:</p>
+<p dir="rtl">pm disable com.freestylelibre.app.nl/com.librelink.app.ui.common.NFCScanActivity</p>
+<p dir="rtl">בגרסאות Librelink 2.7.1 ומטה, היה צריך ללחוץ:</p>
+<p dir="rtl">pm disable com.freestylelibre.app.nl/com.librelink.app.ui.common.ScanSensorActivity</p>
+<p dir="rtl">com.freestylelibre.app.nl היא הגרסה הולנדית של Librelink. יש להחליף את זה בגרסה שאתם משתמשים בה. ניתן למצוא את השם על ידי הקלדה (גם ללא שורש):</p>
+<p dir="rtl">pm list package freestylelibre</p>
+<p dir="rtl">לאחר מכן, ניתן להשתמש ב-Librelink לסריקה כאשר הוא נמצא בחזית, אך הוא לא יופעל אחרת. בגרסאות Librelink 2.5.2 ומעלה, התוכנה קורסת כאשר היא מזהה גישה שורש. אך ב-Magisk, ניתן להסתיר בקלות את גישת השורש על ידי שינוי שם Magisk והוספת אפליקציות בודדות לרשימת החסימה (Magisk 24.3) או Magiskhide (Magisk 23.0). כמו כן, יש להוסיף את Juggluco לרשימת החסימה. עם זאת, כאשר משתמשים בחיישני Librelink 2, ניתן גם להשתמש בגרסה ישנה יותר של Librelink ללא בדיקת שורש.</p>
+<p dir="rtl">ללא הרשאות root ניתן גם להשבית את האפליקציה כולה באמצעות adb shell:</p>
+<p dir="rtl">pm disable-user --user 0 com.freestylelibre.app.nl</p>
+<p dir="rtl">לפני שאתם מתקשרים לשירות הלקוחות של Abbott, ניתן להפעיל אותו שוב באמצעות:</p>
+<p dir="rtl">pm enable com.freestylelibre.app.nl</p>
+<h2 dir="rtl">הודעת גלוקוז</h2>
+<p dir="rtl">(קודם נקרא ״גלוקו בא שורת המצב של Android״). אם מופעל, ערכי הסוכר המועברים דרך Bluetooth מוצגים באופן שקט בשורת המצב של Android ובתוך ההודעה. כאשר מכבים את ההודעה, במקום מספר, מוצמד נקודת, וההודעה מציגה רק ״כדי להתחבר למכשיר״ או ״כדי להחליף נתונים״. אפליקציה הפועלת ברקע, מחויבת על ידי Android להציג הודעה גלויה (אחרת, Android יכולה להפסיק אותה בקלות). Juggluco מפסיקה רק את ההודעה כאשר ״חיבור דרך Bluetooth״ כבוי ואין חיבורים נוספים.</p>
+<p dir="rtl">בסמארטפונים מסוימים, ערך הסוכר מוצג רק בסרגל ההודעות של Android, לאחר שינוי הגדרות ההודעות של Android. לדוגמה, במכשיר Realme GT 5G, יש לעבור ל-applist -&gt; Jugluco -&gt; ניהול הודעות, ללחוץ על glucoseNotification ולכבות את ״הצג בסרגל ההודעות״. לאחר מכן, ״הצג בסרגל ההודעות״ אמור להופיע כהפך.</p>
+<p dir="rtl">ניתן לקבל התראה באמצעות אפליקציה סמארט על ידי בחירת ״התראה״ בתפריט הצידי האמצעי. במקרה זה, ההתראה תשלח למשגרי סמארט, אם זה מוגדר כך. זה עובד עם שעוני גארמין, אבל לא ידוע לי אם זה עובד עם מכשירים אחרים. גם אזעקות יוצרות התראות.</p>
+<h2 dir="rtl">גלוקוז צף<br><a href="https://www.juggluco.nl/Jugglucohelp/floatingconfig.html">https://www.juggluco.nl/Jugglucohelp/floatingconfig.html</a></h2>
+<p dir="rtl">כשאתה מפעיל זאת, תמונת קטנה עם ערך הסוכר הנוכחי תופיע באופן רציף על המסך, ללא קשר לאפליקציה הפעילה. בפעם הראשונה שאתה מפעיל זאת, תועבר לרשימת אפליקציות שבהן תצטרך להעניק ל-Juggluco אישור להצגה מעל אפליקציות אחרות.</p>
+<h2 dir="rtl">התראות<br><a href="https://www.juggluco.nl/Jugglucohelp/alarmhelp.html">https://www.juggluco.nl/Jugglucohelp/alarmhelp.html</a></h2>
+<p dir="rtl">הגדרת התראות גבוהות ונמוכות לסוכר, התראת אובדן אות ועדכון זמינות ערך.</p>
+<h2 dir="rtl">תגיות מספריות<br><a href="https://www.juggluco.nl/Jugglucohelp/labelhelp.html">https://www.juggluco.nl/Jugglucohelp/labelhelp.html</a></h2>
+<p dir="rtl">ציינו את התגיות המשמשות עבור כמויות. עבור אל מסך כדי לקבוע אילו תגיות להשתמש כדי לקבוע כמויות, כמו מנות אינסולין, צריכת פחמימות ושעות משחק כדורגל. אם גם אתם משתמשים באפליקציית Garmin ״Kerfstok״, התגיות הללו נשלחות לאפליקציית השעון.</p>
+<h2 dir="rtl">חילופי נתונים<br><a href="https://www.juggluco.nl/Jugglucohelp/exchangehelp.html">https://www.juggluco.nl/Jugglucohelp/exchangehelp.html</a></h2>
+<p dir="rtl">דרכים שונות לשליחת נתונים מ-Juggluco לאפליקציות או שרתים אחרים. (לשליחת נתונים למכשירי שעונים, לחצו על תפריט שמאל -&gt; שעונים).</p>
+<h2 dir="rtl">תזכורות<br><a href="https://www.juggluco.nl/Jugglucohelp/reminders.html">https://www.juggluco.nl/Jugglucohelp/reminders.html</a></h2>
+<p dir="rtl">יש לציין שהתראה צריכה להתבצע אם לא הוכנס כמות מסוימת של מזון או תרופות בתוך תקופה מסוימת.</p>
+<h2 dir="rtl">סריקת Google</h2>
+<p dir="rtl">סרוק את מטריצת הנתונים במארזי החיישנים של Sibionics, ובאפליקטורים של Dexcom G7/ONE+/Flex, וכן את הקוד QR בתפריט הראשי השמאלי → ״העתק״ באמצעות סורק הקוד של גוגל. אם לא סומן, נעשה שימוש ב-zXing. במכשירי רבים, סריקת גוגל עובדת טוב יותר, אך לעיתים היא לא עובדת. כאשר היא נכשלת עם שגיאה, zXing משמש תמיד, אך לעיתים סריקת גוגל פשוט לא עובדת ללא החזרת שגיאה.<br><a href="https://developers.google.com/ml-kit/vision/barcode-scanning/code-scanner">https://developers.google.com/ml-kit/vision/barcode-scanning/code-scanner</a><br><a href="https://github.com/zxing/zxing">https://github.com/zxing/zxing</a></p>
+<h2 dir="rtl">תצוגה<br><a href="https://www.juggluco.nl/Jugglucohelp/displayhelp.html">https://www.juggluco.nl/Jugglucohelp/displayhelp.html</a></h2>
+<p dir="rtl">מגוון רחב של הגדרות הנוגעות לאופן הצגת הנתונים, החל מתחום היעד ועד לשפה.</p>
+    ]]></string>
+    <string name="sensorhelp" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/sensorhelp.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/sensorhelp.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/sensorhelp.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/it/sensorhelp.html">it</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/sensorhelp.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/sensorhelp.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pt/sensorhelp.html">pt</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/sensorhelp.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/sensorhelp.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/sensorhelp.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/sensorhelp.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/sensorhelp.html?lang=en">en</a></p>
+<h2 dir="rtl">חיישן</h2>
+<p dir="rtl">המשחק מכיל את השם של החיישן. אם Juggluco משתמש ביותר מחיישן אחד בו זמנית, ניתן לבחור את החיישן שבו תרצו להציג מידע.</p>
+<p dir="rtl">מצב שינה מפנה אותך למסך עם מידע על האופן שבו ניתן לבטל את אופטימיזציית הסוללה עבור Juggluco, אשר עלול למנוע את תפקודו של Juggluco.<br><a href="https://www.juggluco.nl/Jugglucohelp/battery.html">https://www.juggluco.nl/Jugglucohelp/battery.html</a></p>
+<p dir="rtl">היסטוריית Bluetooth: במודל Libre 2, ההיסטוריה היא ערכים מהעבר, במרווחים של 15 דקות. בעבר, הנתונים האלה היו מתקבלים רק על ידי סריקה. כאשר האפשרות הזו מופעלת, ערכי ההיסטוריה מתקבלים גם דרך Bluetooth. בנוסף, דברים אחרים יפעלו בצורה שונה. במקום ממוצעי ערכי הזרם, הנתונים ההיסטוריים יישלחו למערכת Libreview. החיסרון הוא שהתהליך יהיה איטי יותר. זה עלול להיות בעיה בשעונים של WearOS. האפשרות הזו לא משפיעה על חיישני Libre 3 ו-Libre 2 בגרסאות US/CA/AU/KR – הם תמיד מקבלים ערכי היסטוריה דרך Bluetooth.</p>
+<p dir="rtl">באג: אפשרות זו קיימת רק ב־Wear OS עבור Libre 3. יש להפעילה בשעוני Samsung Galaxy Watch 5 ומעלה עד לתיקון התקלה בידי Samsung. בלעדיה יגיעו ערכי גלוקוז כל שתי דקות במקום כל דקה. בשעוני Watch 5 עד Ultra הערכים מחיישני Libre 2 מתקבלים תמיד בהפרשים של שתי דקות.</p>
+<p dir="rtl">⏰: רצוי ש-Juggluco ישתמש בפונקציית שעון מעורר כדי להבטיח את הזמן הנכון להתחבר לחושני Dexcom G7 ו-ONE+. בלעדי זה, כאשר המכשיר נמצא במצב שינה עמוקה כאשר אינו בשימוש, הוא לעיתים לא יתעורר כדי להתחבר מחדש לחושן, ואינו מקבל באופן מיידי ערך של גלוקוז. השעון שלי של WearOS חווה בעיה דומה במהלך הלילה, כנראה בגלל שלא זזתי הרבה. כתוצאה מכך, לא ראיתי את הבעיה בשעון או בטלפון, אלא רק בקבצי הלוג. הטלפון שלי לא זקוק להגדרת זו, והוא נראה פועל בצורה גרועה יותר כאשר הוא נדלק.</p>
+<p dir="rtl">הרשא: גרסאות קודמות של Juggluco דרשו הרשאת מיקום כדי לאתר את כתובת המכשיר של החיישן. זה כבר לא נדרש עבור החיישנים שאני משתמש בהם. ייתכן שישנם עדיין חיישנים שבהם זה עדיין נדרש; במקרה זה, ניתן להפעיל זאת. לאחר הפעם הראשונה ש-Jugglhttp://127.0.0.1:17580/hallo/x/streamuco שומרת את כתובת המכשיר, הרשאת המיקום אינה רלוונטית יותר. כתובת המכשיר, אם ידועה, מוצגת לאחר זיהוי החיישן. צבע אדום מציין חיישן בסגנון אמריקאי. Android 12 כולל הרשאה חדשה ל״מכשירים קרובים״, אשר ניתן להשתמש בה במקום הרשאת מיקום לחיפוש כתובת של מכשב Bluetooth, אך היא נדרשת גם לשימוש עתידי עם מכשי Bluetooth.</p>
+<p dir="rtl">שכחו: תנו ל-Juggluco לשכוח את כתובת המכשיר ולסרוק אחר כתובת המכשיר. עבור חלק מהחיישנים, זה נחוץ כדי לקבל חיבור, וזה מתבצע באופן אוטומטי על ידי Juggluco. באמצעות הכפתור הזה, ניתן לציין באופן ידני ל-Juggluco לבצע זאת, מכיוון שאולי יש מקרים נוספים בהם זה נחוץ גם כן.</p>
+<p dir="rtl">הפסק: עצור מחובר לסנסור דרך Bluetooth. אם תרצה לקבל שוב את ערכי הסוכר מהסנסור בעתיד, פשוט סרוק אותו שוב. אם הסנסור מחובר ישירות למצטבר, עליך קודם לכבות אותו ואז ללחוץ על ״הפסק״ בטלפון ואז על ״סנכרון״ במצטבר.</p>
+<p dir="rtl">איפוס: Sibionics 2 בלבד. בעת החלפת חיישן במתמר, יש ללחוץ על הכפתור הזה. בין אם גוגלוק מחובר לחיישן הישן ו/או כאשר גוגלוק מחובר לחיישן החדש. אין ללחוץ על הכפתור כאשר המתמר כבר עובד על ידי אפליקציה אחרת.</p>
+<p dir="rtl">Turbo: מגביר את המאמץ ליצירת קשר עם החיישן, בתקווה שיפחית את מספר השגיאות, אך עלול לצרוך יותר סוללה. נראה שהוא נחוץ במיוחד עם חיישקי Watch4 ו-Freestyle Libre 2, אך לא עם חיישקי Freestyle Libre 3, וגם לא בניסויים שלי על אף אחד מהסמארטפונים.</p>
+<p dir="rtl">Android: השתמש בAndroid במקום ב-Juggluco כדי ליצור את החיבור עם החיישן. אל תשתמש בזה! במקרים רבים, החיבור ייקח יותר זמן להתבסס. אפשרות זו הושקה בעקבות גרסת Android 13 פגומה, אשר תוקנה מאוחר יותר. יש להפעיל את זה רק כאשר אין תצוגה של ערכי חיישן אחרונים. זה אומר שאין תקלות חיבור או תקלות חיישן, אך גם אין קבלת ערכים, ואפשר להחזיר את זה על ידי כיבוי והפעלה מחדש של Bluetooth. כאשר מנסים לחבר חיישן Libre 2 אירופי עם שתי אפליקציות באותו טלפון בו זמנית (מה שזה אפשרי רק במקרה זה), ניתן גם להגיע למצב הזה.</p>
+<p dir="rtl">מידע: מציין את שעות ההתחלה והסיום, ואת זמני הסריקה והזרם האחרונים של החיישן.</p>
+<p dir="rtl">כדי להתחבר לחיישן Freestyle Libre 2 באמצעות Bluetooth בעל צריכת אנרגיה נמוכה, יש להפעיל את ה-Bluetooth. לפני שהחיישן נסרב בהצלחה על ידי האפליקציה, לא יקרה כלום. אין לחבר את החיישן עם קורא FreeStyle או אפליקציות אחרות בסמארטפונים. יש לכבות את התראות באפליקציית LibreLink, או להפסיק את השימוש בה. חלק מהאפליקציות של LibreLink נראות שמתחברות לחיישן כאשר התראות כבויות, מה שעלול לגרום לבעיות חיבור – לכן, יש להשתמש בפונקציית ״הפסקת פעולה״ כדי להיות בטוחים. אם התחלת את החיישן עם קורא Freestyle, ואינך מצליח לכבות אותו, ניתן למנוע ממנו להתחבר לחיישן על ידי הצבת הקורא בתוך תיבת Faraday.<br><a href="https://www.offgridweb.com/preparation/faraday-bags-testing-commercial-and-diy-wireless-signal-blockers/amp">https://www.offgridweb.com/preparation/faraday-bags-testing-commercial-and-diy-wireless-signal-blockers/amp</a></p>
+<p dir="rtl">יש להפעיל את ה-Bluetooth.</p>
+<p dir="rtl">אם התנאים לעיל מתקיימים, עדיין עשוי לקחת זמן רב עד שהאפליקציה תקבל ערכי גלוקוז מהחיישן. לרוב, זה לוקח דקה, אך לעיתים אחרים זה לוקח הרבה יותר זמן. שלב החיבור הוא זה שמציג את הקשיים הגדולים ביותר. התקעות נפוצות הן עם סטטוס=133, שהוא ארגומנט הסטטוס של onConnectionStateChange(BluetoothGatt bluetoothGatt, int status, int newState). זה אומר שהמכשיר הבלוטואיות לא נמצא. כמעט תמיד, זה לוקח רק קצת זמן עד שהמכשיר נמצא. ייתכן גם שהחיישן מחובר למכשיר אחר, לא פועל בצורה תקינה באופן זמני, מכשירים אחרים מפריעים, או שהבלוטואיות של Android לא פועלת. לעיתים, כיבוי והדלקת בלוטואיות עוזר, או אתחול הטלפון, או כיבוי חיבור הבלוטואיות של מכשירים אחרים. בעיות נוספות לעיתים נפתרות על ידי סריקת החיישן. מים התערבים (כולל מים בגוף) עלולים להיות בעיה, כך שבשימוש בשעון WearOS על זרוע אחרת מהחיישן, עלול לגרום לבעיות חיבור כאשר הזרועות מוחזקות באופן שגרום לגוף יהיה בין השעון לחיישן.<br><a href="https://developer.android.com/reference/android/bluetooth/BluetoothGattCallback#onConnectionStateChange(android.bluetooth.BluetoothGatt,%20int,%20int)">https://developer.android.com/reference/android/bluetooth/BluetoothGattCallback#onConnectionStateChange(android.bluetooth.BluetoothGatt,%20int,%20int)</a></p>
+<p dir="rtl">משתמש אחד ב-AccuChek SmartGuide דיווח כי כאשר חיפוש Bluetooth לא מצא את החיישן, הבעיה נפתרה על ידי מעבר לקטגוריית ״מכשירים Bluetooth מחוברים״ בהגדרות Android, בחירת החיישן ולחיצה על ״שכוח״.</p>
+<p dir="rtl">בבדיקת החיישן באמצעות Juggluco (עם חיבור Bluetooth מופעל) במכשיר אחר, ינתק החיבור מהטלפון הזה, וייתכן שייקח זמן, עם בדיקות נוספות, כדי להחזיר את החיבור.</p>
+    ]]></string>
+    <string name="kerfstok" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/kerfstok.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/kerfstok.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/kerfstok.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/it/kerfstok.html">it</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/kerfstok.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/kerfstok.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pt/kerfstok.html">pt</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/kerfstok.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/kerfstok.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/kerfstok.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/kerfstok.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/kerfstok.html?lang=en">en</a></p>
+<h2 dir="rtl">Kerfstok</h2>
+<p dir="rtl">Kerfstok ‏(<a href="https://apps.garmin.com/en-US/apps/b6348ccc-86d8-4780-8013-d9e19fed5260">https://apps.garmin.com/en-US/apps/b6348ccc-86d8-4780-8013-d9e19fed5260</a>, ראו גם <a href="https://www.juggluco.nl/Kerfstok/index.html">https://www.juggluco.nl/Kerfstok/index.html</a>) היא אפליקציה לשעוני ספורט של Garmin התומכים באפליקציות צד שלישי. מגרסה 1.6.0 נתמכים גם שעונים ללא מסך מגע. אלה השימושים של Kerfstok:</p>
+<p dir="rtl">הקשרו מספרים ובצעו את ההחלפה עם יוגלוקו.</p>
+<p dir="rtl">מציג את ערך הסוכר התת-עורי שהתקבל מ-Juggluco.</p>
+<p dir="rtl">מציג את ערך הגלוקוז במהלך פעילות ספורטיבית, לצד הצגת מהירות ומרחק. הפעילות תרשם ותוכל להיות מוצגת באפליקציית Garmin Connect.</p>
+<p dir="rtl">האפליקציה הזו למעון יכולה להתחבר דרך Bluetooth עם Juggluco כדי להחליף כמויות ולצפות באופן רציף בערך הסוכר הנוכחי שלך.</p>
+<p dir="rtl">פתרון בעיות:</p>
+<p dir="rtl">ראשית, השם של השעון צריך להופיע כ-״CONNECTED״. אם לא, יש לפתור את הבעיה באפליקציית Garmin Connect. שנית, יש להתחיל את ״Kerfstok״ על השעון.</p>
+<p dir="rtl">לפעמים, החיבור בין השעון לטלפון מופר.</p>
+<p dir="rtl">אם סטטוס השליחה הוא ״התמרה נכשלה במהלך העברת״, ניתן לבצע אחת או את כל הפעולות הבאות:</p>
+<p dir="rtl">כבה את ה-Bluetooth, ואז הפעל אותו שוב, ולאחר מכן לחץ על ״איפוס״.</p>
+<p dir="rtl">אפשר לאפס את השעון (בדרך כלל מצליח, אך לפעמים צריך לחזור על הפעולה מספר פעמים).</p>
+<p dir="rtl">אפס את הטלפון (כאפשרות אחרונה).</p>
+<p dir="rtl">במקרה של בעיות נוספות, ניתן לנסות להעצור באופן זמני את אפליקציית Garmin Connect, להפעיל אותה שוב וללחוץ על ״איפוס״ – זה עשוי לעזור.</p>
+<p dir="rtl">אם קיים חיבור תקין, ולו בשום סיבה המספרים במעקב ובטלפון אינם תואמים, ניתן ללחוץ על ״סנך״ כדי לגרום להם לשלוח את המספרים שהם עדיין לא שלחו, אחד לשני.</p>
+<p dir="rtl">לפעמים מופיץ כפתור בשם ״שולח תורים״, דבר המצביע על כך שיש הודעות שטרם נשלחו למעקב. בדרך כלל, ההודעות יועברו באופן אוטומטי בזמן המתאים, אך לעיתים קרובות התהליך הזה מופרע. לחיצה על ״שולח תורים״ יכולה להמשיך את תהליך השליחה. עם זאת, אם ההודעות לא נשלחו עקב תקלה, אין לכך תועלת משמעותית. לחיצה על ״שולח תורים״ במהלך העברה פעילה עלולה לשבש את החיבור.</p>
+<p dir="rtl">לפעמים, כאשר מופיעה ״תור שליחה״, מתעורר בעיה של חיבור, שגורמת לכך שההודעות נשלחות רק מהטלפון, ולא בכיוון ההפוך. זה קורה כאשר הזמן לאחר ״קבל״ גדול יותר מהזמן לאחר ״שולח״. כדי לתקן זאת, יש לבצע שוב אחד או את כל הפעולות הבאות, אחת או מספר פעמים.</p>
+<p dir="rtl">הודעות לעיתונות</p>
+<p dir="rtl">הפעל הפעולה, סגור את אפליקציית Garmin Connect והתחילו מחדש, ולאחר מכן לחצו על ״איפוס״.</p>
+<p dir="rtl">כבה/ה הפעלה של Bluetooth, והפעל אותה.</p>
+<p dir="rtl">אפס את השעון.</p>
+<p dir="rtl">אפס את הטלפון.</p>
+<p dir="rtl">עדכן את הדיאלוג עם מידע חדש (למשל, לאחר Reinit או Sync).</p>
+<p dir="rtl">בדיקת ״גлюקוז״ מאמתת אם ערכי גלוקוז נשלחים למכשיר.</p>
+<p dir="rtl">הגדרות: מצב כהה, קיצורי מקלדת ו-ID.<br><a href="https://www.juggluco.nl/Jugglucohelp/garminconfig.html">https://www.juggluco.nl/Jugglucohelp/garminconfig.html</a></p>
+<p dir="rtl">זהירות: ה-Juggluco יכול לשמש רק עם מקל אחד של Kerfstok. לא ניתן לחבר את ה-Juggluco למקל Kerfstok עם שעונים מרובים, או עם שעון וקומפיוטר לרכב.</p>
+    ]]></string>
+    <string name="getlib" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/getlib.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/getlib.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/getlib.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/it/getlib.html">it</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/getlib.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/getlib.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pt/getlib.html">pt</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/getlib.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/getlib.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/getlib.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/getlib.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/getlib.html?lang=en">en</a></p>
+<h2 dir="rtl">ספרייה חופשית</h2>
+<p dir="rtl">ל-Juggluco יש צורך בספרייה כלולה באפליקציית Libre של Abbott.</p>
+<p dir="rtl">חיישני US Freestyle Libre 2, וייתכן גם חיישנים במדינות אחרות כמו קנדה, דורשים ספריה מגרסה 2.5.2, 2.5.3 או 2.7.1 של אפליקציית Abbott LibreLink.</p>
+<p dir="rtl">חיישנים נוספים פועלים גם עם ספריית Librelink 2.4.0, 2.4.1 או 2.4.2. גרסאות לאחר 2.4.2 הפכו לפחות יעילות מבחינת צריכת סוללה, ונותנות את אותם תוצאות עבור חיישני Freestyle Libre 2, שאינם משתמשים בגרסאות אמריקאיות.</p>
+<p dir="rtl">קוד המדינה לא משנה.</p>
+<p dir="rtl">הקובץ .apk המכיל את Librelink נפוץ דרך Google Play, וניתן למצוא אותו גם בכל מיני מקומות באינטרנט. רשימת קישורים זמינה כאן: <a href="https://www.juggluco.nl/Juggluco/urls.html">https://www.juggluco.nl/Juggluco/urls.html</a></p>
+<p dir="rtl">לאחר שהורדתם את קובץ ה-APK, תוכלו לאפשר ל-Juggluco לפתוח אותו, על ידי לחיצה על כפתור ״פתח״.</p>
+<p dir="rtl">ניתן להפעיל את Juggluco גם ללא גישה ישירה לחיישן Freestyle Libre. אפליקציה יכולה לקבל את הנתונים באמצעות חיבור IP/TCP ממכשיר סמארטפון שמקבל את הנתונים מהחיישן. ללא גישה לחיישן, ניתן גם להזין מידע על ניהול הסוכרת, כמו כמויות של אינסולין, פחמימות ופעילות, ולקבל את הנתונים מהאפליקציה Kerfstok. כדי להגביל את השימוש ב-Juggluco בשיטה זו, יש לגעת באפליקציה ללא החיישן.</p>
+    ]]></string>
+    <string name="newlabelhelp" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/newlabelhelp.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/newlabelhelp.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/newlabelhelp.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/it/newlabelhelp.html">it</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/newlabelhelp.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/newlabelhelp.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pt/newlabelhelp.html">pt</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/newlabelhelp.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/newlabelhelp.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/newlabelhelp.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/newlabelhelp.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/newlabelhelp.html?lang=en">en</a></p>
+<h2 dir="rtl">תוכן:</h2>
+<p dir="rtl">שם התווית שבה ניתן להזין מספרים. ניתן להוסיף מספר הקשור לתאריך ושעה ספציפי על ידי שימוש באפשרות ״סכום חדש״ בתפריט הצידוד השמאלי. ניתן להציג את המספרים במפת הסוכר בזמן הספציפי הזה או ברשימה.</p>
+<h2 dir="rtl">עיגול ל:</h2>
+<p dir="rtl">משמש באפליקציית שעונים, ״Kerfstok״. המספרים המוגדרים תחת התווית הזו מעוגלים לערך זה.</p>
+<p dir="rtl">0= דיוק מוחלט, 0.5 = לעגול למספרים של 0.5 וכו׳.</p>
+<h2 dir="rtl">משקל:</h2>
+<p dir="rtl">כאשר מוגדר ל-0, הערכים מוצגים בגובה מסוים בדיאגרמה, ללא קשר לערכם. אם המשקל גבוה מ-0, כל ערך שנכנס תחת תווית זו מוכפל במשקל הזה ומוצג בצורת ריבוע באותם קואורדינטות כמו גרף הסוכר. לדוגמה, ניתן להגדיר משקל ל-1 כדי להציג מדידות סוכר מדפינג באופן דומה למדידות של חיישן סוכר.</p>
+    ]]></string>
+    <string name="battery" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/battery.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/battery.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/battery.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/it/battery.html">it</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/battery.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/battery.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pt/battery.html">pt</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/battery.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/sv/battery.html">sv</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/battery.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/battery.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/battery.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/battery.html?lang=en">en</a></p>
+<h2 dir="rtl">להמשיך לתפקד</h2>
+<p dir="rtl">בדרך כלל, כאשר מכשב Android אינו בשימוש, הוא עובר למצב שינה כדי לצמצם צריכת אנרגיה. אם אתם צריכים לקבל באופן אמין ערכי גלוקו באמצעות Bluetooth או TCP/IP, עליכם לכבות את אופטימיזציית הסוללה עבור Juggluco, ולפעמים גם לכבות חלק מהאופטימיזציית הסוללה של המכשיר כולו, כדי למנוע מAndroid לכבות את Juggluco. מכשירים רבים כוללים אופטימיזציית סוללה נוספת, פעילות ברקע והגדרות הפעלה שצריך לשנות. ניתן למצוא אותן תחת הגדרות Android -&gt; סוללה. ראה <a href="https://dontkillmyapp.com/">https://dontkillmyapp.com/</a>.</p>
+<p dir="rtl">כשמשתמשים במכשיר Watch 4, 5, 6 או 7, יש לאפשר פעילות ברקע באפליקציית ה-Galaxy Wearable, תחת הגדרות של השעון -&gt; אפליקציות -&gt; Juggluco. עבור שעונים שאין בהם הגדרה זו, ניתן להשתמש בפקודה הבאה מהמחשב:</p>
+<p dir="rtl">adb shell cmd appops set tk.glucodata RUN_IN_BACKGROUND allow</p>
+<p dir="rtl">לנטרל מצב שינה</p>
+<p dir="rtl">adb shell dumpsys deviceidle disable</p>
+<p dir="rtl">מידע על ADB<br><a href="https://www.juggluco.nl/JugglucoWearOS/install/adb.html">https://www.juggluco.nl/JugglucoWearOS/install/adb.html</a></p>
+    ]]></string>
+    <string name="nutrients" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/nutrients.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/nutrients.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/nutrients.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/it/nutrients.html">it</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/nutrients.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/nutrients.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pt/nutrients.html">pt</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/nutrients.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/nutrients.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/nutrients.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/nutrients.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nutrients.html?lang=en">en</a></p>
+<p dir="rtl">מאגר נתונים על הרכב מזון</p>
+<p dir="rtl">כאן ניתן לחפש מזונות בתוך הנתונים המשולבים של ״הרכב המזון״ מאת מקנס ווידווסון, 2021 <a href="https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid">https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid</a>.</p>
+<p dir="rtl">ניתן לחפש באמצעות ביטויים רגולריים ( <a href="https://www.regular-expressions.info/quickstart.html">https://www.regular-expressions.info/quickstart.html</a> ). לדוגמה, ניתן לחפש פריטים שמתחילים ב״apple״ ואחריו המילה ״raw״ באמצעות: ^apple.*\\braw\\b</p>
+<p dir="rtl">חיפוש אחר ״תפוח״ מציג את כל הפריטים המכילים את המילה ״תפוח״.</p>
+    ]]></string>
+    <string name="mealhelp" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/mealhelp.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/mealhelp.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/mealhelp.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/it/mealhelp.html">it</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/mealhelp.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/mealhelp.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pt/mealhelp.html">pt</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/mealhelp.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/mealhelp.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/mealhelp.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/mealhelp.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/mealhelp.html?lang=en">en</a></p>
+<h2 dir="rtl">ארוחות</h2>
+<p dir="rtl">יש לציין את כמויות המרכיבים בארוחה כדי לחשב את סך הפחמימות. אפשר גם להזין את כמות הפחמימות בארוחה כולה או במרכיב מסוים כדי לחשב את הכמות הדרושה ממנו. בלחיצה על ״הוספת פריט״ ייפתח חלון לבחירת מרכיב ולהזנת הכמות או סך הפחמימות בארוחה או בפריט. לחיצה על ״בחירה״ או על המרכיב שנבחר מציגה את רשימת המרכיבים המוגדרים. להגדרת מרכיב חדש יש ללחוץ על ״הגדרה״ ולהזין שם ותכולת פחמימות ביחידה שצוינה. לחיצה על ״מסד נתונים״ מאפשרת לחפש מרכיבים ולעיין בהרכב המזון. לחיצה על ״בחירה״ תכניס את שם המזון ותכולת הפחמימות שלו להגדרת המרכיב.<br><a href="https://www.juggluco.nl/Jugglucohelp/nutrients.html">https://www.juggluco.nl/Jugglucohelp/nutrients.html</a></p>
+    ]]></string>
+    <string name="colorhelp" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/colorhelp.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/colorhelp.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/colorhelp.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/it/colorhelp.html">it</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/colorhelp.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/colorhelp.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pt/colorhelp.html">pt</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/colorhelp.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/sv/colorhelp.html">sv</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/colorhelp.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/colorhelp.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/colorhelp.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/colorhelp.html?lang=en">en</a></p>
+<h2 dir="rtl">צבעים</h2>
+<p dir="rtl">כאן ניתן לשנות את צבעי המספרים, הקווים והנקודות בסריקה. לחצו על נקודה של קו, סריקה או סכום (כדי להציג מידע על הנקודה או הסכום הזה). לאחר מכן, לחצו על צבע בתצוגת הצבעים. הקו, הנקודה בסריקה או הסכום יופיעו עכשיו בצבע הזה.</p>
+<p dir="rtl">בגרסת WearOS, יש צורך בשעון עם כפתור אחורה, גרירה אחורה לא תעבוד.</p>
+    ]]></string>
+    <string name="stathelp" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/stathelp.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/stathelp.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/stathelp.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/it/stathelp.html">it</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/stathelp.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/stathelp.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pt/stathelp.html">pt</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/stathelp.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/stathelp.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/stathelp.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/stathelp.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/stathelp.html?lang=en">en</a></p>
+<h2 dir="rtl">סטטיסטיקה</h2>
+<p dir="rtl">נתונים סטטיסטיים שנלקחו מ-AGP עם שינויים קלים.<br><a href="https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8991298">https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8991298</a></p>
+<p dir="rtl">ניתן לשנות את מספר הימים המנותחים על ידי לחיצה על הכפתור ״ימים״. התקופה מסתיימת בזמן סיום המיקום של המסך ומכסה את מספר הימים המצוינים אחורה בזמן. כל הנתונים מבוססים אך ורק על ערכי גלוקו שהתקבלו כל דקה באמצעות Bluetooth מהחיישן (המכונה ״זרם״ ב-Juggluco).</p>
+<p dir="rtl">בצד המסך מוצגים אחוזי המדידות שנמצאות בטווחים ספציפיים של סוכר. טווחים סטנדרטיים מוצגים תמיד. כאשר מציינים טווח יעד לא סטנדרטי בתפריט השמאלי -&gt; הגדרות -&gt; תצוגה, הזמן בטווח של טווח היעד הזה מוצג מתחת לטווחים הסטנדרטיים.<br><a href="https://www.juggluco.nl/Jugglucohelp/displayhelp.html">https://www.juggluco.nl/Jugglucohelp/displayhelp.html</a></p>
+<h2 dir="rtl">אחוזי פעילות</h2>
+<p dir="rtl">אחוזי הזמן שבו קיבל Juggluco ערכי גלוקוז מהחיישן.</p>
+<h2 dir="rtl">אומדן A1C</h2>
+<p dir="rtl">הערכות של רמות H bA1c באמצעות נוסחה ישנה המבוססת על רמות גלוקוז ממוצעות (נתן ועמיתים (2008)). לראות <a href="https://professional.diabetes.org/diapro/glucose_calc">https://professional.diabetes.org/diapro/glucose_calc</a> עבור מחשב.</p>
+<p dir="rtl">הנה מוצג, למקרה שמישהו מחפש את הערך המוצג באפליקציית Abbott׳s Libre 2. GMI הוא החלפה לשנה זו, מבית 2018.</p>
+<h2 dir="rtl">מדד ניהול גלוקוז (GMI)</h2>
+<p dir="rtl">חושב על בסיס רמות הסוכר הממוצעות, באמצעות נוסחה נפוצה (ראה <a href="https://www.jaeb.org/gmi/">https://www.jaeb.org/gmi/</a>). זוהי תחזית ניסויית של HbA1c (המכונה גם A1c), המוצגת באחוזים ובמילিমול/מול. עבורי באופן אישי, הערכת A1c היא תחזית טובה יותר מ-GMI, אך היא משמשת באפליקציית Abbott Libre 3.</p>
+<h2 dir="rtl">שונות ברמות גלוקוז</h2>
+<p dir="rtl">מקדם השונות ‎%CV=(SD/mean)*100%‎ משמש מדד לשונות הגלוקוז. מקדם גבוה יותר מציין שערכי הגלוקוז רחוקים יותר מהממוצע.</p>
+<h2 dir="rtl">שמירה</h2>
+<p dir="rtl">זהו דו״ח המציג את ערכי הסוכר שלכם לתקופת הזמן שצוינה. הוא כולל סטטיסטיקות, גרף כללי ותמונה של כל יום בנפרד. ניתן להדפיס אותו בפורמט PDF ולשלוח אותו לרופא/ת הטיפול שלכם. כדי לעשות זאת, יש להפעיל את התפריט השמאלי → הגדרות → העברת נתונים → שרת אינטרנט. זה יפתח את הכתובת <a href="http://127.0.0.1:17580/x/report">http://127.0.0.1:17580/x/report</a> בדפדפן האינטרנט.</p>
+<h2 dir="rtl">גרף סיכום</h2>
+<p dir="rtl">(מוצג רק כאשר זמינים לפחות 9 ערכי סוכר מזרם).</p>
+<p dir="rtl">כל ערכי הסוכר במערכת זו נלקחים כדי ליצור גרף ממוזג, המציג את התפלגות ערכי הסוכר בכל דקה במהלך היום. הקו האפור או הלבן הוא הערך של הסוכר מתחת ל-50% של כל הערכים בכל דקה. הצבע הכחול בהיר ביותר הוא השטח בו כל הערכים נמצאים. צבע כחול מעט כהה יותר הוא השטח סביב הקו הממוצע, בו נמצאים 90% מהערכים. הצבע הכחול הכהה ביותר הוא השטח סביב הקו של 50% מהערכים. אם תראו את הגבולות של השטחים כקווי, ניתן להציג זאת גם כך: מתחת לקו הנמוך ביותר נמצאים 0% מהערכים, מתחת לקו השני (בין הצבע הכחול הבהיר ביותר לקו הכחול הכהה ביותר) 5% מהערכים, מתחת לקו השלישי (בין הקו הכחול הכהה ביותר לקו הכחול הכהה ביותר) 25% מהערכים, מתחת לקו הלבן 50% מהערכים. לאחר מכן: 75%, 95% ו-100%.</p>
+<p dir="rtl">מטעמי אסתטיקה, הצורה הופכת לזוויתית באמצעות מסנן בינומי.</p>
+<p dir="rtl">גרפו את המסך כדי לסגור את גרף הסיכום, אלא אם כן אתם נוגעים בשוליים השמאליים או הימניים, הגרף יזוז אחורה או קדימה ביום. ניתן גם לגרור את העקומה אחורה ואז קדימה באמצעות גרירה. ניתן לשנות את סולם הזמן על ידי הזזת שני אצבעות זו לזו.</p>
+    ]]></string>
+    <string name="alarmhelp" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/alarmhelp.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/alarmhelp.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/alarmhelp.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/it/alarmhelp.html">it</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/alarmhelp.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/alarmhelp.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pt/alarmhelp.html">pt</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/alarmhelp.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/sv/alarmhelp.html">sv</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/alarmhelp.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/alarmhelp.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/alarmhelp.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/alarmhelp.html?lang=en">en</a></p>
+<h2 dir="rtl">התראות</h2>
+<h2 dir="rtl">התראות על רמות גלוקוז</h2>
+<p dir="rtl">ניתן להשתמש בערכים המתקבלים מהזרם באמצעות Bluetooth כדי להגדיר התראות סוכר נמוכות ועמוקות.</p>
+<h2 dir="rtl">התרעה על רמת סוכר נמוכה</h2>
+<p dir="rtl">ערך שבו עלי להפעיל התראה.</p>
+<h2 dir="rtl">התרעה על רמת סוכר גבוהה</h2>
+<p dir="rtl">ערך שבו אזור התראה צריך להתחיל.</p>
+<h2 dir="rtl">התראה: אובדן אות</h2>
+<p dir="rtl">ציין כמה דקות לאחר קבלת קריאה, אם אין קריאת סוכר באמצעות Bluetooth, צריכה הצפייה של התראה.</p>
+<p dir="rtl">התראות יפסיקו כאשר אחד מהתנאים הבאים מתקיים:</p>
+<p dir="rtl">הזמן שצוין חלף.</p>
+<p dir="rtl">הצגת הצורה הכללית נבחנת.</p>
+<p dir="rtl">ההודעה של Juggluco במערכת Android נגעה (במצב לא נעול).</p>
+<p dir="rtl">כפתור ״ביטול״ נלחץ על ההודעה של התרעה ב-Juggluco.</p>
+<p dir="rtl">הגלוֹז נמצא במגע.</p>
+<h2 dir="rtl">שווי זמין:</h2>
+<p dir="rtl">לפעמים, החיישן לא עובד. כשאתה מפעיל את זה, תקבל הודעה כאשר החיישן חוזר לעבוד, אך רק כאשר אתה רואה שהערך חסר באפליקציית Juggluco עצמה. אם אתה יודע שהערך חסר רק בגלל ההודעה של Juggluco או המחוון שלו, ההודעה על הערך הזמין לא תופיע.</p>
+<p dir="rtl">לכל אזעקה, ניתן לציין את התווית השמע שברצונכם לשמיעה ואת משך הזמן שבו היא תשמע.<br><a href="https://www.juggluco.nl/Jugglucohelp/ringtone.html">https://www.juggluco.nl/Jugglucohelp/ringtone.html</a></p>
+<h2 dir="rtl">התראה היא התראה.</h2>
+<p dir="rtl">כאשר מוגדר, צליל הטוניקה מנגן עבור התראות של רמת קול נמוכה, רמת קול גבוהה ואובדן אות, במסגרת קטגוריית ההתראות של Android. המשמעות היא שהנפח שלו מנוהל בהגדרות Android באמצעות ידית הנפח של ההתראות, ואינו נמנע כאשר צליל הטלפון כולו מושבת או מוגדר לרטט. כאשר ההתראה אינה מוגדרת, משתמשים בנפח ההתראה במכשירי טלפון ובנפח המערכת במכשירי סמסונג גלקסי 4-7. זה תמיד המצב עבור ערך ההתראה הזמין.<br><a href="https://www.juggluco.nl/Jugglucohelp/ringtone.html">https://www.juggluco.nl/Jugglucohelp/ringtone.html</a></p>
+<h2 dir="rtl">ברירת מחדל</h2>
+<p dir="rtl">ציינו לאיזה פרופיל ההגדרות הללו מיועדות. כך תוכלו לעבור בין הגדרות עבור אזעקות ושיחות. ניתן לציין פרופיל שיופעל אוטומטית בשעה מסוימת תחת ״לוח זמנים״ → ״הגדרות מתקדמות״.<br><a href="https://www.juggluco.nl/Jugglucohelp/schedulehelp.html">https://www.juggluco.nl/Jugglucohelp/schedulehelp.html</a></p>
+<h2 dir="rtl">מתקדם<br><a href="https://www.juggluco.nl/Jugglucohelp/advancedAlarmshelp.html">https://www.juggluco.nl/Jugglucohelp/advancedAlarmshelp.html</a></h2>
+<p dir="rtl">רשימת הזמנות עם התראות מתקדמות: מינימום קיצוני, מקסימום קיצוני, ירידה מהירה, עלייה מהירה, ויכולת לתזמן פרופילים שיפעלו בזמנים ספציפיים.</p>
+    ]]></string>
+    <string name="flashpermission" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/flashpermission.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/flashpermission.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/flashpermission.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/it/flashpermission.html">it</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/flashpermission.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/flashpermission.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pt/flashpermission.html">pt</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/flashpermission.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/flashpermission.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/flashpermission.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/flashpermission.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/flashpermission.html?lang=en">en</a></p>
+<p dir="rtl">לפעמים טוענים שהשימוש בפנס (Flash) דורש אישור מצלמה במכשירי סמארט מסוימים. בעקבות כך, Juggluco ביקש בעבר לקבל אישור זה בגרסאות קודמות. במכשירי הסמארט שנבדקו, אישור זה אינו נדרש, ו-Juggluco כבר לא מבקש אותו. אם הפנס לא עובד, או שהסמארטפון מתקשה או מתנהג בצורה מוזרה בעת השימוש בפנס, ניתן לנסות להפעיל אותו.</p>
+<p dir="rtl">ניתן לכבות זאת שוב בהגדרות של Juggluco במערכת Android.</p>
+    ]]></string>
+    <string name="nearbypermission" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/nearbypermission.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/nearbypermission.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/nearbypermission.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/it/nearbypermission.html">it</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/nearbypermission.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/nearbypermission.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pt/nearbypermission.html">pt</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/nearbypermission.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/nearbypermission.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/nearbypermission.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/nearbypermission.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nearbypermission.html?lang=en">en</a></p>
+<h2 dir="rtl">הרשאים למכשירים סמוכים</h2>
+<p dir="rtl">ל-Juggluco נדרש אישור לשימוש במכשירים סמוכים כדי לקבל ערכי גלוקוז באמצעות Bluetooth ממערכות Freestyle Libre 2 ו-3. אם ל-Juggluco יש קבלת ערכי גלוקוז מתוך גרסת Juggluco הפועלת במכשיר אחר (טלפון או שעון), אז אין צורך באישור זה.</p>
+<p dir="rtl">לשעונים, Juggluco מתחבר דרך האפליקציה של השעון, כך ש-Juggluco עצמו לא צריך לקבל הרשאה להתחבר לשעונים.</p>
+    ]]></string>
+    <string name="watchinfo" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/watchinfo.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/watchinfo.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/watchinfo.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/it/watchinfo.html">it</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/watchinfo.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/watchinfo.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pt/watchinfo.html">pt</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/watchinfo.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/watchinfo.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/watchinfo.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/watchinfo.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/watchinfo.html?lang=en">en</a></p>
+<h2 dir="rtl">שעון</h2>
+<p dir="rtl">נכון, ל-Juggluco יש שישה דרכים לקבל ערכי גלוקוז על השעון.</p>
+<h2 dir="rtl">הודעה</h2>
+<p dir="rtl">כאשר ״Notify״ מופעל, נוצר התראה של Android בכל פעם שמקבלים ערך גלוקוז חדש. במצגות מסוימות, ההתראות נשלחות רק למצגת כאשר התראה חדשה נוצרה, ולכן, עבור מצגות אלו, יש להפעיל גם את ״Separate״ כדי לקבל התראות אזעקה במצגת.</p>
+<h2 dir="rtl">Watchdrip</h2>
+<p dir="rtl">על ידי הפעלת זה, Juggluco שולח ערכי גלוקוז ל-Watchdrip+. Watchdrip+ שולח צגי שעונים המציגים ערכי גלוקוז ל-MiBand/Amazfit.<br><a href="https://bigdigital.home.blog/2022/06/16/watchdrip-a-new-application-for-xdrip-watch-integration">https://bigdigital.home.blog/2022/06/16/watchdrip-a-new-application-for-xdrip-watch-integration</a></p>
+<h2 dir="rtl">GadgetBridge</h2>
+<p dir="rtl">GadgetBridge מאפשר להציג מידע על מזג האוויר על שעוני MiBand/Amazfit. עם אפשרות GadgetBridge מופעלת, Juggluco תשלח ערכי גלוקוז ל-GadgetBridge, תחת הטענה שהם מידע על מזג האוויר. זה היה בעל יתרון על Watchdrip, שהוא מהיר יותר, אך בעל חסרון שהוא מציג פחות מידע. Juggluco מציב את ערך הגלוקוז ואפוס כיוון במיקום של מזג האוויר. מיקום זה מוצג תחת ״מזג האוויר״ בשעון. לא מצאתי שעון פנים (watch face) שמציג מיקום זה. רק עבור mmol/L: הערך לפני הנקודה ממוקם בטמפרטורה מרבית, והערך אחרי הנקודה ממוקם בטמפרטורה מינימלית. ערכים של mg/dL גדולים מדי לטמפרטורות, ולכן הספרה האחרונה ממוקמת בטמפרטורה מינימלית, והמספרים לפני הספרה האחרונה בטמפרטורה מרבית. לדוגמה, 106 mg/dL הופך ל: טמפרטורה מרבית 10, טמפרטורה מינימלית 6.<br><a href="https://gadgetbridge.org/">https://gadgetbridge.org/</a></p>
+<p dir="rtl">כיוון השינוי קובע את סמל מזג האוויר. שלג מציין ירידה בגלוקוז וגשם מציין עלייה. הכיוון מופיע גם בטמפרטורה הנוכחית. ערך מעל אפס מציין עלייה ומתחת לאפס מציין ירידה.</p>
+<h2 dir="rtl">Kerfstok<br><a href="https://www.juggluco.nl/Jugglucohelp/kerfstok.html">https://www.juggluco.nl/Jugglucohelp/kerfstok.html</a></h2>
+<p dir="rtl">Kerfstok הוא אפליקציית שעונים המאפשרת להזין מספרים (כמו מינוני אינסולין), אך גם מציגה את ערך הסוכר הנוכחי. ברגע שמתקבל ערך סוכר חדש, ה-Juggluco שולח אותו ל-Kerfstok, ולכן ה-Kerfstok מציג תמיד את ערך הסוכר העדכני ביותר. ה-Kerfstok יכול גם לתעד את כל הפעילויות התומכות ב-Garmin ולהציג מהירות ומרחק. ראו: שעון-&gt;סטטוס Kerfstok-&gt; עזרה ו<a href="https://www.juggluco.nl/Kerfstok">https://www.juggluco.nl/Kerfstok</a></p>
+<h2 dir="rtl">שידור<br><a href="https://www.juggluco.nl/Juggluco/glucosebroadcast.html">https://www.juggluco.nl/Juggluco/glucosebroadcast.html</a></h2>
+<p dir="rtl">אפליקציות יכולות לקבל ערכי גלוקוז משדרים של Juggluco ולשלוח את הערכים הללו למכשיר שעון. לדוגמה, שעון G-Watch (בתמיכה ב-TizenOS או WearOS) יכול לקבל ערכי גלוקוז משדר Glucodata (ראה תפריט שמאל -&gt; הגדרות -&gt; העברת נתונים).<br><a href="https://play.google.com/store/apps/details?id=sk.trupici.g_watch">https://play.google.com/store/apps/details?id=sk.trupici.g_watch</a><br><a href="https://play.google.com/store/apps/details?id=sk.trupici.gwatch.wear">https://play.google.com/store/apps/details?id=sk.trupici.gwatch.wear</a><br><a href="https://www.juggluco.nl/Jugglucohelp/exchangehelp.html">https://www.juggluco.nl/Jugglucohelp/exchangehelp.html</a></p>
+<h2 dir="rtl">אפליקציות שעונים xDrip<br><a href="https://www.juggluco.nl/Jugglucohelp/Nightscouthelp.html">https://www.juggluco.nl/Jugglucohelp/Nightscouthelp.html</a></h2>
+<p dir="rtl">Juggluco משלב שרת xDrip/Nightscout. זה מאפשר להשתמש ישירות באפליקציות xDrip עם Juggluco. xDrip מציג ערך גלוקוז חדש רק כל 5 דקות, בעוד ש-Juggluco מציג ערך גלוקוז חדש כל דקה. Juggluco גם שולח את הערך העדכני ביותר של גלוקוז לאפליקציות xDrip. הערכים של גלוקוז נשלחים רק למכשירים, רק כאשר האפליקציה מבקשת אותם, ולכן, גיל הערכים המוצגים תלוי בזמן שהאפליקציה מבקשת אותם. לדוגמה, פני העדשה והשדות של הנתונים במכשירי Garmin מבקשים ערך גלוקוז רק כל 5 דקות. באמצעות xDrip, זה לרוב מוביל לערכי גלוקוז בני 10 דקות. כאשר מחוברים ישירות ל-Juggluco, פני העדשה הללו מציגים ערכי גלוקוז בני עד 6 דקות. במכשירי Garmin, אם אינכם יכולים להשתמש ב-Kerfstok, יש לכם את האפשרויות הבאות כדי לקבל באופן קבוע ערך גלוקוז עדכני. אפליקציית xDrip ( <a href="https://apps.garmin.com/en-US/apps/73115e04-dc9f-4765-ad88-e7ae283ce995">https://apps.garmin.com/en-US/apps/73115e04-dc9f-4765-ad88-e7ae283ce995</a> ) יכולה לשמש גם במהלך רישום פעילות. לכן, אם יש לכם יד חופש, תוכלו לעבור לאפליקציית xDrip זו במהלך רישום פעילות עם אפליקציית ספורט Garmin סטנדרטית. יש גם אפליקציית xDrip ספורט שמעדכנת את ערך הגלוקוז שלה באופן קבוע: <a href="https://apps.garmin.com/en-US/apps/aaf6533b-bca1-4365-9131-9f882f6f148c">https://apps.garmin.com/en-US/apps/aaf6533b-bca1-4365-9131-9f882f6f148c</a>. ניתן לנסות להתחיל בזמן שבו הערך זמין, כדי שהאפליקציה תבקש ערך גלוקוז מיד לאחר שהוא זמין. שדות הנתונים והפני העדשה יהיו הפתרון האידיאלי, אך מגבלות שהוטלו על ידי Garmin הופכות אותם לשימושיים במעט.</p>
+<p dir="rtl">בעבר, ניתן היה להשתמש בשרת האינטרנט של Juggluco עם תצוגת שעון עבור Fitbit: <a href="https://glancewatchface.com/">https://glancewatchface.com/</a>. מאז החלון השני של 2024, לא מותר להשתמש באפליקציות צד שלישי על שעוני Fitbit: <a href="https://www.techradar.com/health-fitness/fitbit-watches-in-the-eu-will-lose-third-party-apps-and-watch-faces-heres-why">https://www.techradar.com/health-fitness/fitbit-watches-in-the-eu-will-lose-third-party-apps-and-watch-faces-heres-why</a>. העומת של האיחוד האירופי אמורה הייתה להוביל להחלטה זו. ייתכן שהדרישה לאפשר חנויות אפליקציות חלופיות על Wear OS, כמו מכשירי מעקב בריאות פשוטים ללא אפליקציות צד שלישי, גם מאפשרת, ואנחנו יכולים להיות חלק ממנו. חלק מהאנשים טוענים כי לאחר שינוי המיקום לארצות הברית, באמצעות VPN, הם יכולים שוב להתקין אפליקציות צד שלישי.</p>
+<p dir="rtl">למידע נוסף על ממשק השרת, ראו <a href="https://www.juggluco.nl/Juggluco/webserver.html">https://www.juggluco.nl/Juggluco/webserver.html</a></p>
+<h2 dir="rtl">Juggluco ל־Wear OS<br><a href="https://www.juggluco.nl/Jugglucohelp/wearosinfo.html">https://www.juggluco.nl/Jugglucohelp/wearosinfo.html</a></h2>
+<p dir="rtl">קיים גרסה של Juggluco המוטמעת במערכת Wear OS. המסך מותאם למסך קטן, ונוספת פני שעון. ניתן להתקין את פני השעון כאחת מפני השעון הרגילות ב-Wear OS, והן מציגות בנוסף לזמן גם את ערך הסוכר הנוכחי, אשר מתקבל באמצעות Bluetooth.</p>
+    ]]></string>
+    <string name="wearosinfo" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/wearosinfo.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/wearosinfo.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/wearosinfo.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/it/wearosinfo.html">it</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/wearosinfo.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/wearosinfo.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pt/wearosinfo.html">pt</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/wearosinfo.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/wearosinfo.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/wearosinfo.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/wearosinfo.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/wearosinfo.html?lang=en">en</a></p>
+<h2 dir="rtl">Wear OS</h2>
+<p dir="rtl">הקלידו מספרים (כמויות) על השעון: הקלידו כמויות עבור אינסולין, פחמימות ופעילות על השעון (תפריט שני → ״סכום״) במקום בטלפון. אם תרצו לסרוק Novopens באמצעות הטלפון, אין צורך להגדיר זאת. אם שכחתם את הטלפון שלכם, תוכלו לבצע את זה גם על השעון, דרך תפריט שמאל → חיישן → הפעלה.<br><a href="https://www.juggluco.nl/Jugglucohelp/newamount.html">https://www.juggluco.nl/Jugglucohelp/newamount.html</a><br><a href="https://www.juggluco.nl/Juggluco/index.html#novopens">https://www.juggluco.nl/Juggluco/index.html#novopens</a><br><a href="https://www.juggluco.nl/JugglucoWearOS/switch.html">https://www.juggluco.nl/JugglucoWearOS/switch.html</a></p>
+<p dir="rtl">חיבור סנסור ישיר: זה קובע אם השעון יחובר ישירות עם הסנסור. ניתן לשנות זאת רק כאשר השעון והטלפון מסונכים. כדי לסנכרן את הטלפון והשעון, יש ללחוץ על תפריט שמאל → סנסור → להפעיל את השעון. אם שכחת להפעיל את ״חיבור סנסור ישיר״ לפני שאתה יוצא מהבית עם השעון בלבד, תוכל ללחוץ על תפריט שמאל → סנסור → להפעיל את השעון כדי לחבר את הסנסור ישירות לשעון. כאשר הטלפון והשעון נמצאים שוב במצב Bluetooth, הודעה נשלחת לטלפון כדי להפסיק את החיבור עם הסנסור ולהיפוך החיבור.<br><a href="https://www.juggluco.nl/JugglucoWearOS/switch.html">https://www.juggluco.nl/JugglucoWearOS/switch.html</a></p>
+<p dir="rtl">אפליקציית השעון: כבר לא צריך ללחוץ על הכפתור הזה. זה קורה באופן אוטומטי עכשיו.</p>
+<p dir="rtl">ברירת מחדל: זה מגדיר את הגדרות החיבור לערכים ברירת מחדל. זה קשור להגדרות שניתן לשנות בתפריט השמאלי -&gt; ״הצגה על השעון״ ובתוך התפריט האמצעי השמאלי -&gt; ״הצגה על הטלפון״. זה כולל הגדרות כמו ״פעיל רק״ ו-״סריקות״. ניתן ללחוץ על הכפתור הזה כאשר ההגדרות השתנו בטעות עקב מגע במים או בזמן שינה. אם אתם מאפסים את השעון על ידי התקנה מחדש או ניקוי נתונים, יש גם להסיר את חיבור ההצגה על הטלפון.<br><a href="https://www.juggluco.nl/Jugglucohelp/connectionoverview.html">https://www.juggluco.nl/Jugglucohelp/connectionoverview.html</a></p>
+<p dir="rtl">גרסה מיוחדת של Juggluco יכולה לרוץ ישירות על שעון Wear OS. היא דורשת טלפון Android עם NFC לסריקת החיישן, ודרך חיבור TCP, הנתונים נשלחים לשעון ה-Wear OS. לאחר מכן, יש שתי אפשרויות:</p>
+<p dir="rtl">המחושב נשאר מחובר לסמארטפון, והסמארטפון שולח כל ערך גלוקוז שהוא מקבל באמצעות Bluetooth אל השעון Wear OS באמצעות TCP.</p>
+<p dir="rtl">ניתן גם לחבר את החיישן ישירות עם שעון Wear OS. לצורך זה, יש צורך בשעון Wear OS עם קישוריות Bluetooth טובה.</p>
+<p dir="rtl">ישנם כמה תמונות המוצגות ב-<a href="https://www.juggluco.nl/JugglucoWearOS/index.html">https://www.juggluco.nl/JugglucoWearOS/index.html</a></p>
+<p dir="rtl">כדי לעשות זאת, בצעו את הפעולות הבאות:</p>
+<p dir="rtl">ודא שגם ה-Bluetooth וגם ה-Wi-Fi עובדים בשעון ובטלפון.</p>
+<p dir="rtl">ודא שהשעון מכיל מספיק מקום אחסון וזיכרון RAM פנוי. ייתכן שיהיה צורך להתקין מחדש את Juggluco אם המכשיר יתרוקן ממקום אחסון בזמן קריטי.</p>
+<p dir="rtl">הפוך את גרסת הטלפון של Juggluco כך שתעבוד עם החיישן. עליך לסרוק את החיישן מספר פעמים עם ״חיישן באמצעות Bluetooth״ מוגדר.</p>
+<p dir="rtl">התקן את גרסת Juggluco ל-Wear OS במכשיר ה-Wear OS שלך והפעל אותה.<br><a href="https://www.juggluco.nl/JugglucoWearOS/install/adb.html">https://www.juggluco.nl/JugglucoWearOS/install/adb.html</a></p>
+<p dir="rtl">בטלפון, עבור לתפריט השמאלי -&gt; צפה -&gt; הגדרות Wear OS. השעון שלך צריך להופיע בתפריט הסינון. לחץ על ״הפעל אפליקציית השעון״.<br><a href="https://www.juggluco.nl/Jugglucohelp/wearosinfo.html">https://www.juggluco.nl/Jugglucohelp/wearosinfo.html</a></p>
+<p dir="rtl">אם הכל יתנהל כשורה, אז הןגעה תגדיר חיבור TCP, וכל הנתונים בטלפון יועברו למצטבר. זה יכול לקחת זמן רב אם אתם משתמשים בהנגעה במשך זמן רב, כך שיהיה צורך לשלוח כמות גדולה של נתונים. ניתן לבדוק אם החיבור ה-TCP מוגדר על ידי בדיקת הדיאלוג ״מראה״ (טלפון: תפריט אמצע שמאל -&gt; מראה, מצטבר: תפריט שמאל -&gt; מראה). צריך להציג חיבור עם אותו ID, כפי שמוצג בסלר של המצטבר. בנוסף, המצטבר צריך להציג את ה-IP של הטלפון. אם הם לא מופיעים, או שהצד של המצטבר לא מכיל IP, לחצו שוב על ״הפעל מצטבר״. אם עדיין לא מופיע, בדקו את חיבור ה-Bluetooth ואת האפליקציה בטלפון האחראית על החיבור למצטבר. (כאשר המצטבר כבר קיבל נתונים, לחיצה על ״הפעל מצטבר״ גורמת לשליחת כל הנתונים מחדש, ולכן ניתן גם לשחזר את גרסת הנגעה של הנגעה).<br><a href="https://www.juggluco.nl/Jugglucohelp/connectionoverview.html">https://www.juggluco.nl/Jugglucohelp/connectionoverview.html</a></p>
+<p dir="rtl">אם הכל יתנהל כשורה, הנתונים המופיעים בגרסת הטלפון של Juggluco יופיעו גם בגרסת השעון של Juggluco. כל ערך גלוקו חדש שהתקבל דרך הטלפון יועבר באמצעות TCP לשעון. בנוסף, הגדרות כמו יחידות, רמות התרעה לגלוקו והתראות יועברו גם הן לשעון. שינויים עתידיים צריכים להתבצע ישירות על השעון.</p>
+<p dir="rtl">אם יש לכם שעון חכם עם קישוריות Bluetooth טובה, ואתם אוהבים לקבל ערכי גלוקו על השעון מבלי להצטרך לשאת את הטלפון, ניתן לחבר את גרסת ה-Juggluco של השעון ישירות עם החיישן. לאחר שכל הערכים נשלחים לשעון, ניתן לבדוק את ״חיבור ישיר בין החיישן לשעון״. בכך, ״השתמש ב-Bluetooth״ מופעל על השעון ומכובה בטלפון. הערכים נשלחים כעת מהשעון אל הטלפון, כפי שניתן לראות בדיאלוג ה-Mirror. לא ניתן לשנות את ״חיבור ישיר בין החיישן לשעון״ כאשר השעון והטלפון אינם מסונכים.</p>
+<p dir="rtl">אם החיישן מחובר ישירות באמצעות Bluetooth למשעור, וערכיו נשלחים לסמארטפון, גם הערכים הסרוק צריכים להישלח מהסמארטפון למשעור, וערכי הזרם צריכים להיות מסונכרנים לפני הסריקה של החיישן עם Juggluco (ההגדרות מוגדרות באופן אוטומטי בצורה זו). אחרת, ערכים ישנים עלולים להיות משתלטים חזרה למשעור, או שהמידע של אימות לא יועבר למשעור, מה שיוביל לשגיאות בשימוש במפתח פתיחה.</p>
+<p dir="rtl">שינויים ביחס צריכים להתבצע רק כאשר הנתונים מסונכרנים; הנתונים בטלפון ובשעון צריכים להיות עותקים שלמים (למעט הנתונים הכמותיים, שאפשר להשמיט).</p>
+<p dir="rtl">בפעם הראשונה, כשצריך להעביר כמויות גדולות של נתונים מהסמארטפון למצטבר, אפשר לחבר את המצטבר למטען: המצטבר שלי מתחיל את ה-Wi-Fi כאשר הוא מחובר למטען.</p>
+<h2 dir="rtl">חיבור Watch-Phone</h2>
+<p dir="rtl">חיבור השעון-טלפון הוא התאמה של חיבור המראה, אותו ניתן להגדיר בין טלפונים הפועלים עם Juggluco ומחשבים הפועלים עם שרת Juggluco. כאשר החיבור בין הטלפון לשעון נוצר באופן אוטומטי כפי שתואר לעיל, הוא כולל את התוספות הבאות:<br><a href="https://www.juggluco.nl/Juggluco/cmdline">https://www.juggluco.nl/Juggluco/cmdline</a></p>
+<p dir="rtl">כתובת ה-IP של הצד השני של החיבור נקבעת באופן אוטומטי. בדרך כלל, אין צורך לבצע פעולות כלשהן באופן ישיר עם חיבור המראה. במקום זאת, ניתן להשתמש בתפריט השמאלי → צפייה → הגדרות WearOS כדי לשנות הגדרות.  היוצא מהכלל הוא כאשר רוצים להקליד מספרים על השעון, במקרה זה יש לשנות את הגדרות המראה באופן ידני, כפי שמפורט תחת ״הקשה על השעון״.<br><a href="#enteronwatch">#enteronwatch</a></p>
+<p dir="rtl">אם החיבור ה-Wi-Fi בין הטלפון למכשיר, לא עובד, ה-Juggluco עובר לשימוש ב-TCP דרך Bluetooth. למעט מקרים בהם יש צורך לשלוח כמות גדולה של נתונים למכשיר בפעם הראשונה, ניתן לכבות את ה-Wi-Fi במכשיר.</p>
+<p dir="rtl">כאשר אין העברת נתונים בין ה-Juggluco בטלפון לבין השעון, ניתן לבדוק את הדברים הבאים:</p>
+<p dir="rtl">יש להפעיל את ה-Bluetooth במכשיר השעון והטלפון (ניתן לכבות את ה-WIFI).</p>
+<p dir="rtl">האפליקציה של השעון צריכה להציג שהשעון מחובר לטלפון.</p>
+<p dir="rtl">בצד השמאלי → העתקה למצגת על השעון ובצד השמאלי העליון → העתקה לטלפון, יש ליצור באופן אוטומטי רשומה עם מזהה השעון (אותו מזהה המוצג בצד השמאלי → שעון → ״הגדרות WearOS״ בטלפון).</p>
+<p dir="rtl">ללחוץ על ״Restart״ ו/או ״Sync״ בתפריט השמאלי → שימוש ב״העתקה״ על השעון יכול לעזור.</p>
+<p dir="rtl">บางครั้ง, צריך לעשות זאת גם דרך הטלפון. לאחר מכן, ייתכן שתצטרך לעשות זאת שוב על השעון.</p>
+<p dir="rtl">כיבוי והדלקת ה-Bluetooth במכשיר הטלפון או השעון יכול לעזור. לאחר מכן, תצטרכו ללחוץ שוב על ״איפוס״ ו-״סנכרון״ בשעון.</p>
+<p dir="rtl">לעשות זאת גם עם Wi-Fi או נתוני סלולר, לעיתים קרובות נדרש.</p>
+<p dir="rtl">לפעמים, יש צורך לאפשר את הטלפון וא/או השעון, כדי שה-Bluetooth יעבוד שוב.</p>
+<p dir="rtl">ייתכן שההגדרות בחיבור המראה השתנו באופן לא רצוי. ניתן להחזיר אותן לערכים המקוריים על ידי לחיצה על תפריט שמאל → צפייה → ״הגדרות WearOS״ → ברירת מחדל בטלפון. פעולה זו תגרום גם לחיבור החיישן לטלפון במקום למענה. נתונים המוצגים רק במענה יוחלפו.</p>
+<p dir="rtl">אם כל השאר לא הצליח, ניתן לשחזר את גרסת השעון ולהתחיל מחדש. במקרה זה, יש להסיר את החיבור הקיים של השעון תחת תפריט אמצע שמאל → Mirror.</p>
+<p dir="rtl">אם בכל זאת, הנתונים חסרים בטלפון אך קיימים במכשיר השעון, זה הופך להיות הרבה יותר קשה. באופן כללי, צריך קודם ליצור חיבור מראה תקין כדי לקבל את הנתונים בטלפון.</p>
+<h2 dir="rtl">מספר שעון</h2>
+<p dir="rtl">Juggluco ל-Wear OS כולל פני שעון המציג את רמת הסוכר הנוכחית יחד עם השעה, ועד ארבעה נגישים (complications). כדי להשתמש בו, תצטרכו לבחור את פני השעון באפליקציית השעון שלכם, תחת ״הורדות״. בדרך כלל, תראו את ערך הסוכר האחרון כאשר המסך מתעורר. במצב ״תצוגה קבועה״ (ambient), ערך הסוכר מתעדכן רק כאשר מצביעים על הדקה, או כאשר לוחצים על כפתור או מרפקים. לכן, הערך המוצג עשוי להיות מרוחק עד דקה אחת. פני השעון אינם ניתנים לשימוש במודלים חדשים יותר, כגון סמסונג גלקסי שעון 7 ושעון Ultra, מכיוון שהם לא מאפשרים פני שעונים מתוכנתים כדי לחסוך באנרגיה.</p>
+<h2 dir="rtl">מורכבות</h2>
+<p dir="rtl">גרסה 8.2.0 ומעלה של Juggluco כוללת ערך גלוקוז, והתצוגה ״גלוקוז״ ← →+ערך, שניתן להשתמש בה גם תחת WearOS 5. ניתן להשתמש בתצוגה זו עם כל שעון, אשר מקבל תצוגת תמונה קטנה או גדולה.</p>
+<h2 dir="rtl">גלוקוז צף</h2>
+<p dir="rtl">אפשרות נוספת היא להפעיל ״גלוכו צף״ בהגדרות של אפליקציית Juggluco בשעון. כאשר ל-Juggluco יש את ההרשאות המתאימות, ערך גלוקו מוצג מעל אפליקציות אחרות. כך תוכלו לראות את ערך הגלוקו הנוכחי שלכם תוך שימוש במחווני שעון שונים או באפליקציות אחרות המנטרים את הפעילות שלכם. לקבלת מידע נוסף, ראו בגרסת הטלפון של Juggluco: תפריט שמאל -&gt; הגדרות -&gt; גלוכו צף -&gt; עזרה.<br><a href="https://www.juggluco.nl/Jugglucohelp/floatingconfig.html">https://www.juggluco.nl/Jugglucohelp/floatingconfig.html</a></p>
+<h2 dir="rtl">עוקבים</h2>
+<p dir="rtl">מהאפליקציה המלווה, ניתן לשלוח שוב למכשירים אחרים דרך האינטרנט, כפי שמתואר תחת תפריט אמצע שמאל → העתק. כמו כן, ניתן לחבר את השעון ישירות לשרת באינטרנט, ומשם לטלפון של מקבל, כפי שמתואר כאן: <a href="https://www.juggluco.nl/Juggluco/cmdline/watch">https://www.juggluco.nl/Juggluco/cmdline/watch</a><br><a href="https://www.juggluco.nl/Jugglucohelp/connectionoverview.html">https://www.juggluco.nl/Jugglucohelp/connectionoverview.html</a></p>
+    ]]></string>
+    <string name="about" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/about.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/about.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/about.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/it/about.html">it</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/about.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/about.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pt/about.html">pt</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/about.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/sv/about.html">sv</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/about.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/about.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/about.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/about.html?lang=en">en</a></p>
+<h2 dir="rtl">אודות</h2>
+<p dir="rtl">״Juggluco הוא מאת יעפז קורטלס אלטס״<br><a href="https://www.juggluco.nl/Juggluco">https://www.juggluco.nl/Juggluco</a></p>
+<p dir="rtl">בנוסף לספריות הסטנדר של Android, נעשה שימוש ב:</p>
+<p dir="rtl">פקודות NFC ו-Bluetooth המיועדות לחיישני Abbott FreeStyle Libre וגם אלגוריתמי פרשנות ספציפיים לחיישני FreeStyle Libre. כל אלה אינם מתועדים.</p>
+<p dir="rtl">כדי לתקשר עם שעוני גארמין, משתמשים ב-Connect IQ Mobile SDK.<br><a href="https://developer.garmin.com/connect-iq/sdk">https://developer.garmin.com/connect-iq/sdk</a></p>
+<p dir="rtl">הגרפים נוצרים באמצעות NanoVG.<br><a href="https://github.com/memononen/nanovg">https://github.com/memononen/nanovg</a></p>
+<p dir="rtl">פונקציית המראה משתמשת בהצפנה מאובטחת של Ascon.<br><a href="https://ascon.iaik.tugraz.at/">https://ascon.iaik.tugraz.at/</a></p>
+<p dir="rtl">תקשורת עם חיישקי Libre3 מתבצעת באמצעות TinyCrypt.<br><a href="https://github.com/intel/tinycrypt">https://github.com/intel/tinycrypt</a></p>
+<p dir="rtl">כלי בחירת הצבע הוא גרסה של AmbilWarna.<br><a href="https://github.com/yukuku/ambilwarna">https://github.com/yukuku/ambilwarna</a></p>
+<p dir="rtl">תמיכה ב-NFC עבור NovoPens היא שינוי בקוד שנלקח מ-xDrip.</p>
+<p dir="rtl">סמלי סיסמה שנוצרו על ידי סטודיו - Flaticon<br><a href="https://www.flaticon.com/free-icons/password">https://www.flaticon.com/free-icons/password</a></p>
+<p dir="rtl">תרגום Juggluco לאיטלקית: Matteo Gabriele.<br><a href="mailto:matteo.gabriele81@gmail.com">mailto:matteo.gabriele81@gmail.com</a></p>
+<p dir="rtl">תרגום Juggluco לפורטוגזית: Rui Pinheiro.</p>
+<p dir="rtl">תרגום Juggluco לפולנית: Arkadiusz Deliś.<br><a href="mailto:adelis@translaris.pl">mailto:adelis@translaris.pl</a></p>
+<p dir="rtl">תרגום Juggluco לבלארוסית: Находкін Яўген.<br><a href="mailto:3477734n@gmail.com">mailto:3477734n@gmail.com</a></p>
+<p dir="rtl">תרגום Juggluco לצרפתית: Fabrice Delfosse.</p>
+<p dir="rtl">תרגום Juggluco לאוקראינית: Находкін Яўген ו־Дзіма Дыябетык.<br><a href="mailto:3477734n@gmail.com">mailto:3477734n@gmail.com</a><br><a href="mailto:moydiabet@gmail.com">mailto:moydiabet@gmail.com</a></p>
+<p dir="rtl">תרגום Juggluco לסינית: 兜子 a.<br><a href="mailto:q.pw@qq.com">mailto:q.pw@qq.com</a></p>
+<p dir="rtl">את Juggluco תרגם לרוסית Васильев Артем.<br><a href="mailto:zzzmei_92@mail.ru?subject=Juggluco%20%D0%BD%D0%B0%20%D1%80%D1%83%D1%81%D1%81%D0%BA%D0%BE%D0%BC">mailto:zzzmei_92@mail.ru?subject=Juggluco%20%D0%BD%D0%B0%20%D1%80%D1%83%D1%81%D1%81%D0%BA%D0%BE%D0%BC</a></p>
+<p dir="rtl">Juggluco תורגם לטורקית על ידי beyazbulut14@gmail.com. Juggluco תורגם למונגולית על ידי ts.erka@gmail.com.<br><a href="mailto:beyazbulut14@gmail.com?subject=Turkish%20translation%20of%20Juggluco">mailto:beyazbulut14@gmail.com?subject=Turkish%20translation%20of%20Juggluco</a><br><a href="mailto:ts.erka@gmail.com?subject=Turkish%20translation%20of%20Juggluco">mailto:ts.erka@gmail.com?subject=Turkish%20translation%20of%20Juggluco</a></p>
+    ]]></string>
+    <string name="disturbhelp" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/disturbhelp.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/disturbhelp.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/disturbhelp.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/disturbhelp.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/disturbhelp.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pt/disturbhelp.html">pt</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/disturbhelp.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/disturbhelp.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/disturbhelp.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/disturbhelp.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/disturbhelp.html?lang=en">en</a></p>
+<h2 dir="rtl">גישה למצב ״נא לא להפריע״</h2>
+<p dir="rtl">במכשירים מסוימים ההתראות אינן פועלות במצב ״נא לא להפריע״. האפשרות ״הפרעה״ קובעת אם לכבות מצב זה לפני השמעת ההתראה.</p>
+<p dir="rtl">זהירות: אל תגדירו את ״הפרעה״ אם השעון פועל כאשר לוחצים על ״השמע״ בזמן ״השבת הפרעות״. כאשר ״הפרעה״ מוגדרת, Juggluco תכבה את ״השבת הפרעות״ לפני השמעת השעון. היא לא תפעיל שוב את ״השבת הפרעות״, מכיוון שהדבר גרם להשפעה לא מכוונת: ״השבת הפרעות״ לא כובת באופן אוטומטי לפי לוח זמנים מוגדר.</p>
+    ]]></string>
+    <string name="libreview" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/libreview.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/libreview.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/libreview.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/libreview.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/libreview.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pt/libreview.html">pt</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/libreview.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/libreview.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/libreview.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/libreview.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/libreview.html?lang=en">en</a></p>
+<h2 dir="rtl">Libreview</h2>
+<p dir="rtl">Juggluco יכול לשלוח נתוני גלוקוז וכמויות ל-Libreview.</p>
+<p dir="rtl">בדומה לאפליקציית Librelink, היא שולחת נתונים מתקופת 89 הימים האחרונים ל-Libreview.</p>
+<p dir="rtl">כדי להשתמש בשירות זה, יש ליצור חשבון Libreview ב-<a href="https://libreview.com/">https://libreview.com/</a> ולציין את כתובת האימייל והסיסמה שלך כאן. אין לשלוח נתונים מאותה תקופה מספר פעמים לאותו חשבון Libreview (למשל, מתוך אפליקציית Librelink ו-Juggluco). ניתן למחוק מכשירים קיימים ב-Libreview בהגדרות החשבון -&gt; מכשבים שלי, או ליצור חשבון Libreview חדש.</p>
+<p dir="rtl">כדי להפעיל אותו, יש לוודא גם ש״שליח ל-libreview״ מסומן.</p>
+<p dir="rtl">Juggluco ישלח נתונים חדשים ל-Libreview בכל פעם שאתה עוזב את Juggluco, אם לא בוצע זאת לפני 20 דקות. ניתן גם לשלוח את הנתונים באופן ידני על ידי לחיצה על ״שלח עכשיו״.</p>
+<p dir="rtl">בנוסף לערכי גלוקוז, ניתן גם לשלוח כמויות ל-Libreview. לצורך זה, יש ללחוץ על ״שליחת כמויות״ ולציין מה כל תווית מתייחסת אליה.<br><a href="https://www.juggluco.nl/Jugglucohelp/librenumhelp.html">https://www.juggluco.nl/Jugglucohelp/librenumhelp.html</a></p>
+<p dir="rtl">יש להגדיר זאת אם אתם משתמשים ב-<a href="https://libreview.ru/">https://libreview.ru/</a> במקום ב-<a href="https://libreview.com/">https://libreview.com/</a>. זה רלוונטי רק עבור חיישקי Libre 2. חיישקי Libre 3 ניתנים לשימוש רק עם libreview.com, מכיוון שאין אפליקציית Abbott Libre 3 ברוסיה.</p>
+<p dir="rtl">דחוף: יש לשלוח ערכי גלוקוז ל-Libreview באופן מיידי, ברגע שהם מתקבלים מחושנים של Libre 2 או 3. זה שימושי רק בשילוב עם LibreLinkUp. כדי להשתמש בו, יש להוסיף חיבור LibreLinkUp לחשבון Libreview באחד מהאפליקציות של Abbott ל-Libre. (אם אין אפליקציית Libre של Abbott במדינה שלך, ניתן להשתמש באפליקציית Libre 3 המעודכנת.) לעיתים, הערך אינו נראה באופן מיידי, מכיוון שעידכון התצוגה של LibreLinkUp אינו מתבצע באופן אוטומטי. שימוש ב-LibreLinkup עלול להיות מסוכן מאוד, אם לא בוחנים את הנתונים בקפידה, מכיוון שהגרף מציג ערך ישן במקום ערך הגלוקוז הנוכחי.<br><a href="https://www.juggluco.nl/Juggluco/libre3/patched.html">https://www.juggluco.nl/Juggluco/libre3/patched.html</a></p>
+<p dir="rtl">מעקב ספיה: כאשר אפשרות זו מופעלת, Juggluco תשלח ל-Libreview אם ערך נצפה או לא. כאשר האפשרות הזו מושבת, Juggluco תמיד תדווח שהערך לא נצפה. אפשרות זו תשלח מידע זה באופן אמין רק כאשר האפשרות ״Immediate״ מופעלת. ל-Juggluco יש להיות מחובר באופן רציף לאינטרנט כדי לתעד את כל הצפויות מ-Libre 3, ו-Libre 2 יזכור את כל הצפויות כל עוד הוא לא נכבה.</p>
+<p dir="rtl">שינוי התחלה: להתחיל מחדש; לשלוח נתונים מתאריך ושעה ספציפיים. יש ללחוץ על זה בעת מעבר לחשבון Libreview חדש.</p>
+<p dir="rtl">תוצאת הניסיון האחרון לשלוח ל-Libreview מוצגת מתחת ללחצן ״קבל מזהה חשבון״.</p>
+<p dir="rtl">Libreview משתמשת בערכי ההיסטוריה לניתוח שלה, ו-Juggluco משתמשת בערכי הזרם עבור מסך הסטטיסטיקות שלה (תפריט אמצע שמאל -&gt; סטטיסטיקות). ההבדל הזה גורם להבדלים קטנים בין Libreview לבין הסטטיסטיקות של Juggluco. מכיוון שערכי הזרם הם קיצוניים יותר, ל-Juggluco יש באופן כללי נתונים שליליים יותר: זמן קצר יותר בטווח, ושינויים גדולים יותר. בנוסף, חיישן הזמן בפוגלוקו פחות פעיל; הוא סופר כל ערך זרם חסר.<br><a href="https://www.juggluco.nl/Jugglucohelp/stathelp.html">https://www.juggluco.nl/Jugglucohelp/stathelp.html</a></p>
+<p dir="rtl">ניתן לחבר את Juggluco עם מספר חיישקים בו זמנית, בעוד ש-Librelink מסוגל לעבוד רק עם חיישק אחד בכל פעם. Juggluco גם שולח נתונים רק משני חיישקים, ובכך הוא שולח נתונים משני חיישקים, ורק לאחר שהנתונים משני החיישקים הסתיימו, הוא שולח נתונים משני החיישקים הבאים. כאשר Juggluco מופנה לחיישק הבא, הוא לא יחזור לחיישק קודם, כדי לשמור על מדיניות החיישק של Librelink. משמעות הדבר היא, שבמקרה שאתה מפעיל מספר חיישקים בו זמנית, וחיישק חדש הסתיים לפני חייסק שהוצג קודם, החיישק הקודם לא יתחבר יותר ל-Libreview.</p>
+<p dir="rtl">קבל מזהה חשבון: אם את/ה רוצה לקבל רק את מזהה החשבון של LibreView, אך לא לשלוח נתונים ל-Libreview, ניתן להזין את כתובת האימייל והסיסמה וללחוץ על ״קבל מזהה חשבון״. בשורה שמתחת לכפתור זה, יופיע מזהה החשבון (ייתכן שזה ייקח זמן והמסך לא מתעדכן באופן אוטומטי). קבלת מזהה החשבון מהשרת של LibreView מאפשרת להשתמש בחיישן FreeStyle Libre 3 שהיה בשימוש עם אפליקציית Abbotts Libre 3 באמצעות חשבון LibreView זה.<br><a href="https://www.juggluco.nl/Jugglucohelp/getaccountidhelp.html">https://www.juggluco.nl/Jugglucohelp/getaccountidhelp.html</a></p>
+<p dir="rtl">מספר ה-ID של חשבון Libreview יכול גם להיות מומר ממזהה ה-UUID המוצג במחברות Libreview, וניתן להזין אותו באופן ידני ב-Juggluco.<br><a href="https://www.juggluco.nl/Juggluco/libre3/convertUUID.html">https://www.juggluco.nl/Juggluco/libre3/convertUUID.html</a></p>
+<p dir="rtl">נתונים ממכשירי הסנסורים של Sibionics ו-Dexcom אינם נשלחים ל-Libreview.</p>
+<p dir="rtl">אם תרצו לשמור נתונים בפורמט Libreview, ניתן לעשות זאת גם בתפריט השמאלי האמצעי → ייצוא, או בשרת האינטרנט ב-Juggluco. בנוסף, הנתונים של חיישני Dexcom ו-Sibionics כלולים.<br><a href="https://www.juggluco.nl/Jugglucohelp/helpexport.html">https://www.juggluco.nl/Jugglucohelp/helpexport.html</a><br><a href="https://www.juggluco.nl/Juggluco/webserver.html#libreview">https://www.juggluco.nl/Juggluco/webserver.html#libreview</a></p>
+    ]]></string>
+    <string name="garminconfig" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/garminconfig.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/garminconfig.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/garminconfig.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/garminconfig.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/garminconfig.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pt/garminconfig.html">pt</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/garminconfig.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/garminconfig.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/garminconfig.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/garminconfig.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/garminconfig.html?lang=en">en</a></p>
+<h2 dir="rtl">הגדרת קרסטוק</h2>
+<p dir="rtl">ניתן להוריד את קוד ה-Kerfstok מכאן <a href="https://www.juggluco.nl/Kerfstok/Kerfstok-source.html">https://www.juggluco.nl/Kerfstok/Kerfstok-source.html</a>. המשתמשים רשאים לשנות אותו. לכל אפליקציית שעון יש מזהה ייחודי. אם המזהה שונה מהברירת מחדל, ל-Juggluco יש צורך לדעת אותו כדי לתקשר עם אפליקציית השעון. כדי לציין מזהה אחר, לחץ על ID ולחץ על המחרוזת ה-32 בעד עיצורי. ל-Juggluco ניתן להתחבר רק לאפליקציית שעון אחת בכל מכשיר. שינויים עלולים לגרום לאובדן נתונים.</p>
+<h2 dir="rtl">קיצורי דרך<br><a href="https://www.juggluco.nl/Jugglucohelp/shortcuthelp.html">https://www.juggluco.nl/Jugglucohelp/shortcuthelp.html</a></h2>
+<p dir="rtl">קיצורי מקלדת נשלחים לאפליקציית ה-Garmin, ״Kerfstok״, כדי להכניס בקלות ערכים ספציפיים.</p>
+<h2 dir="rtl">מצב כהה</h2>
+<p dir="rtl">יש לציין האם ה-Kerfstok צריך להיות לבן על גבי שחור, ולא שחור על לבן.</p>
+    ]]></string>
+    <string name="librenumhelp" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/librenumhelp.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/librenumhelp.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/librenumhelp.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/librenumhelp.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/librenumhelp.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pt/librenumhelp.html">pt</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/librenumhelp.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/librenumhelp.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/librenumhelp.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/librenumhelp.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/librenumhelp.html?lang=en">en</a></p>
+<p dir="rtl">הגדר את ״שליחת כמויות״, כדי לשלוח כמויות ל-Libreview. לפני שתוכל להפעיל ״שליחת כמויות״, עליך לציין עבור כל תווית כיצד הכמויות שנכנסו תחת התווית הזו צריכים להישלח ל-Libreview. ניתן ליצור, לשנות ולמחוק את התווית עצמה תחת תפריט ״הגדרות״ -&gt; ״תווית מספר״.<br><a href="https://www.juggluco.nl/Jugglucohelp/setlibrenumtype.html">https://www.juggluco.nl/Jugglucohelp/setlibrenumtype.html</a><br><a href="https://www.juggluco.nl/Jugglucohelp/labelhelp.html">https://www.juggluco.nl/Jugglucohelp/labelhelp.html</a></p>
+<p dir="rtl">לנושא תוויות, יש לשלוח הערות ל-Libreview, אך ישנה הגבלה: לאחר שינוי תוויות, מחיקות ושינויים של כמויות שנרשמו תחת תוויות קודמות לא צריכים לגרום לשינויים ב-Libreview. לדוגמה, אם בעבר היו תוויות ״אופניים״ וסכום של 20, ואז שינית את ״אופניים״ ל״רכיבה״ ושנת את 20 ל-25, זה לא אמור לגרום לשינוי ב-Libreview, אך עדיין יהיו נוכחים הן ״אופניים 20״ והן ״רכיבה 25״ ב-Libreview. הדרך היחידה היא למחוק את המכשירים הנוכחיים ב-Libreview וללחוץ על ״שליחת נתונים״ ב-Juggluco.</p>
+    ]]></string>
+    <string name="setlibrenumtype" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/setlibrenumtype.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/setlibrenumtype.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/setlibrenumtype.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/setlibrenumtype.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/setlibrenumtype.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pt/setlibrenumtype.html">pt</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/setlibrenumtype.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/setlibrenumtype.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/setlibrenumtype.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/setlibrenumtype.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/setlibrenumtype.html?lang=en">en</a></p>
+<p dir="rtl">באותו אופן כמו עבור Libreview, ניתן גם לציין כיצד לייצג כמויות דרך שרת ה-Nightscout ב-Juggluco.</p>
+<p dir="rtl">בחר כיצד הכמויות המופיעים ב-Juggluco תחת תווית ספציפית צריכים להיות מועברים ל-Libreview. ניתן לשלוח סוגים שונים של כמויות עם אותה תווית Libreview. לדוגמה, אם אתה מקליד מזונות ״פחמימות״ וגלקוז (גלקוז טהור) תחת תגיות נפרדות ב-Juggluco, תוכל לציין עבור שניהם שיהיו מועברים כ״פחמימות״ ל-Libreview.</p>
+<p dir="rtl">לגבי פחמימות, ניתן להכפיל את הכמות שנתנה ב-Juggluco במספר מסוים, כדי להמיר יחידות אחרות לגרם. אם את סופרים במידות של 10 גרם של Juggluco, ניתן להזין כאן 10, כך שהגרמים יועברו ל-Libreview.</p>
+<p dir="rtl">הערות מתייחסות לכך שהסכום נשלח ל-Libreview כאילו הוספו הערות ב-Librelink. אם מציינים הערות כאן, יחד עם התווית והמספר שנכנס עבור אותה תווית, יישלח. לדוגמה: ״ אופניים 50 ״, אם הייתה תווית ״ אופניים ״ ויש נכנס ״ 50 ״ תחת אותה תווית, ״ אופניים 50 ״ יוצגו תחת גרף של ״ יומן יומי ״ ב-Libreview בזמן שצוין.</p>
+    ]]></string>
+    <string name="floatingconfig" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/floatingconfig.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/floatingconfig.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/floatingconfig.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/floatingconfig.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/floatingconfig.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/floatingconfig.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/floatingconfig.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/floatingconfig.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/floatingconfig.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/floatingconfig.html?lang=en">en</a></p>
+<h2 dir="rtl">גלוקוז צף</h2>
+<p dir="rtl">כאן ניתן לשנות את גודל הפונט, את צבע הרקע והצבע הקדמי של הסוכר הדיגיטלי.</p>
+<p dir="rtl">ניתן לגעת: כאשר מופעל, ניתן לגרור את הסוכר הצף באמצעות האצבע וליצור אותו קטן על ידי לחיצה ארוכה (בלי להזיז). כאשר ה״ניתן לגעת״ אינו פעיל, קלט המגע מועבר לחלון שמתחת לסוכר הצף, כך שניתן להשתמש באפליקציה מתחת לסוכר הצף. ניתן גם להפוך את הסוכר הצף לבלתי נגיש על ידי לחיצה כפולה.</p>
+<p dir="rtl">שקוף: רקע בלתי נראה.</p>
+<p dir="rtl">מעל: גלוקו הנוזלי גם כן קיים מעל יוגלוקו.</p>
+<p dir="rtl">זמן: תווית זמן של ערך הסוכר.</p>
+<p dir="rtl">פעיל: הפכו אותו.</p>
+<p dir="rtl">ניתן להפעיל ולכבות את רמת הסוכר הצפה דרך תפריט שמאל-מרכז -&gt; צפה.</p>
+<p dir="rtl">ניתן לעבור ל-Juggluco על ידי לחיצה על הסמל בצד של רמת הסוכר הצפה. לחיצה כפולה על הצד של ערך הסוכר גורמת לסוכר הצפה להיות בלתי נגיש. לחיצה ארוכה על ערך הסוכר מציגה רק ערך סוכר קטן, כדי שתוכלו ליצור אינטראקציה עם מה שנמצא מתחת, לחיצה על התצוגה הקטנה מגדילה אותה שוב. תנועה תוך כדי לחיצה על הצד של ערך הסוכר, מזיז את הסוכר הצפה.</p>
+<p dir="rtl">כדי להציג את אפליקציית Juggluco מעל אפליקציות אחרות, נדרש אישור מיוחד. ב-WearOS וב-Android Automotive, יש להשתמש ב-adb כדי להעניק את האישור הזה:</p>
+<p dir="rtl">adb shell pm grant tk.glucodata android.permission.SYSTEM_ALERT_WINDOW</p>
+<p dir="rtl">בצגי שעונים מסוימים (כגון TicWatch Pro), ניתן גם לאפשר זאת באמצעות: הגדרות Android/WearOS -&gt; אפליקציות והודעות -&gt; מידע על אפליקציה -&gt; Juggluco -&gt; התקדמות -&gt; הצגה מעל אפליקציות אחרות.</p>
+    ]]></string>
+    <string name="getaccountidhelp" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/getaccountidhelp.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/getaccountidhelp.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/getaccountidhelp.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/getaccountidhelp.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/getaccountidhelp.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/getaccountidhelp.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/getaccountidhelp.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/getaccountidhelp.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/getaccountidhelp.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/getaccountidhelp.html?lang=en">en</a></p>
+<h2 dir="rtl">קבלת מזהה חשבון</h2>
+<p dir="rtl">כיצד להשיג את מזהה החשבון של Libreview הדרוש לסריקה של חיישן Freestyle Libre 3 באמצעות NFC? אם תציין ״ ידנית ״, תוכל להזין את מזהה החשבון באופן ידני. ניתן גם לבטל את ״ ידנית ״ וללחוץ על ״ מ-Libreview ״ כדי להשתמש בכתובת הדוא״ל ובסיסמא שלך כדי לקבל אותו מ-Libreview.</p>
+<p dir="rtl">ניתן גם לקבל את מזהה החשבון של Libreview מתוך Libreview, ולאחר מכן להגדיר ״בשיטה ידנית״ ולשנות את כתובת הדוא״ל והסיסמה של חשבון Libreview. כאשר לאחר מכן תגדירו ״שליחה ל-Libreview״ ותלחצו על ״שליחת נתונים״, הנתונים יועברו לחשבון Libreview אחר, אך מזהה החשבון הקודם/הקליט יהמשך לשמש לסריקת החיישן באמצעות NFC. בדרך זו, Juggluco שולח נתונים לחשבון Libreview אחר מאשר אפליקציית Abbotts Libre 3.</p>
+    ]]></string>
+    <string name="Nightscouthelp" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/Nightscouthelp.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/Nightscouthelp.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/Nightscouthelp.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/Nightscouthelp.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/Nightscouthelp.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/Nightscouthelp.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/sv/Nightscouthelp.html">sv</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/Nightscouthelp.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/Nightscouthelp.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/Nightscouthelp.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/Nightscouthelp.html?lang=en">en</a></p>
+<h2 dir="rtl">שרת אינטרנט</h2>
+<p dir="rtl">Juggluco כולל שרת אינטרנט, שדרכו אפליקציות אחרות יכולות לקבל ערכי גלוקוז מ-Juggluco. ניתן להשתמש בו עם שעוני xDrip וגם עם חלק מאפליקציות Nightscout.</p>
+<p dir="rtl">שימוש באפליקציות שמיועדות לנצל את שרת xDrip הוא די פשוט. ראשית, ניתן לבדוק את הפעילות. לאחר מכן, ניתן לקבל נתוני גלוקוז מ-127.0.0.1 בפורט 17580. כתובת שרת Nightscout: http://127.0.0.1:17580</p>
+<p dir="rtl">גם חלק מהמשתמשים ב-Nightscout יכולים להשתמש בו. אפליקציית xDrip, Diabox, אפליקציית סוכר צפה ב-Windows וגם ווידג׳ים (כמו Owlet) עבור Windows, Linux ו-macOS, יכולות לעבוד עם HTTP כאשר ״לשימוש מקומי בלבד״ אינו מוגדר. ב-macOS, זה נכון גם עבור Nightscout Menu Bar, Gluco Status ו-Gluco Tracker (כולם זמינים בחנות האפליקציות של Apple). בנוסף, צריך רק HTTP עבור Nightscouter ו-LoopFollow (iOS) ו-Nightguard (iOS ו-WatchOS).<br><a href="https://github.com/dabear/FloatingGlucose/releases">https://github.com/dabear/FloatingGlucose/releases</a><br><a href="https://github.com/kashamalasha/nightscout-widget-electron">https://github.com/kashamalasha/nightscout-widget-electron</a><br><a href="https://github.com/someoneAnyone/Nightscouter">https://github.com/someoneAnyone/Nightscouter</a><br><a href="https://github.com/jonfawcett/LoopFollow">https://github.com/jonfawcett/LoopFollow</a><br><a href="https://github.com/nightscout/nightguard">https://github.com/nightscout/nightguard</a></p>
+<p dir="rtl">אם תרצו לגשת ל-Juggluco דרך האינטרנט, תצטרכו להעביר פורט מהמודם. לפרטים:</p>
+<p dir="rtl"><a href="https://www.makeuseof.com/tag/what-is-port-forwarding-and-how-can-it-help-me">https://www.makeuseof.com/tag/what-is-port-forwarding-and-how-can-it-help-me</a></p>
+<p dir="rtl"><a href="https://www.juggluco.nl/Juggluco/phones/index.html">https://www.juggluco.nl/Juggluco/phones/index.html</a></p>
+<p dir="rtl">תפריט אמצעי שמאל -&gt; העתק -&gt; הוסף חיבור -&gt; עזרה<br><a href="https://www.juggluco.nl/Jugglucohelp/addconnection.html">https://www.juggluco.nl/Jugglucohelp/addconnection.html</a></p>
+<p dir="rtl">מעריצי Nightscout משתמשים רק ב-https, דבר הדורש מפתח SSL מאומת עבור הדומיין שמשמש לגישה ל-Juggluco. אם כתובת ה-IP החיצונית שלך קשורה לשם דומיין, תוכל לקבל תעודת SSL בחינם באמצעות Certbot. אי אפשר להשתמש בה אם כתובת ה-IP החיצונית שלך אינה קשורה לשם דומיין. ניתן לקבל דומיין בחינם מ-<a href="https://www.freenom.com/">https://www.freenom.com/</a>. ניסיתי, אך תוך מספר שבועות, הם פשוט לקחו את הדומיין ממני, וכשניסיתי לרשום אותו שוב, הוא כבר היה בתשלום. ניתן לרכוש שם דומיין בתשלום סמלי לשנה (לדוגמה מ-<a href="https://www.strato.nl/domeinnaam">https://www.strato.nl/domeinnaam</a>).<br><a href="https://certbot.eff.org/instructions">https://certbot.eff.org/instructions</a></p>
+<p dir="rtl">לאחר התקנת Certbot וגם לאחר העברת פורט 80 (http) מהמודם שלכם למחשב שלכם, ניתן פשוט ללחוץ על:</p>
+<p dir="rtl">certbot certonly --standalone --preferred-challenges http -d myhostname</p>
+<p dir="rtl">ראה <a href="https://devpress.csdn.net/linux/62e7999e907d7d59d1c8cfd0.html">https://devpress.csdn.net/linux/62e7999e907d7d59d1c8cfd0.html</a></p>
+<p dir="rtl">לאחר השימוש ב-Certbot, מצאתי את המפתח הפרטי ב- /etc/letsencrypt/live/myhostname/privkey.pem, ושרשרת המפתח המלאה ב- /etc/letsencrypt/live/myhostname/fullchain.pem. ״myhostname״ הוא השם המקושר (הדומיין) שהשתמשתי בו.</p>
+<p dir="rtl">אם קיבלתם את קבצי המפתח מארגון SSL, יש לספק אותם ל-Juggluco. ניתן לקרוא את מפתח המפתח על ידי לחיצה על ״מפתח פרטי״, ומסל השרשרת המלא כולל על ידי לחיצה על ״מסל שרשרת מלא״.</p>
+<p dir="rtl">אם אתם רוצים רק לשלוח ערכי גלוקוז ממכשיר Android אחד למשנה, עדיף להשתמש בפונקציית העתקה של Juggluco (תפריט אמצע שמאל -&gt; העתקה).<br><a href="https://www.juggluco.nl/Juggluco/index.html#mirror">https://www.juggluco.nl/Juggluco/index.html#mirror</a><br><a href="https://www.juggluco.nl/Jugglucohelp/connectionoverview.html">https://www.juggluco.nl/Jugglucohelp/connectionoverview.html</a></p>
+<p dir="rtl">יש צורך ב-SSL עבור האפליקציות ל־Android AAPS, Diabetes:M, Nightwatch ו-Checkmate, Sugarmate (MacOS ו-iOS) ו-Xdrip4ios, Shuggah ו-Cockpit (iOS). אנא ציינו כתובת שרת ה-Nightscout:<br><a href="https://play.google.com/store/apps/details?id=se.cornixit.nightwatch">https://play.google.com/store/apps/details?id=se.cornixit.nightwatch</a><br><a href="https://slingithub.github.io/CheckmateWeb">https://slingithub.github.io/CheckmateWeb</a><br><a href="https://github.com/JohanDegraeve/xdripswift">https://github.com/JohanDegraeve/xdripswift</a></p>
+<p dir="rtl">https://hostname:port</p>
+<p dir="rtl">שם המארח הוא השם של המפתח המאומת שסיפקת ל-Juggluco, והפורט הוא הפורט אליו העברת את הפורט שציינת במסך זה (ברירת מחדל: 17581).</p>
+<p dir="rtl">AAPS ניתן להשתמש בו עם Juggluco 7.3.0 ומעלה. לצורך זה, יש לבחור ב-NSClientV3 ב-AAPS, עם ההגדרות הבאות:</p>
+<p dir="rtl">השתמש בטוקן גישה באמצעות ה-API-סודי שצוין כאן.</p>
+<p dir="rtl">מחיקת ״חיבור ל-websockets״.</p>
+<p dir="rtl">בתחת ״סנכרון״, כבו את כל העליות. הפכו רק:</p>
+<p dir="rtl">קבל/מלא מחדשי נתונים של CGM.</p>
+<p dir="rtl">לקבל אינסולין</p>
+<p dir="rtl">קבל פחמימות</p>
+<p dir="rtl">להשתתף באירועי טיפול</p>
+<p dir="rtl">כבה את כל ההגדרות המתקדמות.</p>
+<p dir="rtl">הוספת כמויות לפני כמויות קודמות גורמת ל-AAPS לספק טיפולים כפולים. זה קורה גם כאשר הממשק v3 משמש עם שרת Nightscout המקבל העלאות v3 מ-Juggluco.</p>
+<p dir="rtl">לפעמים, מערכת ה-AAPS מתחילה לבקש טיפולים רק לאחר שהיא הופעלה בכוח ובאופן חדש.</p>
+<p dir="rtl">שרת האינטרנט יכול לרוץ גם על מחשב לינוקס. הוא יקבל את הנתונים שלו ממסך השכפול המקושר לחיישן: <a href="https://www.juggluco.nl/Juggluco/cmdline/index.html">https://www.juggluco.nl/Juggluco/cmdline/index.html</a>.<br><a href="https://www.juggluco.nl/Juggluco/index.html#mirror">https://www.juggluco.nl/Juggluco/index.html#mirror</a></p>
+<p dir="rtl">אפשר לחוות את השרת הזה באמצעות חיבור מראה, או כ״עוקב״ (לדוגמה, על iPhone). אם יש אפליקציית Nightscout שלא עובדת עם שרת האינטרנט הזה, אנא сообщите לי. ייתכן שניתן יהיה לעשות בה שימוש עם מספר שינויים.</p>
+<p dir="rtl">api_secret: יש לציין שהעוקבים צריכים להגדיר את אלמנט ה-api_secret ככותרת HTTP עם הערך הזה. סודי API זה עובד גם כאשר העוקבים משתמשים בו כטוקן Nightscout, או כאשר משתמשים בכותרת ה-api_secret עם סודי SHA1 מוצפן. החל מגרסת 7.1.15, ניתן גם להשתמש ב-api_secret כשם ראשון של הנתיב בכתובת ה-URL של שרת ה-Nightscout. אם xyz הוא ה-api_secret ו-http://hostname:port הוא כתובת ה-URL של שרת ה-Nightscout, ניתן לציין http://hostname:port/xzy כתובת ה-URL של שרת ה-Nightscout.<br><a href="https://www.juggluco.nl/Juggluco/webserver.html#token">https://www.juggluco.nl/Juggluco/webserver.html#token</a></p>
+<p dir="rtl">גלוי: גלו את הסודי.</p>
+<p dir="rtl">פורט: ציינו את הפורט הרשת שמשמש ליצירת קשר עם השרת ה-https. ברירת המחדל היא 17581.</p>
+<p dir="rtl">שמור: שמור שינויים של סודי או פורט.</p>
+<p dir="rtl">השתמש ב-SSL: השתמש ב-SSL (https). לצורך SSL, יש לספק מפתח פרטי ומסגרת מלאה עבור השם המארח שמשמש ליצירת קשר עם השירות.</p>
+<p dir="rtl">מפתח פרטי: בחר קובץ המכיל את המפתח הפרטי. ראה לעיל.</p>
+<p dir="rtl">שרשרת מלאה: בחר קובץ המכיל את השרשרת המלאה, ראו לעיל.</p>
+<p dir="rtl">מרווח: מרווח הזמן המזערי בין ערכי גלוקוז בשניות. ברירת המחדל היא בדרך כלל 270 שניות. ניתן לשנות את הערך גם בבקשה באמצעות האפשרות ‎interval=‎. ראו <a href="https://www.juggluco.nl/Juggluco/webserver.html">https://www.juggluco.nl/Juggluco/webserver.html</a></p>
+<p dir="rtl">לשימוש מקומי בלבד: השרת (HTTP) ניתנת לגלישה רק דרך localhost (127.0.0.1). זה לא חל על HTTPS.</p>
+<p dir="rtl">הקשר כמויות: אפשרות לקבל את הכמויות שנכנסו באמצעות <a href="http://127.0.0.1:17580/api/v1/treatments?count=3">http://127.0.0.1:17580/api/v1/treatments?count=3</a>. (יש לציין עבור כל תיוג מה צריך לעשות איתו. בעבר זה היה זהה ל-Libreview, אך החל מגרסה 4.18.0 ניתן לסווג את התיוגים בצורה שונה עבור Libreview וגם עבור שרת האינטרנט הזה). דרך הממשק הזה, xDrip יכול לקבל כמויות מ-Juggluco. ב- xDrip ניתן לעשות זאת בשתי דרכים.</p>
+<p dir="rtl">השתמש ב- ״מקור נתונים לחומרה״, ״עוקב Nightscout״ וציין את ״כתובת URL״, <a href="http://127.0.0.1:17580/api/v1/treatments?count=3">http://127.0.0.1:17580/api/v1/treatments?count=3</a> ובדוק ״הורדת טיפולים״.</p>
+<p dir="rtl">יש לבחור מקור נתונים אחר לחומרה, לדוגמה Libre (אפליקציה מותאמת), ולהפעיל בהגדרות את העלאה לענן › סנכרון Nightscout ‏(REST-API). יש להזין את ‎http://somekey@127.0.0.1:17580/api/v1/‎ ככתובת הבסיס של ה־API ולהפעיל את ״הורדת טיפולים״. לא ניתן להעלות נתונים ל־Juggluco ולכן פעולה זו רק מורידה טיפולים ומפיקה כמה הודעות שגיאה.</p>
+<p dir="rtl">כאשר ״מקומי בלבד״ אינו מסומן, ניתן גם להשתמש בכתובת ה-IP של הרשת הביתית של הטלפון שעליו פועל Juggluco, ובכאשר את מגדירים את המודם לשלוח ל-17580 של הטלפון, כתובת ה-IP החיצונית של הטלפון. אם הענקת ל-Juggluco מפתח פרטי ומחזור מלא עבור שם מארח שדרכו ניתן לגשת לטלפון ולהפעיל אותו, השתמש ב-SSL, ואז תוכל להשתמש בשם המארח הזה ובפורט שציינת כאן, תוך שימוש ב-https במקום http.</p>
+<p dir="rtl">כאשר אתם רוצים להעלות טיפולים ל-Diabetes:M, ניתן לשלוח את הנתונים של Juggluco ל-Libreview ולשמור את הנתונים ב-Libreview באמצעות ״הורדת נתוני גלוקוז״, ולאחר מכן לייבא את הנתונים ל-Diabetes:M דרך ״נתונים -&gt; ייבוא ממקורות אחרים -&gt; Freestyle״. או, ניתן לקבל מפתח מאומת לכתובת ה-hostname החיצוני של הטלפון שלכם ולספק אותו כקישור למקור חיצוני, Nightscout עם כתובת URL, https://yourhostname:Port, כאשר yourhostname הוא השם של ה-hostname של הטלפון שלכם שמריץ את Juggluco, עבורו קיבלת מפתח מאומת, ו-Port הוא מספר הפורט שציינתם כאן. נראה שלא מסנכרן באופן אוטומטי, ולכן ב-Diabetes:M יש ללחוץ על ״סנכרון״ באופן ידני.</p>
+<p dir="rtl">צב: שרת האינטרנט פועל.</p>
+<p dir="rtl">למידע נוסף על פקודות השרת האינטרנטי של Nightscout/xDrip המיושמות ב-Juggluco, ראה <a href="https://www.juggluco.nl/Juggluco/webserver.html">https://www.juggluco.nl/Juggluco/webserver.html</a></p>
+    ]]></string>
+    <string name="NightPost" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/NightPost.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/NightPost.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/NightPost.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/NightPost.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/NightPost.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/NightPost.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/sv/NightPost.html">sv</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/NightPost.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/NightPost.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/NightPost.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/NightPost.html?lang=en">en</a></p>
+<h2 dir="rtl">העלה לשרת Nightscout</h2>
+<p dir="rtl">ברוב המקרים, ניתן גם להשתמש בשרת האינטרנט ב-Juggluco או juggluco-server. רק מספר קטן של אפליקציות, אשר עושות רק תצוגה של דף האינטרנט של Nightscout, דורשות את cgm-remote-monitor. אפשר גם להשתמש ב-AAPS וב-AAPSClient עם שרת האינטרנט ב-Juggluco 7.4.1.<br><a href="https://www.juggluco.nl/Jugglucohelp/Nightscouthelp.html">https://www.juggluco.nl/Jugglucohelp/Nightscouthelp.html</a><br><a href="https://www.juggluco.nl/Juggluco/cmdline">https://www.juggluco.nl/Juggluco/cmdline</a><br><a href="https://github.com/nightscout/cgm-remote-monitor">https://github.com/nightscout/cgm-remote-monitor</a></p>
+<p dir="rtl">כל ערכי הזרם מעוברים לשרת ה-Nightscout ברגע שהם מגיעים. כאשר משתמשים במספר חיישקים, כל הערכים של כל החיישקים מעוברים. חלק מהאפליקציות/מצגות/כלי ה-Garmin מניחים שהערכים מופרדים במרווח של 5 דקות. כאשר מקבלים ערכי גלוקוז במרווח של דקה אחת, הם יציגו רק חציון אחד של העקומה. מסיבה זו, השרת האינטרנט המשולב ב-Juggluco מציג את הערכים במרווח של 5 דקות, למעט כאשר ״interval=secs״ מוגדר לערך נמוך יותר.</p>
+<p dir="rtl">כתובת URL: https://hostname:port, לדוגמה: https://myname.herokuapp.com:6789</p>
+<p dir="rtl">פעיל: הפעל מעלה קבצים</p>
+<p dir="rtl">בדיקה V3: תנו ל-Juggluco להשתמש ב-api/v3 כדי להעלות ל-Nightscout. אל תשתמשו בו כדי להעלות לשרת Nightscout שכבר קיבל העלאות V1, וגם אל תשלחו העלאות V1 לשרת Nightscout שכבר קיבל העלאות V3. במקום סודי ה-api, יש לציין טוקן גישה עם הרשאה להעלות טיפולים ורישומים. ניתן ליצור אחד בממשק האינטרנט של Nightscout תחת כלי מנהל. (זה נקרא ״test״, מכיוון שאין מעלה V3 אחר. בדרך כלל משתמשים ב-V1).</p>
+<p dir="rtl">הגדרת כמויות: כמו כן, יש לשלוח את הכמויות גם ל-Nightscout. לחיצה על תיבת הסימון תביא אותך לתיבת דו-שיח שבה תוכל לציין לכל תווית מה המשמעות שלה ב-Nightscout. הגדרות אלו משותפות עם שרת האינטרנט ב-Juggluco (תפריט שמאל → הגדרות → העברת נתונים → שרת אינטרנט). ניתן לבצע את ״הגדרת כמויות״ רק כאשר כל התווים מטופלים. אם תוסף תווית חדשה, עליך לזכור לציין מה לעשות איתה. בגלל בא בתצוגת Nightscout, הוספות או מחיקות בתקופות זמן ישנות מופיעות רק לאחר הוספת פריטים עם תקופה חדשה. לכן, עדיף לשלוח ל-Nightscout בתדירות נמוכה יותר.<br><a href="https://www.juggluco.nl/Jugglucohelp/Nightscouthelp.html">https://www.juggluco.nl/Jugglucohelp/Nightscouthelp.html</a><br><a href="https://github.com/nightscout/cgm-remote-monitor">https://github.com/nightscout/cgm-remote-monitor</a></p>
+<p dir="rtl">שליח נתונים: העלו את כל הנתונים שוב לשרת ה-Nightscout.</p>
+<p dir="rtl">שלח עכשיו: בדרך כלל, הנתונים נשלחים באופן מיידי כאשר הם מגיעים מהחיישן או מחיבור מראה. לחץ על הכפתור הזה במקרה שהניסיון הקודם נכשל מסיבה כלשהי.</p>
+<p dir="rtl">גרסת WearOS של Juggluco 4.15.0 ומעלה יכולה גם לשלוח ערכי גלוקו למערכת Nightscout. ברוב המקרים, מומלץ לשלוח אותם באמצעות גרסת Juggluco במכשיר טלפון או טאבלט, או דרך שרת Juggluco במחשב. פעולה זו תגרום לבזבוז סוללה, במיוחד כאשר אין חיבור יציב לשרת Nightscout, ולכן מומלץ לכבות את מצב ״פעיל״ כאשר אין חיבור אמין.</p>
+<h2 dir="rtl">טעויות</h2>
+<p dir="rtl">שני הודעות שגיאה לרוב גורמות לבלבול.</p>
+<p dir="rtl">כאשר הודעת השגיאה היא ״כישלון בהעלאה: ״ ללא תוכן, הסיבות האפשריות הן:</p>
+<p dir="rtl">החיבור לרשת כובה.</p>
+<p dir="rtl">שם המארח הוא מקולקל.</p>
+<p dir="rtl">כשל בהעלאה: ‎java.io.FileNotFoundException : NIGHTSCOUTURL/api/v1/entries‎</p>
+<p dir="rtl">הביטוי NIGHTSCOUTURL מתייחס לכתובת השרת שנרשמה לאחר ״כתובת Nightscout״.</p>
+<p dir="rtl">זה נובע מתוך אחת מהאפשרויות הבאות:</p>
+<p dir="rtl">הכתובת (URL) מצביעה לאתר שגוי. לדוגמה, החלק של הפורט אחרי שם המארח חסר, ולכן Juggluco מתחבר לשרת אינטרנט רגיל.</p>
+<p dir="rtl">המפתח הסודי שגוי.</p>
+<p dir="rtl">הקישור NIGHTSCOUTURL מכיל נתיב שאינו אמור להיות שם. לדוגמה, הקישור ל-Nightscout הוא <a href="https://ahost.org:8887/">https://ahost.org:8887/</a> ואתם הזנתם <a href="https://ahost.org:8887/extra">https://ahost.org:8887/extra</a>.</p>
+    ]]></string>
+    <string name="notificationpermission" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/notificationpermission.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/notificationpermission.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/notificationpermission.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/notificationpermission.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/notificationpermission.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/notificationpermission.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/notificationpermission.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/notificationpermission.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/notificationpermission.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/notificationpermission.html?lang=en">en</a></p>
+<h2 dir="rtl">הודעות</h2>
+<p dir="rtl">אלא אם כן Juggluco משמש יחד עם חיישני Freestyle Libre 0, Juggluco חייב להישאר פעיל ברקע כדי לקבל קריאת סוכר כל דקה, בין אם ישירות מהחיישן באמצעות Bluetooth, ובין אם באמצעות חיבור לרשת. כדי למנוע מהאפליקציה להיפסק על ידי Android, Android דורש מהאפליקציה להציג התראה, כדי שהמשתמש ידע שהאפליקציה נמצאת ברקע. הטקסט ״לחיבור עם החיישן״ או ״להחלפת נתונים״ מסביר מדוע Juggluco חייב להישאר פעיל ברקע.</p>
+<p dir="rtl">גם גוגלוקו משתמש בטבלת ההודעה כדי להציג את ערך הגלוקו הנוכחי וסמל של כיוון.</p>
+    ]]></string>
+    <string name="staticnum" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/staticnum.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/staticnum.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/staticnum.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/staticnum.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/staticnum.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/staticnum.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/staticnum.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/staticnum.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/staticnum.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/staticnum.html?lang=en">en</a></p>
+<h2 dir="rtl">חסום</h2>
+<p dir="rtl">תפריט אמצעי משמאל → העתק → ״העתק שולח רכיבים״ מוגדר כדי למנוע הכנסת כמויות באפליקציה זו, מכיוון שהכמויות המתקבלים מהחיבור עם ההעתק יחליפו אותם.</p>
+<p dir="rtl">אם האפליקציה לא מקבלת כמויות מחיבור עם מראה, יש לבטל את האפשרות הזו.</p>
+<p dir="rtl">ההגדרה הזו משתנה גם כן, הן על השעון והן על הטלפון: תפריט שמאל → שעון → הגדרות WearOS → ״כמויות שנכנסו על השעון״.</p>
+    ]]></string>
+    <string name="talkhelp" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/talkhelp.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/talkhelp.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/fr/talkhelp.html">fr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/talkhelp.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/talkhelp.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/talkhelp.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/talkhelp.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/talkhelp.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/talkhelp.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/talkhelp.html?lang=en">en</a></p>
+<h2 dir="rtl">הקראה</h2>
+<h2 dir="rtl">הקראת גלוקוז</h2>
+<p dir="rtl">מדווח על ערכי גלוקוז כאשר הם מגיעים.</p>
+<p dir="rtl">זמן בין: מציין כמה שניות Juggluco צריכה לחכות לפני שהיא תגיד את ערך הגלוקוז הבא. ערכי גלוקוז נקראים תמיד באופן מיידי כאשר הם מגיעים. כאשר מציינים זמן גדול, Juggluco תעבור על ערכי גלוקוז שמגיעים לפני שהזמן הזה חלף.</p>
+<p dir="rtl">בחירת דובר מתוך רשימת דיבורים אפשריים.</p>
+<p dir="rtl">מהירות: מספר גבוה יותר משמע על דיבור מהיר יותר.</p>
+<p dir="rtl">Pitch: מספר גבוה יותר מציין צליל גבוה יותר.</p>
+<p dir="rtl">בדיקה: מדווח על ערך הגלוקוז האחרון.</p>
+<p dir="rtl">במכשירים מסוימים, הגדרות ה-טקסט-לדיבור בAndroid צריכות להיות מותאמות כדי שהפונקציה תעבוד. לעיתים, יש צורך להתקין את הנתונים של השפה או לשנות את ההגדרות. במכשירי סמסונג, יש להגדיר ״שירותי טקסט-לדיבור של גוגל״ במקום ״מנוע טקסט-לדיבור של סמסונג״ כדי לבחור בין קולות שונים. אפשרויות אלו ניתן למצוא על ידי חיפוש אחר ״טקסט-לדיבור״ בהגדרות Android או על ידי מעבר ל״שפה והקשות״ (-&gt;מתקדם) -&gt; ״טקסט-לדיבור״. כאן ניתן לבחור ״שירותי דיבור של גוגל״ ולהתקין נתוני קול. במכשירי סמסונג אחרים, ניתן למצוא את ההגדרות תחת ״הגדרות מערכת״ -&gt; ״נגישות״ -&gt; ״ראייה״ -&gt; ״הגדרות טקסט-לדיבור״.</p>
+<h2 dir="rtl">הקראה במגע</h2>
+<p dir="rtl">כאשר מגע נמדד, מגע במקומות מסוימים יוצר תקשורת:</p>
+<p dir="rtl">נגיעה בערך הגלוקוז הנוכחי</p>
+<p dir="rtl">נקודות המגע של הגרפים ונקודות הסריקה.</p>
+<p dir="rtl">כמויות מרגשים</p>
+<p dir="rtl">תאריך של נקודה זו על הגרף מצוין, כאשר נקודת החיבור נמצאת בפינות השמאלית והימנית העליונות.</p>
+<p dir="rtl">לחיצה ממושכת על פריט בתפריט.</p>
+<p dir="rtl">לחיצה ממושכת על סכום ברשימת הכמויות (תפריט אמצע שמאל -&gt; רשימה).</p>
+<h2 dir="rtl">הקראת הודעות</h2>
+<p dir="rtl">קורא הודעות טקסט, הניתנות לראות באופן זמני על המסך, וכן תוצאות סריקה (הודעות שגיאה וערך הסוכר).</p>
+<h2 dir="rtl">השמע התראות</h2>
+<p dir="rtl">מציג את רמת הסוכר במהלך אזעקות של רמות נמוכות וגבוהות. ניתן לקרוא את המידע הן בתחילת האזעקה והן כאשר האזעקה מפסיקה.</p>
+<h2 dir="rtl">פרופיל</h2>
+<p dir="rtl">בחר את הפרופיל הפעיל. ברירת המחדל היא הפרופיל הסטנדרטי. כל ההגדרות בתפריט השמאלי → הגדרות → אזעקות ודיבור מותאמות לפרופיל הפעיל.<br><a href="https://www.juggluco.nl/Jugglucohelp/alarmhelp.html">https://www.juggluco.nl/Jugglucohelp/alarmhelp.html</a></p>
+<h2 dir="rtl">לוחות זמנים<br><a href="https://www.juggluco.nl/Jugglucohelp/schedulehelp.html">https://www.juggluco.nl/Jugglucohelp/schedulehelp.html</a></h2>
+<p dir="rtl">ניתן להגדיר את Juggluco כדי להפעיל פרופיל בשעה מסוימת ביום.</p>
+<h2 dir="rtl">עוצמת קול</h2>
+<p dir="rtl">ניתן לשנות את עוצמת הקול של צלילי השיחה בהגדרות ה-Android תחת ״צלילים״. אם ה-MEDIA כבוי, ניתן לעשות זאת בטלפון באמצעות מחוון צלילי התראה, ועל שעון ה-WearOS באמצעות מחוון צלילי מערכת. זה לא אמור להיות שומע כאשר מצב ״אל תפריע״ פעיל. כאשר ה-MEDIA מוגדר, משתמשים במחוון עוצמת צליל של ה-MEDIA, ועל רוב הטלפונים זה יהיה שומע כאשר מצב ״אל תפריע״ פעיל.</p>
+<p dir="rtl">הצגת אזעקות שונה. אזעקות מוצגות תחת קטגוריית ״אזעקות״ כאשר ״אזעקה היא אזעקה״ מוגדר. בטלפון שלי, עוצמת הקול מוגדרת באמצעות ידית ״אזעקה״, ובשעון שלי באמצעות ידית ״הודעות״.</p>
+    ]]></string>
+    <string name="nightnumhelp" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/nightnumhelp.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/nightnumhelp.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/nightnumhelp.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/nightnumhelp.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/nightnumhelp.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/nightnumhelp.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/nightnumhelp.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/nightnumhelp.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nightnumhelp.html?lang=en">en</a></p>
+<p dir="rtl">הגדר ״מתן כמויות״ כדי לגשת לכמויות דרך שרת האינטרנט של Nightscout ב-Juggluco. לפני שתוכל להפעיל ״מתן כמויות״, עליך לציין עבור כל תווית כיצד הכמויות שנכנסים תחת אותה תווית צריכים להיות מועברים. ניתן ליצור, לשנות ולמחוק את התווית עצמה תחת תפריט ה-Left -&gt; הגדרות -&gt; ״תוויות מספר״.<br><a href="https://www.juggluco.nl/Jugglucohelp/labelhelp.html">https://www.juggluco.nl/Jugglucohelp/labelhelp.html</a></p>
+    ]]></string>
+    <string name="helpexport" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/be/helpexport.html">be</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/de/helpexport.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/helpexport.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/helpexport.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/helpexport.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/helpexport.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/uk/helpexport.html">uk</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/helpexport.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/helpexport.html?lang=en">en</a></p>
+<h2 dir="rtl">ייצוא</h2>
+<p dir="rtl">ייצא נתוני Juggluco לקובץ.</p>
+<p dir="rtl">הנתונים מאוחסנים בפורמט HTML. כל הנתונים האחרים מאוחסנים בפורמט .tsv (ערכים מופרדים באמצעות טבולים). ניתן לטעון זאת בתוכנות כמו LibreOffice Calc, Microsoft Excel, Mathematica או R. זוהי סוג של קובץ .csv, אך במקום נקודות פסיק משמשים טבולים להפרדת הנתונים. נעשה שימוש בקידוד UTF-8.<br><a href="https://en.wikipedia.org/wiki/Tab-separated_values">https://en.wikipedia.org/wiki/Tab-separated_values</a></p>
+<p dir="rtl">ניתן למצוא את המשמעות של העמודים ב-<a href="https://www.juggluco.nl/Juggluco/webserver.html">https://www.juggluco.nl/Juggluco/webserver.html</a>.</p>
+<p dir="rtl">ימים: החל מגרסה 7.1.0 של Juggluco, ניתן לבחור את מספר הימים לשמירה. תא הסיום הוא השול, הכל-מסך. לכן, בעת צפייה בנתונים היסטוריים ב-Juggluco, רק נתונים ישנים ייוצאו (בדומה ל: תפריט אמצע-שמאלי -&gt; סטטיסטיקות).<br><a href="https://www.juggluco.nl/Jugglucohelp/stathelp.html">https://www.juggluco.nl/Jugglucohelp/stathelp.html</a></p>
+<p dir="rtl">עם גרסת Juggluco 7.1.0, ניתן גם לקבל נתונים אלו דרך שרת האינטרנט ב-Juggluco (תפריט שמאל -&gt; הגדרות -&gt; העברת נתונים -&gt; שרת אינטרנט), ראו <a href="https://www.juggluco.nl/Juggluco/webserver.html">https://www.juggluco.nl/Juggluco/webserver.html</a><br><a href="https://www.juggluco.nl/Jugglucohelp/exchangehelp.html">https://www.juggluco.nl/Jugglucohelp/exchangehelp.html</a></p>
+<p dir="rtl">Libreview: שמירת נתונים בפורמט Libreview. זה מאפשר ייבוא נתונים ממערכות חיישן Libre שאינן Freestyle, בתוכנות ושירותי אינטרנט הדורשים את הפורמט הזה. עבור חיישני Dexcom, הנתונים כל 5 דקות נשמרים, ועבור חיישני Sibionics - ערך אחד כל 5 דקות. בנוסף, משמרת את ערכי ההיסטוריה של חיישני Libre 0, 2 ו-3. זה ישמור רק מנות אינסולין, ערכים של פחמימות והערות, לאחר שסימנתם את הקטגוריות הללו תחת תפריט שמאל → הגדרות → החלפת נתונים → Libreview → שליחת כמויות.<br><a href="https://www.juggluco.nl/Jugglucohelp/setlibrenumtype.html">https://www.juggluco.nl/Jugglucohelp/setlibrenumtype.html</a><br><a href="https://www.juggluco.nl/Jugglucohelp/librenumhelp.html">https://www.juggluco.nl/Jugglucohelp/librenumhelp.html</a></p>
+    ]]></string>
+    <string name="newamount" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/de/newamount.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/newamount.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/newamount.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/newamount.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/newamount.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/newamount.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/newamount.html?lang=en">en</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/mealhelp.html">https://www.juggluco.nl/Jugglucohelp/mealhelp.html</a></p>
+<h2 dir="rtl">כמות חדשה</h2>
+<p dir="rtl">עם סכום חדש, ניתן להזין מספרים הקשורים לתווית ספציפית. ניתן להגדיר תווים תחת תפריט ה-“הגדרות”→“תוויות מספר”. המספרים שהוכנסו עם תווית מסוימת יוצגו בגובה מסוים בדיאגרמה, בהתאם לתווית.<br><a href="https://www.juggluco.nl/Jugglucohelp/labelhelp.html">https://www.juggluco.nl/Jugglucohelp/labelhelp.html</a></p>
+<p dir="rtl">ניתן לשנות את הסכום מאוחר יותר על ידי לחיצה ארוכה. ניתן לבחור אותו גם מרשימת הכמויות שהוכנסו תחת תפריט שמאל-מרכז → רשימה.</p>
+<p dir="rtl">ניתן גם לקבל נתוני מינון אינסולין מ-NovoPen® 6 או NovoPen Echo® Plus על ידי סריקת העט NFC. לאחר הסריקה, ניתן לשנות היכן המינונים נשמרים ב-Juggluco ולצמצם את המינונים למינונים מיום ושעה מסוימים. כאשר יש מאות מינונים בזיכרון של העט, עשויות לעבור יותר מ-30 שניות עד שהם מתקבלים במלואם באמצעות Juggluco.<br><a href="https://www.juggluco.nl/Juggluco/index.html#novopens">https://www.juggluco.nl/Juggluco/index.html#novopens</a></p>
+<p dir="rtl">חלק ממכשירי מדידת סוכר בדם יכולים לשלוח מדידות של סוכר בדם באמצעות Bluetooth ל-Juggluco. ראה תפריט מצד שמאל → הגדרות → העברת נתונים → מכשירי סוכר בדם.<br><a href="https://www.juggluco.nl/Jugglucohelp/GlucoseMeterList.html">https://www.juggluco.nl/Jugglucohelp/GlucoseMeterList.html</a></p>
+<p dir="rtl">תחת תפריט שמאל -&gt; הגדרות -&gt; תיוג כמויות, מצוין גם תחת איזה תיוג את מכניס את ערכי הקרבונים של ארוחה. בתחום ״כמות חדשה״, מופיץ כפתור ״ארוחה״ עבור התיוג הזה. לחיצה על הכפתור הזה מביאה אותך למסך שבו ניתן לבחור ארוחה מתוך מרכיביה. לאחר מכן, מחושבים ערכי הקרבונים, או שניתן לציין את ערכי הקרבונים ואז מחושב הכמות הדרושה של כל מרכיב.<br><a href="https://www.juggluco.nl/Jugglucohelp/labelhelp.html">https://www.juggluco.nl/Jugglucohelp/labelhelp.html</a></p>
+<p dir="rtl">השמטה: להשמיט מדידת סוכר דם מכיוון שהרמה של הסוכר עולה או יורדת, או שהחיישן עדיין מתחמם.<br><a href="https://www.juggluco.nl/Jugglucohelp/calibrationhelp.html">https://www.juggluco.nl/Jugglucohelp/calibrationhelp.html</a></p>
+    ]]></string>
+    <string name="healthpermission" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/de/healthpermission.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/healthpermission.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/healthpermission.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/healthpermission.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/healthpermission.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/healthpermission.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/healthpermission.html?lang=en">en</a></p>
+<h2 dir="rtl">בקשת אישור לרישום ערכי סוכר בדם</h2>
+<p dir="rtl">כדי שיוכלו לכתוב ערכי גלוקוז ב-Health Connect, המשתמש צריך לאפשר ל-Juggluco לכתוב ערכי גלוקוז ל-Health Connect.</p>
+<p dir="rtl">הרשאה זו אינה נדרשת אלא לקבל ערכי גלוקוז ב-Health Connect. בכל ההיבטים האחרים, ניתן לפעול עם Juggluco ללא הרשאה זו.</p>
+    ]]></string>
+    <string name="IOBhelp" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/de/IOBhelp.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/IOBhelp.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/IOBhelp.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/IOBhelp.html?lang=en">en</a></p>
+<h2 dir="rtl">אינסולין פעיל (IOB)</h2>
+<p dir="rtl">מדד IOB מעריך כמה אינסולין נותר ממנות קודמות. לפני גרסה 9.2.0 של Juggluco שימשה לכך עקומת ריכוז האינסולין בדם של אינסולין אספרט. כעת אפשר לציין את סוג האינסולין ו־Juggluco תשתמש בעקומה המתאימה לו. אם התווית אינה מייצגת אינסולין מהיר פעולה יש לבחור ״לא״, אחרת יש לבחור את סוג האינסולין מבין האפשרויות הבאות:</p>
+<p dir="rtl">אינסולין אנושי/Humulin R/Novolin R</p>
+<p dir="rtl">אינסולין אספרט / NovoRapid / NovoLog</p>
+<p dir="rtl">אינסולין ליספרו / Humalog</p>
+<p dir="rtl">אינסולין גלוליזין / Apidra</p>
+<p dir="rtl">Fiasp</p>
+<p dir="rtl">URLi</p>
+<p dir="rtl">Afrezza</p>
+<p dir="rtl">אופן קביעת הנוסחאות של IOB מוסבר בדף האינטרנט הבא: <a href="https://www.juggluco.nl/Juggluco/IOB/overview.html">https://www.juggluco.nl/Juggluco/IOB/overview.html</a></p>
+<p dir="rtl">אם ידוע לך על סוג אינסולין שפועל במהירות ואינו מוזכר, אנא שלח לי מייל.</p>
+    ]]></string>
+    <string name="changestart" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/de/changestart.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/changestart.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/changestart.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/ru/changestart.html">ru</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/sv/changestart.html">sv</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/changestart.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/zh/changestart.html">zh</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/changestart.html?lang=en">en</a></p>
+<h2 dir="rtl">שינוי התחלה</h2>
+<p dir="rtl">שנה את התאריך והשעה של הנתונים שיועברו ל-Libreview. זה יכול להיות שימושי במקרים בהם חלק מהנתונים כבר קיימים ב-Libreview. לדוגמה, לאחר שימוש בחיבור משקף כדי להעביר נתונים לטלפון אחר, ואז להשתמש בטלפון החדש כדי לשלוח נתונים ל-Libreview.</p>
+    ]]></string>
+    <string name="camerapermission" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/pl/camerapermission.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/sv/camerapermission.html">sv</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/camerapermission.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/camerapermission.html?lang=en">en</a></p>
+<h2 dir="rtl">הרשאה מצלמים</h2>
+<p dir="rtl">כדי להשתמש בחיישן של Sibionics, יש לסרוק מטריצת נתונים על האריזה באמצעות מצלמת הטלפון. ל-Juggluco ניתן להשתמש או בשירותי Google Play, במקרה זה ל-Juggluco לא נדרש אישור מצלמה, או ש-Juggluco משתמש ב-zXing, במקרה זה ל-Juggluco נדרש אישור מצלמה.</p>
+    ]]></string>
+    <string name="exchangehelp" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/de/exchangehelp.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/exchangehelp.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/exchangehelp.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/exchangehelp.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/exchangehelp.html?lang=en">en</a></p>
+<h2 dir="rtl">חילופי נתונים</h2>
+<h2 dir="rtl">Health Connect</h2>
+<p dir="rtl">שלח ערכי סוכר מדויקים ל-Health Connect. ניתן לספק לתוכנות אחרות גישה לערכי הסוכר הללו, לדוגמה, Google Fit. אפליקציות נוספות יכולות לקבל גישה לנתונים מ-Google Fit.<br><a href="https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata">https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata</a><br><a href="https://play.google.com/store/apps/details?id=com.google.android.apps.fitness">https://play.google.com/store/apps/details?id=com.google.android.apps.fitness</a></p>
+<h2 dir="rtl">Libreview<br><a href="https://www.juggluco.nl/Jugglucohelp/libreview.html">https://www.juggluco.nl/Jugglucohelp/libreview.html</a></h2>
+<p dir="rtl">חברו ל-Libreview כדי לשלוח ערכי גלוקוז ומידות מ-Freestyle Libre 2 ו-3, ולשמור את מזהה החשבון ששימש במהלך הפעלה של חיישק Freestyle Libre 3. גע כדי לשנות הגדרות.</p>
+<h2 dir="rtl">Libre מותאם</h2>
+<p dir="rtl">אין שום בעיה בהBroadcast של Patched Libre עצמו, אך xDrip משנה את הערכים כאשר הוא מקבל אותם מה-Broadcast של Patched Libre. מכיוון שהמשתמשים משתמשים רק ב-Broadcast בצורה זו, תכננתי להסיר את ה-Broadcast.</p>
+<p dir="rtl">xDrip לא משנה ערכים אם משתמשים בשרת האינטרנט של Juggluco כמקור נתונים ל-Nightscout.</p>
+<h2 dir="rtl">שידור xDrip</h2>
+<p dir="rtl">שלח את אותה שידור כפי שהיא מוגדרת ב- xDrip, תחת ״הגדרות-&gt;הגדרות בין אפליקציות-&gt;שידור מקומי״. אפליקציות כמו AndroidAPS מקשיבות לה. בניגוד לשידור ה- xDrip המקורי, אשר התבצע כל 5 דקות, Juggluco משדר את השידור הזה כל דקה.</p>
+<h2 dir="rtl">שידור Glucodata</h2>
+<p dir="rtl">הצגת שידור חדש בעל אותה פונקציונליות כמו שידור ה-xDrip. אפליקציה פשוטה המרשמת ערכי גלוקו שהתקבלו ב-logcat, ניתן למצוא אותה כאן: שידורי גלוקו. אם תבחרו ב-Juggluco כמקור נתונים ב-G-Watch, יהיה עליכם להפעיל את השידור הזה.<br><a href="https://www.juggluco.nl/Juggluco/glucosebroadcast.html">https://www.juggluco.nl/Juggluco/glucosebroadcast.html</a></p>
+<p dir="rtl">האפליקציות השונות המאזינות להBroadcast זו מוצגות. בדוק את האפליקציות אליהן ברצונך לשלוח את ה-Broadcast.</p>
+<h2 dir="rtl">שרת אינטרנט<br><a href="https://www.juggluco.nl/Jugglucohelp/Nightscouthelp.html">https://www.juggluco.nl/Jugglucohelp/Nightscouthelp.html</a></h2>
+<p dir="rtl">שרת אינטרנט שניתן להשתמש בו עם שעוני xDrip וגם עם חלק מאפליקציות Nightscout. בעבר נקרא ״שרת xDrip״.</p>
+<h2 dir="rtl">מעלה נתונים<br><a href="https://www.juggluco.nl/Jugglucohelp/NightPost.html">https://www.juggluco.nl/Jugglucohelp/NightPost.html</a></h2>
+<p dir="rtl">אัป-ה לשרת Nightscout.</p>
+<h2 dir="rtl">השתקפות / העתק<br><a href="https://www.juggluco.nl/Jugglucohelp/connectionoverview.html">https://www.juggluco.nl/Jugglucohelp/connectionoverview.html</a></h2>
+<p dir="rtl">שלח את כל הנתונים באמצעות חיבור לאינטרנט ליחידה אחרת של Juggluco, ובכך צור עותק של Juggluco במכשיר אחר. הנתונים הקיימים יוחלפו.</p>
+<h2 dir="rtl">ייצוא<br><a href="https://www.juggluco.nl/Jugglucohelp/helpexport.html">https://www.juggluco.nl/Jugglucohelp/helpexport.html</a></h2>
+<p dir="rtl">שמור את הנתונים לקובץ.</p>
+    ]]></string>
+    <string name="displayhelp" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/de/displayhelp.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/displayhelp.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/displayhelp.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/displayhelp.html?lang=en">en</a></p>
+<h2 dir="rtl">הגדרות תצוגה</h2>
+<h2 dir="rtl">צבעים<br><a href="https://www.juggluco.nl/Jugglucohelp/colorhelp.html">https://www.juggluco.nl/Jugglucohelp/colorhelp.html</a></h2>
+<p dir="rtl">שנה צבעים של קווים, סריקות ומספרים. כדי לעבור למצב כהה, השתמש בתפריט האמצעי הימני -&gt; מצב כהה.</p>
+<h2 dir="rtl">טווח הגרף: נמוך-גבוה.</h2>
+<p dir="rtl">ספק ערכים נמוכים ועליונים, כך שהחלק התחתון של המסך יתאים לערך הנמוך ביותר, והחלק העליון לערך הגבוה ביותר. ערכים אלו משמשים רק כאשר כל הערכים המוצגים במסך נמצאים בתוך הגבולות הללו. אחרת, הגבולות יורחבו כדי להציג את כל הערכים. כאשר נמדדים 3 מ״ג/מ״ל (54 מ״ג/ד״ל) ו-9 מ״ג/מ״ל (162 מ״ג/ד״ל), וכל הערכים המוצגים הם בין 5 מ״ג/מ״ל ל-6 מ״ג/מ״ל, הגרף מציג ציר גלוקוז מ-3 ל-9.</p>
+<p dir="rtl">אם מצבי ה״סרגל ידני״ מופעל, ניתן לשנות זאת: הזזה של האצבע מעל גב המסך, תזיז את החלק העליון של הגרף מעלה ומטה; הזזה מעל החלק התחתון של המסך, תזיז את החלק התחתון של הגרף מעלה ומטה.</p>
+<h2 dir="rtl">טווח יעד: נמוך-גבוה</h2>
+<p dir="rtl">הצד העליון של התצוגה צבועים בצבע אחר כדי שיהיה קל יותר לראות ערכים גבוהים. זה נכון גם עבור ערכים נמוכים. קו אדום מוצג כדי להציג את הצד הנמוך של התצוגה.</p>
+<h2 dir="rtl">מספרים של ציר גלוקוז (שמאלה)</h2>
+<p dir="rtl">הצגו את ערכי רמות הסוכר על הגרף בצד שמאל של המסך. שימושי במיוחד אם אתם רוצים להציג את רמת הסוכר הנוכחית שלכם במרכז המסך, למשל ב-Wear OS.</p>
+<h2 dir="rtl">סף</h2>
+<p dir="rtl">הגדירו סף לשינוי בקצב של ערכי גלוקוז. רק כאשר קצב השינוי סוטה מהערך 0 בסכום מוגדר, קצב השינוי יהיה שונה מקו ישר. ניתן להשתמש בערכים אקראיים בין 0 ל-0.8. הסף משמש כדי למנוע מתן משמעות רבה מדי לערכי שינוי מוחלטים קטנים. ייתכן מאוד שהשינוי יציג ערך גלוקוז עולה בהדרגה, אך בפועל הוא יורד. הסף משמש כדי להביע התייחסות זהירה יותר.</p>
+<h2 dir="rtl">חיזוי (Dexcom)</h2>
+<p dir="rtl">חיישני דקסום שולחים, יחד עם כל ערך אמיתי, גם ערך משוער. חיפשתי בנושא, אך לא מצאתי כל אזכור בנושא. מצאתי רק שהקסום תומכת בהתראה המנבאת ירידות, עד 20 דקות מראש, כפי שניתן לראות כאן <a href="https://www.dexcom.com/g7/how-it-works#alerts">https://www.dexcom.com/g7/how-it-works#alerts</a>.</p>
+<p dir="rtl">כשהנחתי את הערכים האלה 20 דקות לפני, הם לא התאימו במיוחד. הם התאימו הרבה יותר טוב כשהנחתי אותם 10 דקות לפני.</p>
+<p dir="rtl">כאשר מפעילים אפשרות זו, הערכים החזויים מוצגים באופן דומה לערכי ההיסטוריה של חיישקי Libre ב-Juggluco. ניתן גם לכבות זאת על ידי ביטול בתיאור התפריט האמצעי ימינה → היסטוריה. ב-Juggluco, הם אינם משמשים לזעירות, ניתן להציג אותם רק כדי להעריך עד כמה הם מדויקים.</p>
+<h2 dir="rtl">היפוך המסך</h2>
+<p dir="rtl">הפוך את התצוגה. היא דולקת כברירת מחדל, כי אחרת לפעמים הייתי נוגע ב-״כן״ באופן לא מכוון בזמן סריקת חיישן.</p>
+<p dir="rtl">יש אנשים ששואלים על מצב פורטר, אבל אני הפעילו, כי זה לגמרי לא מתאים להצגת גרף הסוכר.</p>
+<h2 dir="rtl">אינסולין פעיל (IOB)<br><a href="https://www.juggluco.nl/Jugglucohelp/IOBhelp.html">https://www.juggluco.nl/Jugglucohelp/IOBhelp.html</a></h2>
+<p dir="rtl">מדד IOB מעריך כמה אינסולין נותר ממנות קודמות. לשם כך יש להזין מנות אינסולין בתווית בקטגוריה ״אינסולין מהיר פעולה״. ניתן להגדיר אילו תוויות שייכות לקטגוריה זו דרך התפריט השמאלי › הגדרות › חילופי נתונים › שרת אינטרנט › מסירת כמויות.<br><a href="https://www.juggluco.nl/Jugglucohelp/setlibrenumtype.html">https://www.juggluco.nl/Jugglucohelp/setlibrenumtype.html</a></p>
+<h2 dir="rtl">הגבלה לעכשיו</h2>
+<p dir="rtl">כאשר מצבים ״עכשיו הדוק״, הזמן המוצג על המסך עובר לשמאל, כדי שהנקודה הנוכחית תמיד תהיה בנקודה זהה על המסך. חלק מהמשתמשים מריצים את Juggluco באמצעות הדמיית Android על מחשב, במרחק של כמה מטרים מהם. כאשר מצבים ״עכשיו הדוק״ מושבת, מיקום הערך הנוכחי של הסוכר יזוז ימינה עם הזמן, כך שבסופו של דבר הוא כבר לא נראה. הדבר מחייב לעבור אל המחשב ולגלול את המסך בכמה סנטימטרים. כאשר מצבים ״עכשיו הדוק״ מופעל, ההפרעה הזו כבר אינה נדרשת.</p>
+<h2 dir="rtl">שפה</h2>
+<p dir="rtl">התוכנה, ״Juggluco״, מוצגת בשפה שנבחרה. במקרה שאינה נבחרה שפה, נעשה שימוש בשפה המוגדרת במערכת.</p>
+    ]]></string>
+    <string name="loghelp" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/de/loghelp.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/loghelp.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/loghelp.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/loghelp.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/loghelp.html?lang=en">en</a></p>
+<h2 dir="rtl">יומן</h2>
+<p dir="rtl">זוהי גרסת רישום של Juggluco. ניתן ליצור קבצי לוג ב: /data/data/tk.glucodata/files/logs</p>
+<p dir="rtl">trace.log מכיל הודעות לוג שנוצרות על ידי Juggluco עצמו. logcat.txt מכיל הודעות לוג שנוצרות על ידי Android, הקשורות ל-Juggluco. ניתן למחוק ולשמור אותן בנפרד.</p>
+<p dir="rtl">אם אתם חווים בעיות, ניתן לשלוח את קבצי trace.log ו-logcat.txt לכתובת jaapkorthalsaltes@gmail.com, יחד עם תיאור של הבעיות שחוויתם בתקופה שבה קבצים אלו נוצרו.<br><a href="mailto:jaapkorthalsaltes@gmail.com?subject=Log%20files">mailto:jaapkorthalsaltes@gmail.com?subject=Log%20files</a></p>
+<p dir="rtl">גודל קובץ הלוג: גודל הקובץ.</p>
+<p dir="rtl">רישום: הפעילו רישום בקובץ trace.log או logcat.</p>
+<p dir="rtl">מחק: מחק את קובץ התיעוד</p>
+<p dir="rtl">שמור: שמור את קובץ הלוג כדי שיהיה נגיש לאפליקציות אחרות.</p>
+<p dir="rtl">סגור: סגור את התצוגה</p>
+    ]]></string>
+    <string name="sensormirror" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/de/sensormirror.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/sensormirror.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/sensormirror.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/sensormirror.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/sensormirror.html?lang=en">en</a></p>
+<h2 dir="rtl">מידע על חיישנים</h2>
+<p dir="rtl">מספק מידע על החיישנים כאשר Juggluco פועל כמראה לערכי הזרם.<br><a href="https://www.juggluco.nl/">https://www.juggluco.nl/</a></p>
+<p dir="rtl">התחלה: הזמן בו החיישן החל לפעול. עבור חיישני Libre, זהו שעה לפני קבלת ערכי הסוכר הראשונים.</p>
+<p dir="rtl">סריקה אחרונה: הפעם האחרונה שהחיישן סופר. בנוסף, כאשר החיישן סופר ללא קבלה של נתונים, עקב תקלה בחיישן, או החלפת חיישן פגום, זה נספר כסריקה.</p>
+<p dir="rtl">הזרם האחרון: חותמת זמן של מדידת הסוכר האחרונה שהתקבלה באמצעות Bluetooth.</p>
+<p dir="rtl">סיום רשמי: זמן הסיום כפי שצוין על ידי יצרן החיישן.</p>
+<p dir="rtl">החיישנים הללו, בפועל, לרוב נמשכים יותר זמן מהזמן שצוין באופן רשמי. חיישני Libre 1 ו-2, וגם חיישני Dexcom G7/ONE+, נמשכים בערך 12 שעות נוספות, בעוד שחיישני Sibionics נמשכים כמעט 10 ימים נוספים. רק חיישני Libre 3 לא נמשכים יותר זמן מהזמן שצוין באופן רשמי.</p>
+<p dir="rtl">השבת: הפסיקו לקבל ערכי גלוקוז באמצעות Bluetooth ממכשיר הסנסור. כדי להשתמש בו שוב, יש לסרוק את הסנסור מחדש.</p>
+<p dir="rtl">השתמש ב-Bluetooth: חברו את המכשיר ישירות באמצעות Bluetooth עם החיישנים. ניתן להשתמש בזה כדי לשנות את המכשיר שמחובר ישירות לחיישנים. יש לכבות את זה במכשיר אחר שהיה מחובר ישירות לחיישן בעבר. בנוסף, יש לשנות את הגדרות המראה בשני המכשירים כך שהערכים של הזרם יועברו בכיוון ההפוך. כאשר הצד השני הוא שעון WearOS, ניתן לעשות זאת באמצעות כפתור אחד: תפריט שמאל → שעון → הגדרות WearOS → ״חיבור ישיר בין חיישן לשעון״.<br><a href="https://www.juggluco.nl/Jugglucohelp/sensorhelp.html">https://www.juggluco.nl/Jugglucohelp/sensorhelp.html</a><br><a href="https://www.juggluco.nl/Jugglucohelp/wearosinfo.html">https://www.juggluco.nl/Jugglucohelp/wearosinfo.html</a></p>
+<p dir="rtl">בעת שימוש במספר חיישקים, ניתן לבחור לאילו חיישק לצפות במידע.</p>
+    ]]></string>
+    <string name="QRmirror" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/de/QRmirror.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/QRmirror.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/pl/QRmirror.html">pl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/tr/QRmirror.html">tr</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/QRmirror.html?lang=en">en</a></p>
+<h2 dir="rtl">מראה QR</h2>
+<p dir="rtl">ניתן להגדיר את הצד השני של חיבור מראה על ידי סריקת קוד QR בתפריט הראשי → תמונה בטלפון השני.</p>
+<p dir="rtl">עם תפריט אמצע משמאל → העתק-הדבק → QR אוטומטי, שני הצדדים של החיבור נוצרים באופן אוטומטי. ניתן להשתמש בו כדי לשלוח את כל הנתונים מהטלפון הזה לטלפון אחר.</p>
+<p dir="rtl">בדרך זו, באופן בלתי מכוון, ניתן ליצור הרבה חיבורים. ניתן למחוק אותם על ידי לחיצה עליהם ולחיצה על ״ערוך״ ואז ״מחק״.</p>
+<p dir="rtl">השתמש בתפריט שמאל-מרכז → ״העתק״ → הוסף חיבור → סריקת קוד QR כדי להגדיר צד אחד של החיבור בטלפון אחד, ולהגדיר את הצד השני על ידי סריקת הקוד QR.</p>
+    ]]></string>
+    <string name="advancedAlarmshelp" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/de/advancedAlarmshelp.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/advancedAlarmshelp.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/advancedAlarmshelp.html?lang=en">en</a></p>
+<h2 dir="rtl">אזעקות מתקדמות</h2>
+<h2 dir="rtl">התראת גלוקוז נמוך מאוד</h2>
+<p dir="rtl">התראה השני צריכה להישמע כאשר ערך הסוכר נמוך מהערך של ההתראה הראשונה.</p>
+<h2 dir="rtl">התראת גלוקוז גבוה מאוד</h2>
+<p dir="rtl">יש להפעיל התרעה ברמה גבוהה נוספת כאשר ערך הסוכר גבוה מהערך המוגדר להתראה על סוכר גבוה.</p>
+<h2 dir="rtl">התראה כאשר הערך יורד מתחתיו</h2>
+<p dir="rtl">התראה כאשר ערך הסוכר יורד במהירות מתחת לערך המוגדר.</p>
+<h2 dir="rtl">התראה כאשר הערך יעלה בקרוב</h2>
+<p dir="rtl">התראה כאשר רמות הסוכר צפויות לעלות מעל ערך מסוים.</p>
+<h2 dir="rtl">לוחות זמנים<br><a href="https://www.juggluco.nl/Jugglucohelp/schedulehelp.html">https://www.juggluco.nl/Jugglucohelp/schedulehelp.html</a></h2>
+<p dir="rtl">גדירו פרופיל ספציפי כדי שיהיה פעיל בשעה מסוימת ביום. כך תוכלו להשתמש בערכי סוכר אחרים או בסמנים אחרים במהלך היום והלילה, או לכבות באופן אוטומטי את הצגת ערכי הסוכר בלילה.</p>
+    ]]></string>
+    <string name="schedulehelp" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/de/schedulehelp.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/schedulehelp.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/schedulehelp.html?lang=en">en</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/talkhelp.html">https://www.juggluco.nl/Jugglucohelp/talkhelp.html</a></p>
+<h2 dir="rtl">לוחות זמנים</h2>
+<p dir="rtl">גדירו פרופילים שיפעלו בשעה מסוימת. לחצו על ״חדש״ כדי ליצור קשר בין שעה לפרופיל. ה-Juglucco יחליף פרופיל בכל יום בשעה שצוינה. ניתן לערוך קשר של פרופיל זמן על ידי לחיצה עליו.<br><a href="https://www.juggluco.nl/">https://www.juggluco.nl/</a></p>
+<p dir="rtl">כל ההגדרות עבור אזעקה ושיחה הם ספציפיים לפרופיל מרכזי אחד. הפרופיל הפעיל מוצג תחת תפריט שמאל → הגדרות → אזעקה ובתפריט האמצעי השמאלי → . בתחילה, הפרופיל נקרא ״ברירת מחדל״, ואפשר לשנות אותו ל״פרופיל 1״ או ״פרופיל 2״ וכו׳. כל מה שאתה מגדיר באזעקה ושיחה הוא ספציפי לפרופיל הפעיל.<br><a href="https://www.juggluco.nl/Jugglucohelp/alarmhelp.html">https://www.juggluco.nl/Jugglucohelp/alarmhelp.html</a></p>
+<p dir="rtl">חלק מהמשתמשים כתבו שהם חשבו שניתן לשכנע רק כדי לעבור לפרופיל, ולא כדי לסיים. אבל אפשר פשוט להוסיף פשוט פריט נוסף שמתוכנן לעבור לפרופיל ברירת המחדל, וזה בעצם משמר על אותה השפעה כמו הוספת זמן סיום.</p>
+    ]]></string>
+    <string name="calibrationslist" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/de/calibrationslist.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/calibrationslist.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/calibrationslist.html?lang=en">en</a></p>
+<h2 dir="rtl">כיולים</h2>
+<p dir="rtl">כאן מוצגים הכיולים של חיישן זה. כל כיול כולל את מועד ביצועו, את השיפוע (a) ואת נקודת החיתוך b של הקשר בין הגלוקוז בדם לגלוקוז בחיישן:</p>
+<p dir="rtl">גלוקוז בדם = ‎a ×‎ ערך החיישן ‎+ b‎</p>
+<p dir="rtl">אם ״שינוי שיפוע״ אינו מופעל בתפריט השמאלי › הגדרות › כיול, או אם אין מספיק בדיקות מהאצבע או שאין ביניהן מספיק שונות, ‎a=1‎ ולכן מחושב רק b.<br><a href="https://www.juggluco.nl/Jugglucohelp/calibrationhelp.html">https://www.juggluco.nl/Jugglucohelp/calibrationhelp.html</a></p>
+<p dir="rtl">נגיעה בכיול מעבירה למועד הכיול. נגיעה ב״מחיקה״ מסירה את הכיול.</p>
+<p dir="rtl">הגדרות: דרך נוספת להגיע אל התפריט השמאלי › הגדרות › כיול.<br><a href="https://www.juggluco.nl/Jugglucohelp/calibrationhelp.html">https://www.juggluco.nl/Jugglucohelp/calibrationhelp.html</a></p>
+    ]]></string>
+    <string name="calibrationhelp" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/de/calibrationhelp.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/calibrationhelp.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/calibrationhelp.html?lang=en">en</a></p>
+<h2 dir="rtl">כיול</h2>
+<p dir="rtl">בגרסה 10.0.0 של Juggluco ובגרסאות חדשות יותר ניתן לכייל חיישנים.</p>
+<p dir="rtl">גלוקוז בדם: יש לציין איזו תווית מייצגת מדידות גלוקוז בבדיקה מהאצבע. כל ערכי הגלוקוז שיוזנו בתווית זו ישמשו לכיול, אלא אם תיבחר ״החרגה״ בתפריט האמצעי משמאל › כמות חדשה. כשקצב השינוי בערך מוחלט גבוה מדי, הערך יוחרג אוטומטית.<br><a href="https://www.juggluco.nl/Jugglucohelp/newamount.html">https://www.juggluco.nl/Jugglucohelp/newamount.html</a></p>
+<p dir="rtl">יש להחריג רק ערכים שאינם מתאימים לכיול בגלל חוסר יציבות ברמת הגלוקוז. אין להחריג ערכים אחרים גם אם נראה שאין צורך לכייל את החיישן. אם אין רצון בכיול, יש לבטל את ״פעיל״ ואת ״מכויל״ בתפריט האמצעי מימין. כך ייכללו בכיול כל הערכים המתאימים ולא רק אלה שאינם תואמים.</p>
+<p dir="rtl">כל בדיקה חדשה מהאצבע שלא הוחרגה יוצרת כיול חדש. לצפייה בכיולים יש ללחוץ על ״כיולים״ במסך פרטי החיישן. למסך זה מגיעים בלחיצה ארוכה על עקומת הגלוקוז או דרך התפריט השמאלי › חיישן. הכיולים ייחודיים לכל חיישן.<br><a href="https://www.juggluco.nl/Jugglucohelp/calibrationslist.html">https://www.juggluco.nl/Jugglucohelp/calibrationslist.html</a></p>
+<p dir="rtl">כשהאפשרות ״החלה על העבר״ כבויה, לכל ערך גלוקוז משמש הכיול האחרון שקדם לו. כשהאפשרות מופעלת, הכיול האחרון חל על כל ערכי הגלוקוז של החיישן.</p>
+<p dir="rtl">שינוי שיפוע:</p>
+<p dir="rtl">כשהאפשרות ״שינוי שיפוע״ כבויה, מוסיפים או מחסירים ערך קבוע מכל קריאת חיישן כדי לקבל ערך מכויל. הקשר בין הערכים הוא:</p>
+<p dir="rtl">גלוקוז מכויל = ערך החיישן ‎+ b‎</p>
+<p dir="rtl">ערכו של b נקבע בכיול.</p>
+<p dir="rtl">כשהאפשרות ״שינוי שיפוע״ מופעלת, הקשר הוא:</p>
+<p dir="rtl">גלוקוז מכויל = ‎a ×‎ ערך החיישן ‎+ b‎</p>
+<p dir="rtl">במקרה זה a יכול להיות שונה מ־1. כיול כזה אפשרי רק כשיש מספיק מדידות גלוקוז בדם המייצגות את כל טווח ערכי הגלוקוז של החיישן. למשל, אם כל הבדיקות נערכו סביב ‎90 mg/dL (5 mmol/L)‎ וערכי החיישן נעים בין ‎54 mg/dL‎ ל־‎180 mg/dL‎ (בין ‎3 mmol/L‎ ל־‎10 mmol/L‎), אין מספיק שונות כדי להסיק את ערכו של a. אפליקציית Juggluco בודקת שיש מספיק ערכים (לפחות 3) ושיש מספיק שונות (סטיית התקן של הגלוקוז בדם גדולה מ־0.62 כפול סטיית התקן של הגלוקוז בחיישן).</p>
+<p dir="rtl">Juggluco משקללת את מדידות הגלוקוז לפי גילן. משקל הערך הנוכחי הוא 1 ולערכים ישנים יותר משקל קטן יותר. גם משקל הכיול קטן עם הזמן, כך שהשפעת כיול ישן פוחתת, a מתקרב ל־1 ו־b מתקרב לאפס.</p>
+<p dir="rtl">המשקל הכולל של מדידות הגלוקוז בדם ששימשו לכיול קובע את משקל הכיול. ככל שיש יותר מדידות עדכניות, הערכים המכוילים קרובים יותר להתאמה המיטבית בין הגלוקוז בדם לגלוקוז בחיישן לפי מדידות אלה.</p>
+<p dir="rtl">פעיל:</p>
+<p dir="rtl">כשהאפשרות פעילה, ערכי הגלוקוז המכוילים משמשים להתראות, לשידורים, ל־Health Connect, לשרת Nightscout/xDrip של Juggluco, לשליחה לשעונים ולתצוגת גלוקוז צף. בצד ימין של Juggluco מוצג הערך המכויל בגופן גדול ואחריו הערך הלא מכויל בגופן קטן. הכיול אינו משמש לשליחה ל־LibreView ואינו חל על סריקות או ערכי היסטוריה.</p>
+<p dir="rtl">תמיד ניתן להציג את הערכים המכוילים בהפעלת ״מכויל״ בתפריט האמצעי מימין.</p>
+<p dir="rtl">כל הערכים: לחלק מהערכים אין ערך מכויל. אם ״כל הערכים״ אינה מסומנת, עקומת הערכים המכוילים (בתפריט האמצעי מימין › מכויל) לא תציג דבר בנקודות אלה. אם האפשרות מסומנת, יוצג הערך הלא מכויל. כך ניתן לכבות את ״זרם נתונים״ בתפריט האמצעי מימין ועדיין לראות את כל הערכים.</p>
+    ]]></string>
+    <string name="GlucoseMeter" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/de/GlucoseMeter.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/GlucoseMeter.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/GlucoseMeter.html?lang=en">en</a></p>
+<h2 dir="rtl">מדריך סוכר</h2>
+<p dir="rtl">יוגלוקו יוסף רק ערכי גלוקוז עם חותמת זמן מאוחרת יותר מהתאריך והשעה שצוינו. יש לשנות לתאריך ושעה מאוחרים יותר אם ערכי גלוקוז קודמים כבר קיימים ביוגלוקו.</p>
+<p dir="rtl">בחר/י את התווית לערך הסוכר בדם.</p>
+<p dir="rtl">בפעם הראשונה שאתם צריכים להשתמש במכשיר בדיקת הסוכר במצב ״התאמה״, לדוגמה על ידי לחיצה ארוכה על הכפתור של מכשיר שאינו פעיל, עד להופעת אור כחול.</p>
+    ]]></string>
+    <string name="GlucoseMeterList" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/de/GlucoseMeterList.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/GlucoseMeterList.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/GlucoseMeterList.html?lang=en">en</a></p>
+<h2 dir="rtl">רשימת מד מוגלוז</h2>
+<p dir="rtl">הצי של Juggluco יכול לקבל מדידות של בדיקות סוכר דם באמצעות Bluetooth ממכשiri בדיקת סוכר דם מסוימים.</p>
+<p dir="rtl">אם יש לכם את Contour Next ONE, תוכלו להוסיף אותו ל-Juggluco על ידי סריקת המטריצה הדיגיטלית במכשיר בדיקת הסוכר תחת תפריט ״צילום״.</p>
+<p dir="rtl">עבור יחידות אחרות, יש ללחוץ על ״מצא מכשירים״ ולחץ על המכשיר לאחר שהוא נמצא.</p>
+<p dir="rtl">מסך יופיע, בו תצטרכו לבחור את התווית עבור רמות סוכר בדם, ולציין מאיזה תאריך ושעה תרצו לקבל מדידות סוכר.</p>
+<p dir="rtl">בפעם הראשונה שאתה צריך להשתמש במכשיר בדיקת הסוכר במצב ״התאמה״, לדוגמה על ידי לחיצה ארוכה על הכפתור של המכשיר כשהוא כבוי, עד להופעת אור כחול.</p>
+<p dir="rtl">Juggluco מציג כאן את מכשירי הגלוקו במדידה שמשתמשים בה עם Juggluco.</p>
+<p dir="rtl">לכל מכשיר מד סוכר, שם המכשיר וכתובת המכשיר מוצגים, וניתן לראות אותם גם תחת ״מכשירים מחוברים״ בהגדרות של Android.</p>
+<p dir="rtl">ערך גלוקוז אחרון שהתקבל ממכשיר הגלוקוז.</p>
+<p dir="rtl">נתנתק: הפעם האחרונה (נתנתק)</p>
+<p dir="rtl">אין נתונים חדשים: כרגע התבצעה העברה מוצלחת עם מכשיר הסוכר, אך לא התקבלו נתונים חדשים.</p>
+<p dir="rtl">נתונים חדשים: קיבלנו נתונים חדשים באותו זמן.</p>
+<p dir="rtl">פעיל: אם תסיים את הסימון ״פעיל״, Juggluco כבר לא יתחבר למכשיר הסוכר.</p>
+    ]]></string>
+    <string name="DeviceList" formatted="false"><![CDATA[
+<p dir="ltr"><a href="https://www.juggluco.nl/Jugglucohelp/de/DeviceList.html">de</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/nl/DeviceList.html">nl</a> &emsp; <a href="https://www.juggluco.nl/Jugglucohelp/DeviceList.html?lang=en">en</a></p>
+<h2 dir="rtl">מכשירים למדידת גלוקוז</h2>
+<p dir="rtl">סריקות עבור מכשירי מד סוכר. מכשירים שנמצאו מוצגים כאן. מכשירים מחוברים לא יזוהו. בפעם הראשונה, יש להכניס את המכשירים למצב קישור, למשל על ידי הפעלת המכשיר על ידי לחיצה ארוכה על הכפתור עד להצגת אור כחול.</p>
+<p dir="rtl">כאשר המכשיר מוצג, לחצו עליו ובחרו את משתנה רמת הסוכר בדם. אם קריאות סוכר מהמכשיר כבר קיימות ב-Juggluco, ניתן לציין שרק נתוני סוכר מתאריך מאוחר יותר יתווספו, כדי למנוע כפילויות.</p>
+<p dir="rtl">לחץ על שמירה כדי להשתמש במכשיר בדיקת הסוכר, או על ביטול כדי לא להשתמש בו.</p>
+<p dir="rtl">אם יש לכם מכשיר מדידת הסוכר Contour NEXT ONE, תוכלו לסרוק את קוד הברור באמצעות תפריט שמאל → תמונה, במקום לבחור אותו מרשימה זו.</p>
+    ]]></string>
+</resources>

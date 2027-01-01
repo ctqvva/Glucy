@@ -32,6 +32,7 @@ import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrainWidth
@@ -46,7 +47,7 @@ internal fun HeroDeltaText(
 ) {
     Text(
         text = text,
-        style = style.copy(fontFeatureSettings = "tnum"),
+        style = style.copy(fontFeatureSettings = "tnum", textDirection = TextDirection.ContentOrLtr),
         color = color.copy(alpha = 0.65f),
         softWrap = false,
         maxLines = 1,

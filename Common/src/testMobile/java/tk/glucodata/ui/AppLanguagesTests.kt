@@ -78,7 +78,8 @@ class AppLanguagesTests {
             assertEquals("he", AppLanguages.matchSupported(locale, tags))
             val resources = resourcesFor(locale)
             assertEquals("שפה", resources.getString(R.string.languagename))
-            assertTrue(resources.getString(R.string.locationpermission).contains("<p"))
+            val help = resources.getString(R.string.locationpermission)
+            assertTrue(help.contains("<p") && help.contains("הרשאת מיקום"))
             assertEquals(android.view.View.LAYOUT_DIRECTION_RTL, resources.configuration.layoutDirection)
         }
     }

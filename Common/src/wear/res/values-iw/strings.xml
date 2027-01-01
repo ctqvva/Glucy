@@ -33,4 +33,8 @@
     <string name="wear_multi_sensor_complication">ערכים ממספר חיישנים</string>
     <string name="wear_multi_sensor_arrow_complication">ערכים וחצים ממספר חיישנים</string>
     <string name="wear_journal_derived_title">IOB ו־COB מהיומן</string>
+    <string name="colors_style_setting">@string/colors</string>
+    <string name="talkhelp" />
+    <string name="wear_journal_iob">IOB %1$s</string>
+    <string name="wear_journal_cob">COB %1$s</string>
 </resources>
