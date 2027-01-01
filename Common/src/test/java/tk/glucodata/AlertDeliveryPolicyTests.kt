@@ -6,6 +6,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AlertDeliveryPolicyTests {
+    @Test fun forecastFreshnessUsesTheLiveTimeoutAndBoundsClockSkew() {
+        val now = 1_000_000L
+        assertTrue(AlertDeliveryPolicy.isForecastReadingFresh(now - Notify.glucosetimeout, now))
+        assertFalse(AlertDeliveryPolicy.isForecastReadingFresh(now - Notify.glucosetimeout - 1, now))
+        assertFalse(AlertDeliveryPolicy.isForecastReadingFresh(0L, now))
+        assertTrue(AlertDeliveryPolicy.isForecastReadingFresh(now + 15_000L, now))
+        assertFalse(AlertDeliveryPolicy.isForecastReadingFresh(now + 15_001L, now))
+    }
+
     @Test
     fun recoveryDoesNotSpeakAnUnrelatedGlucoseValue() {
         assertFalse(AlertDeliveryPolicy.shouldSpeakGlucose(tk.glucodata.alerts.AlertType.SIGNAL_RESTORED.id))

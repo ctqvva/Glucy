@@ -832,7 +832,17 @@ public class Notify {
         return arrowglucosealarm(7, gl, msg, strgl, alertChannelForKind(7), alarm);
     }
 
-    public static boolean triggerSupplementalGlucoseAlert(int kind, float glucoseValue, float rate, String message) {
+    private static boolean isForecastKind(int kind) {
+        return kind == AlertType.PRE_LOW.getId() || kind == AlertType.PRE_HIGH.getId();
+    }
+
+    private static boolean expiredForecast(int kind, notGlucose snapshot) {
+        return isForecastKind(kind) && (snapshot == null ||
+                !AlertDeliveryPolicy.isForecastReadingFresh(snapshot.time, System.currentTimeMillis()));
+    }
+
+    public static boolean triggerSupplementalGlucoseAlert(int kind, float glucoseValue, float rate, String message,
+            long readingTimeMs) {
         final Notify notify = onenot;
         if (notify == null || !Float.isFinite(glucoseValue)) {
             return false;
@@ -840,7 +850,8 @@ public class Notify {
 
         final notGlucose base = toLegacyGlucose(resolveNotificationCurrentSnapshot());
         final notGlucose snapshot = copyGlucoseSnapshot(base, glucoseValue);
-        snapshot.time = System.currentTimeMillis();
+        // A queued forecast and its first retry must age from the sample, not the enqueue time.
+        snapshot.time = isForecastKind(kind) ? readingTimeMs : System.currentTimeMillis();
         snapshot.value = format(usedlocale, pureglucoseformat, glucoseValue);
         snapshot.rate = rate;
         return notify.arrowglucosealarm(kind, glucoseValue, message, snapshot, alertChannelForKind(kind), true);
@@ -2188,6 +2199,10 @@ public class Notify {
             if (activeRetrySession == null || activeRetrySession.kind != expectedKind) {
                 return;
             }
+            if (expiredForecast(expectedKind, activeRetrySession.glucoseSnapshot)) {
+                cancelRetrySessionLocked("forecast-reading-expired");
+                return;
+            }
             if (suppressRecoveryDelivery(expectedKind)) {
                 cancelRetrySessionLocked("recovery-yields-to-active-alert");
                 return;
@@ -2258,6 +2273,10 @@ public class Notify {
             if (!manual && type != null && (AlertStateTracker.INSTANCE.isDismissed(type)
                     || SnoozeManager.INSTANCE.isSnoozed(type) || WearAlertSync.isSuppressed(kind))) return;
             if (productionTrigger && type != null) {
+                if (expiredForecast(kind, glucose)) {
+                    Log.i(LOG_ID, "Skipped queued forecast with expired reading kind=" + kind);
+                    return;
+                }
                 // Record a firing only when delivery commits, not while it is queued.
                 if (!AlertStateTracker.INSTANCE.shouldTrigger(type, config)) return;
                 if (AlertStateTracker.INSTANCE.onAlertTriggered(type, config)) {

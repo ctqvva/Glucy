@@ -9,6 +9,28 @@ import org.junit.Test
 
 /** Execute Notify's retry callbacks unchanged with a controllable main-thread queue. */
 class AlertRetryAcknowledgementTests {
+    @Test fun forecastExpiringInQueueOrBeforeRetryCannotFire() {
+        for (kind in listOf(7, 8)) {
+            val h = harness()
+            invoke(h, "startEmpty")
+            queue(h, kind)
+            invoke(h, "expireReading")
+            invoke(h, "drain")
+            assertEquals(0, compiled.getMethod("firings").invoke(h))
+            assertEquals(0, count(h))
+
+            invoke(h, "startEmpty")
+            queue(h, kind)
+            invoke(h, "drain")
+            assertEquals(1, count(h))
+            compiled.getMethod("timerFor", Int::class.javaPrimitiveType).invoke(h, kind)
+            invoke(h, "expireReading")
+            invoke(h, "drain")
+            assertEquals(1, count(h))
+            assertEquals(-1, compiled.getMethod("sessionKind").invoke(h))
+        }
+    }
+
     @Test fun recoveryCannotReplaceAnyOtherFamilyDeliveredOnTheSameReading() {
         for (kind in listOf(0, 1, 5, 6, 7, 8, 9, 10, 11, 12, 13)) {
             val h = harness()
@@ -319,6 +341,8 @@ class AlertRetryAcknowledgementTests {
             } + "\n" + blockFrom(File(root, "Common/src/main/java/tk/glucodata/SuperGlucoseAlarms.java").readText(),
                 "public void setagealarm(final long numsec,long showtime)")
             val code = listOf(
+                "private static boolean isForecastKind(int kind)",
+                "private static boolean expiredForecast(int kind, notGlucose snapshot)",
                 "private static final class AlertRetrySession",
                 "private static void cancelRetryScheduleLocked()",
                 "private static void cancelRetrySessionLocked(String reason)",
@@ -394,6 +418,8 @@ class AlertRetryAcknowledgementTests {
                         static final Map<Integer, AlertType> kinds = new HashMap<>();
                         static AlertType Companion = new AlertType(-1);
                         static AlertType LOSS = new AlertType(4);
+                        static AlertType PRE_LOW = new AlertType(7), PRE_HIGH = new AlertType(8);
+                        int getId() { return id; }
                         static AlertType SIGNAL_RESTORED = new AlertType(14);
                         final int id;
                         AlertType(int id) { this.id = id; }
@@ -510,6 +536,8 @@ class AlertRetryAcknowledgementTests {
                     static void allowNextAlertEffectsForTest() {}
                     void arrowglucosealarm(int kind, float value, String message, notGlucose glucose, String type, boolean alarm) {}
                     static class AlertDeliveryPolicy {
+                        static boolean fresh = true;
+                        static boolean isForecastReadingFresh(long sample, long now) { return fresh; }
                         static String SYSTEM_ALARM = "SYSTEM_ALARM", BOTH = "BOTH";
                     }
                     static class MainActivity {
@@ -575,6 +603,7 @@ class AlertRetryAcknowledgementTests {
                     }
                     public void interleaveLow() { interleave = true; }
                     public void startEmpty() {
+                        AlertDeliveryPolicy.fresh = true;
                         main.clear();
                         mainThread = null;
                         onenot = this;
@@ -602,6 +631,7 @@ class AlertRetryAcknowledgementTests {
                     public void dismissRecovery() { AlertStateTracker.INSTANCE.dismissed.add(AlertType.SIGNAL_RESTORED); }
                     public int sessionKind() { return activeRetrySession == null ? -1 : activeRetrySession.kind; }
                     public void timerFor(int kind) { fireRetrySession(kind, retryGeneration); }
+                    public void expireReading() { AlertDeliveryPolicy.fresh = false; }
                     public void queueHigh() { deliverInitialAlert(1, 180, "High", new notGlucose(), "HIGH", new AlertConfig(), true); }
                     public void highFalling() { cancelRetrySession(1, "high-falling"); }
                     public void cancelLow() { cancelRetrySession(0, "resolved"); }
