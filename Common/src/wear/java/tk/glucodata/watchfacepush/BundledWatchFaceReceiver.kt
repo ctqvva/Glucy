@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import androidx.annotation.DoNotInline
+import androidx.annotation.RequiresApi
 import androidx.wear.watchfacepush.WatchFacePushManagerFactory
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -13,6 +15,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import tk.glucodata.Log
 import tk.glucodata.R
+
+private const val TAG = "WatchFacePush"
 
 /**
  * Keeps the bundled Watch Face Push face up to date.
@@ -37,21 +41,42 @@ class BundledWatchFaceReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                updateBundledFace(context.applicationContext)
+                // SDK level alone does not establish that the optional shared
+                // library is installed. Do not load the Push implementation
+                // on devices without it.
+                if ("wear-sdk" !in context.packageManager.systemSharedLibraryNames.orEmpty()) {
+                    return@launch
+                }
+                WatchFacePushApi.updateBundledFace(context.applicationContext)
             } catch (e: Exception) {
                 Log.i(TAG, "bundled watch face update failed: $e")
+            } catch (e: LinkageError) {
+                // A vendor can expose an incompatible version of the optional library.
+                Log.i(TAG, "bundled watch face API unavailable: $e")
             } finally {
                 pending.finish()
             }
         }
     }
 
-    private suspend fun updateBundledFace(context: Context) {
+    companion object {
+        // Must match versionCode in watchface/AndroidManifest.xml and
+        // watchface/build.sh; scripts/tests/test_watchface.py checks.
+        const val BUNDLED_FACE_VERSION_CODE = 19
+    }
+}
+
+private object WatchFacePushApi {
+    private const val FACE_PACKAGE_SUFFIX = ".watchfacepush.glucose"
+
+    @RequiresApi(36)
+    @DoNotInline
+    suspend fun updateBundledFace(context: Context) {
         val facePackage = context.packageName + FACE_PACKAGE_SUFFIX
         val manager = WatchFacePushManagerFactory.createWatchFacePushManager(context)
         val installed = manager.listWatchFaces().installedWatchFaceDetails
             .firstOrNull { it.packageName == facePackage }
-        if (installed != null && installed.versionCode >= BUNDLED_FACE_VERSION_CODE) {
+        if (installed != null && installed.versionCode >= BundledWatchFaceReceiver.BUNDLED_FACE_VERSION_CODE) {
             return
         }
         // The Push API takes a file descriptor, so the bundled APK is
@@ -72,17 +97,8 @@ class BundledWatchFaceReceiver : BroadcastReceiver() {
                 }
             } else {
                 manager.updateWatchFace(installed.slotId, fd, token)
-                Log.i(TAG, "bundled watch face updated to $BUNDLED_FACE_VERSION_CODE")
+                Log.i(TAG, "bundled watch face updated to ${BundledWatchFaceReceiver.BUNDLED_FACE_VERSION_CODE}")
             }
         }
-    }
-
-    companion object {
-        private const val TAG = "WatchFacePush"
-        private const val FACE_PACKAGE_SUFFIX = ".watchfacepush.glucose"
-
-        // Must match versionCode in watchface/AndroidManifest.xml and
-        // watchface/build.sh; scripts/tests/test_watchface.py checks.
-        const val BUNDLED_FACE_VERSION_CODE = 19
     }
 }

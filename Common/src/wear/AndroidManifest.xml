@@ -58,6 +58,9 @@
         </receiver>
 
         <uses-library android:name="com.google.android.wearable" android:required="false" />
+        <!-- Watch Face Push is optional: older watches have no wear-sdk. -->
+        <uses-library android:name="wear-sdk" android:required="false"
+            tools:replace="android:required" />
 
 
         <service
