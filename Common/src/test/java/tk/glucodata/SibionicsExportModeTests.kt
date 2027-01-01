@@ -2,6 +2,8 @@ package tk.glucodata
 
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -1192,6 +1194,123 @@ class SibionicsExportModeTests {
         assertEquals(20, field("lastIndex").getInt(callback))
         assertEquals(false, field("algorithmRehydrating").getBoolean(callback))
         assertEquals(-1, field("journalBackfillFromIndex").getInt(callback))
+    }
+
+    @Test
+    fun adaptiveV3ReconnectAndWatchHandoffNeverLeaveStaleEstimatorState() {
+        val registry = SibionicsRegistry
+        val context = Applic.app
+        val start = 1_760_000_000_000L
+        val v3 = tk.glucodata.drivers.sibionics.SibionicsAlgorithmSelection.ADAPTIVE_V3
+        val stock = tk.glucodata.drivers.sibionics.SibionicsAlgorithmSelection.STOCK
+        registry.saveVariant(context, sensor, tk.glucodata.drivers.sibionics.SibionicsConstants.Variant.EU)
+        registry.saveShortCode(context, sensor, "46HU804EBJ4")
+        registry.saveStartTimeMs(context, sensor, start)
+        registry.saveAlgorithmSelection(context, sensor, v3)
+
+        val warmedV3 = tk.glucodata.drivers.sibionics.SibionicsAlgorithmContext(sensor).apply {
+            configure("46HU804EBJ4", 1.27f, tk.glucodata.drivers.sibionics.SibionicsConstants.Variant.EU, v3)
+            (1..20).forEach { idx ->
+                process(6.0f, 34.5f, idx, tk.glucodata.drivers.sibionics.SibionicsAlgorithmMode.LIVE, 2900f, start + idx * 60_000L)
+            }
+        }
+        val v3Snap = warmedV3.snapshot()
+        registry.saveAlgorithmCheckpoint(context, sensor, 21, v3Snap)
+
+        val callback = driver().also { it.restoreFromPersistence(context) }
+        val clazz = SibionicsBleManager::class.java
+        fun field(name: String) = clazz.getDeclaredField(name).apply { isAccessible = true }
+        fun method(name: String, vararg types: Class<*>) =
+            clazz.getDeclaredMethod(name, *types).apply { isAccessible = true }
+        fun currentAlg() = field("algorithm").get(callback) as tk.glucodata.drivers.sibionics.SibionicsAlgorithmContext
+
+        // Standby delivery is not a replay checkpoint. Neither a model change
+        // nor a V3 calibration toggle may mutate the running context or preferences.
+        val before = currentAlg().snapshot()
+        SensorBluetooth.gattcallbacks.add(callback)
+        assertFalse(tk.glucodata.drivers.ManagedSensorRuntime.integratesUserCalibration(sensor, false))
+        val stockCalibrated = tk.glucodata.drivers.sibionics.SibionicsAlgorithmSelection.STOCK_CALIBRATED
+        val v3Calibrated = tk.glucodata.drivers.sibionics.SibionicsAlgorithmSelection.ADAPTIVE_V3_CALIBRATED
+        assertFalse(callback.applyPhoneAlgorithmSelection(stockCalibrated))
+        assertFalse(callback.applyPhoneAlgorithmSelection(v3Calibrated))
+        assertEquals(v3, registry.loadAlgorithmSelection(context, sensor))
+        assertEquals(v3.storageId, callback.getCustomAlgorithmMode())
+        assertFalse(callback.integratesUserCalibration(false))
+        assertArrayEquals(before, currentAlg().snapshot())
+        assertFalse(tk.glucodata.drivers.ManagedSensorRuntime.integratesUserCalibration(sensor, false))
+
+        // A requested Direct route is a blocker even before the peer proves ownership.
+        if (!Applic.isWearable) {
+            val routes = context.getSharedPreferences("wear_routing_request", 0)
+            routes.edit().putBoolean("direct.v3-guard-test", true)
+                .putString("sensor.v3-guard-test", sensor).commit()
+            try {
+                assertTrue(callback.isWatchAlgorithmSwitchBlocked(stockCalibrated.storageId))
+                assertFalse(callback.setCustomAlgorithmMode(stockCalibrated.storageId))
+                assertEquals(v3, registry.loadAlgorithmSelection(context, sensor))
+                assertArrayEquals(before, currentAlg().snapshot())
+            } finally {
+                routes.edit().remove("direct.v3-guard-test").remove("sensor.v3-guard-test").commit()
+            }
+        }
+
+        // Automatic ownership must not acquire this lane halfway through a
+        // phone-authored rebuild. Reject before storing any requested selection;
+        // after turning Auto off, the existing explicit phone rebuild can proceed.
+        val prefs = context.getSharedPreferences("tk.glucodata_preferences", 0)
+        val oldAuto = prefs.getBoolean(AutoSensorSwitch.PREF_KEY, false)
+        val hadAuto = prefs.contains(AutoSensorSwitch.PREF_KEY)
+        prefs.edit().putBoolean(AutoSensorSwitch.PREF_KEY, true).commit()
+        try {
+            assertFalse(callback.setCustomAlgorithmMode(stockCalibrated.storageId))
+            assertFalse(callback.setCustomAlgorithmMode(v3Calibrated.storageId))
+            assertEquals(v3, registry.loadAlgorithmSelection(context, sensor))
+            assertEquals(v3.storageId, callback.getCustomAlgorithmMode())
+            assertFalse(callback.integratesUserCalibration(false))
+            assertArrayEquals(before, currentAlg().snapshot())
+        } finally {
+            if (hadAuto) prefs.edit().putBoolean(AutoSensorSwitch.PREF_KEY, oldAuto).commit()
+            else prefs.edit().remove(AutoSensorSwitch.PREF_KEY).commit()
+        }
+
+        // 1) Switching V3 -> STOCK mid-session defers live switch; a V120 AUTH_ACCEPTED
+        //    reconnect must NOT overwrite the active V3 selection onto an unadvanced vendor core.
+        assertTrue(callback.setCustomAlgorithmMode(stock.storageId))
+        assertEquals(v3, currentAlg().currentSelection())
+        val authPhase = field("phase").type.enumConstants!!.first { (it as Enum<*>).name == "AUTHENTICATING" }
+        field("phase").set(callback, authPhase)
+        method("handleV120Handshake", tk.glucodata.drivers.sibionics.SibionicsProtocol.ResponseType::class.java)
+            .invoke(callback, tk.glucodata.drivers.sibionics.SibionicsProtocol.ResponseType.AUTH_ACCEPTED)
+        assertEquals(v3, currentAlg().currentSelection())
+
+        // 2) Full rehydration from idx=1 applies the pending STOCK selection immediately.
+        method("beginAlgorithmRehydration", Int::class.javaPrimitiveType!!, String::class.java)
+            .invoke(callback, 21, "test rehydrate")
+        assertEquals(stock, currentAlg().currentSelection())
+
+        // 3) Paired-watch handoff: receiving a non-exact (V3) snapshot when local setup is STOCK
+        //    must still replace the in-memory algorithm context and arm startup recovery.
+        val idlePhase = field("phase").type.enumConstants!!.first { (it as Enum<*>).name == "IDLE" }
+        field("phase").set(callback, idlePhase)
+        field("algorithmRehydrating").setBoolean(callback, false)
+        field("lastIndex").setInt(callback, 21)
+        val staleBefore = currentAlg()
+        val stockSetup = registry.localHandoffSetup(context, sensor)
+        assertEquals(stock, stockSetup.selection)
+        assertTrue(callback.stageHandoffCheckpoint(SibionicsRegistry.HandoffCheckpoint(start, 25, v3Snap, stockSetup)))
+        method("consumeHandoffCheckpoint").invoke(callback)
+        assertTrue("non-exact handoff must replace pre-handoff algorithm instance", currentAlg() !== staleBefore)
+        assertEquals(stock, currentAlg().currentSelection())
+        assertEquals(25, field("startupRecoveryIndex").getInt(callback))
+
+        // 4) Restarting with a non-exact V3 checkpoint (cursor ahead of snapshot) must arm
+        //    startup recovery instead of letting V3 cold-start on live packets.
+        registry.saveAlgorithmSelection(context, sensor, v3)
+        registry.saveAlgorithmCheckpoint(context, sensor, 40, v3Snap)
+        val restarted = driver().also { it.restoreFromPersistence(context) }
+        assertEquals(40, field("startupRecoveryIndex").getInt(restarted))
+        val restartedAlg = field("algorithm").get(restarted) as tk.glucodata.drivers.sibionics.SibionicsAlgorithmContext
+        assertEquals(null, restartedAlg.customContinuationIndex())
     }
 }
 
