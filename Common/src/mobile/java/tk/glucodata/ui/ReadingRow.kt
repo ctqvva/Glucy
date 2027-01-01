@@ -82,7 +82,6 @@ fun ReadingRow(
     index: Int = 0,
     totalCount: Int = 1,
     history: List<GlucosePoint> = emptyList(), // Advanced Trend: Need history
-    historyStartsAtReading: Boolean = false,
     // The row's historical "Δ" (see readingDeltaTexts); null hides the slot entirely.
     deltaText: String? = null,
     peerReadings: List<GlucosePoint> = emptyList(),
@@ -166,18 +165,8 @@ fun ReadingRow(
         else -> RectangleShape
     }
 
-    // --- ADVANCED TREND ENGINE ---
-    // Calculate on the fly using the passed history subset. The engine reads
-    // only timestamp, value and raw value, so it is handed the points as they
-    // are: the round trip through the native point type was two copies of the
-    // tail per row for nothing.
-    val trendResult = remember(history, point, index, historyStartsAtReading, viewMode, unit) {
-        val relevantHistory = when {
-            history.isEmpty() -> listOf(point)
-            historyStartsAtReading || index == 0 -> history
-            else -> history.drop(index)
-        }
-        readingArrowTrend(point, relevantHistory, viewMode, tk.glucodata.ui.util.GlucoseFormatter.isMmol(unit))
+    val trendResult = remember(history, point, viewMode, unit) {
+        readingArrowTrend(point, history, viewMode, tk.glucodata.ui.util.GlucoseFormatter.isMmol(unit))
     }
 
     Surface(

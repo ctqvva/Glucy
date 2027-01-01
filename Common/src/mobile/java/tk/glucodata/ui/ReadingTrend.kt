@@ -26,3 +26,16 @@ internal fun readingArrowTrend(
 internal fun TrendEngine.TrendResult.withArrowRate(rate: Float): TrendEngine.TrendResult =
     if (!rate.isFinite() || rate == velocity) this
     else copy(state = TrendEngine.stateFor(rate), velocity = rate)
+
+/** The dashboard's processed tail is bounded. Older history must retain its own full window. */
+internal fun evaluatedTrendHistory(
+    point: GlucosePoint,
+    evaluated: List<GlucosePoint>,
+    stored: List<GlucosePoint>
+): List<GlucosePoint> {
+    val first = evaluated.firstOrNull() ?: return stored
+    val needed = maxOf(point.timestamp - DisplayTrendSource.TREND_WINDOW_MS, stored.lastOrNull()?.timestamp ?: point.timestamp)
+    if (first.timestamp > needed) return stored
+    val window = rowTrendHistory(evaluated, point.timestamp)
+    return if (window.firstOrNull()?.timestamp == point.timestamp) window else stored
+}

@@ -936,6 +936,7 @@ public class Notify {
     private long lastForegroundGlucoseTimeMs = 0L;
     private float lastForegroundGlucoseValue = Float.NaN;
     private float lastForegroundGlucoseRate = Float.NaN;
+    private float lastForegroundArrowRate = Float.NaN;
     private long pendingDataRefreshAtUptimeMs = 0L;
     private long pendingStatusRefreshAtUptimeMs = 0L;
     private CurrentDisplaySource.Snapshot lastDisplayedGlucoseSnapshot;
@@ -1469,7 +1470,8 @@ public class Notify {
         }
         return lastForegroundGlucoseTimeMs == current.getTimeMillis()
                 && Float.compare(lastForegroundGlucoseValue, current.getPrimaryValue()) == 0
-                && Float.compare(lastForegroundGlucoseRate, current.getArrowRate()) == 0;
+                && Float.compare(lastForegroundGlucoseRate, current.getRate()) == 0
+                && Float.compare(lastForegroundArrowRate, current.getArrowRate()) == 0;
     }
 
     public static void scheduleDataChangedRefresh() {
@@ -2001,8 +2003,9 @@ public class Notify {
             hasvalue = true;
             lastForegroundGlucoseTimeMs = displayedMillis;
             lastForegroundGlucoseValue = displayed != null ? displayed.getPrimaryValue() : glvalue;
-            lastForegroundGlucoseRate = displayed != null ? displayed.getArrowRate()
+            lastForegroundGlucoseRate = displayed != null ? displayed.getRate()
                     : glucose != null ? glucose.rate : Float.NaN;
+            lastForegroundArrowRate = displayed != null ? displayed.getArrowRate() : lastForegroundGlucoseRate;
             if (displayed != null) {
                 lastDisplayedGlucoseSnapshot = displayed;
                 lastDisplayedCalibrationRevision = calibrationRevision;

@@ -66,9 +66,7 @@ class DashboardTrendHistoryTests {
 
     @Test
     fun displayedReadingsStayAnExactPrefixOfTrendHistory() {
-        // ReadingRow slices with history.drop(index) using the *display* index, so the rows
-        // drawn must line up with the head of the trend list or every row but the first
-        // regresses over the wrong window.
+        // A row must still find its own timestamp in the longer trend history.
         val consumerHistory = oneMinuteCadence()
         val displayed = buildDisplayReadings(consumerHistory, limit = 10)
         val trendHistory = buildTrendHistory(consumerHistory)

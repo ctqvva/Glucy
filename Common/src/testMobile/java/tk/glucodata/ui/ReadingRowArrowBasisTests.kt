@@ -54,6 +54,19 @@ class ReadingRowArrowBasisTests {
     }
 
     @Test
+    fun historyUsesTheSameSmoothedTailAsDashboardOnlyWhereItCoversTheReading() {
+        val points = history(20L to 100f, 15L to 110f, 10L to 120f, 5L to 110f, 0L to 100f)
+        val evaluated = points.map { it.copy(value = 110f) }
+        val stored = rowTrendHistory(points, nowMillis)
+        val point = points.last()
+        val window = evaluatedTrendHistory(point, evaluated, stored)
+        assertEquals(readingArrowTrend(point, buildTrendHistory(evaluated), 0, false),
+            readingArrowTrend(point, window, 0, false))
+        assertEquals(stored, evaluatedTrendHistory(point, evaluated.drop(1), stored))
+        assertEquals(stored, evaluatedTrendHistory(point, evaluated.dropLast(1), stored))
+    }
+
+    @Test
     fun theRateIsMilligramsPerMinuteWhateverTheScreenShows() {
         // 1.1 mmol/L over five minutes is 19.8 mg/dL over five minutes.
         val points = history(5L to 8.0f, 0L to 9.1f)

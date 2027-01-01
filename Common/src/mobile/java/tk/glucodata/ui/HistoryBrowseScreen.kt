@@ -926,7 +926,9 @@ fun HistoryBrowseScreen(
                                 viewMode = viewMode,
                                 index = 0,
                                 totalCount = section.items.size,
-                                history = item.trendHistory,
+                                history = if (evaluationSmoothingMinutes > 0) {
+                                    evaluatedTrendHistory(readingPoint, evaluationHistory, item.trendHistory)
+                                } else item.trendHistory,
                                 deltaText = rowDeltas[readingPoint]?.text,
                                 sensorId = sensorId,
                                 calibrations = calibrations,

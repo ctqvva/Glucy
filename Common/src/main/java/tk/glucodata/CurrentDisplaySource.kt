@@ -416,6 +416,12 @@ object CurrentDisplaySource {
             isMmol = isMmol,
             fallbackRate = live?.rate ?: Float.NaN
         )
+        // A displayed bucket can end before the newest stored measurement. Neither
+        // the base slope nor the turn check may use anything after that bucket.
+        val shownPoints = DisplayTrendSource.endingAtShown(trendPoints, initialSnapshot)
+        val shownRate = if (shownPoints === trendPoints) canonicalRate else {
+            DisplayTrendSource.resolveArrowRate(shownPoints, initialSnapshot, viewMode, isMmol)
+        }
         // Only splice a measurement at its actual time. A nearby point used for
         // display, or a newer sample in an unfinished bucket, belongs to another time.
         val measured = mergedPoints.lastOrNull {
@@ -425,10 +431,7 @@ object CurrentDisplaySource {
         val exactLive = live?.takeIf { it.timeMillis == initialSnapshot.timeMillis && matchesSensor(it.sensorId, sensorId) }
         val snapshot = initialSnapshot.copy(
             rate = canonicalRate,
-            arrowRate = FiveMinuteArrow.rate(
-                DisplayTrendSource.endingAtShown(trendPoints, initialSnapshot),
-                isRawPrimary(viewMode), isMmol, canonicalRate
-            ),
+            arrowRate = FiveMinuteArrow.rate(shownPoints, isRawPrimary(viewMode), isMmol, shownRate),
             measuredAuto = measured?.value ?: exactLive?.numericValue ?: Float.NaN,
             measuredRaw = measured?.rawValue ?: exactLive?.rawNumericValue ?: Float.NaN,
         )
