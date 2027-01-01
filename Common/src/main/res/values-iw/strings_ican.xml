@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ican_cloud_unavailable_title">אין גישה לשרת הכיול של iCan</string>
+    <string name="ican_cloud_unavailable_channel">מצב ענן הכיול של iCan</string>
+    <string name="ican_calibration_pending">לא ניתן היה לקבל את הכיול הייחודי לחיישן (אין חיבור לרשת או אין גישה לענן של היצרן). החיישן ממשיך להשתמש בכיול הנוכחי. הקריאות עלולות להיות לא מדויקות עד שיתאפשר חיבור לשרת והחיישן יחובר מחדש.</string>
+</resources>

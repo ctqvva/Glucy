@@ -30,7 +30,9 @@ class LocalizationGuardrailTests {
 
     private val localeStrings: Map<String, File> =
         resDir.listFiles()!!.mapNotNull { folder ->
-            val (language, region) = languageFolder.matchEntire(folder.name)?.destructured ?: return@mapNotNull null
+            val (qualifier, region) = languageFolder.matchEntire(folder.name)?.destructured ?: return@mapNotNull null
+            // Android resources use iw, while the picker uses the BCP 47 tag he.
+            val language = if (qualifier == "iw") "he" else qualifier
             val tag = if (region.isEmpty()) language else "$language-$region"
             File(folder, "strings.xml").takeIf { it.isFile }?.let { tag to it }
         }.toMap()

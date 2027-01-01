@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="libresetalllabels">תחילה יש להגדיר בטלפון המקושר מה לעשות עם כל תווית.</string>
+    <string name="ambient_style_name">סגנון תצוגה עמומה</string>
+    <string name="red_style_name">סגנון אדום</string>
+    <string name="green_style_name">סגנון ירוק</string>
+    <string name="blue_style_name">סגנון כחול</string>
+    <string name="gray_style_name">סגנון אפור</string>
+    <string name="yellow_style_name">סגנון צהוב</string>
+    <string name="white_style_name">סגנון לבן</string>
+    <string name="title_activity_watch_face_config">תצורה</string>
+    <string name="wear_sensor_day_label">יום</string>
+    <string name="wear_sensor_day_format">יום %1$s</string>
+    <string name="wear_return_sensor_to_phone">החזרת החיישן לטלפון</string>
+    <string name="wear_claim_watch_owns">השעון קורא את החיישן</string>
+    <string name="wear_claim_waiting">בהמתנה לחיבור לחיישן</string>
+    <string name="wear_calibration_on">הכיול מופעל</string>
+    <string name="wear_calibration_off">הכיול מושבת</string>
+    <string name="wear_calibration_clear">ניקוי הכיולים</string>
+    <string name="wear_calibration_delete">מחיקת כיול</string>
+    <string name="wear_color_in_range">צביעת קריאות בטווח</string>
+    <string name="wear_color_in_range_on">כל הקריאות צבועות</string>
+    <string name="wear_color_in_range_off">רק קריאות גבוהות ונמוכות צבועות</string>
+    <string name="wear_journal_disabled">כדי להשתמש ביומן כאן יש להפעיל אותו בטלפון.</string>
+    <string name="wear_journal_insulin">אינסולין</string>
+    <string name="wear_journal_carbs">פחמימות</string>
+    <string name="wear_journal_add">הוספת רשומה ליומן</string>
+    <string name="wear_reading_actions_title">קריאה</string>
+    <string name="wear_calibration_edit">עריכת כיול</string>
+    <string name="wear_journal_delete">מחיקה</string>
+    <string name="wear_journal_pending">בהמתנה לטלפון</string>
+    <string name="wear_sensor_forget">הסרת החיישן</string>
+    <string name="wear_multi_sensor_complication">ערכים ממספר חיישנים</string>
+    <string name="wear_multi_sensor_arrow_complication">ערכים וחצים ממספר חיישנים</string>
+    <string name="wear_journal_derived_title">IOB ו־COB מהיומן</string>
+</resources>

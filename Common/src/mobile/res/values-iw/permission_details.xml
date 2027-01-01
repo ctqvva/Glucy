@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="permission_details_why">למה ההרשאה נדרשת</string>
+    <string name="permission_details_without">מה קורה ללא ההרשאה</string>
+    <string name="permission_details_health_title">סנכרון עם Health Connect</string>
+    <string name="permission_details_health_why">שיתוף קריאות גלוקוז, ייבוא אימונים וצעדים או קבלת עדכוני פעילות ברקע. לכל אפשרות נדרשת הרשאה נפרדת.</string>
+    <string name="permission_details_health_without">כל תכונה של Health Connect שלא אישרת תישאר כבויה. עדיין ניתן לקבל קריאות גלוקוז ולצפות בהן באפליקציה.</string>
+    <string name="permission_details_notifications_title">הצגת קריאות והתראות</string>
+    <string name="permission_details_notifications_why">הודעות יכולות להציג את ערך הגלוקוז הנוכחי, התראות ומצב חיבור בזמן השימוש באפליקציות אחרות.</string>
+    <string name="permission_details_notifications_without">מערכת Android תסתיר הודעות אלה. עדיין ניתן לצפות בקריאות באפליקציה.</string>
+    <string name="permission_details_nearby_title">חיבור לחיישנים שלך</string>
+    <string name="permission_details_nearby_why">באמצעות Bluetooth האפליקציה יכולה למצוא חיישני גלוקוז תואמים בקרבת מקום, להתחבר אליהם ולקבל קריאות אוטומטית.</string>
+    <string name="permission_details_nearby_without">חיבור ישיר לחיישנים באמצעות Bluetooth לא יפעל. עדיין ניתן לקבל קריאות ממכשיר אחר דרך הרשת.</string>
+    <string name="permission_details_camera_title">סריקת קודי הגדרה</string>
+    <string name="permission_details_camera_why">האפליקציה משתמשת במצלמה לסריקת קודי QR וקודי הגדרה אחרים בעת בחירה בסריקה.</string>
+    <string name="permission_details_camera_without">סריקה באמצעות המצלמה לא תהיה זמינה. ניתן להזין קוד אם ההגדרה מאפשרת הזנה ידנית.</string>
+</resources>

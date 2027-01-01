@@ -40,11 +40,11 @@ class AppLanguagesTests {
 
     @Test
     fun theOrderIsTheSameInEveryAppLanguage() {
-        // Latin names A–Z, then Cyrillic, then Chinese, whatever the phone or app language is.
+        // Latin names A–Z, then Cyrillic, Hebrew and Chinese, whatever the phone or app language is.
         val tags = AppLanguages.supportedTags(context)
         val expected = listOf(
             "cs", "de", "en", "es", "fr", "it", "hu", "nl", "pl", "pt-BR", "pt", "sk", "so", "sv", "tr",
-            "be", "mn", "ru", "uk", "zh",
+            "be", "mn", "ru", "uk", "he", "zh",
         ).filter { it in tags }
         for (default in listOf(Locale.ENGLISH, Locale.forLanguageTag("ru"), Locale.forLanguageTag("zh"), Locale.forLanguageTag("tr"))) {
             val saved = Locale.getDefault()
@@ -67,6 +67,20 @@ class AppLanguagesTests {
         assertEquals("Deutsch", AppLanguages.nativeName("de"))
         assertEquals("Русский", AppLanguages.nativeName("ru"))
         assertEquals("Español", AppLanguages.nativeName("es"))
+    }
+
+    @Test
+    fun hebrewResolvesRegionalAndLegacyTagsAndUsesRightToLeftResources() {
+        val tags = AppLanguages.supportedTags(context)
+        assertEquals("עברית", AppLanguages.nativeName("he"))
+        for (tag in listOf("he-IL", "iw-IL")) {
+            val locale = Locale.forLanguageTag(tag)
+            assertEquals("he", AppLanguages.matchSupported(locale, tags))
+            val resources = resourcesFor(locale)
+            assertEquals("שפה", resources.getString(R.string.languagename))
+            assertTrue(resources.getString(R.string.locationpermission).contains("<p"))
+            assertEquals(android.view.View.LAYOUT_DIRECTION_RTL, resources.configuration.layoutDirection)
+        }
     }
 
     @Test

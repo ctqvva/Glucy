@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_chart_accessibility">היסטוריית גלוקוז בשלוש השעות האחרונות</string>
+    <string name="notification_trend_steady">מגמה יציבה</string>
+    <string name="notification_trend_rising">מגמת עלייה</string>
+    <string name="notification_trend_rising_fast">מגמת עלייה מהירה</string>
+    <string name="notification_trend_falling">מגמת ירידה</string>
+    <string name="notification_trend_falling_fast">מגמת ירידה מהירה</string>
+</resources>
