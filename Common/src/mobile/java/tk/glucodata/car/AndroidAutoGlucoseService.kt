@@ -162,7 +162,7 @@ private class AndroidAutoGlucoseScreen(carContext: CarContext) : Screen(carConte
                 val trendText = context.getString(
                     R.string.android_auto_trend,
                     AndroidAutoGlucoseFormatter.formatRate(
-                        rateMgdlPerMinute = current.rate,
+                        rateMgdlPerMinute = current.arrowRate,
                         isMmol = current.isMmol,
                         unitLabel = unitLabel,
                         locale = locale
@@ -177,7 +177,7 @@ private class AndroidAutoGlucoseScreen(carContext: CarContext) : Screen(carConte
                     title = rowTitle,
                     formattedValue = current.fullFormatted,
                     unitLabel = unitLabel,
-                    rateMgdlPerMinute = current.rate,
+                    rateMgdlPerMinute = current.arrowRate,
                     detailText = "$trendText · $measuredText"
                 )
             }

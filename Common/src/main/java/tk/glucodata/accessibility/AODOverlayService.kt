@@ -630,10 +630,12 @@ class AODOverlayService : AccessibilityService(), SensorEventListener {
         }
 
         // The chart keeps every reading; the arrow ends at the one shown.
-        val displayRate = DisplayTrendSource.resolveArrowRate(
-            DisplayTrendSource.endingAtShown(
-                DisplayTrendSource.augmentHistory(chartPoints, resolvedDisplay, activeSensorSerial, startT), resolvedDisplay
-            ), resolvedDisplay, viewMode, isMmol
+        val trendPoints = DisplayTrendSource.endingAtShown(
+            DisplayTrendSource.augmentHistory(chartPoints, resolvedDisplay, activeSensorSerial, startT), resolvedDisplay
+        )
+        val displayRate = tk.glucodata.FiveMinuteArrow.rate(
+            trendPoints, viewMode == 1 || viewMode == 3, isMmol,
+            DisplayTrendSource.resolveArrowRate(trendPoints, resolvedDisplay, viewMode, isMmol)
         )
 
         val glucoseColor = NotificationChartDrawer.getGlucoseColor(this, glvalue, isMmol)

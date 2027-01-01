@@ -60,7 +60,7 @@ object SecondarySensorDisplay {
                 SensorIdentity.matches(it.sensorId, sensorId) &&
                     DisplayDataState.resolve(true, it.timeMillis, 0L).isFresh
             }?.let { snapshot ->
-                PeerCurrentReading(sensorId, snapshot.primaryStr, snapshot.secondaryStr, snapshot.rate, snapshot.timeMillis)
+                PeerCurrentReading(sensorId, snapshot.primaryStr, snapshot.secondaryStr, snapshot.arrowRate, snapshot.timeMillis)
             }
     }
 

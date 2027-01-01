@@ -319,7 +319,7 @@ internal fun DashboardCombinedHeader(
         }
     }
     // Advanced Trend
-    val trendResult = remember(movementHistory, latestPoint, currentSnapshot) {
+    val trendResult = remember(movementHistory, latestPoint, currentSnapshot, viewMode, isMmol) {
         if (movementHistory.isNotEmpty()) {
              // Map Kotlin UI points to Native Java points for shared TrendEngine
              val nativeList = movementHistory.map { tk.glucodata.GlucosePoint(it.timestamp, it.value, it.rawValue) }
@@ -335,9 +335,18 @@ internal fun DashboardCombinedHeader(
             tk.glucodata.logic.TrendEngine.TrendResult(tk.glucodata.logic.TrendEngine.TrendState.Unknown, 0f, 0f, 0f, 0f)
         }
     }
+    // Keep noise and the optional forecast on the regression. Draw the arrow and
+    // its directional corners from the same processed reading as the value.
+    val arrowTrend = remember(trendResult, currentReading, movementHistory, viewMode, isMmol) {
+        val rate = currentReading?.takeIf { it.points.size >= 2 }?.snapshot?.arrowRate
+            ?: tk.glucodata.FiveMinuteArrow.uiRate(
+                movementHistory, viewMode == 1 || viewMode == 3, isMmol, trendResult.velocity
+            )
+        trendResult.withArrowRate(rate)
+    }
     val adaptiveMetrics = rememberAdaptiveWindowMetrics()
     val isLandscape = adaptiveMetrics.isLandscape
-    val cornerWeights = remember(trendResult.velocity) { trendCornerWeightsFromVelocity(trendResult.velocity) }
+    val cornerWeights = remember(arrowTrend.velocity) { trendCornerWeightsFromVelocity(arrowTrend.velocity) }
     // The trend shape moves on the slow spatial spring: a new reading settles the corners
     // with a little give rather than snapping them.
     val cornerAnimSpec = ExpressiveMotion.slowSpatial<Dp>()
@@ -483,7 +492,7 @@ internal fun DashboardCombinedHeader(
     }?.let { values ->
         primaryReadingMillis?.let { at ->
             PeerCurrentReading(sensorName, values.primaryStr, values.secondaryStr,
-                resolvedCurrentSnapshot?.rate ?: currentRate, at)
+                resolvedCurrentSnapshot?.arrowRate ?: currentRate, at)
         }
     }
     val heroPeerReadings = rememberHeroPeerReadings(observedMain, peerReadings, isMmol)
@@ -614,7 +623,7 @@ internal fun DashboardCombinedHeader(
         tertiaryText = tertiaryText,
         deltaText = heroDeltaText,
         rangeText = currentRangeText,
-        trend = trendResult,
+        trend = arrowTrend,
         valueColor = heroValueColor.semanticReadableOn(glucoseContainerColor, minRatio = 3f),
         arrowColor = heroArrowColor.semanticReadableOn(glucoseContainerColor, minRatio = 3f),
         contentColor = glucoseContentColor.readableOn(glucoseContainerColor, MaterialTheme.colorScheme.onSurface),

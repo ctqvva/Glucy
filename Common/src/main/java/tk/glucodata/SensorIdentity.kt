@@ -7,6 +7,13 @@ import tk.glucodata.drivers.ManagedSensorIdentityRegistry
 import tk.glucodata.drivers.ManagedSensorRuntime
 
 object SensorIdentity {
+    // History queries include these gap fillers alongside readings from the selected sensor.
+    internal const val IMPORTED_SENSOR_SERIAL = "__imported_csv__"
+    internal val importedHistorySerials = listOf(IMPORTED_SENSOR_SERIAL, "imported", "unknown")
+
+    internal fun historyOwner(serial: String?): String? =
+        serial?.trim()?.takeUnless { it.isEmpty() || it in importedHistorySerials }
+
     private const val NULL_SENTINEL = "\u0000"
     private const val UNKNOWN_SENSOR_SENTINEL = "?"
     private val nativeCanonicalCache = ConcurrentHashMap<String, String>()

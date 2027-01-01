@@ -312,33 +312,15 @@ internal fun buildDisplayReadings(
         .take(limit)
 }
 
-/**
- * The most points [tk.glucodata.logic.TrendEngine] can regress over: it cuts to a
- * 20 minute window and then caps at 30 samples, so handing it more is never read.
- */
+/** Bound the dashboard tail while retaining more context than the ten visible rows. */
 internal const val TREND_HISTORY_LIMIT = 30
 
-/**
- * The point list the row arrows regress over, as opposed to the rows actually drawn.
- *
- * These are two different lengths on purpose. The dashboard draws 10 recent readings,
- * but every row's arrow is a 20 minute regression, and at a one-a-minute cadence 10
- * points is only 10 minutes of it. Feeding [ReadingRow] the displayed list starved
- * that window here while the history and journal screens — which pass a whole day
- * section — got the full one, so the same reading drew a rising arrow on the dashboard
- * and a falling one in history, and neither matched the hero.
- *
- * Same source, ordering and de-duplication as [buildDisplayReadings], just long enough,
- * which keeps the displayed readings an exact prefix of this list. ReadingRow slices it
- * with `history.drop(index)` using the *display* index, so that prefix relationship is
- * what makes the row-to-window alignment correct.
- */
+/** ReadingRow cuts this newest-first history at the row timestamp, independently of its list index. */
 internal fun buildTrendHistory(consumerHistory: List<GlucosePoint>): List<GlucosePoint> =
     buildDisplayReadings(consumerHistory, limit = TREND_HISTORY_LIMIT)
 
 /**
- * A row's measured change: the text it shows, and the same movement as a rate the arrow
- * beside it can be drawn from.
+ * Change over the selected delta interval, independent of the trend arrow.
  *
  * The rate is mg/dL per minute, which is what every arrow in the app rotates by, whatever
  * unit the reading is displayed in.
@@ -400,10 +382,6 @@ internal fun readingDeltaTexts(
 ): List<String?> = readingDeltas(anchorTimestamps, history, isMmol, deltaIntervalMinutes, useRaw)
     .map { it?.text }
 
-/**
- * The walk itself. One pairing serves both the number and the arrow, so a row cannot show
- * a rise beside a falling arrow: they are the same two readings, read once.
- */
 internal fun readingDeltas(
     anchorTimestamps: List<Long>,
     history: List<GlucosePoint>,
@@ -513,11 +491,6 @@ internal class RowDeltaIndex(
         }
     }
 
-    /**
-     * [rows] newest-first, the order the history draws them. The rate rides along with
-     * the text so a history row can point its arrow at the number it prints, the same
-     * way the dashboard's rows do.
-     */
     fun deltasFor(
         rows: List<GlucosePoint>, isMmol: Boolean, deltaIntervalMinutes: Int,
         viewMode: Int = 0, sensorId: String? = null
@@ -553,8 +526,7 @@ internal class RowDeltaIndex(
 }
 
 /**
- * The delta is a change over the configured window, in the unit on screen; an arrow turns by
- * mg/dL per minute. Same movement, said the way the arrow reads it.
+ * Normalize the configured interval change to mg/dL per minute.
  */
 private fun perMinuteMgdl(delta: Float, isMmol: Boolean, deltaIntervalMinutes: Int): Float {
     val minutes = tk.glucodata.GlucoseDelta.sanitizeIntervalMinutes(deltaIntervalMinutes)

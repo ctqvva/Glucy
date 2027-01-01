@@ -216,12 +216,8 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
             )
         }
 
-        const val IMPORTED_SENSOR_SERIAL = "__imported_csv__"
-        private val IMPORTED_HISTORY_SENSOR_SERIALS = listOf(
-            IMPORTED_SENSOR_SERIAL,
-            "imported",
-            "unknown"
-        )
+        const val IMPORTED_SENSOR_SERIAL = SensorIdentity.IMPORTED_SENSOR_SERIAL
+        private val IMPORTED_HISTORY_SENSOR_SERIALS = SensorIdentity.importedHistorySerials
 
         /** A row no sensor owns: imported, or stored before the serial was known. */
         fun isImportedHistorySerial(serial: String): Boolean = serial in IMPORTED_HISTORY_SENSOR_SERIALS

@@ -63,6 +63,7 @@ import tk.glucodata.ui.theme.MainFontFile
 import tk.glucodata.ui.GlucosePoint
 import tk.glucodata.ui.components.TrendIndicator
 import tk.glucodata.logic.TrendEngine
+import tk.glucodata.ui.readingArrowTrend
 import tk.glucodata.data.calibration.CalibrationManager
 import tk.glucodata.ui.getDisplayValues
 import tk.glucodata.CurrentDisplaySource
@@ -187,14 +188,11 @@ internal fun FloatingGlucoseOverlay(
     // overlay used to omit useRaw, so in raw view modes it regressed over the
     // smoothed series and tilted differently from the hero it floats next to.
     val trendResult = remember(sensorHistory, viewMode, unitInt, currentSnapshot) {
-        if (sensorHistory.isNotEmpty()) {
-            TrendEngine.calculateTrend(
-                sensorHistory,
-                useRaw = (viewMode == 1 || viewMode == 3),
-                isMmol = (unitInt == 1)
-            )
+        if (currentSnapshot == null && sensorHistory.isNotEmpty()) {
+            readingArrowTrend(sensorHistory.last(), sensorHistory, viewMode, isMmol = unitInt == 1)
         } else {
-            TrendEngine.TrendResult(TrendEngine.TrendState.Unknown, currentSnapshot?.rate ?: 0f, 0f, 0f, 0f)
+            val rate = currentSnapshot?.arrowRate ?: 0f
+            TrendEngine.TrendResult(TrendEngine.stateFor(rate), rate, 0f, 0f, 0f)
         }
     }
     

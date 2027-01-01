@@ -189,7 +189,7 @@ class ExpressiveAppWidget : GlanceAppWidget() {
             SensorVisuals.primaryValueColor(neutral, currentDisplay?.sensorId, selectedSensorIds)
         }
         val valueText = currentDisplay?.fullFormatted ?: unavailableText
-        val rate = currentDisplay?.rate ?: Float.NaN
+        val rate = currentDisplay?.arrowRate ?: Float.NaN
         // Keep one trend arrow at the trailing edge for a single sensor; only
         // multisensor readings need inline arrows to preserve their association.
         val inlineArrows = peers.isNotEmpty()

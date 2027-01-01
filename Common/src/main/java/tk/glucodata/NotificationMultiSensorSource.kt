@@ -80,7 +80,7 @@ object NotificationMultiSensorSource {
             NotificationChartDrawer.ValueItem(
                 peer.snapshot?.fullFormatted ?: unavailableTimestampValue(context, peer.latestTimestampMillis),
                 peer.colorArgb,
-                peer.snapshot?.rate ?: Float.NaN
+                peer.snapshot?.arrowRate ?: Float.NaN
             )
         }
 
@@ -168,7 +168,7 @@ object NotificationMultiSensorSource {
                 snapshot?.fullFormatted ?: if (includeAge) unavailableValue(Applic.app, peer.latestTimestampMillis)
                 else UNAVAILABLE_VALUE,
                 peer.colorArgb,
-                snapshot?.rate ?: Float.NaN
+                snapshot?.arrowRate ?: Float.NaN
             )
         }
 
