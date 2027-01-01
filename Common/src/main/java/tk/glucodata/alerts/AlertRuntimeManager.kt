@@ -322,6 +322,7 @@ object AlertRuntimeManager {
         } else {
             preLowReturnToBaseline.clear()
         }
+        val previousSuppression = preLowSuppressionReason
         val activeConditions = suppressPreLow(
             suppressIobCoveredPreHigh(
                 resolveActiveStandardGlucoseAlerts(glucoseValue, rate, configs),
@@ -330,6 +331,9 @@ object AlertRuntimeManager {
             rate,
             configs[AlertType.PRE_LOW]
         )
+        if (preLowSuppressionReason != null && previousSuppression != preLowSuppressionReason) {
+            Log.i(LOG_ID, "PRE_LOW suppressed: $preLowSuppressionReason")
+        }
         val activeTypes = activeConditions.keys
         val transition = standardEpisodes.update(activeTypes)
 

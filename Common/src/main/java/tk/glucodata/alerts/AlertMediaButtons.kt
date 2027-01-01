@@ -83,6 +83,7 @@ class AlertMediaButtons internal constructor(
         }
         if (!stillPlaying() || !allowed()) return false
         silence.run()
+        Log.i("AlertMediaButtons", "Tone silenced by media key code=${event.keyCode}")
         return true
     }
 

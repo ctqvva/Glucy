@@ -272,6 +272,7 @@ public class Notify {
                     ringtone.play();
                     scheduleFadeIn(generation);
                     startMediaButtons();
+                    Log.i(LOG_ID, "Alert tone: Ringtone.play returned");
                     return;
                 }
                 if (mediaPlayer != null) {
@@ -286,6 +287,7 @@ public class Notify {
                     mediaPlayer.start();
                     scheduleFadeIn(generation);
                     startMediaButtons();
+                    Log.i(LOG_ID, "Alert tone: MediaPlayer.start returned");
                 }
             } catch (Throwable th) {
                 releaseBoost();
@@ -2969,9 +2971,9 @@ public class Notify {
                 notificationManager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL);
             }
         }
-        if (doLog && willPlaySound) {
-            Log.d(LOG_ID, "play " + soundHandle.getTitle());
-        }
+        Log.i(LOG_ID, "Alert tone kind=" + kind + " enabled=" + sound + " playable=" + hasSoundHandle
+                + " quiet=" + quietSilencesSound + " dndBlocked=" + dndBlocksEffects
+                + " willPlay=" + willPlaySound);
         runstopalarm = () -> {
             boolean wasAlarm = getisalarm(); // Check state BEFORE resetting it
             if (wasAlarm) {
@@ -3077,7 +3079,6 @@ public class Notify {
         final int soundDelaySeconds = AlertDeliveryPolicy.shouldDelaySound(sound, vibrate, quietSilencesSound,
                 dndBlocksEffects) ? getSoundDelaySeconds(kind) : 0;
         final long soundDelayMs = TimeUnit.SECONDS.toMillis(soundDelaySeconds);
-        final boolean canPlaySound = sound && doplaysound[0] && hasSoundHandle && soundHandle != null;
 
         if (!isWearable) {
             if (flash) {
@@ -3092,7 +3093,7 @@ public class Notify {
             vibratealarm(kind, resolvedHapticProfile, duration, soundDelaySeconds);
         }
 
-        if (canPlaySound) {
+        if (willPlaySound) {
             if (!customAlert) {
                 soundHandle.configureVolume(getSoundVolumePercent(kind), resolvedHapticProfile);
             }
@@ -3118,9 +3119,7 @@ public class Notify {
                         }
                     }, soundDelayMs, TimeUnit.MILLISECONDS);
                 }
-                if (doLog) {
-                    Log.i(LOG_ID, "Sound delayed by " + soundDelaySeconds + "s for kind=" + kind);
-                }
+                Log.i(LOG_ID, "Sound delayed by " + soundDelaySeconds + "s for kind=" + kind);
             } else {
                 soundHandle.play();
             }
