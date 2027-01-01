@@ -79,7 +79,10 @@ class SignalRestoredRestartTests {
             val delivered = mutableListOf<Int>()
             @JvmStatic @Implementation fun __staticInitializer__() {}
             @JvmStatic @Implementation fun cancelRetrySession(kind: Int, reason: String) {}
-            @JvmStatic @Implementation fun refreshRetryReading(kind: Int, value: Float, rate: Float, message: String, time: Long) {}
+            var expiredFirstForecast = false
+            @JvmStatic @Implementation fun refreshRetryReading(
+                kind: Int, value: Float, rate: Float, message: String, time: Long
+            ): Boolean = expiredFirstForecast.also { expiredFirstForecast = false }
             @JvmStatic @Implementation fun triggerSupplementalGlucoseAlert(
                 kind: Int, value: Float, rate: Float, message: String, readingTimeMs: Long
             ): Boolean {
@@ -100,12 +103,30 @@ class SignalRestoredRestartTests {
         assertTrue(AlertRuntimeManager.resetForTests())
         Applic.app.getSharedPreferences("signal_restored_reading", Context.MODE_PRIVATE).edit().clear().commit()
         AlarmSink.delivered.clear()
+        AlarmSink.expiredFirstForecast = false
         ConfigSource.enabled = AlertType.SIGNAL_RESTORED
         DisplaySource.resolution = "valid"
     }
 
     @After fun cleanup() {
         assertTrue("runtime worker failed to terminate", AlertRuntimeManager.resetForTests())
+    }
+
+    @Test @Config(shadows = [TrendSource::class])
+    fun freshCrossingRetriesAnExpiredFirstForecastBeforeTheNextMonitorTick() {
+        ConfigSource.enabled = AlertType.PRE_HIGH
+        val now = System.currentTimeMillis()
+        fun reading(time: Long) = AlertRuntimeManager.onNewReading(
+            "sensor-A", LiveReadingLanes.resolved(120f), 2f, time, 0
+        )
+        reading(now - 300_000L)
+        assertEquals(1, AlarmSink.delivered.size)
+        // The first request expired on the delivery looper without committing a firing.
+        AlarmSink.expiredFirstForecast = true
+        reading(now)
+        AlertRuntimeManager.ensureMonitoring()
+        assertEquals(listOf(8, 8), AlarmSink.delivered)
+        assertEquals(now, AlarmSink.forecastTime)
     }
 
     @Test @Config(shadows = [TrendSource::class])

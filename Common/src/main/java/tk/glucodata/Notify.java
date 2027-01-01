@@ -1089,6 +1089,7 @@ public class Notify {
     private static AlertRetrySession activeRetrySession = null;
     private static long retryGeneration = 0;
     private static final java.util.Map<Integer, Long> initialDeliveryGenerations = new java.util.HashMap<>();
+    private static final java.util.Set<Integer> expiredInitialForecasts = new java.util.HashSet<>();
     private static long initialDeliveryEpoch = 0;
     private static volatile int presentedStandardAlertKind = -1;
     private static volatile boolean presentedCustomAlert = false;
@@ -1117,6 +1118,7 @@ public class Notify {
         String notificationType;
         long lastFireStartedAtMs;
         int retriesUsed;
+        boolean waitingForFreshReading;
 
         AlertRetrySession(int kind, float glucoseValue, notGlucose glucoseSnapshot, String message,
                 String notificationType, long lastFireStartedAtMs) {
@@ -2097,21 +2099,31 @@ public class Notify {
                 : presentedStandardAlertKind >= 0 ? presentedStandardAlertKind : fallbackKind;
     }
 
-    public static void refreshRetryReading(int kind, float glucoseValue, float rate, String message, long readingTimeMs) {
+    /** Returns true once if the runtime must retry an expired, never-delivered first forecast. */
+    public static boolean refreshRetryReading(int kind, float glucoseValue, float rate, String message, long readingTimeMs) {
+        final long resumeGeneration;
         synchronized (retrySessionLock) {
-            if (activeRetrySession == null || activeRetrySession.kind != kind) return;
+            if (expiredInitialForecasts.remove(kind)) return true;
+            if (activeRetrySession == null || activeRetrySession.kind != kind) return false;
             final notGlucose snapshot = copyGlucoseSnapshot(activeRetrySession.glucoseSnapshot, glucoseValue);
             snapshot.time = readingTimeMs;
             snapshot.value = format(usedlocale, pureglucoseformat, glucoseValue);
             snapshot.rate = rate;
             activeRetrySession.updateFrom(kind, glucoseValue, snapshot, message, activeRetrySession.notificationType);
+            if (!activeRetrySession.waitingForFreshReading || expiredForecast(kind, snapshot)) return false;
+            activeRetrySession.waitingForFreshReading = false;
+            resumeGeneration = retryGeneration;
         }
+        // Recheck cancellation, settings and the retry budget on the delivery looper.
+        fireRetrySession(kind, resumeGeneration);
+        return false;
     }
 
     public static void cancelRetrySession(int kind, String reason) {
         synchronized (retrySessionLock) {
             // A first delivery may be queued before its retry session exists.
             initialDeliveryGenerations.merge(kind, 1L, Long::sum);
+            expiredInitialForecasts.remove(kind);
             if (activeRetrySession != null && activeRetrySession.kind == kind) {
                 cancelRetrySessionLocked(reason);
             }
@@ -2121,6 +2133,7 @@ public class Notify {
     public static void cancelCurrentRetrySession(String reason) {
         synchronized (retrySessionLock) {
             initialDeliveryEpoch++;
+            expiredInitialForecasts.clear();
             cancelRetrySessionLocked(reason);
         }
     }
@@ -2199,10 +2212,6 @@ public class Notify {
             if (activeRetrySession == null || activeRetrySession.kind != expectedKind) {
                 return;
             }
-            if (expiredForecast(expectedKind, activeRetrySession.glucoseSnapshot)) {
-                cancelRetrySessionLocked("forecast-reading-expired");
-                return;
-            }
             if (suppressRecoveryDelivery(expectedKind)) {
                 cancelRetrySessionLocked("recovery-yields-to-active-alert");
                 return;
@@ -2220,6 +2229,12 @@ public class Notify {
             }
             if (config.getRetryCount() != 0 && activeRetrySession.retriesUsed >= config.getRetryCount()) {
                 cancelRetrySessionLocked("retry-limit-reached");
+                return;
+            }
+            if (expiredForecast(expectedKind, activeRetrySession.glucoseSnapshot)) {
+                // A fresh crossing may arrive before the next monitor tick. Keep the due
+                // retry until refresh, or normal episode cancellation if the gap persists.
+                activeRetrySession.waitingForFreshReading = true;
                 return;
             }
             activeRetrySession.retriesUsed += 1;
@@ -2263,6 +2278,11 @@ public class Notify {
             synchronized (retrySessionLock) {
                 if (expectedEpoch != initialDeliveryEpoch ||
                         expectedGeneration != initialDeliveryGenerations.getOrDefault(kind, 0L)) return;
+                if (productionTrigger && expiredForecast(kind, glucose)) {
+                    expiredInitialForecasts.add(kind);
+                    Log.i(LOG_ID, "Deferred queued forecast with expired reading kind=" + kind);
+                    return;
+                }
             }
             // Runtime evaluation also queues persistent-high, delta and expiry alerts.
             // Check after those deliveries commit, including an already-visible custom
@@ -2273,10 +2293,6 @@ public class Notify {
             if (!manual && type != null && (AlertStateTracker.INSTANCE.isDismissed(type)
                     || SnoozeManager.INSTANCE.isSnoozed(type) || WearAlertSync.isSuppressed(kind))) return;
             if (productionTrigger && type != null) {
-                if (expiredForecast(kind, glucose)) {
-                    Log.i(LOG_ID, "Skipped queued forecast with expired reading kind=" + kind);
-                    return;
-                }
                 // Record a firing only when delivery commits, not while it is queued.
                 if (!AlertStateTracker.INSTANCE.shouldTrigger(type, config)) return;
                 if (AlertStateTracker.INSTANCE.onAlertTriggered(type, config)) {
@@ -2327,6 +2343,7 @@ public class Notify {
             final boolean kindChanged = activeRetrySession.kind != kind;
             activeRetrySession.updateFrom(kind, glvalue, snapshot, message, type);
             if (newFire) {
+                activeRetrySession.waitingForFreshReading = false;
                 if (kindChanged) {
                     activeRetrySession.retriesUsed = 0;
                 }

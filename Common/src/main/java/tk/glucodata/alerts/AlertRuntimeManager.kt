@@ -350,7 +350,7 @@ object AlertRuntimeManager {
         val type = standardGlucoseAlertTypes.firstOrNull { it in activeTypes }
             ?: return AlertRuntimeEvaluation()
         val condition = activeConditions[type] ?: return AlertRuntimeEvaluation()
-        Notify.refreshRetryReading(type.id, condition.glucoseValue, rate,
+        val firstForecastExpired = Notify.refreshRetryReading(type.id, condition.glucoseValue, rate,
             buildStandardAlertMessage(type, condition, configs[type]),
             lastDisplaySnapshot?.timeMillis ?: lastReadingTimeMs)
 
@@ -369,7 +369,7 @@ object AlertRuntimeManager {
             return AlertRuntimeEvaluation(standardGlucoseAlertHandled = true)
         }
 
-        if (!transition.shouldTryFire(type)) {
+        if (!transition.shouldTryFire(type) && !firstForecastExpired) {
             return AlertRuntimeEvaluation(standardGlucoseAlertHandled = true)
         }
 
