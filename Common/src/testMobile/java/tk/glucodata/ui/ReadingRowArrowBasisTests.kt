@@ -1,17 +1,11 @@
 package tk.glucodata.ui
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import tk.glucodata.logic.TrendEngine
 
-/**
- * A reading row states one movement twice: as a number and as an arrow. It used to state it
- * from two different windows — the arrow regressed over the trend engine's window, the Δ
- * covered the configured interval — so during a reversal a row could read "Δ −5" beside an
- * arrow pointing up. Both were right about their own question; together they were wrong.
- */
+/** Delta settings affect the number only. Every row uses the same trend as the header. */
 class ReadingRowArrowBasisTests {
 
     private val nowMillis = 1_700_000_000_000L
@@ -23,12 +17,9 @@ class ReadingRowArrowBasisTests {
             GlucosePoint(value = value, time = "", timestamp = nowMillis - minutesAgo * minute)
         }.sortedBy { it.timestamp }
 
-    private fun regressed(velocity: Float) =
-        TrendEngine.TrendResult(TrendEngine.stateFor(velocity), velocity, 0f, 1f, 0f)
-
     /** The field case: a fall that the 20-minute regression still reads as a climb. */
     @Test
-    fun theArrowFollowsTheDeltaBesideIt() {
+    fun aSingleFallingIntervalChangesTheDeltaButKeepsTheSameArrowAsTheHeader() {
         // Climbed for a quarter of an hour, then turned: the regression is still positive
         // while the last five minutes are clearly down.
         val points = history(
@@ -41,20 +32,25 @@ class ReadingRowArrowBasisTests {
         // Same movement as a rate: 21 mg/dL down over five minutes.
         assertEquals(-21f / 5f, delta.rateMgdlPerMinute, 0.001f)
 
-        val climbing = regressed(velocity = 2.4f)
-        val shown = rowTrendResult(climbing, delta.rateMgdlPerMinute)
-
-        assertTrue("the arrow may not point up beside a fall", shown.velocity < 0f)
-        assertEquals(TrendEngine.TrendState.DoubleDown, shown.state)
+        val shown = readingArrowTrend(points.last(), buildTrendHistory(points), 0, false)
+        assertEquals(TrendEngine.calculateTrend(points, false, false), shown)
+        assertTrue(shown.velocity > 0.5f)
     }
 
-    /** Without a Δ for the row there is no second claim, so the regression stands. */
     @Test
-    fun withoutADeltaTheRegressionIsKept() {
-        val climbing = regressed(velocity = 2.4f)
-
-        assertSame(climbing, rowTrendResult(climbing, null))
-        assertSame(climbing, rowTrendResult(climbing, Float.NaN))
+    fun dashboardAndHistoryUseTheSameTurnWithoutLookingAheadOrMixingSensors() {
+        val points = history(
+            20L to 100f, 15L to 110f, 10L to 120f, 5L to 110f, 0L to 100f
+        ).map { it.copy(sensorSerial = "A") }
+        val point = points.last()
+        val mixed = (points + point.copy(value = 180f, timestamp = nowMillis - minute, sensorSerial = "B") +
+            point.copy(value = 135f, timestamp = nowMillis + minute)).sortedBy { it.timestamp }
+        val dashboard = readingArrowTrend(point, buildTrendHistory(mixed), 0, false)
+        val historyRow = readingArrowTrend(point, rowTrendHistory(mixed, nowMillis), 0, false)
+        assertEquals(-2f, dashboard.velocity, 0f)
+        assertEquals(TrendEngine.TrendState.DoubleDown, dashboard.state)
+        assertEquals(dashboard, historyRow)
+        assertEquals(TrendEngine.calculateTrend(points, false, false).noiseLevel, dashboard.noiseLevel, 0f)
     }
 
     @Test

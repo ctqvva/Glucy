@@ -82,7 +82,7 @@ fun getview(type: ComplicationType):WearComplicationValue {
           }
       else  {
                 time=glucose.timeMillis
-                rate= glucose.rate
+                rate= glucose.arrowRate
                 }
       return MonochromaticImageComplicationData.Builder(
 //          MonochromaticImage.Builder( Icon.createWithBitmap(getview(type).getArrowBitmap(rate))).build(),
@@ -103,9 +103,9 @@ fun getview(type: ComplicationType):WearComplicationValue {
                  Log.i(LOG_ID,"MonochromaticImage novalue")
                  getview(type).getnovalue()
                  } else {
-                     Log.i(LOG_ID,"MonochromaticImage rate: ${glucose.rate}")
+                     Log.i(LOG_ID,"MonochromaticImage rate: ${glucose.arrowRate}")
 //                    getview(type).getArrowBitmap(glucose.rate)
-                      arrowTimeBitmap(glucose.rate, glucose.timeMillis);
+                      arrowTimeBitmap(glucose.arrowRate, glucose.timeMillis);
                      }
              val image=Icon.createWithBitmap(bitmap)
              val complicationPendingIntent = GlucoseComplicationData.tapAction()

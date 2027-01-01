@@ -337,8 +337,7 @@ internal fun buildTrendHistory(consumerHistory: List<GlucosePoint>): List<Glucos
     buildDisplayReadings(consumerHistory, limit = TREND_HISTORY_LIMIT)
 
 /**
- * A row's measured change: the text it shows, and the same movement as a rate the arrow
- * beside it can be drawn from.
+ * Change over the selected delta interval, independent of the trend arrow.
  *
  * The rate is mg/dL per minute, which is what every arrow in the app rotates by, whatever
  * unit the reading is displayed in.
@@ -400,10 +399,6 @@ internal fun readingDeltaTexts(
 ): List<String?> = readingDeltas(anchorTimestamps, history, isMmol, deltaIntervalMinutes, useRaw)
     .map { it?.text }
 
-/**
- * The walk itself. One pairing serves both the number and the arrow, so a row cannot show
- * a rise beside a falling arrow: they are the same two readings, read once.
- */
 internal fun readingDeltas(
     anchorTimestamps: List<Long>,
     history: List<GlucosePoint>,
@@ -513,11 +508,6 @@ internal class RowDeltaIndex(
         }
     }
 
-    /**
-     * [rows] newest-first, the order the history draws them. The rate rides along with
-     * the text so a history row can point its arrow at the number it prints, the same
-     * way the dashboard's rows do.
-     */
     fun deltasFor(
         rows: List<GlucosePoint>, isMmol: Boolean, deltaIntervalMinutes: Int,
         viewMode: Int = 0, sensorId: String? = null
@@ -553,8 +543,7 @@ internal class RowDeltaIndex(
 }
 
 /**
- * The delta is a change over the configured window, in the unit on screen; an arrow turns by
- * mg/dL per minute. Same movement, said the way the arrow reads it.
+ * Normalize the configured interval change to mg/dL per minute.
  */
 private fun perMinuteMgdl(delta: Float, isMmol: Boolean, deltaIntervalMinutes: Int): Float {
     val minutes = tk.glucodata.GlucoseDelta.sanitizeIntervalMinutes(deltaIntervalMinutes)

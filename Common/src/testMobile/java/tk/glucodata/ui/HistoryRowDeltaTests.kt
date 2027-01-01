@@ -222,11 +222,6 @@ class HistoryRowDeltaTests {
         assertEquals(7, texts.size)
     }
 
-    /**
-     * The history's rows print a Δ, so their arrows are drawn from it. The dashboard
-     * already works this way; a rate that stopped at the text would leave the two
-     * lists disagreeing about the same reading.
-     */
     @Test
     fun everyRowCarriesTheRateBehindItsText() {
         val history = oneMinuteCadence(count = 30) { minutesAgo -> 100f + minutesAgo * 2f }

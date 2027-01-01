@@ -1469,7 +1469,7 @@ public class Notify {
         }
         return lastForegroundGlucoseTimeMs == current.getTimeMillis()
                 && Float.compare(lastForegroundGlucoseValue, current.getPrimaryValue()) == 0
-                && Float.compare(lastForegroundGlucoseRate, current.getRate()) == 0;
+                && Float.compare(lastForegroundGlucoseRate, current.getArrowRate()) == 0;
     }
 
     public static void scheduleDataChangedRefresh() {
@@ -2001,7 +2001,7 @@ public class Notify {
             hasvalue = true;
             lastForegroundGlucoseTimeMs = displayedMillis;
             lastForegroundGlucoseValue = displayed != null ? displayed.getPrimaryValue() : glvalue;
-            lastForegroundGlucoseRate = displayed != null ? displayed.getRate()
+            lastForegroundGlucoseRate = displayed != null ? displayed.getArrowRate()
                     : glucose != null ? glucose.rate : Float.NaN;
             if (displayed != null) {
                 lastDisplayedGlucoseSnapshot = displayed;
@@ -4795,6 +4795,10 @@ public class Notify {
                 arrowColor = GlucoseRangeColors.valueBorderline(shadeNight);
         }
 
+        // Change only the drawn direction, after computing the forecast with its original rate.
+        if (GLUCOSENOTIFICATION.equals(type)) {
+            rate = FiveMinuteArrow.rate(nativePoints, isRawMode, isMmol, rate);
+        }
         final String sensorStatusText = showStatus && !primaryUnavailable
                 ? resolveNotificationStatusText(activeSensorSerial, statusText) : "";
 
@@ -5245,6 +5249,7 @@ public class Notify {
 
         float startupRate = DisplayTrendSource.resolveArrowRate(nativePoints, current, viewMode, isMmol, 0f);
 
+        startupRate = FiveMinuteArrow.rate(nativePoints, viewMode == 1 || viewMode == 3, isMmol, startupRate);
         arrowBitmap = NotificationChartDrawer.drawArrow(Applic.app, startupRate, isMmol,
                 glucoseColor);
 

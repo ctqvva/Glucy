@@ -928,7 +928,6 @@ fun HistoryBrowseScreen(
                                 totalCount = section.items.size,
                                 history = item.trendHistory,
                                 deltaText = rowDeltas[readingPoint]?.text,
-                                deltaRateMgdlPerMinute = rowDeltas[readingPoint]?.rateMgdlPerMinute,
                                 sensorId = sensorId,
                                 calibrations = calibrations,
                                 // Entries grouped onto this reading are shown only here, as on the dashboard.

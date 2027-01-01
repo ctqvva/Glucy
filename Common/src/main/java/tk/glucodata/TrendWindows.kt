@@ -39,8 +39,10 @@ object TrendWindows {
             if (end < start) end = start
             while (end < historyAscending.size && historyAscending[end].timestamp <= row.timestamp) end++
             val velocity = if (end - start >= 2) {
-                TrendAccess.calculateVelocity(historyAscending.subList(start, end), useRaw, isMmol)
+                val window = historyAscending.subList(start, end)
+                val rate = TrendAccess.calculateVelocity(window, useRaw, isMmol)
                     .takeIf { it.isFinite() } ?: 0f
+                FiveMinuteArrow.rate(window, useRaw, isMmol, rate)
             } else {
                 0f
             }

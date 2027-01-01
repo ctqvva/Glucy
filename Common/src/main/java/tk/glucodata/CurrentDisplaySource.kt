@@ -38,6 +38,8 @@ object CurrentDisplaySource {
         /** Before current-value smoothing. A chart has its own independent filter. */
         internal val measuredAuto: Float = autoValue,
         internal val measuredRaw: Float = rawValue,
+        /** Local arrows only. Keep rate unchanged for alerts, projections and exchange. */
+        val arrowRate: Float = rate,
     ) {
         val primaryValue: Float get() = displayValues.primaryValue
         val primaryStr: String get() = displayValues.primaryStr
@@ -423,6 +425,10 @@ object CurrentDisplaySource {
         val exactLive = live?.takeIf { it.timeMillis == initialSnapshot.timeMillis && matchesSensor(it.sensorId, sensorId) }
         val snapshot = initialSnapshot.copy(
             rate = canonicalRate,
+            arrowRate = FiveMinuteArrow.rate(
+                DisplayTrendSource.endingAtShown(trendPoints, initialSnapshot),
+                isRawPrimary(viewMode), isMmol, canonicalRate
+            ),
             measuredAuto = measured?.value ?: exactLive?.numericValue ?: Float.NaN,
             measuredRaw = measured?.rawValue ?: exactLive?.rawNumericValue ?: Float.NaN,
         )
