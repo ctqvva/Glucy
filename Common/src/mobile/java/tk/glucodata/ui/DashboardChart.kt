@@ -66,6 +66,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -116,6 +117,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -5357,7 +5359,7 @@ fun InteractiveGlucoseChart(
                         },
                         modifier = Modifier
                             .then(if (activityDescription != null) Modifier.semantics { contentDescription = activityDescription } else Modifier)
-                            .align(Alignment.TopStart)
+                            .align(AbsoluteAlignment.TopLeft)
                             // Each layer of a pile sits under the one above it, and a front with
                             // a count over its neighbours so the count stays clear. An open
                             // group, and any chip on its way to a new spot of its own, rides
@@ -5369,7 +5371,7 @@ fun InteractiveGlucoseChart(
                                     1.6f - placement.depth.coerceAtMost(50) * 0.001f + if (stackCount > 0) 0.0005f else 0f
                                 }
                             )
-                            .offset {
+                            .absoluteOffset {
                                 val position = motion.position
                                 androidx.compose.ui.unit.IntOffset(
                                     x = (anchorX + position.x - touchInsetX).roundToInt(),
@@ -5448,8 +5450,8 @@ fun InteractiveGlucoseChart(
                             ?: coerceChartYToDrawableRange(chartHeightPx - journalActionDotInsetPx, chartHeightPx, journalActionDotInsetPx)
                         Box(
                             modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .offset { androidx.compose.ui.unit.IntOffset(actionX.roundToInt(), actionY.roundToInt()) }
+                                .align(AbsoluteAlignment.TopLeft)
+                                .absoluteOffset { androidx.compose.ui.unit.IntOffset(actionX.roundToInt(), actionY.roundToInt()) }
                                 .size(0.dp)
                                 .onGloballyPositioned { coordinates ->
                                     val dot = coordinates.positionOnScreen()
@@ -5462,9 +5464,9 @@ fun InteractiveGlucoseChart(
                     }
                     Surface(
                         modifier = Modifier
-                            .align(Alignment.TopStart)
+                            .align(AbsoluteAlignment.TopLeft)
                             .zIndex(1.45f)
-                            .offset {
+                            .absoluteOffset {
                                 androidx.compose.ui.unit.IntOffset(
                                     x = actionX.toInt(),
                                     y = journalActionChipYOffsetPx.toInt()
@@ -5881,10 +5883,10 @@ fun InteractiveGlucoseChart(
                 // "Current Status Card styling" -> primaryContainer
                 Surface(
                     modifier = Modifier
-                        .align(Alignment.TopStart)
+                        .align(AbsoluteAlignment.TopLeft)
                         .zIndex(2f) // Above calibration tooltips
                         // 1. Move to Cursor X, Fixed Y
-                        .offset {
+                        .absoluteOffset {
                             androidx.compose.ui.unit.IntOffset(
                                 x = cardXOffset.toInt(),
                                 y = scrubValueLabelOffsetDp.dp.roundToPx()
@@ -6111,9 +6113,9 @@ fun InteractiveGlucoseChart(
                 // Height: 32dp, Corner: 8dp, Padding: horizontal 8dp
                 Box(
                     modifier = Modifier
-                        .align(Alignment.BottomStart)
+                        .align(AbsoluteAlignment.BottomLeft)
                         .zIndex(2f) // Above calibration tooltips
-                        .offset {
+                        .absoluteOffset {
                             androidx.compose.ui.unit.IntOffset(
                                 x = cardXOffset.toInt(),
                                 y = scrubTimeLabelOffsetDp.dp.roundToPx() - (chartUnderlayBottomIntPx + previewWindowReservedIntPx + labelsLiftPx.toInt()) // Keep chip aligned with visible x-axis band
@@ -6232,9 +6234,9 @@ fun InteractiveGlucoseChart(
                             val markerDescription = "$bpmLabel, $formattedTime"
                             Box(
                                 modifier = Modifier
-                                    .align(Alignment.TopStart)
+                                    .align(AbsoluteAlignment.TopLeft)
                                     .zIndex(1.5f)
-                                    .offset {
+                                    .absoluteOffset {
                                         androidx.compose.ui.unit.IntOffset(
                                             x = (x - touchSizePx / 2f)
                                                 .coerceIn(0f, (overlayDataWidthPx - touchSizePx).coerceAtLeast(0f))
@@ -6287,10 +6289,10 @@ fun InteractiveGlucoseChart(
                         val statusContentColor = MaterialTheme.colorScheme.onPrimaryContainer
                         Surface(
                             modifier = Modifier
-                                .align(Alignment.TopStart)
+                                .align(AbsoluteAlignment.TopLeft)
                                 .zIndex(2f)
                                 .semantics(mergeDescendants = true) {}
-                                .offset {
+                                .absoluteOffset {
                                     androidx.compose.ui.unit.IntOffset(
                                         x = 0,
                                         y = scrubValueLabelOffsetDp.dp.roundToPx()
@@ -6403,9 +6405,9 @@ fun InteractiveGlucoseChart(
                 // Top: Value chip with waterdrop icon (clickable to edit)
                 Surface(
                     modifier = Modifier
-                        .align(Alignment.TopStart)
+                        .align(AbsoluteAlignment.TopLeft)
                         .zIndex(1f) // Below scrubbing tooltip
-                        .offset {
+                        .absoluteOffset {
                             androidx.compose.ui.unit.IntOffset(
                                 x = calXOffset.toInt(),
                                 y = (dateTextBaselinePx - valueTextBaselineOffsetPx).roundToInt()
@@ -7748,6 +7750,8 @@ private class ChartSurfaceRef(
 )
 
 @Composable
+// Time runs left to right on the canvas in every locale. Use absolute alignment and
+// offsets for plot coordinates, leaving overlay text and header controls locale-aware.
 private fun BoxScope.ChartPlotOverlayScope(
     content: @Composable BoxScope.() -> Unit,
 ) {

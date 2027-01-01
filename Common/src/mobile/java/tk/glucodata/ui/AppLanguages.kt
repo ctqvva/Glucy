@@ -74,7 +74,7 @@ internal object AppLanguages {
 
     /**
      * The picker's order: by each language's own name, the same in every app language. The root
-     * collation puts Latin names A–Z first, then Cyrillic, then Chinese, so a language never
+     * collation puts Latin names A–Z first, then Cyrillic, Hebrew and Chinese, so a language never
      * moves when the app switches to another one.
      */
     fun pickerOrder(tags: List<String>): List<String> {

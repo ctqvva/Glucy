@@ -16,7 +16,7 @@ class CommonFoodsTests {
 
     private val appLanguages: List<String> = File(asset.parentFile.parentFile.parentFile.parentFile, "main/res")
         .listFiles { file -> file.isDirectory && Regex("values-[a-z]{2}").matches(file.name) }!!
-        .map { it.name.removePrefix("values-") }
+        .map { it.name.removePrefix("values-").let { if (it == "iw") "he" else it } }
 
     @Test
     fun everyAppLanguageHasEveryFood() {
@@ -54,6 +54,7 @@ class CommonFoodsTests {
         val buckwheat = russian.search("греч", 5).first()
         assertEquals("Гречка сухая", buckwheat.name)
         assertEquals("common:buckwheat_dry", buckwheat.key)
+        assertEquals("תפוח", load("he").search("תפוח", 1).first().name)
         assertEquals("Apfel", load("de").search("apf", 5).first().name)
         assertEquals("Manzana", load("es").search("manzana", 5).first().name)
         assertEquals("苹果", load("zh").search("苹果", 5).first().name)

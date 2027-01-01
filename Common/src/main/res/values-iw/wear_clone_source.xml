@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wear_clone_source_title">שיקוף מהשעון</string>
+    <string name="wear_clone_source_description">שיתוף קריאות חיישן מהשעון הזה או מהטלפון המקושר אליו.</string>
+    <string name="wear_clone_source_qr_private">כל מי שמחזיק בקוד הזה יכול לקבל את הקריאות שלך. יש לשמור עליו בסוד.</string>
+    <string name="wear_clone_source_last_contact">קשר אחרון: %1$s</string>
+    <string name="wear_clone_source_error">לא ניתן להשלים את הבקשה. יש לנסות שוב.</string>
+    <string name="wear_clone_source_nearby_private">יש לבצע התאמה רק ברשת Wi-Fi מהימנה.</string>
+</resources>

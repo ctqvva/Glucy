@@ -387,6 +387,8 @@ class WatchFacePackageTests(unittest.TestCase):
         for name in names:
             if name == "en":
                 directory = "values"
+            elif name == "he":
+                directory = "values-iw"
             elif name == "pt-BR":
                 directory = "values-pt-rBR"
             else:

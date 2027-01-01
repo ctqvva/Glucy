@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="activity_ribbon_walking">הליכה</string>
+    <string name="activity_ribbon_running">ריצה</string>
+    <string name="activity_ribbon_cycling">רכיבה על אופניים</string>
+    <string name="activity_ribbon_swimming">שחייה</string>
+    <string name="activity_ribbon_strength">אימון כוח</string>
+    <string name="activity_ribbon_workout">אימון גופני</string>
+</resources>

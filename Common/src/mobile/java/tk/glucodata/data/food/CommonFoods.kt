@@ -49,7 +49,7 @@ class CommonFoods internal constructor(
 
         /** The table in the language of [locale], read once per language. */
         fun get(context: Context, locale: Locale): CommonFoods {
-            val language = locale.language.lowercase(Locale.ROOT)
+            val language = locale.toLanguageTag().substringBefore('-').lowercase(Locale.ROOT)
             cached?.takeIf { it.language == language }?.let { return it }
             return synchronized(this) {
                 cached?.takeIf { it.language == language } ?: runCatching {
