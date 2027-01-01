@@ -59,6 +59,14 @@ class FiveMinuteArrowTests {
         assertEquals(0.9f, FiveMinuteArrow.rate(raw, true, true, 0.9f), 0f)
     }
 
+    @Test fun sharedHistoryCannotHideASensorChange() {
+        val points = series(100, 110, 120, 110, 100)
+        points[2].sensorSerial = "imported"
+        assertEquals(-2f, arrow(points), 0f)
+        points[3].sensorSerial = "B"
+        assertEquals(0.9f, arrow(points), 0f)
+    }
+
     @Test fun snapshotAndWearRowsAgreeWithoutChangingTheEvaluationRate() {
         TrendAccess.register(TrendEngineVelocityProvider)
         val points = series(100, 110, 120, 110, 100)

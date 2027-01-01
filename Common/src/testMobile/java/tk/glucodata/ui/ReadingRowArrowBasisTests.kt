@@ -54,6 +54,27 @@ class ReadingRowArrowBasisTests {
     }
 
     @Test
+    fun sharedRowsFollowTheSelectedTimelineWithoutBorrowingOtherSensors() {
+        for (serial in listOf("__imported_csv__", "imported", "unknown")) {
+            val before = GlucosePoint(100f, "", nowMillis - 5 * minute, sensorSerial = "A")
+            val filler = before.copy(value = 110f, timestamp = nowMillis, sensorSerial = serial)
+            val other = before.copy(value = 190f, timestamp = nowMillis - minute, sensorSerial = "B")
+            val later = other.copy(timestamp = nowMillis + minute)
+            val window = listOf(later, filler, other, before)
+            assertEquals(2f, readingArrowTrend(filler, window, 0, false, "A").velocity, 0.001f)
+            assertEquals(2f, readingArrowTrend(filler, listOf(before, filler, later), 0, false).velocity, 0.001f)
+        }
+    }
+
+    @Test
+    fun aSharedGapFillerStillCountsTowardAConfirmedTurn() {
+        val points = history(
+            20L to 100f, 15L to 110f, 10L to 120f, 5L to 110f, 0L to 100f
+        ).mapIndexed { i, point -> point.copy(sensorSerial = if (i == 2) "unknown" else "A") }
+        assertEquals(-2f, readingArrowTrend(points.last(), points, 0, false).velocity, 0f)
+    }
+
+    @Test
     fun historyUsesTheSameSmoothedTailAsDashboardOnlyWhereItCoversTheReading() {
         val points = history(20L to 100f, 15L to 110f, 10L to 120f, 5L to 110f, 0L to 100f)
         val evaluated = points.map { it.copy(value = 110f) }

@@ -10,13 +10,21 @@ internal fun readingArrowTrend(
     point: GlucosePoint,
     history: List<GlucosePoint>,
     viewMode: Int,
-    isMmol: Boolean
+    isMmol: Boolean,
+    sensorId: String? = null
 ): TrendEngine.TrendResult {
     val cutoff = point.timestamp - DisplayTrendSource.TREND_WINDOW_MS
-    val owner = point.sensorSerial
+    // An imported row fills a hole in the selected timeline. Without a selection,
+    // follow the preceding run, never a later reading or two different sensors.
+    val owner = SensorIdentity.historyOwner(point.sensorSerial)
+        ?: SensorIdentity.historyOwner(sensorId)
+        ?: history.asSequence()
+            .filter { it.timestamp in cutoff..point.timestamp && SensorIdentity.historyOwner(it.sensorSerial) != null }
+            .maxByOrNull { it.timestamp }?.sensorSerial
     val window = history.filter {
-        it.timestamp in cutoff..point.timestamp && (it.sensorSerial == owner ||
-            (!owner.isNullOrBlank() && SensorIdentity.matches(it.sensorSerial, owner)))
+        if (it.timestamp !in cutoff..point.timestamp) return@filter false
+        val id = SensorIdentity.historyOwner(it.sensorSerial)
+        id == null || id == owner || (owner != null && SensorIdentity.matches(id, owner))
     }
     val useRaw = viewMode == 1 || viewMode == 3
     val trend = TrendEngine.calculateTrend(window, useRaw, isMmol)

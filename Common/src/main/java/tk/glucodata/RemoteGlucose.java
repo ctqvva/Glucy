@@ -178,7 +178,7 @@ class RemoteGlucose {
       final float usedensity = density;
       final int canvasWidth = canvas.getWidth();
       final int canvasHeight = canvas.getHeight();
-      float rate = snapshot.getRate();
+      final float rate = snapshot.getArrowRate();
 
       canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR);
       glucosePaint.setColor(glucoseColor);

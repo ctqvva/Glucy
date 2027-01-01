@@ -24,7 +24,7 @@ internal object FiveMinuteArrow {
         if (points.size < 5 || !regression.isFinite()) return regression
         val ascending = time(points.first()) < time(points.last())
         var older = points[if (ascending) points.size - 5 else 4]
-        var sensor = serial(older)
+        var sensor = SensorIdentity.historyOwner(serial(older))
         var previous = value(older)
         if (!GlucoseValuePlausibility.isPlausibleDisplayValue(previous, isMmol)) return regression
         val factor = if (isMmol) GlucoseFormatter.MGDL_PER_MMOL else 1f
@@ -36,7 +36,7 @@ internal object FiveMinuteArrow {
             val gap = time(newer) - time(older)
             // Allow timestamp jitter, never bridge a missing five-minute sample.
             if (gap !in 270_000L..330_000L) return regression
-            val id = serial(newer)
+            val id = SensorIdentity.historyOwner(serial(newer))
             if (sensor == null) sensor = id
             if (id != null && id != sensor && !SensorIdentity.matches(id, sensor)) return regression
             val current = value(newer)

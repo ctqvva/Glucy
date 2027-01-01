@@ -165,8 +165,8 @@ fun ReadingRow(
         else -> RectangleShape
     }
 
-    val trendResult = remember(history, point, viewMode, unit) {
-        readingArrowTrend(point, history, viewMode, tk.glucodata.ui.util.GlucoseFormatter.isMmol(unit))
+    val trendResult = remember(history, point, viewMode, unit, sensorId) {
+        readingArrowTrend(point, history, viewMode, tk.glucodata.ui.util.GlucoseFormatter.isMmol(unit), sensorId)
     }
 
     Surface(
@@ -396,7 +396,8 @@ fun ReadingRow(
                     ).ifEmpty { listOf(peer) }
                     readingArrowTrend(
                         peer, window, peerMode,
-                        isMmol = tk.glucodata.ui.util.GlucoseFormatter.isMmol(unit)
+                        isMmol = tk.glucodata.ui.util.GlucoseFormatter.isMmol(unit),
+                        sensorId = peerSensorSeries?.sensorId
                     )
                 }
                 val peerDvs = getDisplayValues(peer, peerMode, unit, calibratedValue = peerCalibrationValue)
