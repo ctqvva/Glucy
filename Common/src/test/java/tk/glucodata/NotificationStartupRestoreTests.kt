@@ -686,6 +686,21 @@ class NotificationStartupRestoreTests {
         assertNull(invokePrivate(h, "effectiveDisplaySnapshot", null, "sensor-1"))
     }
 
+    @Test fun foregroundReadingWithOnlyTheDisplayArrowChangedNeedsRefresh() {
+        val h = harness()
+        val time = System.currentTimeMillis() - 1000L
+        val reading = nestNew("notGlucose", Long::class.javaPrimitiveType to time)
+        val rising = snapshotAt(time)
+        nestField(rising, "arrowRate").setFloat(rising, 2f)
+        set(h, "cannedSnapshot", rising)
+        invokePrivate(h, "postForegroundGlucoseNotification", -1, 100f, "100", reading, true)
+        assertEquals(true, invokePrivate(h, "isSameForegroundGlucose", rising))
+
+        val falling = snapshotAt(time)
+        nestField(falling, "arrowRate").setFloat(falling, -2f)
+        assertEquals(false, invokePrivate(h, "isSameForegroundGlucose", falling))
+    }
+
     @Test fun genuinePublicationCommitsReadingOnlyAfterSuccessAndArmsSilentExpiry() {
         val h = harness()
         val time = System.currentTimeMillis() - 1000L
@@ -1023,6 +1038,7 @@ class NotificationStartupRestoreTests {
                     public boolean hasvalue;
                     public long lastForegroundGlucoseTimeMs, pendingDataRefreshAtUptimeMs, pendingStatusRefreshAtUptimeMs;
                     public float lastForegroundGlucoseValue, lastForegroundGlucoseRate;
+                    public float lastForegroundArrowRate = Float.NaN;
                     public boolean visualRefreshPending, pendingVisualReusable;
                     public long renderInputs;
                     public int reusedRenders;
@@ -1206,6 +1222,8 @@ class NotificationStartupRestoreTests {
                             public long getTimeMillis() { return time; }
                             public float getPrimaryValue() { return value; }
                             public float getRate() { return 0f; }
+                            public float arrowRate;
+                            public float getArrowRate() { return arrowRate; }
                             public boolean mmol;
                             public String sensorId = "sensor-1";
                             public boolean isMmol() { return mmol; }
