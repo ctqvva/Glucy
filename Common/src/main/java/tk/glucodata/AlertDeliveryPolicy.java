@@ -19,6 +19,11 @@ public final class AlertDeliveryPolicy {
     private AlertDeliveryPolicy() {
     }
 
+    /** Use the live glucose timeout and the existing allowance for peer clock skew. */
+    public static boolean isForecastReadingFresh(long readingTimeMs, long nowMs) {
+        return WearLiveTimeWindow.INSTANCE.isFresh(readingTimeMs, nowMs, Notify.glucosetimeout);
+    }
+
     public static String normalize(String deliveryMode) {
         if (deliveryMode == null) {
             return NOTIFICATION_ONLY;

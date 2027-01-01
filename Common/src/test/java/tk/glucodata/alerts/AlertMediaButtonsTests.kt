@@ -165,4 +165,15 @@ class AlertMediaButtonsTests {
         allowed = true
         assertFalse(old.onMediaButtonEvent(press(KeyEvent.KEYCODE_MEDIA_PAUSE)))
     }
+
+    @Test fun onlyAcceptedPressRecordsToneSilencing() {
+        fun silences() = tk.glucodata.SensorTraceRing.snapshot().count { "Tone silenced by media key" in it }
+        val before = silences()
+        val buttons = AlertMediaButtons(allowed = { true }) {}
+        buttons.onPause()
+        assertFalse(buttons.onMediaButtonEvent(press(KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.ACTION_UP)))
+        assertEquals(before, silences())
+        assertTrue(buttons.onMediaButtonEvent(press(KeyEvent.KEYCODE_MEDIA_PAUSE)))
+        assertEquals(before + 1, silences())
+    }
 }

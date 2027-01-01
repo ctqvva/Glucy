@@ -5,6 +5,7 @@ import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 import tk.glucodata.Applic
+import tk.glucodata.AlertDeliveryPolicy
 import tk.glucodata.CurrentDisplaySource
 import tk.glucodata.GlucoseDelta
 import tk.glucodata.LiveReadingLanes
@@ -313,7 +314,12 @@ object AlertRuntimeManager {
         }
         val rate = currentRateLocked()
         val configs = standardGlucoseAlertTypes.associateWith { AlertRepository.loadConfig(it) }
-        if (configs[AlertType.PRE_LOW]?.preLowEvidenceEnabled == true) {
+        // A monitor tick can retain a cached snapshot long after the live source expires.
+        // Incoming callbacks pass the sample time to evaluateLocked, so use wall time here.
+        val forecastFresh = AlertDeliveryPolicy.isForecastReadingFresh(
+            lastDisplaySnapshot?.timeMillis ?: 0L, System.currentTimeMillis()
+        )
+        if (forecastFresh && configs[AlertType.PRE_LOW]?.preLowEvidenceEnabled == true) {
             preLowReturnToBaseline.observe(
                 lastDisplaySnapshot?.timeMillis ?: lastReadingTimeMs, glucoseValue,
                 lastDisplaySnapshot?.sensorId, lastDisplaySnapshot?.sensorGen ?: 0,
@@ -322,14 +328,18 @@ object AlertRuntimeManager {
         } else {
             preLowReturnToBaseline.clear()
         }
+        val previousSuppression = preLowSuppressionReason
         val activeConditions = suppressPreLow(
             suppressIobCoveredPreHigh(
-                resolveActiveStandardGlucoseAlerts(glucoseValue, rate, configs),
+                resolveActiveStandardGlucoseAlerts(glucoseValue, rate, configs, forecastFresh),
                 configs
             ),
             rate,
             configs[AlertType.PRE_LOW]
         )
+        if (preLowSuppressionReason != null && previousSuppression != preLowSuppressionReason) {
+            Log.i(LOG_ID, "PRE_LOW suppressed: $preLowSuppressionReason")
+        }
         val activeTypes = activeConditions.keys
         val transition = standardEpisodes.update(activeTypes)
 
@@ -340,7 +350,7 @@ object AlertRuntimeManager {
         val type = standardGlucoseAlertTypes.firstOrNull { it in activeTypes }
             ?: return AlertRuntimeEvaluation()
         val condition = activeConditions[type] ?: return AlertRuntimeEvaluation()
-        Notify.refreshRetryReading(type.id, condition.glucoseValue, rate,
+        val firstForecastExpired = Notify.refreshRetryReading(type.id, condition.glucoseValue, rate,
             buildStandardAlertMessage(type, condition, configs[type]),
             lastDisplaySnapshot?.timeMillis ?: lastReadingTimeMs)
 
@@ -359,7 +369,7 @@ object AlertRuntimeManager {
             return AlertRuntimeEvaluation(standardGlucoseAlertHandled = true)
         }
 
-        if (!transition.shouldTryFire(type)) {
+        if (!transition.shouldTryFire(type) && !firstForecastExpired) {
             return AlertRuntimeEvaluation(standardGlucoseAlertHandled = true)
         }
 
@@ -398,7 +408,8 @@ object AlertRuntimeManager {
     private fun resolveActiveStandardGlucoseAlerts(
         glucoseValue: Float,
         rate: Float,
-        configs: Map<AlertType, AlertConfig>
+        configs: Map<AlertType, AlertConfig>,
+        forecastFresh: Boolean
     ): Map<AlertType, StandardGlucoseAlertCondition> {
         val forecastRateTrusted = tk.glucodata.TrendAccess.hasProvider()
         if (!forecastRateTrusted && !warnedForecastRateUntrusted) {
@@ -416,7 +427,7 @@ object AlertRuntimeManager {
             alertTypes = standardGlucoseAlertTypes,
             isMmol = Applic.unit == 1,
             wasConditionActive = standardEpisodes::isActive,
-            forecastRateTrusted = forecastRateTrusted
+            forecastRateTrusted = forecastRateTrusted && forecastFresh
         )
     }
 
@@ -951,7 +962,9 @@ object AlertRuntimeManager {
     }
     private fun triggerAlert(type: AlertType, glucoseValue: Float, rate: Float, message: String): Boolean {
         try {
-            val triggered = Notify.triggerSupplementalGlucoseAlert(type.id, glucoseValue, rate, message)
+            val triggered = Notify.triggerSupplementalGlucoseAlert(
+                type.id, glucoseValue, rate, message, lastDisplaySnapshot?.timeMillis ?: 0L
+            )
             if (triggered) {
                 Log.i(LOG_ID, "Triggered ${type.name}: $message")
                 val acknowledgedHighCoverage = try {

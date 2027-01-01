@@ -272,6 +272,7 @@ public class Notify {
                     ringtone.play();
                     scheduleFadeIn(generation);
                     startMediaButtons();
+                    Log.i(LOG_ID, "Alert tone: Ringtone.play returned");
                     return;
                 }
                 if (mediaPlayer != null) {
@@ -286,6 +287,7 @@ public class Notify {
                     mediaPlayer.start();
                     scheduleFadeIn(generation);
                     startMediaButtons();
+                    Log.i(LOG_ID, "Alert tone: MediaPlayer.start returned");
                 }
             } catch (Throwable th) {
                 releaseBoost();
@@ -830,7 +832,17 @@ public class Notify {
         return arrowglucosealarm(7, gl, msg, strgl, alertChannelForKind(7), alarm);
     }
 
-    public static boolean triggerSupplementalGlucoseAlert(int kind, float glucoseValue, float rate, String message) {
+    private static boolean isForecastKind(int kind) {
+        return kind == AlertType.PRE_LOW.getId() || kind == AlertType.PRE_HIGH.getId();
+    }
+
+    private static boolean expiredForecast(int kind, notGlucose snapshot) {
+        return isForecastKind(kind) && (snapshot == null ||
+                !AlertDeliveryPolicy.isForecastReadingFresh(snapshot.time, System.currentTimeMillis()));
+    }
+
+    public static boolean triggerSupplementalGlucoseAlert(int kind, float glucoseValue, float rate, String message,
+            long readingTimeMs) {
         final Notify notify = onenot;
         if (notify == null || !Float.isFinite(glucoseValue)) {
             return false;
@@ -838,7 +850,8 @@ public class Notify {
 
         final notGlucose base = toLegacyGlucose(resolveNotificationCurrentSnapshot());
         final notGlucose snapshot = copyGlucoseSnapshot(base, glucoseValue);
-        snapshot.time = System.currentTimeMillis();
+        // A queued forecast and its first retry must age from the sample, not the enqueue time.
+        snapshot.time = isForecastKind(kind) ? readingTimeMs : System.currentTimeMillis();
         snapshot.value = format(usedlocale, pureglucoseformat, glucoseValue);
         snapshot.rate = rate;
         return notify.arrowglucosealarm(kind, glucoseValue, message, snapshot, alertChannelForKind(kind), true);
@@ -1076,6 +1089,7 @@ public class Notify {
     private static AlertRetrySession activeRetrySession = null;
     private static long retryGeneration = 0;
     private static final java.util.Map<Integer, Long> initialDeliveryGenerations = new java.util.HashMap<>();
+    private static final java.util.Set<Integer> expiredInitialForecasts = new java.util.HashSet<>();
     private static long initialDeliveryEpoch = 0;
     private static volatile int presentedStandardAlertKind = -1;
     private static volatile boolean presentedCustomAlert = false;
@@ -1104,6 +1118,7 @@ public class Notify {
         String notificationType;
         long lastFireStartedAtMs;
         int retriesUsed;
+        boolean waitingForFreshReading;
 
         AlertRetrySession(int kind, float glucoseValue, notGlucose glucoseSnapshot, String message,
                 String notificationType, long lastFireStartedAtMs) {
@@ -2084,21 +2099,31 @@ public class Notify {
                 : presentedStandardAlertKind >= 0 ? presentedStandardAlertKind : fallbackKind;
     }
 
-    public static void refreshRetryReading(int kind, float glucoseValue, float rate, String message, long readingTimeMs) {
+    /** Returns true once if the runtime must retry an expired, never-delivered first forecast. */
+    public static boolean refreshRetryReading(int kind, float glucoseValue, float rate, String message, long readingTimeMs) {
+        final long resumeGeneration;
         synchronized (retrySessionLock) {
-            if (activeRetrySession == null || activeRetrySession.kind != kind) return;
+            if (expiredInitialForecasts.remove(kind)) return true;
+            if (activeRetrySession == null || activeRetrySession.kind != kind) return false;
             final notGlucose snapshot = copyGlucoseSnapshot(activeRetrySession.glucoseSnapshot, glucoseValue);
             snapshot.time = readingTimeMs;
             snapshot.value = format(usedlocale, pureglucoseformat, glucoseValue);
             snapshot.rate = rate;
             activeRetrySession.updateFrom(kind, glucoseValue, snapshot, message, activeRetrySession.notificationType);
+            if (!activeRetrySession.waitingForFreshReading || expiredForecast(kind, snapshot)) return false;
+            activeRetrySession.waitingForFreshReading = false;
+            resumeGeneration = retryGeneration;
         }
+        // Recheck cancellation, settings and the retry budget on the delivery looper.
+        fireRetrySession(kind, resumeGeneration);
+        return false;
     }
 
     public static void cancelRetrySession(int kind, String reason) {
         synchronized (retrySessionLock) {
             // A first delivery may be queued before its retry session exists.
             initialDeliveryGenerations.merge(kind, 1L, Long::sum);
+            expiredInitialForecasts.remove(kind);
             if (activeRetrySession != null && activeRetrySession.kind == kind) {
                 cancelRetrySessionLocked(reason);
             }
@@ -2108,6 +2133,7 @@ public class Notify {
     public static void cancelCurrentRetrySession(String reason) {
         synchronized (retrySessionLock) {
             initialDeliveryEpoch++;
+            expiredInitialForecasts.clear();
             cancelRetrySessionLocked(reason);
         }
     }
@@ -2205,6 +2231,12 @@ public class Notify {
                 cancelRetrySessionLocked("retry-limit-reached");
                 return;
             }
+            if (expiredForecast(expectedKind, activeRetrySession.glucoseSnapshot)) {
+                // A fresh crossing may arrive before the next monitor tick. Keep the due
+                // retry until refresh, or normal episode cancellation if the gap persists.
+                activeRetrySession.waitingForFreshReading = true;
+                return;
+            }
             activeRetrySession.retriesUsed += 1;
             activeRetrySession.lastFireStartedAtMs = System.currentTimeMillis();
             sessionSnapshot = new AlertRetrySession(
@@ -2246,6 +2278,11 @@ public class Notify {
             synchronized (retrySessionLock) {
                 if (expectedEpoch != initialDeliveryEpoch ||
                         expectedGeneration != initialDeliveryGenerations.getOrDefault(kind, 0L)) return;
+                if (productionTrigger && expiredForecast(kind, glucose)) {
+                    expiredInitialForecasts.add(kind);
+                    Log.i(LOG_ID, "Deferred queued forecast with expired reading kind=" + kind);
+                    return;
+                }
             }
             // Runtime evaluation also queues persistent-high, delta and expiry alerts.
             // Check after those deliveries commit, including an already-visible custom
@@ -2306,6 +2343,7 @@ public class Notify {
             final boolean kindChanged = activeRetrySession.kind != kind;
             activeRetrySession.updateFrom(kind, glvalue, snapshot, message, type);
             if (newFire) {
+                activeRetrySession.waitingForFreshReading = false;
                 if (kindChanged) {
                     activeRetrySession.retriesUsed = 0;
                 }
@@ -2969,9 +3007,9 @@ public class Notify {
                 notificationManager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL);
             }
         }
-        if (doLog && willPlaySound) {
-            Log.d(LOG_ID, "play " + soundHandle.getTitle());
-        }
+        Log.i(LOG_ID, "Alert tone kind=" + kind + " enabled=" + sound + " playable=" + hasSoundHandle
+                + " quiet=" + quietSilencesSound + " dndBlocked=" + dndBlocksEffects
+                + " willPlay=" + willPlaySound);
         runstopalarm = () -> {
             boolean wasAlarm = getisalarm(); // Check state BEFORE resetting it
             if (wasAlarm) {
@@ -3077,7 +3115,6 @@ public class Notify {
         final int soundDelaySeconds = AlertDeliveryPolicy.shouldDelaySound(sound, vibrate, quietSilencesSound,
                 dndBlocksEffects) ? getSoundDelaySeconds(kind) : 0;
         final long soundDelayMs = TimeUnit.SECONDS.toMillis(soundDelaySeconds);
-        final boolean canPlaySound = sound && doplaysound[0] && hasSoundHandle && soundHandle != null;
 
         if (!isWearable) {
             if (flash) {
@@ -3092,7 +3129,7 @@ public class Notify {
             vibratealarm(kind, resolvedHapticProfile, duration, soundDelaySeconds);
         }
 
-        if (canPlaySound) {
+        if (willPlaySound) {
             if (!customAlert) {
                 soundHandle.configureVolume(getSoundVolumePercent(kind), resolvedHapticProfile);
             }
@@ -3118,9 +3155,7 @@ public class Notify {
                         }
                     }, soundDelayMs, TimeUnit.MILLISECONDS);
                 }
-                if (doLog) {
-                    Log.i(LOG_ID, "Sound delayed by " + soundDelaySeconds + "s for kind=" + kind);
-                }
+                Log.i(LOG_ID, "Sound delayed by " + soundDelaySeconds + "s for kind=" + kind);
             } else {
                 soundHandle.play();
             }
