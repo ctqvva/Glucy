@@ -17,7 +17,10 @@ internal class CloneJournalRecoveryStore(
 ) {
     private val dao = database.journalDao()
 
-    suspend fun exportRecords(sink: CloneRecoveryPackageIO.RecordSink) {
+    suspend fun exportRecords(
+        sink: CloneRecoveryPackageIO.RecordSink,
+        includeBolusType: Boolean = false,
+    ) {
         val origin = CloneJournalIdentity.originId()
         exportTombstones(sink, origin)
         val presets = dao.getInsulinPresets().associateBy { it.id }
@@ -38,7 +41,8 @@ internal class CloneJournalRecoveryStore(
                             entry = entry,
                             insulinPreset = entry.insulinPresetId?.let(presets::get),
                             food = entry.foodId?.let(foods::get),
-                        )
+                        ),
+                        includeBolusType = includeBolusType,
                     ),
                 )
             }
@@ -267,6 +271,7 @@ internal class CloneJournalRecoveryStore(
                 nsUploadedAt = existing?.nsUploadedAt,
                 nsRemoteId = incoming.nsRemoteId ?: existing?.nsRemoteId,
                 lvUploadedAt = existing?.lvUploadedAt,
+                bolusType = if (type == JournalEntryType.INSULIN) incoming.bolusType else null,
             )
             dao.upsertEntry(entity)
             imported++

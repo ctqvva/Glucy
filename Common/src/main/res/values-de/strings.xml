@@ -3967,4 +3967,6 @@ Durch Drücken von „OK“ wird eine Verbindung auf diesem Telefon hergestellt 
     <string name="glucifer_journal_clear_title">Home-Assistant-Tagebuch löschen?</string>
     <string name="glucifer_journal_clear_body">Beendet die Tagebuchsynchronisierung und löscht die Einträge in Home Assistant nach der nächsten erfolgreichen Verbindung. Die Einträge in Glucy bleiben erhalten.</string>
     <string name="glucifer_journal_clear_action">Löschen und Synchronisierung beenden</string>
+    <string name="journal_bolus_type_meal">Mahlzeit</string>
+    <string name="journal_bolus_type_correction">Korrektur</string>
 </resources>

@@ -4,6 +4,7 @@ import android.content.res.Configuration
 import java.util.Locale
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -22,11 +23,13 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import tk.glucodata.Applic
 import tk.glucodata.R
+import tk.glucodata.data.journal.JournalBolusType
 import tk.glucodata.data.journal.JournalChartMarker
 import tk.glucodata.data.journal.JournalEntry
 import tk.glucodata.data.journal.JournalEntrySource
 import tk.glucodata.data.journal.JournalEntryType
 import tk.glucodata.data.journal.JournalMealMacros
+import tk.glucodata.ui.journal.JournalInlineChip
 import tk.glucodata.ui.journal.JournalMealShape
 import tk.glucodata.ui.journal.buildJournalChartMarkers
 import tk.glucodata.ui.journal.chartMealIcon
@@ -166,5 +169,37 @@ class JournalChipPresentationTests {
         } finally {
             Applic.app = previous
         }
+    }
+
+    @Test fun expandedInsulinChipShowsBolusTypeDetailWhenSet() {
+        val app = RuntimeEnvironment.getApplication()
+        val mealLabel = app.getString(R.string.journal_bolus_type_meal)
+        val correctionLabel = app.getString(R.string.journal_bolus_type_correction)
+        val bolusType = mutableStateOf<JournalBolusType?>(JournalBolusType.MEAL)
+        val entry = JournalEntry(
+            id = 1L, timestamp = 10L, sensorSerial = null, type = JournalEntryType.INSULIN,
+            title = "Rapid acting", note = null, amount = 1.5f, glucoseValueMgDl = null,
+            durationMinutes = null, intensity = null, insulinPresetId = null, foodId = null,
+            proteinGrams = null, fatGrams = null, source = JournalEntrySource.MANUAL,
+            sourceRecordId = null, createdAt = 10L, updatedAt = 10L
+        )
+        compose.setContent {
+            MaterialTheme {
+                JournalInlineChip(
+                    entry = entry.copy(bolusType = bolusType.value),
+                    unit = "mmol/L",
+                    insulinPreset = null,
+                    expanded = true,
+                    onClick = {}
+                )
+            }
+        }
+        compose.onNodeWithText(mealLabel, useUnmergedTree = true).assertIsDisplayed()
+        compose.runOnIdle { bolusType.value = JournalBolusType.CORRECTION }
+        compose.onNodeWithText(correctionLabel, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText(mealLabel, useUnmergedTree = true).assertDoesNotExist()
+        compose.runOnIdle { bolusType.value = null }
+        compose.onNodeWithText(mealLabel, useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText(correctionLabel, useUnmergedTree = true).assertDoesNotExist()
     }
 }

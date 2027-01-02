@@ -3907,4 +3907,6 @@
     <string name="glucifer_journal_clear_title">Limpar o diário do Home Assistant?</string>
     <string name="glucifer_journal_clear_body">Interrompe a sincronização do diário e apaga as entradas no Home Assistant após a próxima conexão bem-sucedida. As entradas no Glucy são mantidas.</string>
     <string name="glucifer_journal_clear_action">Limpar e parar sincronização</string>
+    <string name="journal_bolus_type_meal">Refeição</string>
+    <string name="journal_bolus_type_correction">Correção</string>
 </resources>

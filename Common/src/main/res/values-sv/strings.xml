@@ -3854,4 +3854,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="glucifer_journal_clear_title">Rensa Home Assistant-dagboken?</string>
     <string name="glucifer_journal_clear_body">Stoppar dagbokssynkroniseringen och raderar posterna i Home Assistant efter nästa lyckade anslutning. Posterna i Glucy finns kvar.</string>
     <string name="glucifer_journal_clear_action">Rensa och stoppa synkronisering</string>
+    <string name="journal_bolus_type_meal">Måltid</string>
+    <string name="journal_bolus_type_correction">Korrigering</string>
 </resources>

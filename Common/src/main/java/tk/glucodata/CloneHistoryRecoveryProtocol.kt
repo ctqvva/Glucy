@@ -55,6 +55,7 @@ internal data class CloneRecoveryCapabilities(
     val maximumChunkBytes: Int,
     val maximumCompressedBytes: Long,
     val supportsPull: Boolean = false,
+    val supportsJournalBolusType: Boolean = false,
 )
 
 internal data class CloneRecoveryManifest(
@@ -75,6 +76,7 @@ internal data class CloneRecoveryRequest(
     val direction: CloneRecoveryDirection,
     val mode: CloneRecoveryMode,
     val categories: Int,
+    val supportsJournalBolusType: Boolean = false,
 )
 
 internal enum class CloneRecoveryPhase(val wireValue: String) {
@@ -185,6 +187,7 @@ internal object CloneHistoryRecoveryProtocol {
             maximumChunkBytes = DEFAULT_CHUNK_BYTES,
             maximumCompressedBytes = MAXIMUM_COMPRESSED_BYTES,
             supportsPull = true,
+            supportsJournalBolusType = true,
         )
 
     fun encodeCapabilities(capabilities: CloneRecoveryCapabilities): String {
@@ -197,6 +200,7 @@ internal object CloneHistoryRecoveryProtocol {
             .put("maximumChunkBytes", capabilities.maximumChunkBytes)
             .put("maximumCompressedBytes", capabilities.maximumCompressedBytes)
             .put("supportsPull", capabilities.supportsPull)
+            .put("supportsJournalBolusType", capabilities.supportsJournalBolusType)
             .toString()
     }
 
@@ -212,6 +216,11 @@ internal object CloneHistoryRecoveryProtocol {
             maximumChunkBytes = root.requireInt("maximumChunkBytes"),
             maximumCompressedBytes = root.requireLong("maximumCompressedBytes"),
             supportsPull = if (root.has("supportsPull")) root.requireBoolean("supportsPull") else false,
+            supportsJournalBolusType = if (root.has("supportsJournalBolusType")) {
+                root.requireBoolean("supportsJournalBolusType")
+            } else {
+                false
+            },
         ).also(::validateCapabilities)
     }
 
@@ -224,6 +233,7 @@ internal object CloneHistoryRecoveryProtocol {
             .put("direction", request.direction.wireValue)
             .put("mode", request.mode.wireValue)
             .put("categories", request.categories)
+            .also { if (request.supportsJournalBolusType) it.put("supportsJournalBolusType", true) }
             .toString()
     }
 
@@ -238,6 +248,11 @@ internal object CloneHistoryRecoveryProtocol {
             direction = CloneRecoveryDirection.fromWireValue(root.requireString("direction")),
             mode = CloneRecoveryMode.fromWireValue(root.requireString("mode")),
             categories = root.requireInt("categories"),
+            supportsJournalBolusType = if (root.has("supportsJournalBolusType")) {
+                root.requireBoolean("supportsJournalBolusType")
+            } else {
+                false
+            },
         ).also(::validateRequest)
     }
 

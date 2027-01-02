@@ -168,6 +168,20 @@ class CloneOutgoingRecoveryProtocolTests {
         assertEquals(CloneOutgoingPhase.POLLING_STATUS, accepted.phase)
         assertEquals(7, accepted.retryCount)
         assertEquals(1_024L, accepted.remoteMaximumCompressedBytes)
+        assertFalse(accepted.remoteSupportsJournalBolusType)
+
+        val withBolusSupport = CloneOutgoingRecoveryTransitions.acceptCapabilities(
+            reconciling,
+            capabilities.copy(supportsJournalBolusType = true),
+            CloneRecoveryCategories.GLUCOSE,
+            compressedBytes = 1_024L,
+        )
+        assertTrue(withBolusSupport.remoteSupportsJournalBolusType)
+        assertTrue(
+            CloneOutgoingRecoveryProtocol.decodeState(
+                CloneOutgoingRecoveryProtocol.encodeState(withBolusSupport)
+            ).remoteSupportsJournalBolusType
+        )
         assertThrows(IllegalArgumentException::class.java) {
             CloneOutgoingRecoveryTransitions.acceptCapabilities(
                 reconciling,

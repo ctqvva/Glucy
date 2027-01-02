@@ -86,6 +86,7 @@ internal data class CloneOutgoingState(
     val error: String? = null,
     val direction: CloneRecoveryDirection = CloneRecoveryDirection.SEND_TO_RECEIVER,
     val remoteSupportsPull: Boolean = false,
+    val remoteSupportsJournalBolusType: Boolean = false,
     val localCommitted: Boolean = false,
 )
 
@@ -149,6 +150,7 @@ internal object CloneOutgoingRecoveryTransitions {
             negotiatedProtocolVersion = negotiated,
             remoteCategories = capabilities.categories,
             remoteSupportsPull = capabilities.supportsPull,
+            remoteSupportsJournalBolusType = capabilities.supportsJournalBolusType,
             remoteMaximumCompressedBytes = capabilities.maximumCompressedBytes,
             capabilityGeneration = state.connectionGeneration,
             reconcileAfterProbe = false,
@@ -265,6 +267,7 @@ internal object CloneOutgoingRecoveryProtocol {
             .put("phase", state.phase.wireValue)
             .put("direction", state.direction.wireValue)
             .put("remoteSupportsPull", state.remoteSupportsPull)
+            .put("remoteSupportsJournalBolusType", state.remoteSupportsJournalBolusType)
             .put("localCommitted", state.localCommitted)
             .put("nextOffset", state.nextOffset)
             .put("maximumChunkBytes", state.maximumChunkBytes)
@@ -301,6 +304,11 @@ internal object CloneOutgoingRecoveryProtocol {
             direction = root.optionalString("direction")?.let(CloneRecoveryDirection::fromWireValue)
                 ?: CloneRecoveryDirection.SEND_TO_RECEIVER,
             remoteSupportsPull = if (root.has("remoteSupportsPull")) root.requireBoolean("remoteSupportsPull") else false,
+            remoteSupportsJournalBolusType = if (root.has("remoteSupportsJournalBolusType")) {
+                root.requireBoolean("remoteSupportsJournalBolusType")
+            } else {
+                false
+            },
             localCommitted = if (root.has("localCommitted")) root.requireBoolean("localCommitted") else false,
             nextOffset = root.requireLong("nextOffset"),
             maximumChunkBytes = root.requireInt("maximumChunkBytes"),

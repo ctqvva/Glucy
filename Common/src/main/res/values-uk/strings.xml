@@ -3951,4 +3951,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="glucifer_journal_clear_title">Очистити щоденник Home Assistant?</string>
     <string name="glucifer_journal_clear_body">Синхронізація щоденника зупиниться, а записи в Home Assistant буде видалено після наступного успішного підключення. Записи в Glucy збережуться.</string>
     <string name="glucifer_journal_clear_action">Очистити й зупинити синхронізацію</string>
+    <string name="journal_bolus_type_meal">На їжу</string>
+    <string name="journal_bolus_type_correction">Корекція</string>
 </resources>

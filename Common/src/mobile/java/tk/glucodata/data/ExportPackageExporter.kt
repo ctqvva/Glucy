@@ -1306,6 +1306,7 @@ object ExportPackageExporter {
             .put("insulinCurveEvidence", insulinCurveEvidence ?: JSONObject.NULL)
             .put("insulinBodyWeightKg", insulinBodyWeightKg?.toDouble() ?: JSONObject.NULL)
             .put("insulinCurveWasApproximated", insulinCurveWasApproximated)
+            .put("bolusType", bolusType ?: JSONObject.NULL)
     }
 
     private fun JournalInsulinPresetEntity.toJson(): JSONObject {
@@ -1455,7 +1456,8 @@ object ExportPackageExporter {
                         insulinCurveWasApproximated = item.optBoolean(
                             "insulinCurveWasApproximated",
                             false
-                        )
+                        ),
+                        bolusType = item.optNullableString("bolusType")
                     )
                 )
             }

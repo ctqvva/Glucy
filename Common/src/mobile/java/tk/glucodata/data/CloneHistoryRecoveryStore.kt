@@ -30,6 +30,7 @@ internal class CloneHistoryRecoveryStore(
         includeJournal: Boolean = false,
         includeHypoClassifications: Boolean = false,
         jobId: String = CloneHistoryRecoveryProtocol.newJobId(),
+        includeJournalBolusType: Boolean = false,
     ): CloneRecoveryManifest {
         require(!includeHypoClassifications) {
             "Hypo classification recovery is not available in this build"
@@ -47,7 +48,7 @@ internal class CloneHistoryRecoveryStore(
             declaredRecordTypes = recordTypes,
         ) { sink ->
             glucose.exportRecords(sink)
-            if (includeJournal) journal.exportRecords(sink)
+            if (includeJournal) journal.exportRecords(sink, includeBolusType = includeJournalBolusType)
         }
         return CloneRecoveryManifest(
             protocolVersion = CloneHistoryRecoveryProtocol.PROTOCOL_VERSION,

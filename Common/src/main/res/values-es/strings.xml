@@ -4125,4 +4125,6 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
     <string name="glucifer_journal_clear_title">¿Borrar el diario de Home Assistant?</string>
     <string name="glucifer_journal_clear_body">Detiene la sincronización del diario y borra sus entradas en Home Assistant tras la próxima conexión correcta. Las entradas de Glucy se conservan.</string>
     <string name="glucifer_journal_clear_action">Borrar y detener sincronización</string>
+    <string name="journal_bolus_type_meal">Comida</string>
+    <string name="journal_bolus_type_correction">Corrección</string>
 </resources>

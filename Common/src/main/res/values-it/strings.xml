@@ -3845,4 +3845,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="glucifer_journal_clear_title">Cancellare il diario di Home Assistant?</string>
     <string name="glucifer_journal_clear_body">Interrompe la sincronizzazione del diario e cancella le voci in Home Assistant dopo la prossima connessione riuscita. Le voci in Glucy vengono conservate.</string>
     <string name="glucifer_journal_clear_action">Cancella e interrompi sincronizzazione</string>
+    <string name="journal_bolus_type_meal">Pasto</string>
+    <string name="journal_bolus_type_correction">Correzione</string>
 </resources>

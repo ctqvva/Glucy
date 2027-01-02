@@ -250,9 +250,89 @@ class SettingsJournalRestoreTests {
             }
         }
         withDatabases { reopenedHistory, reopenedFood ->
-            assertEquals(32, reopenedHistory.openHelper.writableDatabase.version)
+            assertEquals(HISTORY_DATABASE_VERSION, reopenedHistory.openHelper.writableDatabase.version)
             assertEquals(2, reopenedFood.openHelper.writableDatabase.version)
             assertEquals(listOf(currentDetail), FoodLibrary(reopenedHistory, reopenedFood).snapshot().second)
+        }
+    }
+
+    @Test
+    fun bolusTypeRoundTripsThroughSettingsBackupAndRestore() = runBlocking {
+        val backup = payload(30)
+        val entries = backup.getJSONObject("journalData").getJSONArray("entries")
+        entries.put(
+            JSONObject()
+                .put("id", 31).put("timestamp", 10).put("entryType", "insulin")
+                .put("title", "Rapid").put("amount", 4.0).put("bolusType", "meal")
+                .put("sourceRecordId", "entry-31")
+        )
+        entries.put(
+            JSONObject()
+                .put("id", 32).put("timestamp", 20).put("entryType", "insulin")
+                .put("title", "Rapid").put("amount", 2.0).put("bolusType", "correction")
+                .put("sourceRecordId", "entry-32")
+        )
+        entries.put(
+            JSONObject()
+                .put("id", 33).put("timestamp", 30).put("entryType", "insulin")
+                .put("title", "Rapid").put("amount", 1.5)
+                .put("sourceRecordId", "entry-33")
+        )
+        SettingsExporter.importPayload(context, backup).getOrThrow()
+
+        val exported = SettingsExporter.buildExportPayload(context)
+        SettingsExporter.importPayload(context, exported).getOrThrow()
+
+        val restored = journal.getEntries().associateBy { it.id }
+        assertEquals("meal", restored[31L]?.bolusType)
+        assertEquals("correction", restored[32L]?.bolusType)
+        assertEquals(null, restored[33L]?.bolusType)
+    }
+
+    @Test
+    fun bolusTypeRoundTripsThroughExportPackageBackupAndRestore() = runBlocking {
+        val backup = payload(40)
+        val entries = backup.getJSONObject("journalData").getJSONArray("entries")
+        entries.put(
+            JSONObject()
+                .put("id", 41).put("timestamp", 10).put("entryType", "insulin")
+                .put("title", "Rapid").put("amount", 4.0).put("bolusType", "meal")
+                .put("sourceRecordId", "entry-41")
+        )
+        entries.put(
+            JSONObject()
+                .put("id", 42).put("timestamp", 20).put("entryType", "insulin")
+                .put("title", "Rapid").put("amount", 2.0).put("bolusType", "correction")
+                .put("sourceRecordId", "entry-42")
+        )
+        entries.put(
+            JSONObject()
+                .put("id", 43).put("timestamp", 30).put("entryType", "insulin")
+                .put("title", "Rapid").put("amount", 1.5)
+                .put("sourceRecordId", "entry-43")
+        )
+        SettingsExporter.importPayload(context, backup).getOrThrow()
+
+        val file = File.createTempFile("full-backup-bolus", ".glucy", context.cacheDir)
+        try {
+            val uri = Uri.fromFile(file)
+            val request = ExportPackageExporter.ExportRequest(
+                includeSettings = false,
+                includeHistory = true,
+                includeCalibrations = false,
+                historyDays = null
+            )
+            ExportPackageExporter.exportToUri(context, uri, request).getOrThrow()
+            journal.deleteAllEntries()
+            assertTrue(journal.getEntries().isEmpty())
+
+            ExportPackageExporter.importHistoryFromPackage(context, uri).getOrThrow()
+            val restored = journal.getEntries().associateBy { it.id }
+            assertEquals("meal", restored[41L]?.bolusType)
+            assertEquals("correction", restored[42L]?.bolusType)
+            assertEquals(null, restored[43L]?.bolusType)
+        } finally {
+            file.delete()
         }
     }
 

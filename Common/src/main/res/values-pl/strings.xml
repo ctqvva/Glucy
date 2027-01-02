@@ -3915,4 +3915,6 @@
     <string name="glucifer_journal_clear_title">Wyczyścić dziennik Home Assistant?</string>
     <string name="glucifer_journal_clear_body">Zatrzymuje synchronizację dziennika i usuwa wpisy w Home Assistant po następnym udanym połączeniu. Wpisy w Glucy pozostają.</string>
     <string name="glucifer_journal_clear_action">Wyczyść i zatrzymaj synchronizację</string>
+    <string name="journal_bolus_type_meal">Posiłek</string>
+    <string name="journal_bolus_type_correction">Korekta</string>
 </resources>

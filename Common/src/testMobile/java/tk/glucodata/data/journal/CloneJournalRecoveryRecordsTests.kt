@@ -204,6 +204,36 @@ class CloneJournalRecoveryRecordsTests {
         }
     }
 
+    @Test
+    fun bolusTypeRoundTripsAndOmitsNullForLegacyCompatibility() {
+        for (bolus in listOf(JournalBolusType.MEAL, JournalBolusType.CORRECTION)) {
+            val record = validRecord().copy(entry = entry().copy(bolusType = bolus.storageValue))
+            val payload = CloneJournalRecoveryRecords.encode(record, includeBolusType = true)
+            assertEquals(bolus.storageValue, payload.getString("bolusType"))
+            assertEquals(bolus.storageValue, CloneJournalRecoveryRecords.decodeEntry(payload).entry.bolusType)
+
+            // Older peers without capability support must never receive the extra key.
+            val legacyPeerPayload = CloneJournalRecoveryRecords.encode(record, includeBolusType = false)
+            assertFalse(legacyPeerPayload.has("bolusType"))
+            assertNull(CloneJournalRecoveryRecords.decodeEntry(legacyPeerPayload).entry.bolusType)
+        }
+
+        val nullPayload = CloneJournalRecoveryRecords.encode(validRecord(), includeBolusType = true)
+        assertFalse(nullPayload.has("bolusType"))
+        assertNull(CloneJournalRecoveryRecords.decodeEntry(nullPayload).entry.bolusType)
+
+        val invalidValue = CloneJournalRecoveryRecords.encode(validRecord()).put("bolusType", "snack")
+        assertIllegalArgument { CloneJournalRecoveryRecords.decodeEntry(invalidValue) }
+
+        val carbWithBolus = CloneJournalRecoveryRecords.encode(
+            validRecord().copy(
+                legacyStableId = "clone:test-origin-alpha:journal:42:carbs",
+                entry = entry().copy(entryType = JournalEntryType.CARBS.storageValue),
+            )
+        ).put("bolusType", JournalBolusType.MEAL.storageValue)
+        assertIllegalArgument { CloneJournalRecoveryRecords.decodeEntry(carbWithBolus) }
+    }
+
     private fun validRecord() = CloneJournalEntryRecord(
         recoveryId = TEST_RECOVERY_ID,
         legacyStableId = "clone:test-origin-alpha:journal:42:insulin",

@@ -28,7 +28,10 @@ internal object CloneJournalRecoveryRecords {
         .put("legacyStableBaseId", record.legacyStableBaseId)
         .put("deletedAt", record.deletedAt)
 
-    fun encode(record: CloneJournalEntryRecord): JSONObject = JSONObject()
+    fun encode(
+        record: CloneJournalEntryRecord,
+        includeBolusType: Boolean = false,
+    ): JSONObject = JSONObject()
         .put("recoveryId", record.recoveryId)
         .put("legacyStableId", record.legacyStableId)
         .put("timestamp", record.entry.timestamp)
@@ -53,6 +56,14 @@ internal object CloneJournalRecoveryRecords {
         .put("nsRemoteId", record.entry.nsRemoteId ?: JSONObject.NULL)
         .put("insulinPreset", record.insulinPreset?.let(::encodePreset) ?: JSONObject.NULL)
         .put("food", record.food?.let(::encodeFood) ?: JSONObject.NULL)
+        .also { json ->
+            if (includeBolusType &&
+                record.entry.entryType == JournalEntryType.INSULIN.storageValue &&
+                record.entry.bolusType != null
+            ) {
+                json.put("bolusType", record.entry.bolusType)
+            }
+        }
 
     fun decodeTombstone(payload: JSONObject): CloneJournalTombstoneRecord {
         payload.requireExactKeys("recoveryId", "legacyStableBaseId", "deletedAt")
@@ -74,28 +85,31 @@ internal object CloneJournalRecoveryRecords {
     }
 
     fun decodeEntry(payload: JSONObject): CloneJournalEntryRecord {
-        payload.requireExactKeys(
-            "recoveryId",
-            "legacyStableId",
-            "timestamp",
-            "sensorSerial",
-            "entryType",
-            "title",
-            "note",
-            "amount",
-            "glucoseValueMgDl",
-            "durationMinutes",
-            "intensity",
-            "proteinGrams",
-            "fatGrams",
-            "source",
-            "originSource",
-            "sourceRecordId",
-            "createdAt",
-            "updatedAt",
-            "nsRemoteId",
-            "insulinPreset",
-            "food",
+        payload.requireKeys(
+            required = setOf(
+                "recoveryId",
+                "legacyStableId",
+                "timestamp",
+                "sensorSerial",
+                "entryType",
+                "title",
+                "note",
+                "amount",
+                "glucoseValueMgDl",
+                "durationMinutes",
+                "intensity",
+                "proteinGrams",
+                "fatGrams",
+                "source",
+                "originSource",
+                "sourceRecordId",
+                "createdAt",
+                "updatedAt",
+                "nsRemoteId",
+                "insulinPreset",
+                "food",
+            ),
+            optional = setOf("bolusType"),
         )
         val typeValue = payload.requireString("entryType", MAX_ENUM_LENGTH)
         val type = JournalEntryType.entries.firstOrNull { it.storageValue == typeValue }
@@ -111,6 +125,17 @@ internal object CloneJournalRecoveryRecords {
         val intensity = payload.optionalString("intensity", MAX_ENUM_LENGTH)
         require(intensity == null || JournalIntensity.entries.any { it.storageValue == intensity }) {
             "Invalid Clone recovery journal intensity"
+        }
+        val bolusType = if (payload.has("bolusType")) {
+            payload.optionalString("bolusType", MAX_ENUM_LENGTH)
+        } else {
+            null
+        }
+        require(
+            bolusType == null ||
+                (type == JournalEntryType.INSULIN && JournalBolusType.entries.any { it.storageValue == bolusType })
+        ) {
+            "Invalid Clone recovery journal bolus type"
         }
         val glucose = payload.optionalFiniteFloat("glucoseValueMgDl")
         require(glucose == null || glucose > 0f) { "Invalid Clone recovery journal glucose value" }
@@ -152,6 +177,7 @@ internal object CloneJournalRecoveryRecords {
             updatedAt = updatedAt,
             nsUploadedAt = null,
             nsRemoteId = payload.optionalString("nsRemoteId", MAX_REMOTE_ID_LENGTH),
+            bolusType = bolusType,
         )
         return CloneJournalEntryRecord(
             recoveryId = recoveryId,
@@ -283,13 +309,19 @@ internal object CloneJournalRecoveryRecords {
     }
 
     private fun JSONObject.requireExactKeys(vararg expected: String) {
-        val expectedSet = expected.toSet()
-        require(length() == expectedSet.size) { "Invalid Clone journal recovery record fields" }
+        requireKeys(required = expected.toSet())
+    }
+
+    private fun JSONObject.requireKeys(
+        required: Set<String>,
+        optional: Set<String> = emptySet(),
+    ) {
+        val allowed = required + optional
         val names = keys()
         while (names.hasNext()) {
-            require(names.next() in expectedSet) { "Invalid Clone journal recovery record fields" }
+            require(names.next() in allowed) { "Invalid Clone journal recovery record fields" }
         }
-        expectedSet.forEach { name ->
+        required.forEach { name ->
             require(has(name)) { "Missing Clone journal recovery field" }
         }
     }
