@@ -135,6 +135,7 @@ import kotlin.math.roundToInt
 import tk.glucodata.Applic
 import tk.glucodata.R
 import tk.glucodata.data.journal.JournalAmountAssist
+import tk.glucodata.data.journal.JournalBolusType
 import tk.glucodata.data.journal.JournalChartMarker
 import tk.glucodata.data.journal.JournalMealMacros
 import tk.glucodata.data.journal.JournalCurvePoint
@@ -147,6 +148,7 @@ import tk.glucodata.data.journal.JournalEntryType
 import tk.glucodata.data.journal.JournalFood
 import tk.glucodata.data.journal.JournalInsulinPreset
 import tk.glucodata.data.journal.JournalIntensity
+import tk.glucodata.data.journal.JournalTreatmentTransfer
 import tk.glucodata.data.prediction.PredictionModelProfile
 import tk.glucodata.data.prediction.StateDoseHint
 import tk.glucodata.data.prediction.StateDoseHintKind
@@ -195,6 +197,10 @@ data class JournalEntryDraft(
     val recordFoodUses: Boolean = false,
     // Preserve the saved value the forecast uses even when the editor cannot prove it was chosen.
     val unselectedImportedWorkoutIntensity: JournalIntensity? = null,
+    val bolusType: JournalBolusType? = null,
+    val preservedInsulinPresetId: Long? = null,
+    val preservedInsulinAmount: Float? = null,
+    val preservedInsulinCurveProfileId: String? = null,
 )
 
 data class JournalDoseProfile(
@@ -467,6 +473,7 @@ fun JournalEntrySheet(
     var showTimePicker by remember(existingEntry?.id, initialType, selectedTimestamp) { mutableStateOf(false) }
     var noteFieldFocused by remember(existingEntry?.id) { mutableStateOf(false) }
     val selectedInsulinPreset = draft.insulinPresetId?.let(presetsById::get)
+    val isSelectedInsulinBasal = draft.isSelectedInsulinBasal(selectedInsulinPreset)
     val saveInputs = draft.toInputs(unit, sensorSerialProvider(), presetsById, foodMacrosEnabled)
     val canSave = saveInputs.isNotEmpty()
     val calculatorProfile = remember(doseProfile, draft.timestamp, insulinUi.canAdd) {
@@ -761,6 +768,18 @@ fun JournalEntrySheet(
                             caption = stringResource(R.string.journal_amount_suggested),
                             showCaption = draft.amountSuggested
                         )
+                    }
+                    if (selectedInsulinPreset != null && !isSelectedInsulinBasal) {
+                        journalSheetItem(formFocus, key = "insulin_bolus_type") {
+                            JournalBolusTypeSelector(
+                                selectedBolusType = draft.bolusType,
+                                onBolusTypeSelected = { selected ->
+                                    draft = draft.copy(
+                                        bolusType = if (draft.bolusType == selected) null else selected
+                                    )
+                                }
+                            )
+                        }
                     }
                     if (
                         existingEntry == null &&
@@ -1237,9 +1256,12 @@ internal fun buildDraft(
                 ""
             },
             chartAnchorGlucoseMgDl = suggestedChartAnchorGlucoseMgDl,
-            doseGlucoseMgDl = suggestedGlucoseMgDl
+            doseGlucoseMgDl = suggestedGlucoseMgDl,
+            bolusType = null
         )
     }
+    val hasPreservedCurveSnapshot = existingEntry.type == JournalEntryType.INSULIN &&
+        !existingEntry.insulinCurveJsonSnapshot.isNullOrBlank()
     return JournalEntryDraft(
         entryId = existingEntry.id,
         type = existingEntry.type,
@@ -1258,7 +1280,11 @@ internal fun buildDraft(
         proteinText = existingEntry.proteinGrams?.let(::formatFloatForEditor).orEmpty(),
         fatText = existingEntry.fatGrams?.let(::formatFloatForEditor).orEmpty(),
         chartAnchorGlucoseMgDl = existingEntry.glucoseValueMgDl,
-        doseGlucoseMgDl = existingEntry.glucoseValueMgDl
+        doseGlucoseMgDl = existingEntry.glucoseValueMgDl,
+        bolusType = existingEntry.bolusType,
+        preservedInsulinPresetId = existingEntry.insulinPresetId.takeIf { hasPreservedCurveSnapshot },
+        preservedInsulinAmount = existingEntry.amount.takeIf { hasPreservedCurveSnapshot },
+        preservedInsulinCurveProfileId = existingEntry.insulinCurveProfileId.takeIf { hasPreservedCurveSnapshot }
     )
 }
 
@@ -1340,7 +1366,8 @@ private fun JournalEntryDraft.normalizedForType(
             fatText = "",
             foodItems = emptyList(),
             pairWithDose = false,
-            pairedAmountText = ""
+            pairedAmountText = "",
+            bolusType = bolusType
         )
 
         JournalEntryType.CARBS -> copy(
@@ -1355,7 +1382,8 @@ private fun JournalEntryDraft.normalizedForType(
             proteinText = proteinText,
             fatText = fatText,
             pairWithDose = false,
-            pairedAmountText = ""
+            pairedAmountText = "",
+            bolusType = null
         )
 
         JournalEntryType.FINGERSTICK -> copy(
@@ -1370,6 +1398,7 @@ private fun JournalEntryDraft.normalizedForType(
             foodItems = emptyList(),
             pairWithDose = false,
             pairedAmountText = "",
+            bolusType = null,
             glucoseText = glucoseText.ifBlank {
                 suggestedGlucoseMgDl?.let { formatGlucoseForEditor(it, unit) }
                     ?: if (GlucoseFormatter.isMmol(unit)) "5.6" else "100"
@@ -1385,7 +1414,8 @@ private fun JournalEntryDraft.normalizedForType(
             fatText = "",
             foodItems = emptyList(),
             pairWithDose = false,
-            pairedAmountText = ""
+            pairedAmountText = "",
+            bolusType = null
         )
 
         JournalEntryType.BLOOD_PRESSURE,
@@ -1401,9 +1431,25 @@ private fun JournalEntryDraft.normalizedForType(
             fatText = "",
             foodItems = emptyList(),
             pairWithDose = false,
-            pairedAmountText = ""
+            pairedAmountText = "",
+            bolusType = null
         )
     }
+}
+
+internal fun JournalEntryDraft.isSelectedInsulinBasal(preset: JournalInsulinPreset?): Boolean {
+    if (preset == null) return false
+    val draftAmount = amountText.parseFloatOrNull()
+    val retainedRecordedProfile = preservedInsulinCurveProfileId?.takeIf {
+        entryId != null &&
+            preservedInsulinPresetId == preset.id &&
+            preservedInsulinAmount == draftAmount
+    }
+    return JournalTreatmentTransfer.isNightscoutBasalInjection(
+        recordedProfile = retainedRecordedProfile,
+        presetCurveProfileId = preset.curveProfileId,
+        countsTowardIob = preset.countsTowardIob
+    )
 }
 
 internal fun JournalEntryDraft.toInput(
@@ -1418,6 +1464,7 @@ internal fun JournalEntryDraft.toInput(
             val presetId = insulinPresetId ?: return null
             val preset = presetsById[presetId] ?: return null
             val amountValue = amountText.parseFloatOrNull() ?: return null
+            val isBasal = isSelectedInsulinBasal(preset)
             JournalEntryInput(
                 id = entryId,
                 timestamp = timestamp,
@@ -1427,7 +1474,8 @@ internal fun JournalEntryDraft.toInput(
                 note = noteValue,
                 amount = amountValue,
                 glucoseValueMgDl = chartAnchorGlucoseMgDl,
-                insulinPresetId = presetId
+                insulinPresetId = presetId,
+                bolusType = if (isBasal) null else bolusType
             )
         }
 
@@ -1507,7 +1555,7 @@ internal fun JournalEntryDraft.toInput(
     }
 }
 
-private fun JournalEntryDraft.toInputs(
+internal fun JournalEntryDraft.toInputs(
     unit: String,
     sensorSerial: String?,
     presetsById: Map<Long, JournalInsulinPreset>,
@@ -1522,6 +1570,11 @@ private fun JournalEntryDraft.toInputs(
             val presetId = insulinPresetId ?: return emptyList()
             val preset = presetsById[presetId] ?: return emptyList()
             val amountValue = pairedAmountText.parseFloatOrNull()?.takeIf { it > 0f } ?: return emptyList()
+            val pairedIsBasal = JournalTreatmentTransfer.isNightscoutBasalInjection(
+                recordedProfile = null,
+                presetCurveProfileId = preset.curveProfileId,
+                countsTowardIob = preset.countsTowardIob
+            )
             JournalEntryInput(
                 timestamp = timestamp,
                 sensorSerial = sensorSerial,
@@ -1529,7 +1582,8 @@ private fun JournalEntryDraft.toInputs(
                 title = preset.displayName,
                 amount = amountValue,
                 glucoseValueMgDl = chartAnchorGlucoseMgDl,
-                insulinPresetId = presetId
+                insulinPresetId = presetId,
+                bolusType = if (pairedIsBasal) null else JournalBolusType.MEAL
             )
         }
 
@@ -1612,6 +1666,11 @@ private fun JournalDoseAssistCard(
                         ?: JournalDosePresetPolicy.preferredPreset(calculationInsulinPresets)?.id
                     draft.type == JournalEntryType.CARBS -> null
                     else -> draft.insulinPresetId
+                },
+                bolusType = if (draft.type == JournalEntryType.INSULIN && enabled && draft.bolusType == null) {
+                    JournalBolusType.MEAL
+                } else {
+                    draft.bolusType
                 }
             )
         )
@@ -2035,6 +2094,30 @@ private fun JournalIntensitySelector(
 }
 
 @Composable
+private fun JournalBolusTypeSelector(
+    selectedBolusType: JournalBolusType?,
+    onBolusTypeSelected: (JournalBolusType) -> Unit
+) {
+    val labels = JournalBolusType.entries.associateWith { stringResource(it.labelRes()) }
+    ConnectedButtonGroup(
+        options = JournalBolusType.entries.toList(),
+        selectedOption = selectedBolusType,
+        onOptionSelected = onBolusTypeSelected,
+        label = { },
+        labelText = { labels[it].orEmpty() },
+        modifier = Modifier.fillMaxWidth(),
+        itemHeight = 44.dp,
+        selectedContainerColor = journalTypeSelectedContainerColor(
+            JournalEntryType.INSULIN,
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        ),
+        selectedContentColor = MaterialTheme.colorScheme.onSurface,
+        unselectedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.78f),
+        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+}
+
+@Composable
 private fun JournalInsulinPresetSelector(
     presets: List<JournalInsulinPreset>,
     selectedPresetId: Long?,
@@ -2301,9 +2384,11 @@ private fun journalInlineChipContent(
             val label = insulinPreset?.displayName.cleanJournalChipText()
                 ?: entry.title.cleanJournalChipText()
                 ?: journalMarkerDetail(entry, insulinPreset, unit, context)
+            val bolusLabel = entry.bolusType?.let { context.getString(it.labelRes()) }
             JournalInlineChipContent(
                 label = label,
-                value = amount?.takeUnless { it == label }
+                value = amount?.takeUnless { it == label },
+                detail = bolusLabel?.takeUnless { it == label }
             )
         }
 
@@ -3405,6 +3490,13 @@ internal fun JournalIntensity.labelRes(): Int {
         JournalIntensity.LIGHT -> R.string.journal_intensity_light
         JournalIntensity.MODERATE -> R.string.journal_intensity_moderate
         JournalIntensity.INTENSE -> R.string.journal_intensity_intense
+    }
+}
+
+internal fun JournalBolusType.labelRes(): Int {
+    return when (this) {
+        JournalBolusType.MEAL -> R.string.journal_bolus_type_meal
+        JournalBolusType.CORRECTION -> R.string.journal_bolus_type_correction
     }
 }
 

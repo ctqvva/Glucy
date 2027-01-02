@@ -3896,4 +3896,6 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="glucifer_journal_clear_title">Home Assistant-dagboek wissen?</string>
     <string name="glucifer_journal_clear_body">Stopt de dagboeksynchronisatie en wist de vermeldingen in Home Assistant na de volgende geslaagde verbinding. De vermeldingen in Glucy blijven bewaard.</string>
     <string name="glucifer_journal_clear_action">Wissen en synchronisatie stoppen</string>
+    <string name="journal_bolus_type_meal">Maaltijd</string>
+    <string name="journal_bolus_type_correction">Correctie</string>
 </resources>

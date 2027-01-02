@@ -38,6 +38,7 @@ class NightscoutJournalFollowerImporterTests {
     @After
     fun tearDown() {
         database.close()
+        HistoryDatabase::class.java.getDeclaredField("INSTANCE").apply { isAccessible = true }.set(null, null)
         Applic.app = previousApp
     }
 
@@ -84,5 +85,57 @@ class NightscoutJournalFollowerImporterTests {
         assertEquals(original.id, restored.id)
         assertEquals(bolusId, restored.nsRemoteId)
         assertEquals(4f, restored.amount!!, 0f)
+    }
+
+    private fun uploadMeal(identifier: String, dose: Double): JSONObject =
+        upload(identifier, dose, basalNote = false)
+            .put("insulinType", "Fiasp")
+            .put("eventType", "Meal Bolus")
+            .put("bolusType", JournalBolusType.MEAL.storageValue)
+
+    private fun uploadCorrection(identifier: String, dose: Double): JSONObject =
+        upload(identifier, dose, basalNote = false)
+            .put("insulinType", "Fiasp")
+            .put("eventType", "Correction Bolus")
+            .put("bolusType", JournalBolusType.CORRECTION.storageValue)
+
+    @Test
+    fun mealAndCorrectionRevisionsDeduplicateAcrossMixedOrderAndStaleTombstones() = runBlocking {
+        val dao = database.journalDao()
+        val basalId = NightscoutInsulinIdentity.forUpload(legacyId, null, NightscoutInsulinIdentity.Form.BASAL)
+        val basal = upload(basalId, 10.0, basalNote = true)
+        val mealFromBasalId = NightscoutInsulinIdentity.forUpload(legacyId, basalId, NightscoutInsulinIdentity.Form.MEAL)
+        val mealFromBasal = uploadMeal(mealFromBasalId, 4.5)
+        val correctionId = NightscoutInsulinIdentity.forUpload(legacyId, mealFromBasalId, NightscoutInsulinIdentity.Form.CORRECTION)
+        val correction = uploadCorrection(correctionId, 2.0)
+
+        // Basal -> Meal arriving in mixed order keeps a single local meal row.
+        assertEquals(1, receive(basal, mealFromBasal))
+        val first = dao.getEntries().single()
+        assertEquals(mealFromBasalId, first.nsRemoteId)
+        assertEquals(JournalBolusType.MEAL.storageValue, first.bolusType)
+        assertEquals(4.5f, first.amount!!, 0f)
+
+        // Refused delete leaving older basal visible does not duplicate or revert.
+        assertEquals(0, receive(basal))
+        assertEquals(1, dao.getEntries().size)
+        assertEquals(mealFromBasalId, dao.getEntries().single().nsRemoteId)
+
+        // Correction -> Meal -> Correction delivered in mixed order preserves one row at rev 3.
+        assertEquals(1, receive(correction, mealFromBasal, basal))
+        val updated = dao.getEntries().single()
+        assertEquals(first.id, updated.id)
+        assertEquals(correctionId, updated.nsRemoteId)
+        assertEquals(JournalBolusType.CORRECTION.storageValue, updated.bolusType)
+        assertEquals(2.0f, updated.amount!!, 0f)
+
+        // Tombstone on an older revision does not delete the newer revision.
+        assertEquals(0, receive(JSONObject().put("identifier", mealFromBasalId).put("isValid", false)))
+        assertEquals(1, dao.getEntries().size)
+        assertEquals(correctionId, dao.getEntries().single().nsRemoteId)
+
+        // Tombstone on the newest revision deletes the row.
+        assertEquals(0, receive(JSONObject().put("identifier", correctionId).put("isValid", false)))
+        assertEquals(0, dao.getEntries().size)
     }
 }

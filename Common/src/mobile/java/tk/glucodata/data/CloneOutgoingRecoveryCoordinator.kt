@@ -102,12 +102,15 @@ internal class CloneOutgoingRecoveryCoordinator private constructor(context: Con
                 "The previous outgoing Clone recovery job must be cleared first"
             }
         }
+        val requestSupportsBolusType = recoverFromReceiver ||
+            (previous?.capabilityGeneration == generation && previous.remoteSupportsJournalBolusType)
         val request = CloneRecoveryRequest(
             protocolVersion = CloneHistoryRecoveryProtocol.PROTOCOL_VERSION,
             jobId = CloneHistoryRecoveryProtocol.newJobId(),
             direction = direction,
             mode = mode,
             categories = categories,
+            supportsJournalBolusType = requestSupportsBolusType,
         )
         staging.stageRequest(request)
         writeState(
@@ -123,6 +126,7 @@ internal class CloneOutgoingRecoveryCoordinator private constructor(context: Con
                 remoteCategories = previous?.remoteCategories,
                 remoteMaximumCompressedBytes = previous?.remoteMaximumCompressedBytes,
                 capabilityGeneration = previous?.capabilityGeneration,
+                remoteSupportsJournalBolusType = previous?.remoteSupportsJournalBolusType ?: false,
             )
         )
     }
@@ -435,6 +439,7 @@ internal class CloneOutgoingRecoveryCoordinator private constructor(context: Con
             includeJournal = request.categories and CloneRecoveryCategories.JOURNAL != 0,
             includeHypoClassifications = false,
             jobId = request.jobId,
+            includeJournalBolusType = request.supportsJournalBolusType,
         )
         currentCoroutineContext().ensureActive()
         mutex.withLock {

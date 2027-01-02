@@ -3881,4 +3881,6 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="glucifer_journal_clear_title">Home Assistant günlüğü temizlensin mi?</string>
     <string name="glucifer_journal_clear_body">Günlük eşitlemesini durdurur ve bir sonraki başarılı bağlantıdan sonra Home Assistant günlük kayıtlarını siler. Glucy kayıtları korunur.</string>
     <string name="glucifer_journal_clear_action">Temizle ve eşitlemeyi durdur</string>
+    <string name="journal_bolus_type_meal">Öğün</string>
+    <string name="journal_bolus_type_correction">Düzeltme</string>
 </resources>

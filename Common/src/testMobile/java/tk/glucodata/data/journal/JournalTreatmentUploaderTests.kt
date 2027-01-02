@@ -557,4 +557,66 @@ class JournalTreatmentUploaderTests {
         assertFalse(JournalTreatmentUploader.sameServer("", ""))
         assertFalse(JournalTreatmentUploader.sameServer(null, followed))
     }
+
+    @Test
+    fun bolusFormChangesAdvanceRevisionsAcrossAllThreeForms() {
+        val baseId = JournalTreatmentUploader.datedIdentifier(42L, 1_700_000_000_000L)
+        val mealFromCorrection = NightscoutInsulinIdentity.forUpload(
+            baseId, baseId, NightscoutInsulinIdentity.Form.MEAL
+        )
+        assertEquals("$baseId-meal-2", mealFromCorrection)
+        assertEquals(TreatmentWrite.CREATE, JournalTreatmentUploader.treatmentWrite(baseId, mealFromCorrection))
+        assertEquals(
+            JournalTreatmentUploader.OldCopyAction.DELETE,
+            JournalTreatmentUploader.oldCopyAction(baseId, mealFromCorrection)
+        )
+        assertEquals(
+            TreatmentWrite.UPDATE,
+            JournalTreatmentUploader.treatmentWrite(mealFromCorrection, NightscoutInsulinIdentity.forUpload(
+                baseId, mealFromCorrection, NightscoutInsulinIdentity.Form.MEAL
+            ))
+        )
+
+        val correctionFromMeal = NightscoutInsulinIdentity.forUpload(
+            baseId, mealFromCorrection, NightscoutInsulinIdentity.Form.CORRECTION
+        )
+        assertEquals("$baseId-bolus-3", correctionFromMeal)
+        assertEquals(TreatmentWrite.CREATE, JournalTreatmentUploader.treatmentWrite(mealFromCorrection, correctionFromMeal))
+        assertEquals(
+            JournalTreatmentUploader.OldCopyAction.DELETE,
+            JournalTreatmentUploader.oldCopyAction(mealFromCorrection, correctionFromMeal)
+        )
+
+        val basalId = "$baseId-basal"
+        val mealFromBasal = NightscoutInsulinIdentity.forUpload(
+            baseId, basalId, NightscoutInsulinIdentity.Form.MEAL
+        )
+        assertEquals("$baseId-meal-2", mealFromBasal)
+        val newMeal = NightscoutInsulinIdentity.forUpload(
+            baseId, null, NightscoutInsulinIdentity.Form.MEAL
+        )
+        assertEquals("$baseId-meal", newMeal)
+        assertEquals(1L, NightscoutInsulinIdentity.parse(newMeal)!!.revision)
+        assertEquals(
+            newMeal,
+            NightscoutInsulinIdentity.forUpload(baseId, newMeal, NightscoutInsulinIdentity.Form.MEAL)
+        )
+        assertEquals(
+            "$baseId-basal-2",
+            NightscoutInsulinIdentity.forUpload(baseId, newMeal, NightscoutInsulinIdentity.Form.BASAL)
+        )
+
+        // A refused delete on an older revision retries then clears once gone without colliding with newer IDs.
+        assertEquals(TombstoneAction.RETRY, tombstoneAction(500, 0))
+        assertEquals(TombstoneAction.CLEAR, tombstoneAction(200, 1))
+        val mealDoc = JSONObject()
+            .put("identifier", mealFromCorrection)
+            .put("app", "JugglucoNG")
+            .put("type", "insulin")
+            .put("eventType", "Meal Bolus")
+        val parsedMeal = NightscoutInsulinIdentity.fromTreatment(mealDoc)!!
+        assertEquals(baseId, parsedMeal.baseId)
+        assertEquals(NightscoutInsulinIdentity.Form.MEAL, parsedMeal.form)
+        assertEquals(2L, parsedMeal.revision)
+    }
 }

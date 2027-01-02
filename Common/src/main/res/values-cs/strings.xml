@@ -3962,4 +3962,6 @@ Stlačením OK se v tomto telefonu vytvoří připojení a zobrazí se QR kód, 
     <string name="glucifer_journal_clear_title">Vymazat deník v Home Assistantu?</string>
     <string name="glucifer_journal_clear_body">Zastaví synchronizaci deníku a po příštím úspěšném připojení vymaže záznamy v Home Assistantu. Záznamy v Glucy zůstanou.</string>
     <string name="glucifer_journal_clear_action">Vymazat a zastavit synchronizaci</string>
+    <string name="journal_bolus_type_meal">K jídlu</string>
+    <string name="journal_bolus_type_correction">Korekce</string>
 </resources>

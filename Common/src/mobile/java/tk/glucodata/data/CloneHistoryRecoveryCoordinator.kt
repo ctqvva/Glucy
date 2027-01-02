@@ -57,6 +57,7 @@ internal class CloneHistoryRecoveryCoordinator private constructor(
             includeJournal = includeJournal,
             includeHypoClassifications = false,
         ),
+        supportsJournalBolusType = direction == CloneRecoveryDirection.RECOVER_FROM_RECEIVER,
     ).also(staging::stageRequest)
 
     /** Creates or reuses a package whose selection was already confirmed locally or by its peer. */
@@ -77,6 +78,7 @@ internal class CloneHistoryRecoveryCoordinator private constructor(
                 includeJournal = request.categories and CloneRecoveryCategories.JOURNAL != 0,
                 includeHypoClassifications = false,
                 jobId = request.jobId,
+                includeJournalBolusType = request.supportsJournalBolusType,
             )
             staging.stageManifest(manifest, request)
             staging.verifiedPackageFile(manifest.jobId)

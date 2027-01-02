@@ -3923,4 +3923,6 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="glucifer_journal_clear_title">Törli a Home Assistant naplóját?</string>
     <string name="glucifer_journal_clear_body">Leállítja a napló szinkronizálását, és a következő sikeres csatlakozás után törli a Home Assistant naplóbejegyzéseit. A Glucy bejegyzései megmaradnak.</string>
     <string name="glucifer_journal_clear_action">Törlés és szinkronizálás leállítása</string>
+    <string name="journal_bolus_type_meal">Étkezés</string>
+    <string name="journal_bolus_type_correction">Korrekció</string>
 </resources>

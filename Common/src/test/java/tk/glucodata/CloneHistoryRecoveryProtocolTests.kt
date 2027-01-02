@@ -39,11 +39,28 @@ class CloneHistoryRecoveryProtocolTests {
         )
 
         assertEquals(capabilities, decoded)
+        assertTrue(decoded.supportsJournalBolusType)
         assertEquals(1, CloneHistoryRecoveryProtocol.negotiatedProtocolVersion(decoded))
         assertEquals(
             CloneHistoryRecoveryProtocol.DEFAULT_CHUNK_BYTES,
             CloneHistoryRecoveryProtocol.negotiatedChunkBytes(decoded),
         )
+
+        val legacyCapabilities = JSONObject(CloneHistoryRecoveryProtocol.encodeCapabilities(capabilities))
+            .apply { remove("supportsJournalBolusType") }
+            .toString()
+        assertFalse(CloneHistoryRecoveryProtocol.decodeCapabilities(legacyCapabilities).supportsJournalBolusType)
+    }
+
+    @Test
+    fun requestBolusTypeCapabilityDefaultsFalseForLegacyPeers() {
+        val supported = validRequest().copy(supportsJournalBolusType = true)
+        val encoded = CloneHistoryRecoveryProtocol.encodeRequest(supported)
+        assertTrue(CloneHistoryRecoveryProtocol.decodeRequest(encoded).supportsJournalBolusType)
+
+        val legacy = JSONObject(CloneHistoryRecoveryProtocol.encodeRequest(validRequest()))
+        assertFalse(legacy.has("supportsJournalBolusType"))
+        assertFalse(CloneHistoryRecoveryProtocol.decodeRequest(legacy.toString()).supportsJournalBolusType)
     }
 
     @Test

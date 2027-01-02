@@ -470,11 +470,16 @@ object JournalTreatmentUploader : JournalTreatmentUploadBridge {
                 val localIdentifier = ID_PREFIX + entry.id.toString(16)
                 val remoteId = when {
                     !useV3 -> localIdentifier
-                    entry.entryType == JournalEntryType.INSULIN.storageValue -> NightscoutInsulinIdentity.forUpload(
-                        datedIdentifier(entry.id, entry.timestamp),
-                        entry.nsRemoteId,
-                        json.optBoolean("isBasalInsulin")
-                    )
+                    entry.entryType == JournalEntryType.INSULIN.storageValue -> {
+                        val form = NightscoutInsulinIdentity.Form.fromEventType(json.optString("eventType"))
+                            ?: if (json.optBoolean("isBasalInsulin")) NightscoutInsulinIdentity.Form.BASAL
+                            else NightscoutInsulinIdentity.Form.CORRECTION
+                        NightscoutInsulinIdentity.forUpload(
+                            datedIdentifier(entry.id, entry.timestamp),
+                            entry.nsRemoteId,
+                            form
+                        )
+                    }
                     else -> datedIdentifier(entry.id, entry.timestamp)
                 }
                 val result = if (useV3) {

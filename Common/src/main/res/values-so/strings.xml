@@ -4039,4 +4039,6 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="glucifer_journal_clear_title">Ma tirtirtaa diiwaanka Home Assistant?</string>
     <string name="glucifer_journal_clear_body">Waxay joojinaysaa isku-dubaridka diiwaanka, waxayna tirtiraysaa qoraallada ku jira Home Assistant ka dib isku-xirka xiga ee guulaysta. Qoraallada Glucy way sii jiraan.</string>
     <string name="glucifer_journal_clear_action">Tirtir oo jooji isku-dubaridka</string>
+    <string name="journal_bolus_type_meal">Cunto</string>
+    <string name="journal_bolus_type_correction">Sixid</string>
 </resources>
